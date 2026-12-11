@@ -281,11 +281,15 @@
   .blank h2 { font-size: 16px; color: var(--fg); margin: 0 0 4px; font-weight: 600; }
 
   /* ---- task page ---- */
-  #mainWrap { min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
-  #mainWrap.withTerm { grid-template-columns: minmax(0, 1fr) minmax(380px, 46%); }
+  #mainWrap { min-height: 0; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
+  #mainWrap.withTerm { grid-template-columns: minmax(0, 1fr) minmax(min(380px, 50%), 46%); }
   #mainWrap > #welcome, #mainWrap > #main { grid-column: 1; grid-row: 1; }
-  #termPane { grid-column: 2; grid-row: 1; display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; border-left: 1px solid var(--border); background: #0d1117; }
+  /* min-width 0 + overflow hidden: the terminal's own width must never widen the pane (it pushed the close button off-screen);
+     the pane sets the size and xterm's fit follows it. */
+  #termPane { grid-column: 2; grid-row: 1; display: grid; grid-template-rows: auto minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); min-height: 0; min-width: 0; overflow: hidden; border-left: 1px solid var(--border); background: #0d1117; }
   #termPane[hidden] { display: none; }
+  #termBox { min-width: 0; min-height: 0; overflow: hidden; }
+  #termPane .thead > .btn { flex: none; }
   #termPane .thead { display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: var(--canvas-subtle); border-bottom: 1px solid var(--border); font-size: 12px; color: var(--fg-muted); }
   #termPane .thead .path { font-family: var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-right: auto; }
   #termBox { min-height: 0; padding: 6px 0 0 8px; }
@@ -534,7 +538,7 @@
 
   @media (max-width: 1000px) { .meter { grid-template-columns: auto 64px auto; } .meter .reset, .plan { display: none; } }
   @media (max-width: 820px) {
-    .layout { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
+    .layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
     #side { border-right: 0; border-bottom: 1px solid var(--border); max-height: 38vh; }
     .pagehead, .tabnav, .content, #composer { padding-left: 16px; padding-right: 16px; }
     .actions .lbl, .brand .name { display: none; }
