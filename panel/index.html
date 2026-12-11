@@ -523,6 +523,9 @@
   #text::placeholder { color: var(--fg-muted); }
   .editor footer { display: flex; align-items: center; gap: 8px; padding: 8px; border-top: 1px solid var(--border-muted); background: var(--canvas-subtle); border-radius: 0 0 var(--radius) var(--radius); }
   #hint { color: var(--fg-muted); font-size: 12px; margin-right: auto; flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* The selects never push the box past its column: the hint gives way first, then they wrap. */
+  .composer-inner > * { min-width: 0; }
+  .editor footer { flex-wrap: wrap; justify-content: flex-end; }
   #mode, #model, #effort { font-size: 12px; padding: 0 8px; line-height: 18px; height: 26px; width: auto; flex: none; max-width: 190px; }
   #mode.m-auto { color: var(--accent); } #mode.m-acceptEdits { color: var(--success); } #mode.m-plan { color: var(--done); }
 
