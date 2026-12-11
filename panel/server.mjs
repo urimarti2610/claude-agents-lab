@@ -143,29 +143,53 @@ const CLAUDE = claudeBin();
 
 // ---------- helpers ----------
 
+// Async on purpose: a synchronous git call stops the whole server (every page, every stream) until it returns.
 function git(cwd, ...args) {
-  try {
-    return { ok: true, out: execFileSync("git", ["-C", cwd, ...args], { encoding: "utf8", timeout: 4000, stdio: ["ignore", "pipe", "pipe"] }).trim() };
-  } catch (e) {
-    return { ok: false, out: (e.stderr || e.message || "").toString().trim() };
-  }
+  return new Promise((resolve) => {
+    execFile("git", ["-C", cwd, ...args], { encoding: "utf8", timeout: 4000 }, (err, stdout, stderr) => {
+      resolve(err ? { ok: false, out: String(stderr || err.message || "").trim() } : { ok: true, out: String(stdout).trim() });
+    });
+  });
 }
 
 // A project is a folder directly under ~/dev: either a git repo, or a "workspace"
 // (no .git of its own) holding several repos one level down, e.g. frontend + backend + shopify app.
 // A sub-folder that is a git worktree of a sibling is listed as such (`worktreeOf`), not as another repo.
-function repoInfo(name, p) {
-  const common = git(p, "rev-parse", "--path-format=absolute", "--git-common-dir");
+async function repoInfo(name, p) {
+  const [common, branch, last] = await Promise.all([
+    git(p, "rev-parse", "--path-format=absolute", "--git-common-dir"),
+    git(p, "branch", "--show-current"),
+    git(p, "log", "-1", "--format=%ct"),
+  ]);
   const main = common.ok ? path.dirname(common.out) : p;
-  return {
-    name, path: p, branch: git(p, "branch", "--show-current").out,
-    lastCommit: Number(git(p, "log", "-1", "--format=%ct").out) || 0,
-    worktreeOf: main !== p ? path.basename(main) : null,
-  };
+  return { name, path: p, branch: branch.out, lastCommit: Number(last.out) || 0, worktreeOf: main !== p ? path.basename(main) : null };
 }
-let projectsCache = { t: 0, data: [] };
+// The project list is served from memory and refreshed in the background once it is 10 s old,
+// so no request waits on the git scan of every repo in ~/dev.
+let projectsCache = { t: 0, data: [], inflight: null };
+function refreshProjects() {
+  if (!projectsCache.inflight) {
+    projectsCache.inflight = scanProjects()
+      .then((data) => { projectsCache.data = data; projectsCache.t = Date.now(); return data; })
+      .finally(() => { projectsCache.inflight = null; });
+  }
+  return projectsCache.inflight;
+}
 function projects() {
-  if (Date.now() - projectsCache.t < 10_000) return projectsCache.data;
+  if (Date.now() - projectsCache.t >= 10_000) refreshProjects().catch(() => {});
+  return projectsCache.data;
+}
+// Same, but waits for the scan on first use and right after an invalidation (a branch switch, a git init).
+async function projectsNow() {
+  if (!projectsCache.t) await refreshProjects();
+  return projectsCache.data;
+}
+// Something changed a repo's branch or created one: forget what we knew about git.
+function invalidateGit() {
+  projectsCache.t = 0;
+  gitStateCache.clear();
+}
+async function scanProjects() {
   const out = [];
   for (const name of fs.readdirSync(DEV).sort()) {
     const p = path.join(DEV, name);
@@ -173,21 +197,20 @@ function projects() {
     try { st = fs.statSync(p); } catch { continue; }
     if (!st.isDirectory() || name.startsWith(".")) continue;
     if (fs.existsSync(path.join(p, ".git"))) {
-      const r = repoInfo(name, p);
+      const r = await repoInfo(name, p);
       out.push({ name, path: p, branch: r.branch, lastCommit: r.lastCommit });
       continue;
     }
     let subs = [];
     try { subs = fs.readdirSync(p, { withFileTypes: true }); } catch { continue; }
-    const repos = subs
+    const repos = (await Promise.all(subs
       .filter((d) => d.isDirectory() && !d.name.startsWith(".") && fs.existsSync(path.join(p, d.name, ".git")))
-      .map((d) => repoInfo(d.name, path.join(p, d.name)))
+      .map((d) => repoInfo(d.name, path.join(p, d.name)))))
       .sort((a, b) => a.name.localeCompare(b.name));
     if (!repos.length) continue;
     out.push({ name, path: p, branch: "", workspace: true, repos, lastCommit: Math.max(...repos.map((r) => r.lastCommit)) });
   }
   out.sort((a, b) => b.lastCommit - a.lastCommit);
-  projectsCache = { t: Date.now(), data: out };
   return out;
 }
 // The git folder a request is about: the project itself, or one repo of a workspace.
@@ -314,11 +337,19 @@ for (const f of fs.readdirSync(CHATS)) {
   chats.set(c.id, c);
 }
 
+// A busy task changes many times a second and its file can be half a megabyte:
+// write it at most every 2 s, and whatever is pending when the panel stops.
 const saveTimers = new Map();
+const writeChat = (chat) => writeJSON(path.join(CHATS, chat.id + ".json"), chat);
 function save(chat) {
-  clearTimeout(saveTimers.get(chat.id));
-  saveTimers.set(chat.id, setTimeout(() => writeJSON(path.join(CHATS, chat.id + ".json"), chat), 300));
+  if (saveTimers.has(chat.id)) return;
+  saveTimers.set(chat.id, setTimeout(() => { saveTimers.delete(chat.id); writeChat(chat); }, 2000));
 }
+function flushSaves() {
+  for (const [id, t] of saveTimers) { clearTimeout(t); const c = chats.get(id); if (c) writeChat(c); }
+  saveTimers.clear();
+}
+for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(sig, () => { flushSaves(); process.exit(0); });
 
 function summary(c) {
   const { log, ...rest } = c;
@@ -721,17 +752,38 @@ function createChat(project, title, mode, extra = {}) {
 }
 
 // Branch, or why there is none: a folder outside git gets "", not git's error text.
-function chatGit(chat) {
+// Cached per folder for 15 s and refreshed in the background, so the task list does not run
+// two git commands per task on every load. `fresh` waits for a new read.
+const gitStateCache = new Map(); // cwd -> { t, data, inflight }
+async function readGitState(cwd) {
+  const inside = await git(cwd, "rev-parse", "--is-inside-work-tree");
+  if (!inside.ok || inside.out !== "true") return { isRepo: false, branch: "" };
+  const b = await git(cwd, "branch", "--show-current");
+  return { isRepo: true, branch: b.ok ? b.out : "" };
+}
+function gitState(cwd, fresh = false) {
+  let c = gitStateCache.get(cwd);
+  if (!c) gitStateCache.set(cwd, (c = { t: 0, data: null, inflight: null }));
+  if (fresh || (!c.inflight && Date.now() - c.t > 15_000)) {
+    const p = readGitState(cwd).then((data) => {
+      if (c.inflight === p) { c.data = data; c.t = Date.now(); c.inflight = null; }
+      return data;
+    });
+    c.inflight = p;
+    if (fresh || !c.data) return p;
+  }
+  return c.data ? Promise.resolve(c.data) : c.inflight;
+}
+async function chatGit(chat, fresh = false) {
   const { repo } = locate(chat.cwd);
-  const inside = git(chat.cwd, "rev-parse", "--is-inside-work-tree");
-  if (!inside.ok || inside.out !== "true") {
+  const g = await gitState(chat.cwd, fresh);
+  if (!g.isRepo) {
     // Offer `git init` only in a project folder directly under ~/dev, never in ~/dev itself,
     // and never at the root of a workspace: a repo there would wrap the repos inside it.
     const ws = projects().some((p) => p.workspace && p.path === chat.cwd);
     return { branch: "", isRepo: false, repo, canInit: !ws && path.dirname(chat.cwd) === DEV && fs.existsSync(chat.cwd) };
   }
-  const b = git(chat.cwd, "branch", "--show-current");
-  return { branch: b.ok ? b.out : "", isRepo: true, repo, canInit: false };
+  return { branch: g.branch, isRepo: true, repo, canInit: false };
 }
 
 // ---------- plan usage (same data as /usage) ----------
@@ -932,7 +984,7 @@ async function projectRepo(projectName, repo) {
   const { target: proj } = projectTarget(projectName, repo);
   if (!proj) return null;
   return ghCached("repo:" + proj.path, 600_000, async () => {
-    const remote = git(proj.path, "remote", "get-url", "origin");
+    const remote = await git(proj.path, "remote", "get-url", "origin");
     if (!remote.ok) return null;
     const m = remote.out.match(/github\.com[:/]([^/\s]+\/[^/\s]+?)(?:\.git)?\/?$/);
     if (!m || !REPO_RE.test(m[1])) return null;
@@ -1020,7 +1072,12 @@ async function dependabotFiles({ checks, deploy }) {
     ".github/workflows/dependabot.yml": caller.replace("{{WITH}}", `    with:\n${withLines.join("\n")}\n`),
   };
 }
-const gitLong = (cwd, ...args) => execFileSync("git", ["-C", cwd, ...args], { encoding: "utf8", timeout: 120_000, stdio: ["ignore", "pipe", "pipe"] }).trim();
+// fetch and push can take a while: async, so the rest of the panel keeps answering meanwhile.
+const gitLong = (cwd, ...args) => new Promise((resolve, reject) => {
+  execFile("git", ["-C", cwd, ...args], { encoding: "utf8", timeout: 120_000, maxBuffer: 8 << 20 }, (err, stdout, stderr) => {
+    if (err) { err.message = String(stderr || err.message).trim(); reject(err); } else resolve(String(stdout).trim());
+  });
+});
 async function dependabotApply(project, repoName, r, { checks, deploy }) {
   const st = await dependabotSetup(r);
   if (!st.mine) throw new Error(L("Solo se activa en repos de tu cuenta de GitHub"));
@@ -1043,20 +1100,20 @@ async function dependabotApply(project, repoName, r, { checks, deploy }) {
   // The files go in a PR made from a temporary worktree of the default branch: the project's folder is not touched.
   const { target } = projectTarget(project, repoName);
   const base = r.defaultBranch;
-  gitLong(target.path, "fetch", "origin", base);
+  await gitLong(target.path, "fetch", "origin", base);
   const wt = fs.mkdtempSync(path.join(os.tmpdir(), "claude-panel-dependabot-"));
   try {
-    gitLong(target.path, "worktree", "add", "-B", DEPENDABOT_BRANCH, wt, `origin/${base}`);
+    await gitLong(target.path, "worktree", "add", "-B", DEPENDABOT_BRANCH, wt, `origin/${base}`);
     for (const [file, content] of Object.entries(files)) {
       fs.mkdirSync(path.dirname(path.join(wt, file)), { recursive: true });
       fs.writeFileSync(path.join(wt, file), content);
     }
-    gitLong(wt, "add", ...Object.keys(files));
-    if (!gitLong(wt, "status", "--porcelain")) return { prUrl: st.prUrl, notes, upToDate: true };
-    gitLong(wt, "commit", "-m", "ci: Dependabot setup from platform");
-    gitLong(wt, "push", "-f", "-u", "origin", DEPENDABOT_BRANCH);
+    await gitLong(wt, "add", ...Object.keys(files));
+    if (!await gitLong(wt, "status", "--porcelain")) return { prUrl: st.prUrl, notes, upToDate: true };
+    await gitLong(wt, "commit", "-m", "ci: Dependabot setup from platform");
+    await gitLong(wt, "push", "-f", "-u", "origin", DEPENDABOT_BRANCH);
   } finally {
-    try { gitLong(target.path, "worktree", "remove", "--force", wt); } catch {}
+    try { await gitLong(target.path, "worktree", "remove", "--force", wt); } catch {}
     fs.rmSync(wt, { recursive: true, force: true });
   }
   const body = [
@@ -1311,13 +1368,14 @@ const server = http.createServer(async (req, res) => {
       return res.end(fs.readFileSync(path.join(HERE, "index.html")));
     }
     if (url.pathname === "/api/state") {
-      const list = [...chats.values()].filter((c) => !c.archived).map((c) => ({ ...summary(c), ...chatGit(c) }));
+      const projs = await projectsNow();
+      const list = await Promise.all([...chats.values()].filter((c) => !c.archived).map(async (c) => ({ ...summary(c), ...(await chatGit(c)) })));
       const total = Object.values(spend).reduce((a, b) => a + b, 0);
-      return sendJSON(res, 200, { chats: list, projects: projects(), spendToday: spend[today()] || 0, spendTotal: total });
+      return sendJSON(res, 200, { chats: list, projects: projs, spendToday: spend[today()] || 0, spendTotal: total });
     }
     if (parts[0] === "api" && parts[1] === "chats" && parts[2] && parts.length === 3) {
       const c = chats.get(parts[2]);
-      return c ? sendJSON(res, 200, { ...summary(c), ...chatGit(c), log: c.log }) : sendJSON(res, 404, { error: L("no existe") });
+      return c ? sendJSON(res, 200, { ...summary(c), ...(await chatGit(c)), log: c.log }) : sendJSON(res, 404, { error: L("no existe") });
     }
     if (url.pathname === "/api/sessions") {
       try {
@@ -1430,7 +1488,7 @@ const server = http.createServer(async (req, res) => {
 
   // New task
   if (url.pathname === "/api/chats") {
-    projectsCache.t = 0;
+    invalidateGit();
     let ws, proj;
     try { ({ proj: ws, target: proj } = projectTarget(body.project, String(body.repo || ""))); }
     catch (e) { return sendJSON(res, 400, { error: e.message }); }
@@ -1451,15 +1509,15 @@ const server = http.createServer(async (req, res) => {
       if (branch === proj.branch) return sendJSON(res, 409, { error: L("{b} ya está en la carpeta principal. Pon otra rama para la copia aparte.", { b: branch }) });
       const dir = path.join(proj.path, ".claude", "worktrees", branch.replace(/[^A-Za-z0-9._-]+/g, "-"));
       if (fs.existsSync(dir)) return sendJSON(res, 409, { error: L("Ya hay una copia aparte con esa rama") });
-      const exists = git(proj.path, "rev-parse", "--verify", "--quiet", `refs/heads/${branch}`).ok;
-      const r = exists ? git(proj.path, "worktree", "add", dir, branch) : git(proj.path, "worktree", "add", "-b", branch, dir);
+      const exists = (await git(proj.path, "rev-parse", "--verify", "--quiet", `refs/heads/${branch}`)).ok;
+      const r = await (exists ? git(proj.path, "worktree", "add", dir, branch) : git(proj.path, "worktree", "add", "-b", branch, dir));
       if (!r.ok) return sendJSON(res, 409, { error: "git: " + short(r.out, 300) });
       try {
         const local = path.join(proj.path, ".claude", "settings.local.json");
         if (fs.existsSync(local)) { fs.mkdirSync(path.join(dir, ".claude"), { recursive: true }); fs.copyFileSync(local, path.join(dir, ".claude", "settings.local.json")); }
       } catch {}
       // Keep the copies out of `git status` without touching the project's .gitignore.
-      const exclude = path.join(git(proj.path, "rev-parse", "--git-common-dir").out, "info", "exclude");
+      const exclude = path.join((await git(proj.path, "rev-parse", "--git-common-dir")).out, "info", "exclude");
       const abs = path.isAbsolute(exclude) ? exclude : path.join(proj.path, exclude);
       try {
         const cur = fs.existsSync(abs) ? fs.readFileSync(abs, "utf8") : "";
@@ -1477,10 +1535,10 @@ const server = http.createServer(async (req, res) => {
       if (!BRANCH_RE.test(branch)) return sendJSON(res, 400, { error: L("Nombre de rama no válido") });
       const busy = [...chats.values()].some((c) => c.cwd === proj.path && runtime.has(c.id));
       if (busy) return sendJSON(res, 409, { error: L("Hay otra tarea abierta en {p}. Cambiar de rama le movería los archivos. Termínala o usa la rama actual ({b}).", { p: proj.name, b: proj.branch }) });
-      const exists = git(proj.path, "rev-parse", "--verify", "--quiet", `refs/heads/${branch}`).ok;
-      const r = exists ? git(proj.path, "switch", branch) : git(proj.path, "switch", "-c", branch);
+      const exists = (await git(proj.path, "rev-parse", "--verify", "--quiet", `refs/heads/${branch}`)).ok;
+      const r = await (exists ? git(proj.path, "switch", branch) : git(proj.path, "switch", "-c", branch));
       if (!r.ok) return sendJSON(res, 409, { error: "git: " + r.out });
-      projectsCache.t = 0;
+      invalidateGit();
     }
     const chat = createChat(where, short(body.title, 80), body.mode);
     if (String(body.text || "").trim()) send(chat, String(body.text).trim());
@@ -1726,14 +1784,14 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (action === "git-init") {
-    const g = chatGit(chat);
+    const g = await chatGit(chat, true);
     if (g.isRepo) return sendJSON(res, 409, { error: L("Ya es un repositorio git") });
     if (!g.canInit) return sendJSON(res, 400, { error: L("Solo creo repositorios en una carpeta de proyecto dentro de ~/dev") });
-    const r = git(chat.cwd, "init", "-b", "main");
+    const r = await git(chat.cwd, "init", "-b", "main");
     if (!r.ok) return sendJSON(res, 500, { error: "git: " + short(r.out, 300) });
-    projectsCache.t = 0;
+    invalidateGit();
     touch(chat, { t: "system", icon: "git-branch", text: L("Repositorio git creado (rama main)") });
-    return sendJSON(res, 200, { ok: true, ...chatGit(chat) });
+    return sendJSON(res, 200, { ok: true, ...(await chatGit(chat, true)) });
   }
 
   if (action === "rename") {
@@ -1776,4 +1834,6 @@ const server = http.createServer(async (req, res) => {
   return sendJSON(res, 404, { error: "not found" });
 });
 
+// Scan the projects once before answering, so the first page already has them.
+await refreshProjects().catch(() => {});
 server.listen(PORT, "127.0.0.1", () => console.log(`Panel en http://127.0.0.1:${PORT}`));

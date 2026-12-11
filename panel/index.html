@@ -1512,30 +1512,65 @@ function eventRow(e) {
   return row;
 }
 
-function renderLog(scroll) {
+// What the log on screen was built from, so new entries can be appended instead of rebuilding
+// the whole conversation (and re-rendering all its markdown) on every streamed event.
+let logCtx = null; // { log, n, lastDay, tools, msgs, rows: Map(entry id -> tool row), dayFmt }
+function addLogEntry(box, e) {
+  const c = logCtx; c.n++;
+  const day = c.dayFmt.format(new Date(e.ts));
+  if (day !== c.lastDay) { box.append(el("div", "daysep", day)); c.lastDay = day; c.tools = null; }
+  const isCall = e.t === "tool" && (e.name || !["lock", "check", "x", "question"].includes(e.icon));
+  if (isCall) {
+    if (!c.tools) { c.tools = el("div", "tools"); box.append(c.tools); }
+    const row = toolRow(e); c.tools.append(row);
+    if (e.id) c.rows.set(e.id, row);
+    return;
+  }
+  c.tools = null;
+  if (e.t === "user") {
+    c.msgs++;
+    const w = el("div"); const who = el("div", "who-line"); who.append(el("b", null, L("Tú")), timeEl(e.ts)); w.append(who);
+    const p = el("div", "prompt"); p.append(oct("chevron-right"), el("span", null, e.text)); w.append(p); box.append(w);
+  } else if (e.t === "claude") {
+    c.msgs++;
+    const w = el("div"); const who = el("div", "who-line"); who.append(oct("cpu"), el("b", null, "Claude"), timeEl(e.ts)); w.append(who, renderMarkdown(e.text)); box.append(w);
+  } else box.append(eventRow(e));
+}
+function renderLog(scroll, changed) {
   const scroller = $("#scroller");
   const atBottom = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 120;
-  const box = $("#log"); box.replaceChildren();
-  let lastDay = "", tools = null, msgs = 0;
-  for (const e of current.log) {
-    const day = new Date(e.ts).toLocaleDateString(LANG, { weekday: "long", day: "numeric", month: "long" });
-    if (day !== lastDay) { box.append(el("div", "daysep", day)); lastDay = day; tools = null; }
-    const isCall = e.t === "tool" && (e.name || !["lock", "check", "x", "question"].includes(e.icon));
-    if (isCall) { if (!tools) { tools = el("div", "tools"); box.append(tools); } tools.append(toolRow(e)); continue; }
-    tools = null;
-    if (e.t === "user") {
-      msgs++;
-      const w = el("div"); const who = el("div", "who-line"); who.append(el("b", null, L("Tú")), timeEl(e.ts)); w.append(who);
-      const p = el("div", "prompt"); p.append(oct("chevron-right"), el("span", null, e.text)); w.append(p); box.append(w);
-    } else if (e.t === "claude") {
-      msgs++;
-      const w = el("div"); const who = el("div", "who-line"); who.append(oct("cpu"), el("b", null, "Claude"), timeEl(e.ts)); w.append(who, renderMarkdown(e.text)); box.append(w);
-    } else box.append(eventRow(e));
+  const box = $("#log");
+  const c = logCtx;
+  if (changed && c && c.log === current.log && c.n > 0 && c.n <= current.log.length) {
+    // Incremental: re-draw only the tool rows whose result arrived, then append what is new.
+    for (const id of changed) {
+      const old = c.rows.get(id), e = current.log.find((x) => x.id === id);
+      if (old && e) { const row = toolRow(e); old.replaceWith(row); c.rows.set(id, row); }
+    }
+    for (let i = c.n; i < current.log.length; i++) addLogEntry(box, current.log[i]);
+  } else {
+    box.replaceChildren();
+    logCtx = { log: current.log, n: 0, lastDay: "", tools: null, msgs: 0, rows: new Map(),
+      dayFmt: new Intl.DateTimeFormat(LANG, { weekday: "long", day: "numeric", month: "long" }) };
+    for (const e of current.log) addLogEntry(box, e);
+    if (!current.log.length) { const b = el("div", "blank"); b.append(el("p", null, L("Escribe abajo qué quieres que haga Claude en este proyecto."))); box.append(b); }
   }
-  if (!current.log.length) { const b = el("div", "blank"); b.append(el("p", null, L("Escribe abajo qué quieres que haga Claude en este proyecto."))); box.append(b); }
-  $("#cntConv").textContent = msgs;
+  $("#cntConv").textContent = logCtx.msgs;
   if (scroll || atBottom) scroller.scrollTop = scroller.scrollHeight;
   updToBottom();
+}
+// Streamed events for the open task are painted at most once per frame.
+let paintQueued = false;
+const changedRows = new Set();
+function queueChatPaint() {
+  if (paintQueued) return;
+  paintQueued = true;
+  requestAnimationFrame(() => {
+    paintQueued = false;
+    if (!current) { changedRows.clear(); return; }
+    renderHeader(); renderLog(false, [...changedRows]); renderAsks(); renderPending();
+    changedRows.clear();
+  });
 }
 
 function renderAsks() {
@@ -2623,8 +2658,8 @@ es.onmessage = (ev) => {
   if (current?.id === chat.id) {
     Object.assign(current, chat);
     if (entry) current.log.push(entry);
-    if (update) { const t = current.log.find((x) => x.id === update.id); if (t) Object.assign(t, update); }
-    renderChat(false);
+    if (update) { const t = current.log.find((x) => x.id === update.id); if (t) { Object.assign(t, update); changedRows.add(update.id); } }
+    queueChatPaint();
   }
   clearTimeout(es._t); es._t = setTimeout(renderSide, 150);
 };
