@@ -294,6 +294,7 @@
   #termPane .thead .path { font-family: var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-right: auto; }
   #termBox { min-height: 0; padding: 6px 0 0 8px; }
   #main { display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; min-height: 0; }
+  #main.projmode { grid-template-rows: auto minmax(0, 1fr) auto; }
   .pagehead { padding: 16px 24px 8px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; align-items: start; }
   .crumbs { display: flex; align-items: center; gap: 8px; font-size: 20px; min-width: 0; }
   .crumbs .identicon { width: 24px; height: 24px; font-size: 13px; border-radius: 6px; }
@@ -499,7 +500,7 @@
   #text::placeholder { color: var(--fg-muted); }
   .editor footer { display: flex; align-items: center; gap: 8px; padding: 8px; border-top: 1px solid var(--border-muted); background: var(--canvas-subtle); border-radius: 0 0 var(--radius) var(--radius); }
   #hint { color: var(--fg-muted); font-size: 12px; margin-right: auto; }
-  #mode { font-size: 12px; padding: 3px 8px; line-height: 18px; }
+  #mode { font-size: 12px; padding: 0 8px; line-height: 18px; height: 26px; }
   #mode.m-auto { color: var(--accent); } #mode.m-acceptEdits { color: var(--success); } #mode.m-plan { color: var(--done); }
 
   /* new task dialog */
@@ -511,6 +512,10 @@
   .dlg > header { padding: 16px; border-bottom: 1px solid var(--border); }
   .dlg > header h2 { margin: 0; font-size: 14px; font-weight: 600; }
   .dlg .main { padding: 16px; display: grid; gap: 16px; }
+  #keysDlg { width: min(520px, 94vw); }
+  .keys { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; margin: 0; align-items: baseline; }
+  .keys dt { white-space: nowrap; } .keys dd { margin: 0; }
+  .keys kbd { font: 12px var(--mono, ui-monospace, monospace); padding: 1px 6px; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 6px; background: var(--canvas-subtle, transparent); }
   .field { display: grid; gap: 6px; font-weight: 600; }
   .field .input { font-weight: 400; }
   .field small { font-weight: 400; color: var(--fg-muted); font-size: 12px; }
@@ -572,7 +577,7 @@
     <button id="prefsBtn" class="iconbtn" type="button" aria-label="Preferencias" title="Preferencias"><span data-oct="gear"></span></button>
     <button id="notifBtn" class="btn sm" type="button" title="Avisos del sistema cuando la ventana no está delante"><span data-oct="bell"></span>Activar avisos</button>
     <span class="sep" aria-hidden="true"></span>
-    <button id="newBtn" class="btn primary" type="button"><span data-oct="plus"></span>Nueva tarea</button>
+    <button id="newBtn" class="btn primary sm" type="button" title="Nueva tarea (Ctrl+N)"><span data-oct="plus"></span>Nueva tarea</button>
   </div>
 </header>
 
@@ -750,6 +755,7 @@
   <form class="dlg" method="dialog" id="prefsForm">
     <header><h2 id="prefsTitle">Preferencias</h2></header>
     <div class="main">
+      <button class="linkbtn" type="button" id="pKeys" style="justify-self:start">Atajos de teclado (Ctrl+/)</button>
       <label class="field">Idioma
         <select id="pLang" class="input">
           <option value="es">Español</option>
@@ -795,6 +801,13 @@
     </footer>
   </form>
 </dialog>
+<dialog id="keysDlg" aria-labelledby="keysTitle">
+  <form class="dlg" method="dialog">
+    <header><h2 id="keysTitle">Atajos de teclado</h2></header>
+    <div class="main"><dl class="keys" id="keysList"></dl></div>
+    <footer><button class="btn primary" value="ok">Hecho</button></footer>
+  </form>
+</dialog>
 <div class="toasts" id="toasts"></div>
 
 <script>
@@ -817,6 +830,17 @@ const LANG = localStorage.getItem("panelLang") || (/^es\b/i.test(navigator.langu
 if (LANG === "en") document.documentElement.style.setProperty("--mine-label", '"this task · "');
 document.documentElement.lang = LANG;
 const EN = {
+  "Atajos de teclado": "Keyboard shortcuts",
+  "Atajos de teclado (Ctrl+/)": "Keyboard shortcuts (Ctrl+/)",
+  "Nueva tarea (Ctrl+N)": "New task (Ctrl+N)",
+  "Siguiente tarea de la lista": "Next task in the list",
+  "Tarea anterior": "Previous task",
+  "Ir a la tarea 1 a 9 de la lista": "Go to task 1 to 9 in the list",
+  "Cambiar de modo (escribiendo)": "Change mode (while writing)",
+  "Enviar · nueva línea": "Send · new line",
+  "Mostrar u ocultar la lista de tareas": "Show or hide the task list",
+  "Mostrar u ocultar el panel de detalles": "Show or hide the details panel",
+  "Esta lista de atajos": "This list of shortcuts",
   "Lista de tareas": "Task list",
   "Mostrar u ocultar la lista de tareas (Ctrl+B)": "Show or hide the task list (Ctrl+B)",
   "Uso de tu plan": "Your plan usage",
@@ -3157,6 +3181,66 @@ document.addEventListener("keydown", (e) => {
   if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
   if (e.key === "b") { e.preventDefault(); setSide(!pref("panelSide", "1")); }
   if (e.key === ".") { e.preventDefault(); $("#panelBtn").click(); }
+});
+
+// ---------- keyboard shortcuts ----------
+// Ctrl+N, Ctrl+Tab and Ctrl+1…9 reach the page in the desktop app; a browser keeps them for itself, so Alt+↑/↓ also move between tasks.
+const KEYS = [
+  ["Ctrl+N", "Nueva tarea"],
+  ["Ctrl+Tab · Alt+↓", "Siguiente tarea de la lista"],
+  ["Ctrl+Shift+Tab · Alt+↑", "Tarea anterior"],
+  ["Ctrl+1 … 9", "Ir a la tarea 1 a 9 de la lista"],
+  ["Shift+Tab", "Cambiar de modo (escribiendo)"],
+  ["Enter · Shift+Enter", "Enviar · nueva línea"],
+  ["Ctrl+B", "Mostrar u ocultar la lista de tareas"],
+  ["Ctrl+.", "Mostrar u ocultar el panel de detalles"],
+  ["Ctrl+`", "Consola"],
+  ["Ctrl+,", "Preferencias"],
+  ["Ctrl+/", "Esta lista de atajos"],
+];
+function openKeys() {
+  const dl = $("#keysList"); dl.replaceChildren();
+  for (const [k, what] of KEYS) {
+    const dt = el("dt");
+    k.split(" · ").forEach((combo, i) => { if (i) dt.append(" · "); const kb = el("kbd", null, combo); dt.append(kb); });
+    dl.append(dt, el("dd", null, L(what)));
+  }
+  if ($("#prefsDlg").open) $("#prefsDlg").close();
+  $("#keysDlg").showModal();
+}
+$("#pKeys").onclick = openKeys;
+function stepTask(d) {
+  const rows = [...document.querySelectorAll("#side .task")];
+  if (!rows.length) return;
+  const i = rows.findIndex((r) => r.classList.contains("active"));
+  const next = rows[i < 0 ? (d > 0 ? 0 : rows.length - 1) : (i + d + rows.length) % rows.length];
+  next.click(); next.scrollIntoView({ block: "nearest" });
+}
+document.addEventListener("keydown", (e) => {
+  if (e.isComposing || e.defaultPrevented) return;
+  const ctrl = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
+  if (ctrl && !e.altKey && (k === "/" || e.code === "Slash")) {
+    e.preventDefault(); $("#keysDlg").open ? $("#keysDlg").close() : openKeys(); return;
+  }
+  if (document.querySelector("dialog[open]")) return;
+  const go = (f) => { e.preventDefault(); f(); };
+  if (ctrl && !e.altKey && !e.shiftKey && k === "n") return go(openNew);
+  if (ctrl && !e.altKey && k === ",") return go(() => $("#prefsBtn").click());
+  if (e.ctrlKey && !e.altKey && k === "tab") return go(() => stepTask(e.shiftKey ? -1 : 1));
+  if (e.altKey && !ctrl && !e.shiftKey && (k === "arrowdown" || k === "arrowup")) return go(() => stepTask(k === "arrowdown" ? 1 : -1));
+  if (ctrl && !e.altKey && !e.shiftKey && /^[1-9]$/.test(e.key)) {
+    const row = document.querySelectorAll("#side .task")[+e.key - 1];
+    if (row) go(() => { row.click(); row.scrollIntoView({ block: "nearest" }); });
+  }
+});
+// Shift+Tab while writing changes the mode, as in the terminal.
+$("#text").addEventListener("keydown", (e) => {
+  if (e.key !== "Tab" || !e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return;
+  e.preventDefault();
+  const sel = $("#mode"), i = MODES.findIndex((m) => m[0] === sel.value);
+  sel.value = MODES[(i + 1) % MODES.length][0];
+  sel.dispatchEvent(new Event("change"));
+  $("#text").focus();
 });
 setSide(pref("panelSide", "1")); setRight(narrow.matches ? false : pref("panelRight", "1"));
 
