@@ -1,0 +1,501 @@
+#!/usr/bin/env node
+// Claude panel: talk to Claude Code per project from a local web page.
+//
+// Each "task" (chat) is one Claude Code session in a project folder, driven
+// through the Claude Agent SDK in streaming-input mode, so you can keep
+// writing while it works. Permission requests and Claude's questions are
+// answered from the page. Chats persist on disk and resume after restarts.
+//
+// Listens only on 127.0.0.1. Every request must carry a matching Host header
+// (blocks DNS rebinding); POSTs also need a same-origin Origin (if sent) and a
+// JSON body (blocks cross-site form posts).
+
+import http from "node:http";
+import fs from "node:fs";
+import path from "node:path";
+import os from "node:os";
+import crypto from "node:crypto";
+import { execFileSync, spawn } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { query } from "@anthropic-ai/claude-agent-sdk";
+
+const PORT = Number(process.env.CLAUDE_PANEL_PORT || 4777);
+const DEV = process.env.CLAUDE_PANEL_DEV || path.join(os.homedir(), "dev");
+const DATA = path.join(os.homedir(), ".local/share/claude-panel");
+const CHATS = path.join(DATA, "chats");
+const SPEND_FILE = path.join(DATA, "spend.json");
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const ALLOWED_HOSTS = new Set([`127.0.0.1:${PORT}`, `localhost:${PORT}`]);
+const BRANCH_RE = /^(?!-)(?!.*\.\.)[A-Za-z0-9._/-]{1,60}$/;
+const IDLE_CLOSE_MS = 30 * 60 * 1000; // free the Claude process after 30 min idle
+const MAX_LOG = 3000;
+
+fs.mkdirSync(CHATS, { recursive: true });
+
+function claudeBin() {
+  try {
+    return execFileSync("which", ["claude"], { encoding: "utf8" }).trim() || undefined;
+  } catch {
+    return undefined;
+  }
+}
+const CLAUDE = claudeBin();
+
+// ---------- helpers ----------
+
+function git(cwd, ...args) {
+  try {
+    return { ok: true, out: execFileSync("git", ["-C", cwd, ...args], { encoding: "utf8", timeout: 4000, stdio: ["ignore", "pipe", "pipe"] }).trim() };
+  } catch (e) {
+    return { ok: false, out: (e.stderr || e.message || "").toString().trim() };
+  }
+}
+
+let projectsCache = { t: 0, data: [] };
+function projects() {
+  if (Date.now() - projectsCache.t < 10_000) return projectsCache.data;
+  const out = [];
+  for (const name of fs.readdirSync(DEV).sort()) {
+    const p = path.join(DEV, name);
+    if (!fs.existsSync(path.join(p, ".git"))) continue;
+    const ts = Number(git(p, "log", "-1", "--format=%ct").out) || 0;
+    out.push({ name, path: p, branch: git(p, "branch", "--show-current").out, lastCommit: ts });
+  }
+  out.sort((a, b) => b.lastCommit - a.lastCommit);
+  projectsCache = { t: Date.now(), data: out };
+  return out;
+}
+
+function today() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+function readJSON(file, fallback) {
+  try {
+    return JSON.parse(fs.readFileSync(file, "utf8"));
+  } catch {
+    return fallback;
+  }
+}
+
+function writeJSON(file, data) {
+  const tmp = file + ".tmp";
+  fs.writeFileSync(tmp, JSON.stringify(data));
+  fs.renameSync(tmp, file);
+}
+
+const spend = readJSON(SPEND_FILE, {});
+function addSpend(usd) {
+  if (!(usd > 0)) return;
+  spend[today()] = (spend[today()] || 0) + usd;
+  writeJSON(SPEND_FILE, spend);
+}
+
+const short = (s, n) => (s = String(s ?? "").replace(/\s+/g, " ").trim()).length > n ? s.slice(0, n - 1) + "…" : s;
+
+function describeTool(name, inp = {}) {
+  const file = path.basename(inp.file_path || inp.notebook_path || inp.path || "");
+  switch (name) {
+    case "Edit": case "MultiEdit": case "Write": case "NotebookEdit":
+      return `✏️ Editando ${file || "archivos"}`;
+    case "Read": return `📖 Leyendo ${file || "archivos"}`;
+    case "Bash": return `▶️ ${short(inp.description || inp.command, 90)}`;
+    case "Grep": case "Glob": return `🔎 Buscando ${short(inp.pattern, 50)}`;
+    case "WebFetch": return `🌐 Leyendo ${short(inp.url, 70)}`;
+    case "WebSearch": return `🌐 Buscando «${short(inp.query, 60)}»`;
+    case "Agent": case "Task": return `🤖 Ayudante: ${short(inp.description || inp.prompt, 70)}`;
+    case "TodoWrite": return "📝 Actualizando su lista de tareas";
+    case "AskUserQuestion": return "❓ Te hace una pregunta";
+    case "ExitPlanMode": return "📋 Te propone un plan";
+    default:
+      if (name.startsWith("mcp__")) return `🔌 ${name.split("__").slice(1).join(" · ").replace(/_/g, " ")}`;
+      return `⚙️ ${name}`;
+  }
+}
+
+function permissionDetail(name, inp = {}) {
+  switch (name) {
+    case "Bash": return inp.command || "";
+    case "Edit": return `${inp.file_path}\n\n- ${short(inp.old_string, 400)}\n+ ${short(inp.new_string, 400)}`;
+    case "Write": return `${inp.file_path}\n\n${short(inp.content, 600)}`;
+    case "WebFetch": return inp.url || "";
+    case "ExitPlanMode": return inp.plan || "";
+    default: return short(JSON.stringify(inp, null, 1), 800);
+  }
+}
+
+// ---------- chats ----------
+
+const chats = new Map(); // id -> chat (persisted)
+const runtime = new Map(); // id -> { q, input, pending: Map, idleTimer }
+
+for (const f of fs.readdirSync(CHATS)) {
+  if (!f.endsWith(".json")) continue;
+  const c = readJSON(path.join(CHATS, f), null);
+  if (!c) continue;
+  if (c.status !== "idle") {
+    c.status = "idle";
+    c.activity = "";
+    c.log.push({ t: "system", ts: Date.now(), text: "El panel se reinició. Escribe para continuar donde lo dejasteis." });
+  }
+  c.pending = null;
+  chats.set(c.id, c);
+}
+
+const saveTimers = new Map();
+function save(chat) {
+  clearTimeout(saveTimers.get(chat.id));
+  saveTimers.set(chat.id, setTimeout(() => writeJSON(path.join(CHATS, chat.id + ".json"), chat), 300));
+}
+
+function summary(c) {
+  const { log, ...rest } = c;
+  return { ...rest, running: runtime.has(c.id) };
+}
+
+// Server-sent events
+const clients = new Set();
+function broadcast(event) {
+  const data = `data: ${JSON.stringify(event)}\n\n`;
+  for (const res of clients) res.write(data);
+}
+
+function touch(chat, entry) {
+  chat.updated = Date.now();
+  if (entry) {
+    entry.ts = Date.now();
+    chat.log.push(entry);
+    if (chat.log.length > MAX_LOG) chat.log.splice(0, chat.log.length - MAX_LOG);
+  }
+  save(chat);
+  broadcast({ type: "chat", chat: summary(chat), entry: entry || null });
+}
+
+function makeInput() {
+  const buf = [];
+  let wake = null;
+  let closed = false;
+  return {
+    push(text) {
+      buf.push({ type: "user", message: { role: "user", content: text }, parent_tool_use_id: null });
+      wake?.();
+    },
+    close() {
+      closed = true;
+      wake?.();
+    },
+    async *iter() {
+      for (;;) {
+        while (buf.length) yield buf.shift();
+        if (closed) return;
+        await new Promise((r) => (wake = r));
+        wake = null;
+      }
+    },
+  };
+}
+
+function armIdle(chat) {
+  const rt = runtime.get(chat.id);
+  if (!rt) return;
+  clearTimeout(rt.idleTimer);
+  rt.idleTimer = setTimeout(() => {
+    if (chat.status === "idle") rt.input.close();
+  }, IDLE_CLOSE_MS);
+}
+
+function startRuntime(chat) {
+  const input = makeInput();
+  const rt = { input, pending: new Map(), idleTimer: null, q: null };
+  runtime.set(chat.id, rt);
+
+  const canUseTool = (toolName, toolInput, { signal, suggestions }) =>
+    new Promise((resolve) => {
+      const pid = crypto.randomUUID();
+      const isQuestion = toolName === "AskUserQuestion";
+      chat.pending = {
+        id: pid,
+        kind: isQuestion ? "question" : "permission",
+        tool: toolName,
+        title: describeTool(toolName, toolInput),
+        detail: isQuestion ? "" : permissionDetail(toolName, toolInput),
+        questions: isQuestion ? toolInput.questions || [] : undefined,
+        canAlways: !isQuestion && Array.isArray(suggestions) && suggestions.length > 0,
+      };
+      chat.status = "waiting";
+      rt.pending.set(pid, { resolve, toolInput, suggestions });
+      touch(chat, { t: "tool", text: isQuestion ? "❓ Te ha hecho una pregunta" : `🔐 Pide permiso: ${describeTool(toolName, toolInput)}` });
+      signal?.addEventListener("abort", () => {
+        if (rt.pending.delete(pid)) {
+          chat.pending = null;
+          resolve({ behavior: "deny", message: "Cancelado" });
+          touch(chat);
+        }
+      });
+    });
+
+  const q = query({
+    prompt: input.iter(),
+    options: {
+      cwd: chat.cwd,
+      resume: chat.sdkSessionId || undefined,
+      canUseTool,
+      settingSources: ["user", "project", "local"],
+      systemPrompt: { type: "preset", preset: "claude_code" },
+      pathToClaudeCodeExecutable: CLAUDE,
+    },
+  });
+  rt.q = q;
+
+  (async () => {
+    try {
+      for await (const msg of q) handleMessage(chat, msg);
+    } catch (e) {
+      touch(chat, { t: "error", text: "Error de Claude: " + short(e.message, 500) });
+    } finally {
+      clearTimeout(rt.idleTimer);
+      for (const p of rt.pending.values()) p.resolve({ behavior: "deny", message: "Sesión cerrada" });
+      runtime.delete(chat.id);
+      chat.status = "idle";
+      chat.activity = "";
+      chat.pending = null;
+      touch(chat);
+    }
+  })();
+  return rt;
+}
+
+function handleMessage(chat, msg) {
+  if (msg.type === "system" && msg.subtype === "init") {
+    chat.sdkSessionId = msg.session_id;
+    chat.model = msg.model;
+    touch(chat);
+    return;
+  }
+  if (msg.type === "assistant") {
+    if (msg.parent_tool_use_id) {
+      // Subagent work: show as activity only, keep the conversation readable.
+      const tu = (msg.message?.content || []).find((b) => b.type === "tool_use");
+      if (tu) {
+        chat.activity = "🤖 Ayudante · " + describeTool(tu.name, tu.input);
+        touch(chat);
+      }
+      return;
+    }
+    for (const b of msg.message?.content || []) {
+      if (b.type === "text" && b.text.trim()) {
+        chat.lastReply = b.text;
+        chat.activity = "✍️ Escribiendo";
+        touch(chat, { t: "claude", text: b.text });
+      } else if (b.type === "tool_use" && b.name !== "AskUserQuestion") {
+        chat.activity = describeTool(b.name, b.input);
+        touch(chat, { t: "tool", text: chat.activity });
+      }
+    }
+    return;
+  }
+  if (msg.type === "result") {
+    const total = Number(msg.total_cost_usd) || 0;
+    if (total > (chat.costUsd || 0)) addSpend(total - (chat.costUsd || 0));
+    chat.costUsd = Math.max(chat.costUsd || 0, total);
+    chat.status = "idle";
+    chat.activity = "";
+    chat.turns = (chat.turns || 0) + 1;
+    if (msg.is_error || msg.subtype !== "success") {
+      touch(chat, { t: "error", text: "La tarea se cortó: " + (msg.subtype || "error") });
+    } else {
+      touch(chat, { t: "done", text: `Terminado · ${Math.round((msg.duration_ms || 0) / 1000)} s` });
+    }
+    armIdle(chat);
+  }
+}
+
+function send(chat, text) {
+  const rt = runtime.get(chat.id) || startRuntime(chat);
+  clearTimeout(rt.idleTimer);
+  chat.asks.push({ ts: Date.now(), text });
+  if (!chat.title) chat.title = short(text, 70);
+  chat.status = chat.pending ? "waiting" : "working";
+  chat.activity = chat.activity || "🧠 Pensando";
+  rt.input.push(text);
+  touch(chat, { t: "user", text });
+}
+
+function createChat(project, title) {
+  const id = crypto.randomUUID();
+  const chat = {
+    id, project: project.name, cwd: project.path, title: title || "",
+    created: Date.now(), updated: Date.now(), status: "idle", activity: "",
+    costUsd: 0, asks: [], log: [], pending: null, archived: false,
+    sdkSessionId: null, lastReply: "",
+  };
+  chats.set(id, chat);
+  save(chat);
+  return chat;
+}
+
+function chatBranch(chat) {
+  return git(chat.cwd, "branch", "--show-current").out;
+}
+
+// ---------- HTTP ----------
+
+function sendJSON(res, code, body) {
+  res.writeHead(code, { "Content-Type": "application/json", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
+  res.end(JSON.stringify(body));
+}
+
+async function readBody(req) {
+  let size = 0;
+  const chunks = [];
+  for await (const c of req) {
+    size += c.length;
+    if (size > 200_000) throw new Error("too big");
+    chunks.push(c);
+  }
+  return JSON.parse(Buffer.concat(chunks).toString() || "{}");
+}
+
+const server = http.createServer(async (req, res) => {
+  if (!ALLOWED_HOSTS.has(req.headers.host || "")) return sendJSON(res, 403, { error: "bad host" });
+  const url = new URL(req.url, `http://${req.headers.host}`);
+  const parts = url.pathname.split("/").filter(Boolean); // e.g. ["api","chats",id,"send"]
+
+  if (req.method === "GET") {
+    if (url.pathname === "/" || url.pathname === "/index.html") {
+      res.writeHead(200, {
+        "Content-Type": "text/html; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; frame-ancestors 'none'",
+      });
+      return res.end(fs.readFileSync(path.join(HERE, "index.html")));
+    }
+    if (url.pathname === "/api/state") {
+      const list = [...chats.values()].filter((c) => !c.archived).map((c) => ({ ...summary(c), branch: chatBranch(c) }));
+      const total = Object.values(spend).reduce((a, b) => a + b, 0);
+      return sendJSON(res, 200, { chats: list, projects: projects(), spendToday: spend[today()] || 0, spendTotal: total });
+    }
+    if (parts[0] === "api" && parts[1] === "chats" && parts[2] && parts.length === 3) {
+      const c = chats.get(parts[2]);
+      return c ? sendJSON(res, 200, { ...summary(c), branch: chatBranch(c), log: c.log }) : sendJSON(res, 404, { error: "no existe" });
+    }
+    if (url.pathname === "/api/events") {
+      res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store", Connection: "keep-alive" });
+      res.write(": hi\n\n");
+      clients.add(res);
+      const ping = setInterval(() => res.write(": ping\n\n"), 25_000);
+      req.on("close", () => {
+        clearInterval(ping);
+        clients.delete(res);
+      });
+      return;
+    }
+    return sendJSON(res, 404, { error: "not found" });
+  }
+
+  if (req.method !== "POST") return sendJSON(res, 405, { error: "method" });
+  const origin = req.headers.origin;
+  if ((origin && !ALLOWED_HOSTS.has(origin.replace(/^https?:\/\//, ""))) || !(req.headers["content-type"] || "").startsWith("application/json")) {
+    return sendJSON(res, 403, { error: "forbidden" });
+  }
+  let body;
+  try {
+    body = await readBody(req);
+  } catch {
+    return sendJSON(res, 400, { error: "JSON inválido" });
+  }
+
+  // New task
+  if (url.pathname === "/api/chats") {
+    projectsCache.t = 0;
+    const proj = projects().find((p) => p.name === body.project);
+    if (!proj) return sendJSON(res, 400, { error: "Proyecto desconocido" });
+    const branch = String(body.branch || "").trim();
+    if (branch && branch !== proj.branch) {
+      if (!BRANCH_RE.test(branch)) return sendJSON(res, 400, { error: "Nombre de rama no válido" });
+      const busy = [...chats.values()].some((c) => c.cwd === proj.path && runtime.has(c.id));
+      if (busy) return sendJSON(res, 409, { error: `Hay otra tarea abierta en ${proj.name}. Cambiar de rama le movería los archivos. Termínala o usa la rama actual (${proj.branch}).` });
+      const exists = git(proj.path, "rev-parse", "--verify", "--quiet", `refs/heads/${branch}`).ok;
+      const r = exists ? git(proj.path, "switch", branch) : git(proj.path, "switch", "-c", branch);
+      if (!r.ok) return sendJSON(res, 409, { error: "git: " + r.out });
+      projectsCache.t = 0;
+    }
+    const chat = createChat(proj, short(body.title, 80));
+    if (String(body.text || "").trim()) send(chat, String(body.text).trim());
+    else touch(chat);
+    return sendJSON(res, 200, { id: chat.id });
+  }
+
+  const chat = parts[0] === "api" && parts[1] === "chats" ? chats.get(parts[2]) : null;
+  if (!chat) return sendJSON(res, 404, { error: "Tarea no encontrada" });
+  const action = parts[3];
+
+  if (action === "send") {
+    const text = String(body.text || "").trim();
+    if (!text) return sendJSON(res, 400, { error: "Mensaje vacío" });
+    send(chat, text);
+    return sendJSON(res, 200, { ok: true });
+  }
+
+  if (action === "answer") {
+    const rt = runtime.get(chat.id);
+    const p = rt?.pending.get(body.pendingId);
+    if (!p) return sendJSON(res, 409, { error: "Esa pregunta ya no está pendiente" });
+    rt.pending.delete(body.pendingId);
+    const kind = chat.pending?.kind;
+    chat.pending = null;
+    chat.status = "working";
+    if (kind === "question") {
+      const answers = {};
+      for (const [k, v] of Object.entries(body.answers || {})) answers[String(k)] = short(v, 2000);
+      p.resolve({ behavior: "allow", updatedInput: { ...p.toolInput, answers } });
+      touch(chat, { t: "user", text: Object.values(answers).join(" · ") || "(sin respuesta)" });
+    } else if (body.decision === "allow" || body.decision === "always") {
+      p.resolve({ behavior: "allow", updatedInput: p.toolInput, ...(body.decision === "always" ? { updatedPermissions: p.suggestions } : {}) });
+      touch(chat, { t: "tool", text: body.decision === "always" ? "✅ Permitido (y no volverá a preguntar)" : "✅ Permitido" });
+    } else {
+      const why = short(body.message, 500);
+      p.resolve({ behavior: "deny", message: why ? `El usuario no lo permite: ${why}` : "El usuario no lo permite. Pregúntale cómo seguir." });
+      touch(chat, { t: "tool", text: "🚫 No permitido" + (why ? `: ${why}` : "") });
+    }
+    return sendJSON(res, 200, { ok: true });
+  }
+
+  if (action === "stop") {
+    const rt = runtime.get(chat.id);
+    if (rt) await rt.q.interrupt().catch(() => {});
+    touch(chat, { t: "system", text: "⏹ Parado por ti" });
+    return sendJSON(res, 200, { ok: true });
+  }
+
+  if (action === "rename") {
+    chat.title = short(body.title, 80);
+    touch(chat);
+    return sendJSON(res, 200, { ok: true });
+  }
+
+  if (action === "archive") {
+    const rt = runtime.get(chat.id);
+    if (rt && chat.status !== "idle") return sendJSON(res, 409, { error: "Está trabajando. Párala antes de archivarla." });
+    rt?.input.close();
+    chat.archived = true;
+    touch(chat);
+    return sendJSON(res, 200, { ok: true });
+  }
+
+  if (action === "terminal") {
+    if (!chat.sdkSessionId) return sendJSON(res, 409, { error: "Esta tarea aún no ha empezado" });
+    const rt = runtime.get(chat.id);
+    if (rt && chat.status !== "idle") return sendJSON(res, 409, { error: "Está trabajando. Espera a que termine o párala." });
+    rt?.input.close();
+    if (!/^[A-Za-z0-9-]+$/.test(chat.sdkSessionId)) return sendJSON(res, 500, { error: "id raro" });
+    spawn("ptyxis", ["--new-window", "-d", chat.cwd, "--", "zsh", "-ic", `claude --resume ${chat.sdkSessionId}; exec zsh`], { detached: true, stdio: "ignore" }).unref();
+    touch(chat, { t: "system", text: "🖥 Abierta en una terminal. Si escribes allí, vuelve aquí después y sigue: el panel retoma la conversación." });
+    return sendJSON(res, 200, { ok: true });
+  }
+
+  return sendJSON(res, 404, { error: "not found" });
+});
+
+server.listen(PORT, "127.0.0.1", () => console.log(`Panel en http://127.0.0.1:${PORT}`));
