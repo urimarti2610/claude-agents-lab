@@ -333,6 +333,13 @@
   .foldmenu .pop b { font-size: 12px; color: var(--fg-muted); font-weight: 600; }
   .foldmenu label { display: flex; gap: 8px; align-items: center; white-space: nowrap; cursor: pointer; }
   .tabnav button[aria-selected="true"] { font-weight: 600; border-bottom-color: #fd8c73; }
+  /* Open folder without a task: only its name and the right panel (GitHub, Jira). */
+  #main.projmode .pagehead .actions > :not(#panelBtn), #main.projmode .submeta, #main.projmode .tabnav, #main.projmode #composer,
+  #main.projmode #log, #main.projmode #askTab, #main.projmode #title, #main.projmode #sbtDet, #main.projmode .crumbs .sep, #main:not(.projmode) #projInfo { display: none !important; }
+  #projInfo { padding-top: 48px; }
+  .pgroup .pempty { display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 16px 10px 40px; border: 0; border-bottom: 1px solid var(--border-muted); background: none; color: var(--fg-muted); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
+  .pgroup .pempty:hover { background: var(--row-hover); color: var(--fg); }
+  .pgroup .pempty.active { background: var(--row-active); color: var(--fg); }
   .content { display: grid; grid-template-columns: minmax(0, 1fr) 36%; gap: 24px; padding: 0 24px; min-height: 0; overflow: auto; }
   .brand, .meter b, .meter .reset { white-space: nowrap; }
   /* Narrow: the right panel becomes a drawer over the conversation, opened from its button. */
@@ -607,6 +614,7 @@
       </nav>
       <div class="content" id="scroller">
         <div>
+          <div id="projInfo" class="blank"></div>
           <div id="log"></div>
           <ol class="asklist" id="askTab" hidden></ol>
         </div>
@@ -850,6 +858,10 @@ const EN = {
   "Crear rama «{b}»": "Create branch “{b}”",
   "Tienes {n} cambios sin commit. ¿Qué hago con ellos al ir a {b}?": "You have {n} uncommitted changes. What should I do with them when going to {b}?",
   "Llevármelos": "Take them along",
+  "Elige una de sus tareas a la izquierda, o mira aquí al lado sus PR, Actions y Jira.": "Pick one of its tasks on the left, or look at its PRs, Actions and Jira here.",
+  "No tiene tareas abiertas. Aquí al lado tienes sus PR, Actions y Jira para decidir qué hacer.": "It has no open tasks. Its PRs, Actions and Jira are right here to decide what to do.",
+  "Cerrar la carpeta {p} (vuelve a salir al crear una tarea)": "Close the {p} folder (it comes back when you create a task)",
+  "Sin tareas · ver sus PR, Actions y Jira": "No tasks · see its PRs, Actions and Jira",
   "1 cambio sin commit": "1 uncommitted change",
   "Tienes 1 cambio sin commit. ¿Qué hago con él al ir a {b}?": "You have 1 uncommitted change. What should I do with it when going to {b}?",
   "Guardar en stash": "Stash them",
@@ -1451,6 +1463,7 @@ async function refreshUsage() {
 
 // ---------- task list ----------
 const FILTERS = [["all", L("Todas"), null], ["waiting", L("Esperan"), "waiting"], ["working", L("En curso"), "working"], ["idle", L("Listas"), "idle"]];
+const openFolders = new Set(JSON.parse(localStorage.getItem("panelOpenFolders") || "[]"));
 function renderSide() {
   const counts = { all: state.chats.length, waiting: 0, working: 0, idle: 0 };
   for (const c of state.chats) counts[c.status]++;
@@ -1473,6 +1486,14 @@ function renderSide() {
   // Group by project: the group with someone waiting first, then the most recently active.
   const groups = new Map();
   for (const c of list) { if (!groups.has(c.project)) groups.set(c.project, []); groups.get(c.project).push(c); }
+  // A folder that had tasks stays in the list after archiving them all, until closed by hand.
+  const known = new Set(state.projects.map((p) => p.name));
+  let changed = false;
+  for (const c of state.chats) if (!openFolders.has(c.project)) { openFolders.add(c.project); changed = true; }
+  for (const p of [...openFolders]) if (!known.has(p)) { openFolders.delete(p); changed = true; }
+  if (changed) localStorage.setItem("panelOpenFolders", JSON.stringify([...openFolders]));
+  if (filter === "all") for (const p of openFolders) if (!groups.has(p)) groups.set(p, []);
+  if (groups.size && box.firstChild?.classList?.contains("blank")) box.replaceChildren();
   // Fixed order, never by activity: projects and tasks alphabetically.
   const sorted = [...groups.entries()].sort((a, b) => a[0].localeCompare(b[0], LANG, { sensitivity: "base", numeric: true }));
   for (const [project, cs] of sorted) {
@@ -1488,8 +1509,18 @@ function renderSide() {
     add.onclick = () => prefs.plus === "dialog" ? openNew(project) : quickNew(project, add);
     const tl = el("button", "btn sm tools"); tl.type = "button"; tl.title = L("MCP, plugins y skills de {p}", { p: project }); tl.setAttribute("aria-label", tl.title);
     tl.append(oct("plug")); tl.onclick = () => openTools(project);
-    head.append(fold, tl, add);
+    if (!cs.length && !state.chats.some((c) => c.project === project)) {
+      const x = el("button", "btn sm"); x.type = "button"; x.title = L("Cerrar la carpeta {p} (vuelve a salir al crear una tarea)", { p: project }); x.setAttribute("aria-label", x.title);
+      x.append(oct("x")); x.onclick = () => closeFolder(project);
+      head.append(fold, tl, add, x);
+    } else head.append(fold, tl, add);
     g.append(head);
+    if (!isFolded && !cs.length) {
+      const e = el("button", "pempty" + (projView === project ? " active" : "")); e.type = "button";
+      e.append(oct("eye"), document.createTextNode(L("Sin tareas · ver sus PR, Actions y Jira")));
+      e.onclick = () => openProject(project);
+      g.append(e);
+    }
     if (!isFolded) for (const c of cs) {
       const row = el("button", "task" + (current?.id === c.id ? " active" : "") + (attention.has(c.id) ? " notify" : "")); row.type = "button"; row.title = STATUS[c.status];
       const mid = el("div");
@@ -1553,6 +1584,34 @@ function sideSwitching(next) {
     $("#ghBody").replaceChildren(loading(L("Cargando…"))); $("#ghRepo").replaceChildren(); $("#ghRepos").hidden = true; $("#cntGh").hidden = true;
   } else setBusy($("#ghRefresh"), $("#ghBody"), true); // same repo: dimmed until it's redrawn for this task
 }
+// An open folder with no task selected: the right panel shows that project's GitHub and Jira.
+let projView = null;
+function sideChat() { return current || (projView ? { id: "project:" + projView, project: projView, repo: "", pseudo: true } : null); }
+function openProject(p) {
+  if (current) saveDraft();
+  sideSwitching({ id: "project:" + p, project: p });
+  $("#sbDetails").setAttribute("aria-busy", "false");
+  current = null; projView = p; location.hash = "";
+  closeGitMenu();
+  if (termUI.open) { $("#termPane").hidden = true; $("#mainWrap").classList.remove("withTerm"); }
+  $("#welcome").hidden = true; $("#main").hidden = false; $("#main").classList.add("projmode");
+  identicon($("#heroAvatar"), p); $("#heroProject").textContent = p;
+  const box = $("#projInfo"); box.replaceChildren();
+  const n = state.chats.filter((c) => c.project === p).length;
+  box.append(oct("file-directory"), el("h2", null, p),
+    el("p", null, n ? L("Elige una de sus tareas a la izquierda, o mira aquí al lado sus PR, Actions y Jira.") : L("No tiene tareas abiertas. Aquí al lado tienes sus PR, Actions y Jira para decidir qué hacer.")));
+  const nb = el("button", "btn primary"); nb.type = "button"; nb.append(oct("plus"), document.createTextNode(L("Nueva tarea en {p}", { p })));
+  nb.onclick = () => openNew(p);
+  box.append(nb);
+  if (sbTab === "det") setSbTab(!$("#sbtGh").hidden ? "gh" : !$("#sbtJira").hidden ? "jira" : "det", false);
+  if (!narrow.matches && $("#scroller").classList.contains("noside")) setRight(true);
+  renderSide(); refreshJira(); refreshGh();
+}
+function closeFolder(p) {
+  openFolders.delete(p); localStorage.setItem("panelOpenFolders", JSON.stringify([...openFolders]));
+  if (projView === p) { projView = null; $("#main").classList.remove("projmode"); $("#main").hidden = true; $("#welcome").hidden = false; }
+  renderSide();
+}
 async function openChat(id) {
   if (attention.delete(id)) renderSide();
   if (current?.id !== id) saveDraft();
@@ -1562,6 +1621,7 @@ async function openChat(id) {
   catch (e) { $("#sbDetails").setAttribute("aria-busy", "false"); if (current) { refreshJira(); refreshGh(); } return toast(e.message, "error"); }
   $("#sbDetails").setAttribute("aria-busy", "false");
   location.hash = id;
+  projView = null; $("#main").classList.remove("projmode");
   $("#welcome").hidden = true; $("#main").hidden = false;
   setTab("conv"); renderChat(true); renderSide(); refreshJira(); refreshGh(); loadDraft(); updToBottom(); $("#text").focus();
   if (termUI.open) { $("#termPane").hidden = false; $("#mainWrap").classList.add("withTerm"); $("#consoleBtn").setAttribute("aria-pressed", "true"); termEnsure(); termAttach(); }
@@ -1941,8 +2001,10 @@ $("#termBtn").onclick = () => api(`/api/chats/${current.id}/terminal`, {}).then(
 async function archiveChat(id) {
   try {
     await api(`/api/chats/${id}/archive`, {});
-    if (current?.id === id) { current = null; location.hash = ""; $("#main").hidden = true; $("#welcome").hidden = false; }
+    const was = current?.id === id ? current.project : null;
     await refreshState(); toast(L("Tarea archivada"));
+    // Archiving the open task: its folder stays open, to look at its PRs, Actions and Jira calmly.
+    if (was && current?.id === id) openProject(was);
   } catch (e) { toast(e.message, 5000, "error"); }
 }
 $("#archBtn").onclick = () => current && archiveChat(current.id);
@@ -2208,15 +2270,16 @@ async function refreshJira(fresh) {
   document.querySelectorAll("#jira .jscope[data-scope]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.scope === jiraScope)));
   document.querySelectorAll("#jira .jscope[data-sprint]").forEach((b) => b.setAttribute("aria-pressed", String((b.dataset.sprint === "1") === jiraSprint)));
   const box = $("#jiraBody");
-  if (!current) { box.replaceChildren(el("div", "jnote", L("Abre una tarea para ver su Jira."))); return; }
-  const project = current.project, seq = ++jiraSeq;
+  const cur = sideChat();
+  if (!cur) { box.replaceChildren(el("div", "jnote", L("Abre una tarea para ver su Jira."))); return; }
+  const project = cur.project, seq = ++jiraSeq;
   if (jiraFor !== project) box.replaceChildren(loading(L("Cargando…")));
   jiraFor = project;
   setBusy($("#jiraRefresh"), box, true);
   let j;
   try { j = await api(`/api/jira?project=${encodeURIComponent(project)}&scope=${jiraScope}${jiraSprint ? "&sprint=1" : ""}${fresh ? "&fresh=1" : ""}`).finally(() => seq === jiraSeq && setBusy($("#jiraRefresh"), box, false)); }
   catch (e) { box.replaceChildren(el("div", "jnote", e.message)); return; }
-  if (current?.project !== project || seq !== jiraSeq) return; // switched task meanwhile
+  if (sideChat()?.project !== project || seq !== jiraSeq) return; // switched task meanwhile
   if (!j.configured) { setJiraStatus({ configured: false }); return; }
   $("#cntJira").hidden = !j.linked || !!j.error; $("#cntJira").textContent = String(j.issues?.length ?? 0);
   if (j.error && !j.linked) { box.replaceChildren(el("div", "jnote", j.error)); return; }
@@ -2360,17 +2423,21 @@ function issueBranch(i) {
 }
 // Jira -> its own agent on its own branch (git worktree) -> PR. The merge stays a human click in the GitHub tab.
 async function giveToClaude(i, btn) {
-  if (!current) return;
+  const cur = sideChat();
+  if (!cur) return;
   try { await startIssue(i, btn); } catch { return; }
-  const project = current.project;
-  const isRepo = current.isRepo !== false;
+  const project = cur.project;
+  const ws = state.projects.find((x) => x.name === project)?.workspace;
+  // From an open folder with no task: in a workspace, the repo the GitHub tab shows.
+  const repo = cur.pseudo ? (ws ? ghRepoName : "") : cur.repo || "";
+  const isRepo = cur.pseudo ? !ws || !!repo : cur.isRepo !== false;
   const text = L("Trabaja en {key}: \"{sum}\". {url}\n" +
     "1. Lee la incidencia en Jira, resume qué pide y propón un plan antes de tocar código.\n" +
     "2. Cuando esté hecho y probado: commit, push de esta rama y abre un PR con `gh pr create` " +
     "con el título \"{key}: {sum}\" y en la descripción el enlace a la incidencia y cómo lo has probado.\n" +
     "3. No hagas merge: lo hago yo desde el panel.", { key: i.key, sum: i.summary, url: i.url || "" });
   try {
-    const { id } = await api("/api/chats", { project, repo: current.repo || "", title: `${i.key} · ${i.summary}`.slice(0, 80), jiraKey: i.key, text, mode: prefs.mode, worktree: isRepo, branch: isRepo ? issueBranch(i) : "" });
+    const { id } = await api("/api/chats", { project, repo, title: `${i.key} · ${i.summary}`.slice(0, 80), jiraKey: i.key, text, mode: prefs.mode, worktree: isRepo, branch: isRepo ? issueBranch(i) : "" });
     toast(isRepo ? L("{x}: agente nuevo en su rama {b}", { x: i.key, b: issueBranch(i) }) : L("{x}: agente nuevo", { x: i.key }));
     await refreshState(); openChat(id); location.hash = id;
   } catch (e) { toast(e.message, 6000, "error"); }
@@ -2409,7 +2476,7 @@ function ghRepoOf(c) {
   return x ? x.worktreeOf || x.name : "";
 }
 function chatForBranch(branch) {
-  return state.chats.find((c) => c.project === current?.project && (!ghRepoName || ghRepoOf(c) === ghRepoName) && (c.worktree?.branch === branch || c.branch === branch));
+  return state.chats.find((c) => c.project === sideChat()?.project && (!ghRepoName || ghRepoOf(c) === ghRepoName) && (c.worktree?.branch === branch || c.branch === branch));
 }
 // "Que lo arregle Claude" from GitHub: like a Jira issue, always its own new task in its own git worktree.
 async function ghFixTask(project, repo, btn, title, text) {
@@ -2547,9 +2614,10 @@ async function bulkClaude(kind, sel) {
 // Workspace: which repo the box shows. Follows the task's repo unless picked by hand; at the root, the last one picked.
 let ghRepoName = "", ghPick = {};
 async function refreshGh(fresh) {
-  if (!current) return;
-  const project = current.project, seq = ++ghSeq;
-  const want = ghPick[current.id] || ghRepoOf(current) || localStorage.getItem("panelGhRepo:" + project) || "";
+  const cur = sideChat();
+  if (!cur) return;
+  const project = cur.project, seq = ++ghSeq;
+  const want = ghPick[cur.id] || ghRepoOf(cur) || localStorage.getItem("panelGhRepo:" + project) || "";
   const key = project + "\n" + want;
   const box = $("#ghBody");
   if (ghFor !== key) { box.replaceChildren(loading(L("Cargando…"))); $("#ghRepo").replaceChildren(); }
@@ -2566,9 +2634,9 @@ async function refreshGh(fresh) {
   const tabs = $("#ghRepos"); tabs.replaceChildren(); tabs.hidden = !(g.repos?.length > 1);
   for (const n of g.repos || []) {
     const b = el("button"); b.type = "button"; b.setAttribute("aria-pressed", String(n === ghRepoName));
-    if (n === ghRepoOf(current)) { b.append(el("span", "here")); b.title = L("El repo de esta tarea"); }
+    if (n === ghRepoOf(cur)) { b.append(el("span", "here")); b.title = L("El repo de esta tarea"); }
     b.append(document.createTextNode(n));
-    b.onclick = () => { if (n === ghRepoName) return; ghPick[current.id] = n; localStorage.setItem("panelGhRepo:" + project, n); refreshGh(); };
+    b.onclick = () => { if (n === ghRepoName) return; ghPick[cur.id] = n; localStorage.setItem("panelGhRepo:" + project, n); refreshGh(); };
     tabs.append(b);
   }
   const has = !!g.repo;
@@ -2588,7 +2656,7 @@ async function refreshGh(fresh) {
   bulkCtx = { g, project, repo };
   const prBox = [];
   if (!g.prs.length) prBox.push(el("div", "jnote", L("No hay PR abiertos.")));
-  const myBranch = current.worktree?.branch || current.branch;
+  const myBranch = cur.worktree?.branch || cur.branch;
   for (const p of g.prs) {
     const row = el("div", "gpr");
     const top = el("div", "gtop");
@@ -2690,7 +2758,7 @@ async function refreshGh(fresh) {
     prBox.push(row);
   }
   // A branch with work but no PR yet: one click asks its agent to open it.
-  if (myBranch && myBranch !== g.defaultBranch && !g.prs.some((p) => p.branch === myBranch) && current.isRepo !== false && (!ghRepoName || ghRepoOf(current) === ghRepoName)) {
+  if (myBranch && myBranch !== g.defaultBranch && !g.prs.some((p) => p.branch === myBranch) && cur.isRepo !== false && (!ghRepoName || ghRepoOf(cur) === ghRepoName)) {
     const mk = el("button", "btn sm"); mk.type = "button"; mk.append(oct("git-pull-request"), document.createTextNode(L("Crear PR de {b}", { b: myBranch })));
     mk.onclick = () => sendToAgent(myBranch, L("Abre un PR de esta rama ({b}) contra {base}: commit de lo pendiente, push y `gh pr create`. " +
       "Si la tarea viene de Jira, pon la clave al principio del título (p. ej. \"ABC-12: …\") y el enlace en la descripción. Explica cómo lo has probado. No hagas merge.", { b: myBranch, base: g.defaultBranch }));
@@ -3029,7 +3097,7 @@ es.onmessage = (ev) => {
   if (msg.security) {
     const s = msg.security;
     alertUser(L(s.count > 1 ? "{p}: {n} vulnerabilidades nuevas" : "{p}: {n} vulnerabilidad nueva", { p: s.project, n: s.count }), `${s.top.severity} · ${s.top.package}: ${s.top.summary || ""}`, null);
-    if (current?.project === s.project) refreshGh(true);
+    if (sideChat()?.project === s.project) refreshGh(true);
     return;
   }
   const { chat, entry, update } = msg;
@@ -3058,8 +3126,8 @@ function updNotif() { $("#notifBtn").hidden = !("Notification" in window) || Not
 updNotif();
 refreshUsage();
 setInterval(refreshUsage, 120_000);
-setInterval(() => current && refreshJira(), 2 * 60_000);
-setInterval(() => current && !document.hidden && refreshGh(), 60_000);
+setInterval(() => sideChat() && refreshJira(), 2 * 60_000);
+setInterval(() => sideChat() && !document.hidden && refreshGh(), 60_000);
 setInterval(() => { renderSide(); if (current) renderHeader(); }, 30_000);
 
 window.addEventListener("hashchange", () => {
