@@ -29,6 +29,10 @@ const ALLOWED_HOSTS = new Set([`127.0.0.1:${PORT}`, `localhost:${PORT}`]);
 const BRANCH_RE = /^(?!-)(?!.*\.\.)[A-Za-z0-9._/-]{1,60}$/;
 const IDLE_CLOSE_MS = 30 * 60 * 1000; // free the Claude process after 30 min idle
 const MAX_LOG = 3000;
+// Permission modes offered in the page (same as Shift+Tab in the terminal).
+// bypassPermissions is deliberately not offered.
+const MODES = new Set(["default", "acceptEdits", "plan", "auto"]);
+const MODE_LABEL = { default: "Preguntar", acceptEdits: "Aceptar ediciones", plan: "Solo planificar", auto: "Auto" };
 
 fs.mkdirSync(CHATS, { recursive: true });
 
@@ -224,7 +228,7 @@ function startRuntime(chat) {
         canAlways: !isQuestion && Array.isArray(suggestions) && suggestions.length > 0,
       };
       chat.status = "waiting";
-      rt.pending.set(pid, { resolve, toolInput, suggestions });
+      rt.pending.set(pid, { resolve, toolInput, suggestions, toolName });
       touch(chat, { t: "tool", text: isQuestion ? "❓ Te ha hecho una pregunta" : `🔐 Pide permiso: ${describeTool(toolName, toolInput)}` });
       signal?.addEventListener("abort", () => {
         if (rt.pending.delete(pid)) {
@@ -244,6 +248,7 @@ function startRuntime(chat) {
       settingSources: ["user", "project", "local"],
       systemPrompt: { type: "preset", preset: "claude_code" },
       pathToClaudeCodeExecutable: CLAUDE,
+      permissionMode: MODES.has(chat.mode) ? chat.mode : undefined,
     },
   });
   rt.q = q;
@@ -322,10 +327,11 @@ function send(chat, text) {
   touch(chat, { t: "user", text });
 }
 
-function createChat(project, title) {
+function createChat(project, title, mode) {
   const id = crypto.randomUUID();
   const chat = {
     id, project: project.name, cwd: project.path, title: title || "",
+    mode: MODES.has(mode) ? mode : "default",
     created: Date.now(), updated: Date.now(), status: "idle", activity: "",
     costUsd: 0, asks: [], log: [], pending: null, archived: false,
     sdkSessionId: null, lastReply: "",
@@ -421,7 +427,7 @@ const server = http.createServer(async (req, res) => {
       if (!r.ok) return sendJSON(res, 409, { error: "git: " + r.out });
       projectsCache.t = 0;
     }
-    const chat = createChat(proj, short(body.title, 80));
+    const chat = createChat(proj, short(body.title, 80), body.mode);
     if (String(body.text || "").trim()) send(chat, String(body.text).trim());
     else touch(chat);
     return sendJSON(res, 200, { id: chat.id });
@@ -452,6 +458,8 @@ const server = http.createServer(async (req, res) => {
       p.resolve({ behavior: "allow", updatedInput: { ...p.toolInput, answers } });
       touch(chat, { t: "user", text: Object.values(answers).join(" · ") || "(sin respuesta)" });
     } else if (body.decision === "allow" || body.decision === "always") {
+      // Approving a plan leaves plan mode, as in the terminal.
+      if (p.toolName === "ExitPlanMode" && chat.mode === "plan") chat.mode = "default";
       p.resolve({ behavior: "allow", updatedInput: p.toolInput, ...(body.decision === "always" ? { updatedPermissions: p.suggestions } : {}) });
       touch(chat, { t: "tool", text: body.decision === "always" ? "✅ Permitido (y no volverá a preguntar)" : "✅ Permitido" });
     } else {
@@ -467,6 +475,24 @@ const server = http.createServer(async (req, res) => {
     if (rt) await rt.q.interrupt().catch(() => {});
     touch(chat, { t: "system", text: "⏹ Parado por ti" });
     return sendJSON(res, 200, { ok: true });
+  }
+
+  if (action === "mode") {
+    const mode = String(body.mode || "");
+    if (!MODES.has(mode)) return sendJSON(res, 400, { error: "Modo no válido" });
+    const rt = runtime.get(chat.id);
+    if (rt) {
+      try {
+        const r = await rt.q.setPermissionMode(mode);
+        chat.mode = r?.mode && MODES.has(r.mode) ? r.mode : mode;
+      } catch (e) {
+        return sendJSON(res, 409, { error: "Claude no acepta ese modo: " + short(e.message, 200) });
+      }
+    } else {
+      chat.mode = mode; // applied when the session starts again
+    }
+    touch(chat, { t: "system", text: `Modo: ${MODE_LABEL[chat.mode] || chat.mode}` });
+    return sendJSON(res, 200, { ok: true, mode: chat.mode });
   }
 
   if (action === "rename") {

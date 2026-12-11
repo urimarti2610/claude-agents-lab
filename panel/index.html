@@ -40,6 +40,8 @@
   .task { display: grid; grid-template-columns: 34px 1fr; gap: 10px; padding: 10px; border-radius: 12px; cursor: pointer;
     border: 1px solid transparent; }
   .task:hover { background: var(--card); border-color: var(--line); }
+  .task > div { min-width: 0; }
+  #tasks { overflow-x: hidden; }
   .task.active { background: var(--card); border-color: var(--muted); }
   .avatar { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; font-weight: 700;
     color: #fff; font-size: 15px; background: hsl(var(--h) 55% 45%); }
@@ -63,6 +65,10 @@
   #title { font-size: 16px; font-weight: 500; border: 1px dashed transparent; background: transparent; padding: 2px 6px; margin: 4px 0 0 -6px; width: 100%; }
   #title:hover { border-color: var(--line); }
   .hero-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+  select.mode { font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 9px 10px; cursor: pointer; }
+  select.mode.m-auto { border-color: var(--work); color: var(--work); }
+  select.mode.m-acceptEdits { border-color: var(--done); color: var(--done); }
+  select.mode.m-plan { border-color: var(--ask); color: var(--ask); }
   #statusbar { grid-column: 1 / -1; display: flex; gap: 10px; align-items: center; padding: 9px 12px; border-radius: 10px;
     background: var(--card); border: 1px solid var(--line); font-size: 14.5px; }
   #statusbar .lbl { color: var(--c); font-weight: 700; }
@@ -164,6 +170,7 @@
       <div id="pending"></div>
       <div class="inputrow">
         <textarea id="text" rows="1" placeholder="Escríbele a Claude…"></textarea>
+        <select id="mode" class="mode" title="Cuánto te pregunta Claude antes de actuar (como Shift+Tab en la terminal)"></select>
         <button id="sendBtn" class="primary">Enviar</button>
       </div>
       <div class="hint" id="hint">Enter envía · Shift+Enter nueva línea · Puedes escribirle mientras trabaja</div>
@@ -180,6 +187,7 @@
       <label>Rama (opcional, se crea si no existe)<input id="newBranch" placeholder="rama actual" autocomplete="off"></label>
       <label>Nombre de la tarea (opcional)<input id="newTitle" placeholder="p. ej. Arreglar el checkout" autocomplete="off"></label>
     </div>
+    <label>Modo<select id="newMode" class="mode"></select></label>
     <label>¿Qué quieres que haga?<textarea id="newText" rows="4" placeholder="Explícaselo como a un compañero…"></textarea></label>
     <div style="display:flex;gap:8px;justify-content:flex-end">
       <button value="cancel" formnovalidate>Cancelar</button>
@@ -288,6 +296,9 @@ function renderHeader() {
   sb.querySelector(".act").textContent = c.status === "working" ? (c.activity || "") : c.status === "waiting" ? "Mira abajo: espera tu respuesta" : (c.turns ? "Esperando tu siguiente mensaje" : "");
   sb.querySelector(".cost").textContent = "Esta tarea: " + money(c.costUsd);
   $("#stopBtn").disabled = c.status === "idle";
+  const m = c.mode || "default";
+  if (document.activeElement !== $("#mode")) $("#mode").value = m;
+  $("#mode").className = "mode m-" + m;
   $("#hint").textContent = c.status === "idle" ? "Enter envía · Shift+Enter nueva línea" : "Enter envía · Puedes escribirle mientras trabaja; lo leerá en cuanto pueda";
 }
 
@@ -386,6 +397,23 @@ function autosize() { const t = $("#text"); t.style.height = "auto"; t.style.hei
 $("#text").addEventListener("input", autosize);
 $("#text").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendText(); } });
 $("#sendBtn").onclick = sendText;
+
+// Permission modes (same as Shift+Tab in the terminal).
+const MODES = [
+  ["default", "🙋 Preguntar", "Te pide permiso antes de cambiar archivos o ejecutar comandos"],
+  ["acceptEdits", "✏️ Aceptar ediciones", "Edita archivos sin preguntar; los comandos sí los pregunta"],
+  ["auto", "⚡ Auto", "Decide solo lo que es seguro; te pregunta solo lo arriesgado"],
+  ["plan", "📋 Solo planificar", "Investiga y te propone un plan; no toca nada hasta que lo apruebes"],
+];
+for (const sel of [$("#mode"), $("#newMode")]) {
+  for (const [v, label, help] of MODES) { const o = el("option", null, label); o.value = v; o.title = help; sel.append(o); }
+}
+$("#mode").addEventListener("change", async (e) => {
+  const mode = e.target.value;
+  try { const r = await api(`/api/chats/${current.id}/mode`, { mode }); current.mode = r.mode; toast(MODES.find((m) => m[0] === r.mode)?.[2] || "Modo cambiado", 4000); }
+  catch (err) { toast(err.message, 6000); }
+  renderHeader(); e.target.blur();
+});
 $("#title").addEventListener("change", () => api(`/api/chats/${current.id}/rename`, { title: $("#title").value }).catch((e) => toast(e.message)));
 $("#title").addEventListener("keydown", (e) => { if (e.key === "Enter") e.target.blur(); });
 $("#stopBtn").onclick = () => api(`/api/chats/${current.id}/stop`, {}).catch((e) => toast(e.message));
@@ -412,7 +440,8 @@ function renderProjects() {
 }
 $("#newBtn").onclick = () => {
   selectedProject = null; $("#projFilter").value = ""; $("#newBranch").value = ""; $("#newTitle").value = ""; $("#newText").value = "";
-  $("#newBranch").placeholder = "rama actual"; renderProjects(); $("#dlg").showModal(); $("#projFilter").focus();
+  $("#newBranch").placeholder = "rama actual"; $("#newMode").value = localStorage.getItem("panelMode") || "default";
+  renderProjects(); $("#dlg").showModal(); $("#projFilter").focus();
 };
 $("#projFilter").addEventListener("input", renderProjects);
 $("#projFilter").addEventListener("keydown", (e) => {
@@ -422,7 +451,8 @@ $("#createBtn").onclick = async (e) => {
   e.preventDefault();
   if (!selectedProject) return toast("Elige un proyecto");
   try {
-    const { id } = await api("/api/chats", { project: selectedProject, branch: $("#newBranch").value.trim(), title: $("#newTitle").value.trim(), text: $("#newText").value.trim() });
+    const { id } = await api("/api/chats", { project: selectedProject, branch: $("#newBranch").value.trim(), title: $("#newTitle").value.trim(), text: $("#newText").value.trim(), mode: $("#newMode").value });
+    localStorage.setItem("panelMode", $("#newMode").value);
     $("#dlg").close(); await refreshState(); openChat(id);
   } catch (err) { toast(err.message, 6000); }
 };
