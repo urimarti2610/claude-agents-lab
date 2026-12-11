@@ -500,8 +500,21 @@
   .sess .go { color: var(--accent); font-size: 12px; font-weight: 600; padding-top: 2px; }
   #newText { width: 100%; resize: vertical; min-height: 96px; font: 13px/1.5 var(--mono); }
 
-  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--fg); color: var(--canvas); box-shadow: var(--shadow-overlay);
-    padding: 8px 16px; border-radius: var(--radius); display: none; z-index: 10; max-width: 90vw; }
+  .toasts { position: fixed; right: 16px; bottom: 16px; z-index: 40; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none; }
+  .toast { --tc: var(--success); --tb: var(--success-subtle); pointer-events: auto; display: flex; align-items: flex-start; gap: 8px; width: max-content; max-width: min(420px, calc(100vw - 32px));
+    padding: 10px 8px 10px 12px; border-radius: 8px; border: 1px solid var(--border); border-left: 4px solid var(--tc);
+    background: linear-gradient(var(--tb), var(--tb)), var(--canvas); color: var(--fg); box-shadow: var(--shadow-overlay); font-size: 13px; line-height: 1.4;
+    animation: toastIn .2s ease-out; transition: opacity .18s, transform .18s; }
+  .toast.out { opacity: 0; transform: translateX(16px); }
+  .toast > .oct { color: var(--tc); flex: none; margin-top: 1px; }
+  .toast .tmsg { flex: 1; overflow-wrap: anywhere; white-space: pre-line; }
+  .toast .tx { flex: none; border: 0; background: none; color: var(--fg-muted); cursor: pointer; padding: 0 2px; border-radius: 4px; line-height: 0; }
+  .toast .tx:hover { color: var(--fg); background: var(--row-hover); }
+  .toast.info { --tc: var(--accent); --tb: var(--accent-subtle); }
+  .toast.warning { --tc: var(--attention); --tb: var(--attention-subtle); }
+  .toast.error { --tc: var(--danger); --tb: var(--danger-subtle); }
+  @keyframes toastIn { from { opacity: 0; transform: translateX(24px); } }
+  @media (prefers-reduced-motion: reduce) { .toast { animation: none; transition: none; } }
 
   @media (max-width: 1000px) { .meter { grid-template-columns: auto 64px auto; } .meter .reset, .plan { display: none; } }
   @media (max-width: 820px) {
@@ -742,7 +755,7 @@
     </footer>
   </form>
 </dialog>
-<div class="toast" id="toast" role="status"></div>
+<div class="toasts" id="toasts"></div>
 
 <script>
 // Icons: Octicons by GitHub (https://primer.style/octicons), MIT License. 16px paths, inlined.
@@ -1272,7 +1285,7 @@ function codeBlock(code, lang) {
   const pre = el("pre"); pre.append(el("code", null, code));
   const bar = el("div", "codebar");
   const copy = el("button", "btn sm", L("Copiar")); copy.type = "button";
-  copy.onclick = () => navigator.clipboard.writeText(code).then(() => toast(L("Copiado")), () => toast(L("No pude copiar")));
+  copy.onclick = () => navigator.clipboard.writeText(code).then(() => toast(L("Copiado")), () => toast(L("No pude copiar"), "error"));
   // Untagged blocks are usually commands too: short, and not code (no line ending in { } ;).
   const looksLikeCommand = !lang && code.trim() && code.trim().split("\n").length <= 6 && !/[{};]\s*$/m.test(code);
   if (SHELL_LANGS.has(lang) || looksLikeCommand) {
@@ -1350,7 +1363,31 @@ async function api(url, body) {
 // While a right-panel box reloads: its refresh button spins and the old content dims.
 function setBusy(btn, box, on) { btn.classList.toggle("busy", on); box.setAttribute("aria-busy", String(on)); }
 const loading = (text) => { const d = el("div", "jnote loading"); d.append(oct("sync", "spin"), document.createTextNode(text)); return d; };
-function toast(msg, ms = 2800) { const t = $("#toast"); t.textContent = msg; t.style.display = "block"; clearTimeout(toast._t); toast._t = setTimeout(() => t.style.display = "none", ms); }
+// Toasts stack in the bottom-right corner, coloured by kind: success (default), info, warning, error.
+// toast(msg), toast(msg, ms), toast(msg, "error") or toast(msg, ms, "error"). Errors stay longer and are announced right away.
+const TOAST_ICON = { success: "check-circle-fill", info: "info", warning: "alert-fill", error: "x-circle-fill" };
+function toast(msg, ms, kind) {
+  if (typeof ms === "string") [ms, kind] = [0, ms];
+  kind = TOAST_ICON[kind] ? kind : "success";
+  ms = Math.max(ms || 0, kind === "error" ? 7000 : kind === "warning" ? 5000 : 2800);
+  const box = $("#toasts");
+  // The same message again (a reconnect loop, a double click) refreshes the one on screen instead of stacking.
+  let t = [...box.children].find((x) => x._msg === msg && x._kind === kind);
+  if (!t) {
+    t = el("div", "toast " + kind); t._msg = msg; t._kind = kind;
+    t.setAttribute("role", kind === "error" ? "alert" : "status");
+    const x = el("button", "tx"); x.type = "button"; x.setAttribute("aria-label", L("Cerrar")); x.append(oct("x"));
+    t.append(oct(TOAST_ICON[kind]), el("span", "tmsg", msg), x);
+    const close = () => { clearTimeout(t._t); t.classList.add("out"); setTimeout(() => t.remove(), 180); };
+    t._close = close; x.onclick = close;
+    // Hovering keeps it open, to read or copy a long error.
+    t.onmouseenter = () => clearTimeout(t._t);
+    t.onmouseleave = () => { t._t = setTimeout(close, 2000); };
+    box.append(t);
+    while (box.children.length > 4) box.firstElementChild.remove();
+  }
+  clearTimeout(t._t); t._t = setTimeout(t._close, ms);
+}
 
 // ---------- plan usage (5 h / 7 días) ----------
 function resetText(iso) {
@@ -1468,7 +1505,7 @@ $("#toBottom").onclick = () => { const sc = $("#scroller"); sc.scrollTo({ top: s
 async function openChat(id) {
   if (attention.delete(id)) renderSide();
   if (current?.id !== id) saveDraft();
-  try { current = await api(`/api/chats/${id}?tail=${LOG_TAIL}`); } catch (e) { return toast(e.message); }
+  try { current = await api(`/api/chats/${id}?tail=${LOG_TAIL}`); } catch (e) { return toast(e.message, "error"); }
   location.hash = id;
   $("#welcome").hidden = true; $("#main").hidden = false;
   setTab("conv"); renderChat(true); renderSide(); refreshJira(); refreshGh(); loadDraft(); updToBottom(); $("#text").focus();
@@ -1501,7 +1538,7 @@ async function openGitMenu(anchor) {
     pop.querySelectorAll("button, input").forEach((x) => (x.disabled = true));
     if (btn) btn.textContent = L("…");
     try { const g = await api(`/api/chats/${id}/git`, { op, ...extra }); toast(g.note); render(g); if (op === "switch" || op === "create") refreshState(); }
-    catch (e) { toast(e.message, 8000); load(); }
+    catch (e) { toast(e.message, 8000, "error"); load(); }
   };
   const render = (g) => {
     if (gitPop !== pop) return;
@@ -1680,7 +1717,7 @@ const LOG_TAIL = 120;
 async function loadOlder() {
   const id = current.id, scroller = $("#scroller"), fromBottom = scroller.scrollHeight - scroller.scrollTop;
   let full;
-  try { full = await api(`/api/chats/${id}`); } catch (e) { return toast(e.message); }
+  try { full = await api(`/api/chats/${id}`); } catch (e) { return toast(e.message, "error"); }
   if (current?.id !== id) return;
   // Keep what streamed in meanwhile: the full log is the server's, which already has it.
   current.log = full.log; current.logTotal = full.logTotal; current.msgCount = full.msgCount;
@@ -1791,7 +1828,7 @@ function renderPending() {
     const s2 = el("div", "sec row"); const ok = el("button", "btn primary", L("Responder")); ok.type = "button";
     ok.onclick = () => {
       const missing = (p.questions || []).filter((q) => !answers[q.question]);
-      if (missing.length) return toast(L("Te falta responder: ") + missing[0].question);
+      if (missing.length) return toast(L("Te falta responder: ") + missing[0].question, "warning");
       answer({ answers });
     };
     s2.append(ok); bx.append(s1, s2);
@@ -1802,14 +1839,14 @@ function renderPending() {
 function renderChat(scroll) { renderHeader(); renderLog(scroll); renderAsks(); renderPending(); }
 
 async function answer(body) {
-  try { await api(`/api/chats/${current.id}/answer`, { pendingId: current.pending.id, ...body }); } catch (e) { toast(e.message); }
+  try { await api(`/api/chats/${current.id}/answer`, { pendingId: current.pending.id, ...body }); } catch (e) { toast(e.message, "error"); }
 }
 async function sendText() {
   const t = $("#text"); const text = t.value.trim(); if (!text || !current) return;
   const id = current.id;
   t.value = ""; autosize(); localStorage.removeItem(draftKey(id));
   try { await api(`/api/chats/${id}/send`, { text }); }
-  catch (e) { toast(e.message); localStorage.setItem(draftKey(id), text); if (current?.id === id) { t.value = text; autosize(); } }
+  catch (e) { toast(e.message, "error"); localStorage.setItem(draftKey(id), text); if (current?.id === id) { t.value = text; autosize(); } }
 }
 function autosize() { const t = $("#text"); t.style.height = "auto"; t.style.height = Math.min(260, t.scrollHeight + 2) + "px"; }
 $("#text").addEventListener("input", () => { autosize(); saveDraft(); });
@@ -1825,20 +1862,20 @@ const MODES = [
 ];
 for (const sel of [$("#mode"), $("#newMode")]) for (const [v, label, help] of MODES) { const o = el("option", null, L("Modo: ") + label); o.value = v; o.title = help; sel.append(o); }
 $("#mode").addEventListener("change", async (e) => {
-  try { const r = await api(`/api/chats/${current.id}/mode`, { mode: e.target.value }); current.mode = r.mode; toast(MODES.find((m) => m[0] === r.mode)?.[2] || L("Modo cambiado"), 4000); }
-  catch (err) { toast(err.message, 6000); }
+  try { const r = await api(`/api/chats/${current.id}/mode`, { mode: e.target.value }); current.mode = r.mode; toast(MODES.find((m) => m[0] === r.mode)?.[2] || L("Modo cambiado"), 4000, "info"); }
+  catch (err) { toast(err.message, 6000, "error"); }
   renderHeader(); e.target.blur();
 });
-$("#title").addEventListener("change", () => api(`/api/chats/${current.id}/rename`, { title: $("#title").value }).catch((e) => toast(e.message)));
+$("#title").addEventListener("change", () => api(`/api/chats/${current.id}/rename`, { title: $("#title").value }).catch((e) => toast(e.message, "error")));
 $("#title").addEventListener("keydown", (e) => { if (e.key === "Enter") e.target.blur(); });
-$("#stopBtn").onclick = () => api(`/api/chats/${current.id}/stop`, {}).catch((e) => toast(e.message));
-$("#termBtn").onclick = () => api(`/api/chats/${current.id}/terminal`, {}).then(() => toast(L("Abriendo terminal…"))).catch((e) => toast(e.message, 5000));
+$("#stopBtn").onclick = () => api(`/api/chats/${current.id}/stop`, {}).catch((e) => toast(e.message, "error"));
+$("#termBtn").onclick = () => api(`/api/chats/${current.id}/terminal`, {}).then(() => toast(L("Abriendo terminal…"), "info")).catch((e) => toast(e.message, 5000, "error"));
 async function archiveChat(id) {
   try {
     await api(`/api/chats/${id}/archive`, {});
     if (current?.id === id) { current = null; location.hash = ""; $("#main").hidden = true; $("#welcome").hidden = false; }
     await refreshState(); toast(L("Tarea archivada"));
-  } catch (e) { toast(e.message, 5000); }
+  } catch (e) { toast(e.message, 5000, "error"); }
 }
 $("#archBtn").onclick = () => current && archiveChat(current.id);
 
@@ -1883,13 +1920,13 @@ function renderTools() {
     sw.setAttribute("aria-label", L(x.enabled ? "Desactivar {x}" : "Activar {x}", { x: x.name }));
     sw.onchange = async () => {
       sw.disabled = true;
-      if (kind === "mcp" && d.workspace) toast(L("Aplicándolo en {n} carpetas…", { n: d.folders }), 20_000);
+      if (kind === "mcp" && d.workspace) toast(L("Aplicándolo en {n} carpetas…", { n: d.folders }), 20_000, "info");
       try {
         await api("/api/tools", { project: d.project, kind, name: x.name, enabled: sw.checked });
         x.enabled = sw.checked; r.classList.toggle("off", !x.enabled);
         toast(L(x.enabled ? "{x} activado en {p}" : "{x} desactivado en {p}", { x: x.name, p: d.project }));
         if (kind === "plugin") loadTools(true); // its skills and MCP come and go with it
-      } catch (e) { sw.checked = !sw.checked; toast(e.message, 6000); }
+      } catch (e) { sw.checked = !sw.checked; toast(e.message, 6000, "error"); }
       finally { sw.disabled = false; }
     };
     const mid = el("div", "tmid"); mid.append(el("span", "tname", x.name)); if (desc) mid.append(el("span", "tdesc", desc));
@@ -1921,11 +1958,11 @@ $("#chromeBtn").onclick = async () => {
   $("#moreMenu").open = false;
   if (!current) return;
   try { const r = await api(`/api/chats/${current.id}/chrome`, { on: !current.chromeOn }); current.chromeOn = r.chrome; toast(L(r.chrome ? "Claude in Chrome activado: se aplica desde tu próximo mensaje" : "Claude in Chrome desactivado: se aplica desde tu próximo mensaje")); }
-  catch (e) { toast(e.message, 6000); }
+  catch (e) { toast(e.message, 6000, "error"); }
 };
 $("#toolsBtn").onclick = () => { $("#moreMenu").open = false; if (current) openTools(current.project); };
 $("#sumBtn").onclick = () => api(`/api/chats/${current.id}/send`, { text:
-  L("Resúmeme en español, en 4-6 líneas: qué me pediste hacer al principio, qué has hecho ya, en qué punto estamos ahora y qué falta. Sin tecnicismos innecesarios.") }).catch((e) => toast(e.message));
+  L("Resúmeme en español, en 4-6 líneas: qué me pediste hacer al principio, qué has hecho ya, en qué punto estamos ahora y qué falta. Sin tecnicismos innecesarios.") }).catch((e) => toast(e.message, "error"));
 
 // ---------- preferences for new tasks ----------
 const wantWorktree = (busy) => prefs.worktree === "always" || (prefs.worktree === "busy" && busy);
@@ -1950,7 +1987,7 @@ async function quickNew(project, btn) {
     const { id } = await api("/api/chats", { project, mode: prefs.mode, worktree });
     await refreshState(); openChat(id); location.hash = id;
     toast(L(worktree ? "Tarea nueva en su propia copia" : "Tarea nueva"));
-  } catch (e) { toast(e.message, 6000); }
+  } catch (e) { toast(e.message, 6000, "error"); }
   finally { if (btn) btn.disabled = false; }
 }
 
@@ -2025,7 +2062,7 @@ async function loadArchived() {
     b.onclick = async () => {
       b.disabled = true;
       try { await api(`/api/chats/${x.id}/unarchive`, {}); $("#dlg").close(); await refreshState(); openChat(x.id); location.hash = x.id; toast(L("Tarea reabierta")); }
-      catch (e) { toast(e.message, 6000); b.disabled = false; }
+      catch (e) { toast(e.message, 6000, "error"); b.disabled = false; }
     };
     box.append(b);
   }
@@ -2051,7 +2088,7 @@ async function loadSessions() {
     b.onclick = async () => {
       b.disabled = true;
       try { const { id } = await api("/api/import", { sessionId: x.sessionId }); $("#dlg").close(); await refreshState(); openChat(id); toast(L("Sesión traída. Si sigue abierta en la terminal, ciérrala con /exit."), 6000); }
-      catch (e) { toast(e.message, 6000); b.disabled = false; }
+      catch (e) { toast(e.message, 6000, "error"); b.disabled = false; }
     };
     box.append(b);
   }
@@ -2087,11 +2124,11 @@ $("#projFilter").addEventListener("input", renderProjects);
 $("#projFilter").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("#projList .proj")?.click(); } });
 $("#createBtn").onclick = async (e) => {
   e.preventDefault();
-  if (!selectedProject) return toast(L("Elige un proyecto de la lista"));
+  if (!selectedProject) return toast(L("Elige un proyecto de la lista"), "warning");
   try {
     const { id } = await api("/api/chats", { project: selectedProject, repo: $("#newRepo").value, branch: $("#newBranch").value.trim(), title: $("#newTitle").value.trim(), text: $("#newText").value.trim(), mode: $("#newMode").value, chrome: $("#newChrome").checked, worktree: $("#newWorktree").checked });
     $("#dlg").close(); await refreshState(); openChat(id);
-  } catch (err) { toast(err.message, 6000); }
+  } catch (err) { toast(err.message, 6000, "error"); }
 };
 
 // ---------- Jira (right sidebar, per project) ----------
@@ -2120,8 +2157,8 @@ async function refreshJira(fresh) {
     sel.append(new Option(L("Elige el proyecto de Jira…"), ""), ...j.projects.map((p) => new Option(`${p.key} · ${p.name}`, p.key)).sort((a, b) => a.text.localeCompare(b.text, LANG, { sensitivity: "base", numeric: true })));
     const ok = el("button", "btn sm", L("Vincular")); ok.type = "button";
     ok.onclick = async () => {
-      if (!sel.value) return toast(L("Elige un proyecto"));
-      try { await api("/api/jira/link", { project, key: sel.value }); toast(`${project} → ${sel.value}`); refreshJira(true); } catch (e) { toast(e.message); }
+      if (!sel.value) return toast(L("Elige un proyecto"), "warning");
+      try { await api("/api/jira/link", { project, key: sel.value }); toast(`${project} → ${sel.value}`); refreshJira(true); } catch (e) { toast(e.message, "error"); }
     };
     const row = el("div", "jrow"); row.append(sel, ok);
     box.replaceChildren(el("div", "jnote", L("{p} aún no tiene un proyecto de Jira.", { p: project })), row); return;
@@ -2131,7 +2168,7 @@ async function refreshJira(fresh) {
   links.append(link(j.boardUrl, "link-external", L("Tablero {x}", { x: j.linked })));
   if (j.backlogUrl) links.append(link(j.backlogUrl, "checklist", "Backlog"));
   const unlink = el("button", "linkbtn", L("Cambiar")); unlink.type = "button"; unlink.style.marginTop = "0";
-  unlink.onclick = async () => { try { await api("/api/jira/link", { project, key: "" }); refreshJira(true); } catch (e) { toast(e.message); } };
+  unlink.onclick = async () => { try { await api("/api/jira/link", { project, key: "" }); refreshJira(true); } catch (e) { toast(e.message, "error"); } };
   links.append(unlink);
 
   const list = el("div", "jlist");
@@ -2194,13 +2231,13 @@ async function refreshJira(fresh) {
   const create = el("button", "btn primary sm", L("Crear en ") + j.linked); create.type = "button";
   const createGive = el("button", "btn sm", L("Crear y dar a Claude")); createGive.type = "button";
   const doCreate = async (thenGive) => {
-    if (!sum.value.trim()) return toast(L("Ponle un título"));
+    if (!sum.value.trim()) return toast(L("Ponle un título"), "warning");
     try {
       const made = await api("/api/jira/create", { project, summary: sum.value.trim(), description: desc.value.trim() });
       toast(L("{x} creada", { x: made.key }));
       if (thenGive) await giveToClaude({ key: made.key, summary: sum.value.trim(), status: "", url: made.url });
       refreshJira(true);
-    } catch (e) { toast(e.message, 6000); }
+    } catch (e) { toast(e.message, 6000, "error"); }
   };
   create.onclick = () => doCreate(false); createGive.onclick = () => doCreate(true);
   const fb = el("div", "jbtns"); fb.append(create, createGive);
@@ -2216,7 +2253,7 @@ async function issueStatusMenu(i, btn, row) {
   btn.disabled = true;
   let ts;
   try { ts = (await api("/api/jira/transitions", { key: i.key })).transitions; }
-  catch (e) { toast(e.message, 6000); return; }
+  catch (e) { toast(e.message, 6000, "error"); return; }
   finally { btn.disabled = false; }
   const menu = el("div", "jtrans"); menu.setAttribute("role", "menu"); menu.setAttribute("aria-label", L("Mover {x} a", { x: i.key }));
   const choices = ts.filter((t) => t.to !== i.status);
@@ -2227,7 +2264,7 @@ async function issueStatusMenu(i, btn, row) {
     b.onclick = async () => {
       menu.querySelectorAll("button").forEach((x) => (x.disabled = true));
       try { const r = await api("/api/jira/transition", { key: i.key, id: t.id }); toast(`${i.key} → ${r.status}`); refreshJira(true); }
-      catch (e) { toast(e.message, 6000); menu.querySelectorAll("button").forEach((x) => (x.disabled = false)); }
+      catch (e) { toast(e.message, 6000, "error"); menu.querySelectorAll("button").forEach((x) => (x.disabled = false)); }
     };
     menu.append(b);
   }
@@ -2237,7 +2274,7 @@ async function issueStatusMenu(i, btn, row) {
 async function startIssue(i, btn) {
   if (btn) btn.disabled = true;
   try { const r = await api("/api/jira/start", { key: i.key }); toast(r.status ? `${i.key} → ${r.status}` : L("{x} asignada a ti", { x: i.key })); return r; }
-  catch (e) { toast(e.message, 6000); throw e; }
+  catch (e) { toast(e.message, 6000, "error"); throw e; }
   finally { if (btn) btn.disabled = false; }
 }
 function issueBranch(i) {
@@ -2259,7 +2296,7 @@ async function giveToClaude(i, btn) {
     const { id } = await api("/api/chats", { project, repo: current.repo || "", title: `${i.key} · ${i.summary}`.slice(0, 80), text, mode: prefs.mode, worktree: isRepo, branch: isRepo ? issueBranch(i) : "" });
     toast(isRepo ? L("{x}: agente nuevo en su rama {b}", { x: i.key, b: issueBranch(i) }) : L("{x}: agente nuevo", { x: i.key }));
     await refreshState(); openChat(id); location.hash = id;
-  } catch (e) { toast(e.message, 6000); }
+  } catch (e) { toast(e.message, 6000, "error"); }
   refreshJira(true);
 }
 document.querySelectorAll("#jira .jscope[data-sprint]").forEach((b) => b.onclick = () => {
@@ -2304,12 +2341,12 @@ async function ghFixTask(project, repo, btn, title, text) {
     const { id } = await api("/api/chats", { project, repo: state.projects.find((x) => x.name === project)?.workspace ? repo : "", title: title.slice(0, 80), text, mode: prefs.mode, worktree: true });
     toast(L("Tarea creada"));
     await refreshState(); openChat(id); location.hash = id;
-  } catch (e) { toast(e.message, 6000); btn.disabled = false; }
+  } catch (e) { toast(e.message, 6000, "error"); btn.disabled = false; }
 }
 async function sendToAgent(branch, text) {
   const target = chatForBranch(branch) || current;
   try { await api(`/api/chats/${target.id}/send`, { text }); toast(L("Enviado a {x}", { x: target.title || L("la tarea") })); if (target.id !== current.id) { openChat(target.id); location.hash = target.id; } }
-  catch (e) { toast(e.message, 6000); }
+  catch (e) { toast(e.message, 6000, "error"); }
 }
 const MERGE_LABEL = { squash: "Squash and merge", merge: "Merge commit", rebase: "Rebase and merge" };
 // GitHub's mergeStateStatus: only these can be merged right now (UNSTABLE = a non-required check fails).
@@ -2370,7 +2407,7 @@ async function bulkDirect(action, sel) {
   bulkBusy = true; renderBulk();
   const ok = [], bad = [];
   for (const p of sel) {
-    toast(`#${p.number}…`, 60_000);
+    toast(`#${p.number}…`, 60_000, "info");
     try {
       const body = { project, repo, number: p.number };
       if (action === "merge") {
@@ -2387,7 +2424,7 @@ async function bulkDirect(action, sel) {
   }
   bulkBusy = false;
   const verb = L({ merge: "Mergeados", close: "Cerrados", "update-branch": "Actualizados" }[action]);
-  toast([ok.length && `${verb}: ${ok.join(", ")}`, bad.length && L("Fallan: {x}", { x: bad.join(" · ") })].filter(Boolean).join(" — "), bad.length ? 12_000 : 6000);
+  toast([ok.length && `${verb}: ${ok.join(", ")}`, bad.length && L("Fallan: {x}", { x: bad.join(" · ") })].filter(Boolean).join(" — "), bad.length ? 12_000 : 6000, bad.length ? (ok.length ? "warning" : "error") : "success");
   refreshGh(true); if (action === "merge") refreshJira(true);
 }
 // A new task that works through the selected PRs; you follow it in its own chat.
@@ -2428,7 +2465,7 @@ async function bulkClaude(kind, sel) {
     toast(L(kind === "merge" ? "Tarea creada: primero te propondrá el plan, y cada merge te pedirá permiso" : "Tarea creada"), 6000);
     prSel.clear();
     await refreshState(); openChat(id); location.hash = id;
-  } catch (e) { toast(e.message, 6000); }
+  } catch (e) { toast(e.message, 6000, "error"); }
 }
 // Workspace: which repo the box shows. Follows the task's repo unless picked by hand; at the root, the last one picked.
 let ghRepoName = "", ghPick = {};
@@ -2501,12 +2538,12 @@ async function refreshGh(fresh) {
     const btns = el("div", "gbtns");
     if (p.draft) {
       const ready = el("button", "btn sm", L("Listo para revisar")); ready.type = "button";
-      ready.onclick = async () => { ready.disabled = true; try { await api("/api/gh/ready", { project, repo, number: p.number }); toast(L("#{n} listo para revisar", { n: p.number })); refreshGh(true); } catch (e) { toast(e.message, 6000); ready.disabled = false; } };
+      ready.onclick = async () => { ready.disabled = true; try { await api("/api/gh/ready", { project, repo, number: p.number }); toast(L("#{n} listo para revisar", { n: p.number })); refreshGh(true); } catch (e) { toast(e.message, 6000, "error"); ready.disabled = false; } };
       btns.append(ready);
     } else if (p.state === "BEHIND") {
       // Not mergeable until it has the base's latest commits: offer that instead of Merge.
       const upd = el("button", "btn sm", L("Actualizar rama")); upd.type = "button";
-      upd.onclick = async () => { upd.disabled = true; try { await api("/api/gh/update-branch", { project, repo, number: p.number }); toast(L("#{n}: rama actualizada", { n: p.number })); refreshGh(true); } catch (e) { toast(e.message, 6000); upd.disabled = false; } };
+      upd.onclick = async () => { upd.disabled = true; try { await api("/api/gh/update-branch", { project, repo, number: p.number }); toast(L("#{n}: rama actualizada", { n: p.number })); refreshGh(true); } catch (e) { toast(e.message, 6000, "error"); upd.disabled = false; } };
       btns.append(upd);
     } else if (g.methods.length && MERGEABLE.has(p.state)) {
       const sel = el("select", "input"); sel.setAttribute("aria-label", L("Tipo de merge"));
@@ -2525,9 +2562,9 @@ async function refreshGh(fresh) {
         clearTimeout(armT); merge.disabled = true; sel.disabled = true; merge.lastChild.textContent = L("Haciendo merge…");
         try {
           const r = await api("/api/gh/merge", { project, repo, number: p.number, method: sel.value, deleteBranch: true, jiraKey: p.jiraKey || "" });
-          toast(L("#{n} mergeado", { n: p.number }) + (r.jiraStatus ? ` · ${r.jiraKey} → ${r.jiraStatus}` : r.jiraError ? ` · Jira: ${r.jiraError}` : ""), 5000);
+          toast(L("#{n} mergeado", { n: p.number }) + (r.jiraStatus ? ` · ${r.jiraKey} → ${r.jiraStatus}` : r.jiraError ? ` · Jira: ${r.jiraError}` : ""), r.jiraError ? 8000 : 5000, r.jiraError ? "warning" : "success");
           refreshGh(true); refreshJira(true);
-        } catch (e) { toast(e.message, 8000); merge.disabled = false; sel.disabled = false; merge.lastChild.textContent = "Merge"; armed = false; merge.classList.replace("danger", "primary"); }
+        } catch (e) { toast(e.message, 8000, "error"); merge.disabled = false; sel.disabled = false; merge.lastChild.textContent = "Merge"; armed = false; merge.classList.replace("danger", "primary"); }
       };
       btns.append(sel, merge);
     }
@@ -2599,7 +2636,7 @@ async function refreshGh(fresh) {
     if (done && kind === "fail") {
       const b = el("div", "gbtns");
       const again = el("button", "btn sm", L("Reintentar fallidos")); again.type = "button";
-      again.onclick = async () => { again.disabled = true; try { await api("/api/gh/rerun", { project, repo, runId: r.id, failedOnly: true }); toast(L("Relanzado")); refreshGh(true); } catch (e) { toast(e.message, 6000); again.disabled = false; } };
+      again.onclick = async () => { again.disabled = true; try { await api("/api/gh/rerun", { project, repo, runId: r.id, failedOnly: true }); toast(L("Relanzado")); refreshGh(true); } catch (e) { toast(e.message, 6000, "error"); again.disabled = false; } };
       const fix = el("button", "btn sm"); fix.type = "button"; fix.append(oct("sparkle-fill"), document.createTextNode(L("Que lo mire Claude")));
       fix.title = L("Abre una tarea nueva, en una copia aparte, que mira por qué ha fallado");
       fix.onclick = () => ghFixTask(project, repo, fix, L("Workflow «{w}» falla en {b}", { w: r.workflow, b: r.branch }),
@@ -2632,9 +2669,9 @@ async function refreshGh(fresh) {
         go.disabled = true; go.textContent = L("Activando…");
         try {
           const r = await api("/api/gh/dependabot", { project, repo, checks: checks.value, deploy: dep.checked });
-          toast((r.upToDate ? L("Dependabot ya estaba al día.") : L("PR de Dependabot abierto.")) + (r.notes.length ? " " + r.notes.join(" · ") : ""), r.notes.length ? 15_000 : 5000);
+          toast((r.upToDate ? L("Dependabot ya estaba al día.") : L("PR de Dependabot abierto.")) + (r.notes.length ? " " + r.notes.join(" · ") : ""), r.notes.length ? 15_000 : 5000, r.notes.length ? "warning" : "success");
           refreshGh(true);
-        } catch (e) { toast(e.message, 8000); go.disabled = false; go.textContent = L("Activar y abrir PR"); }
+        } catch (e) { toast(e.message, 8000, "error"); go.disabled = false; go.textContent = L("Activar y abrir PR"); }
       };
       form.append(lbl, ...(db.deploy ? [depL] : []), el("div", "muted", L("Activa alertas y parches de seguridad, deja a Actions aprobar PR, crea la etiqueta needs-review y abre un PR con .github/dependabot.yml y el flujo de auto-merge.")), go);
       open.onclick = () => { form.hidden = !form.hidden; };
@@ -2651,7 +2688,7 @@ async function refreshGh(fresh) {
       on.onclick = async () => {
         on.disabled = true;
         try { await api("/api/gh/alerts", { project, repo }); toast(L("Dependabot alerts activado")); refreshGh(true); }
-        catch (e) { toast(e.message, 8000); on.disabled = false; }
+        catch (e) { toast(e.message, 8000, "error"); on.disabled = false; }
       };
       note.append(on);
     }
@@ -2663,7 +2700,7 @@ async function refreshGh(fresh) {
     cb.onchange = async () => {
       cb.disabled = true;
       try { await api("/api/gh/autofix", { project, repo, enable: cb.checked }); toast(L(cb.checked ? "Dependabot abrirá PR con los parches" : "Parches automáticos desactivados")); refreshGh(true); }
-      catch (e) { toast(e.message, 6000); cb.checked = !cb.checked; } finally { cb.disabled = false; }
+      catch (e) { toast(e.message, 6000, "error"); cb.checked = !cb.checked; } finally { cb.disabled = false; }
     };
     auto.append(cb, document.createTextNode(L("Que Dependabot abra PR con los parches (security updates)")));
     secBox.push(auto);
@@ -2753,7 +2790,7 @@ function termAttach() {
   setTimeout(() => { termUI.fit.fit(); const { rows, cols } = termUI.term; api(`/api/chats/${current.id}/term/resize`, { rows, cols }).catch(() => {}); }, 50);
 }
 function setConsole(open) {
-  if (open && !current) return toast(L("Abre una tarea primero"));
+  if (open && !current) return toast(L("Abre una tarea primero"), "warning");
   termUI.open = open; localStorage.setItem("panelConsole", open ? "1" : "0");
   $("#consoleBtn").setAttribute("aria-pressed", String(open));
   $("#termPane").hidden = !open; $("#mainWrap").classList.toggle("withTerm", open);
@@ -2766,10 +2803,10 @@ async function typeInConsole(text) {
   setConsole(true);
   const id = current.id, data = "\x1b[200~" + text + "\x1b[201~";
   for (let i = 0; i < 15; i++) {
-    try { await api(`/api/chats/${id}/term/input`, { data }); termUI.term?.focus(); toast(L("En la consola. Revisa y pulsa Enter.")); return; }
+    try { await api(`/api/chats/${id}/term/input`, { data }); termUI.term?.focus(); toast(L("En la consola. Revisa y pulsa Enter."), "info"); return; }
     catch { await new Promise((r) => setTimeout(r, 200)); } // the shell is still starting
   }
-  toast(L("La consola no responde"));
+  toast(L("La consola no responde"), "error");
 }
 $("#consoleBtn").onclick = () => setConsole(!termUI.open || termUI.chatId !== current?.id);
 $("#termClose").onclick = () => setConsole(false);
@@ -2784,7 +2821,7 @@ document.addEventListener("keydown", (e) => { if (e.ctrlKey && e.key === "`") { 
 $("#gitInit").onclick = async () => {
   if (!current) return;
   try { const r = await api(`/api/chats/${current.id}/git-init`, {}); Object.assign(current, r); renderHeader(); toast(L("Repositorio git creado")); refreshState(); }
-  catch (e) { toast(e.message, 6000); }
+  catch (e) { toast(e.message, 6000, "error"); }
 };
 
 renderFoldOpts();
@@ -2875,11 +2912,11 @@ $("#jSave").onclick = async (e) => {
     $("#jiraDlg").close();
     toast(L("Jira conectado como {n}", { n: r.name }));
     await loadJiraStatus(); setSbTab("jira");
-  } catch (err) { toast(err.message, 6000); }
+  } catch (err) { toast(err.message, 6000, "error"); }
   finally { $("#jSave").disabled = false; }
 };
 $("#jDisconnect").onclick = async () => {
-  try { await api("/api/jira/disconnect", {}); $("#jiraDlg").close(); toast(L("Jira desconectado")); await loadJiraStatus(); } catch (err) { toast(err.message); }
+  try { await api("/api/jira/disconnect", {}); $("#jiraDlg").close(); toast(L("Jira desconectado")); await loadJiraStatus(); } catch (err) { toast(err.message, "error"); }
 };
 $("#jiraDlg").addEventListener("close", () => { $("#jToken").value = ""; });
 loadJiraStatus();
@@ -2890,7 +2927,7 @@ function beep() { try { const c = new AudioContext(), o = c.createOscillator(), 
 // Page in front: a toast only. Page hidden or another window focused: system notification with sound.
 function alertUser(title, body, id) {
   if (id && current?.id !== id) { attention.add(id); renderSide(); }
-  if (document.visibilityState === "visible" && document.hasFocus()) { toast(`${title}${body ? " · " + body : ""}`, 5000); return; }
+  if (document.visibilityState === "visible" && document.hasFocus()) { toast(`${title}${body ? " · " + body : ""}`, 5000, "info"); return; }
   if ("Notification" in window && Notification.permission === "granted") { const n = new Notification(title, { body, tag: id }); n.onclick = () => { window.focus(); openChat(id); }; }
   beep();
 }
@@ -2924,7 +2961,7 @@ es.onmessage = (ev) => {
   }
   clearTimeout(es._t); es._t = setTimeout(renderSide, 150);
 };
-es.onerror = () => toast(L("Conexión con el panel perdida, reintentando…"), 2000);
+es.onerror = () => toast(L("Conexión con el panel perdida, reintentando…"), 4000, "warning");
 
 $("#notifBtn").onclick = async () => { await Notification.requestPermission(); updNotif(); };
 function updNotif() { $("#notifBtn").hidden = !("Notification" in window) || Notification.permission === "granted"; }
