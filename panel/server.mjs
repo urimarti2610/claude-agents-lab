@@ -1395,7 +1395,13 @@ const server = http.createServer(async (req, res) => {
     }
     if (parts[0] === "api" && parts[1] === "chats" && parts[2] && parts.length === 3) {
       const c = chats.get(parts[2]);
-      return c ? sendJSON(res, 200, { ...summary(c), ...(await chatGit(c)), log: c.log }) : sendJSON(res, 404, { error: L("no existe") });
+      if (!c) return sendJSON(res, 404, { error: L("no existe") });
+      // ?tail=N: only the last N entries, so opening a long task does not ship and paint all of it.
+      // logTotal and msgCount describe the whole log; the page asks for the rest when you want it.
+      const tail = Number(url.searchParams.get("tail")) || 0;
+      const log = tail > 0 ? c.log.slice(-tail) : c.log;
+      const msgCount = c.log.reduce((n, e) => n + (e.t === "user" || e.t === "claude" ? 1 : 0), 0);
+      return sendJSON(res, 200, { ...summary(c), ...(await chatGit(c)), log, logTotal: c.log.length, msgCount });
     }
     if (url.pathname === "/api/sessions") {
       try {

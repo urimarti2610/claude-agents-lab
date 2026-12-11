@@ -328,8 +328,10 @@
 
   /* ---- transcript ---- */
   #log { padding: 16px 0 24px; width: 100%; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start; }
-  #log > * { min-width: 0; }
+  /* Entries off screen skip layout and paint until scrolled near: a long log stays cheap to open. */
+  #log > * { min-width: 0; content-visibility: auto; contain-intrinsic-size: auto 80px; }
   .sidebar { background: var(--canvas); }
+  .olderBtn { display: block; margin: 4px auto 12px; }
   .daysep { display: flex; align-items: center; gap: 12px; color: var(--fg-muted); font-size: 12px; margin: 4px 0; }
   .daysep::before, .daysep::after { content: ""; flex: 1; height: 1px; background: var(--border-muted); }
   .who-line { display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--fg-muted); margin-bottom: 4px; }
@@ -974,6 +976,7 @@ const EN = {
   "Modo cambiado": "Mode changed",
   "Abriendo terminal…": "Opening terminal…",
   "Tarea archivada": "Task archived",
+  "Ver {n} entradas anteriores": "Show {n} earlier entries",
   "claude.ai · remoto": "claude.ai · remote",
   "tuyo": "yours",
   "de este proyecto": "this project's",
@@ -1188,10 +1191,15 @@ function ago(ts) {
   if (s < 45) return L("ahora");
   if (s < 3600) return L("hace {n} min", { n: Math.round(s / 60) });
   if (s < 86400) return L("hace {n} h", { n: Math.round(s / 3600) });
-  return new Date(ts).toLocaleDateString(LANG, { day: "numeric", month: "short" });
+  return FMT_DAY.format(ts);
 }
-const hhmm = (ts) => new Date(ts).toLocaleTimeString(LANG, { hour: "2-digit", minute: "2-digit" });
-function timeEl(ts, text) { const t = el("time", null, text || ago(ts)); t.dateTime = new Date(ts).toISOString(); t.title = new Date(ts).toLocaleString(LANG, { dateStyle: "full", timeStyle: "short" }); return t; }
+// Built once: toLocale*String creates a new formatter on every call, and the log calls these
+// several times per entry (it was ~40 ms of every 300-entry render).
+const FMT_DAY = new Intl.DateTimeFormat(LANG, { day: "numeric", month: "short" });
+const FMT_HHMM = new Intl.DateTimeFormat(LANG, { hour: "2-digit", minute: "2-digit" });
+const FMT_FULL = new Intl.DateTimeFormat(LANG, { dateStyle: "full", timeStyle: "short" });
+const hhmm = (ts) => FMT_HHMM.format(ts);
+function timeEl(ts, text) { const t = el("time", null, text || ago(ts)); t.dateTime = new Date(ts).toISOString(); t.title = FMT_FULL.format(ts); return t; }
 
 // Small, safe markdown (text nodes only): code fences, headings, lists, inline code, bold.
 // Inline markdown: `code`, **bold**, [text](url) and bare URLs. Only http(s)/mailto links, opened outside the panel.
@@ -1420,7 +1428,7 @@ $("#toBottom").onclick = () => { const sc = $("#scroller"); sc.scrollTo({ top: s
 async function openChat(id) {
   if (attention.delete(id)) renderSide();
   if (current?.id !== id) saveDraft();
-  try { current = await api(`/api/chats/${id}`); } catch (e) { return toast(e.message); }
+  try { current = await api(`/api/chats/${id}?tail=${LOG_TAIL}`); } catch (e) { return toast(e.message); }
   location.hash = id;
   $("#welcome").hidden = true; $("#main").hidden = false;
   setTab("conv"); renderChat(true); renderSide(); refreshJira(); refreshGh(); loadDraft(); updToBottom(); $("#text").focus();
@@ -1564,6 +1572,18 @@ function addLogEntry(box, e) {
     const w = el("div"); const who = el("div", "who-line"); who.append(oct("cpu"), el("b", null, "Claude"), timeEl(e.ts)); w.append(who, renderMarkdown(e.text)); box.append(w);
   } else box.append(eventRow(e));
 }
+// Opening a task loads and paints only its last LOG_TAIL entries; the rest come on demand.
+const LOG_TAIL = 120;
+async function loadOlder() {
+  const id = current.id, scroller = $("#scroller"), fromBottom = scroller.scrollHeight - scroller.scrollTop;
+  let full;
+  try { full = await api(`/api/chats/${id}`); } catch (e) { return toast(e.message); }
+  if (current?.id !== id) return;
+  // Keep what streamed in meanwhile: the full log is the server's, which already has it.
+  current.log = full.log; current.logTotal = full.logTotal; current.msgCount = full.msgCount;
+  renderLog(false);
+  scroller.scrollTop = scroller.scrollHeight - fromBottom;
+}
 function renderLog(scroll, changed) {
   const scroller = $("#scroller");
   const atBottom = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 120;
@@ -1578,12 +1598,20 @@ function renderLog(scroll, changed) {
     for (let i = c.n; i < current.log.length; i++) addLogEntry(box, current.log[i]);
   } else {
     box.replaceChildren();
+    const hidden = (current.logTotal || 0) - current.log.length;
+    if (hidden > 0) {
+      const b = el("button", "btn olderBtn", L("Ver {n} entradas anteriores", { n: hidden })); b.type = "button";
+      b.onclick = () => { b.disabled = true; loadOlder(); };
+      box.append(b);
+    }
     logCtx = { log: current.log, n: 0, lastDay: "", tools: null, msgs: 0, rows: new Map(),
       dayFmt: new Intl.DateTimeFormat(LANG, { weekday: "long", day: "numeric", month: "long" }) };
     for (const e of current.log) addLogEntry(box, e);
+    // Messages in the part of the log not loaded yet still count in the tab.
+    logCtx.hiddenMsgs = Math.max(0, (current.msgCount || 0) - logCtx.msgs);
     if (!current.log.length) { const b = el("div", "blank"); b.append(el("p", null, L("Escribe abajo qué quieres que haga Claude en este proyecto."))); box.append(b); }
   }
-  $("#cntConv").textContent = logCtx.msgs;
+  $("#cntConv").textContent = logCtx.msgs + logCtx.hiddenMsgs;
   if (scroll || atBottom) scroller.scrollTop = scroller.scrollHeight;
   updToBottom();
 }
