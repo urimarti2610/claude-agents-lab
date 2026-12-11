@@ -866,6 +866,9 @@ const EN = {
   "1 cambio sin commit": "1 uncommitted change",
   "Tienes 1 cambio sin commit. ¿Qué hago con él al ir a {b}?": "You have 1 uncommitted change. What should I do with it when going to {b}?",
   "Guardar en stash": "Stash them",
+  "Descartar": "Discard",
+  "¿Seguro? Se pierden": "Sure? They're lost",
+  "Deja los archivos como en el último commit (git reset --hard) y cambia de rama. No se puede deshacer. Los archivos nuevos sin seguimiento no se tocan": "Puts files back as in the last commit (git reset --hard) and switches branch. Can't be undone. New untracked files are left alone",
   "Cambia de rama con los cambios tal cual (git switch). Si chocan con la otra rama, git no cambia y no se pierde nada": "Switches branch keeping the changes as they are (git switch). If they clash with the other branch, git doesn't switch and nothing is lost",
   "Los guarda aparte (git stash) y cambia de rama. Los recuperas con git stash pop": "Puts them aside (git stash) and switches branch. Get them back with git stash pop",
   "#{n}: rama actualizada": "#{n}: branch updated",
@@ -1680,6 +1683,15 @@ async function openGitMenu(anchor) {
       const opt = (label, w, title) => { const x = el("button", "btn sm", label); x.type = "button"; x.title = title; x.onclick = () => run(op, { branch, with: w }, x); row.append(x); return x; };
       opt(L("Llevármelos"), "carry", L("Cambia de rama con los cambios tal cual (git switch). Si chocan con la otra rama, git no cambia y no se pierde nada"));
       opt(L("Guardar en stash"), "stash", L("Los guarda aparte (git stash) y cambia de rama. Los recuperas con git stash pop"));
+      // Discarding can't be undone: first click arms, second one runs.
+      const del = el("button", "btn sm danger", L("Descartar")); del.type = "button";
+      del.title = L("Deja los archivos como en el último commit (git reset --hard) y cambia de rama. No se puede deshacer. Los archivos nuevos sin seguimiento no se tocan");
+      let armed = false;
+      del.onclick = () => {
+        if (!armed) { armed = true; del.textContent = L("¿Seguro? Se pierden"); setTimeout(() => { armed = false; del.textContent = L("Descartar"); }, 5000); return; }
+        run(op, { branch, with: "discard" }, del);
+      };
+      row.append(del);
       const no = el("button", "linkbtn", L("Cancelar")); no.type = "button"; no.onclick = () => { choice.hidden = true; filter.focus(); };
       row.append(no); choice.append(row); choice.hidden = false; row.querySelector("button").focus();
     };
