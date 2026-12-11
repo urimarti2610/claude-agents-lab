@@ -310,6 +310,10 @@
   .gitpop { position: fixed; z-index: 30; width: 320px; background: var(--canvas); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow-overlay); padding: 10px; display: grid; gap: 8px; font-size: 13px; }
   .gitpop .gst { color: var(--fg-muted); font-size: 12px; display: flex; flex-wrap: wrap; gap: 4px 10px; }
   .gitpop .gst b { color: var(--fg); font: 600 12px var(--mono); }
+  .gitpop .glist button.away { color: var(--fg-muted); }
+  .gitpop .glist .where { margin-left: auto; font: 11px var(--sans, inherit); color: var(--fg-muted); }
+  .gitpop .gerr { display: flex; gap: 6px; align-items: flex-start; padding: 6px 8px; border-radius: var(--radius); background: var(--danger-subtle); color: var(--fg); font-size: 12px; overflow-wrap: anywhere; }
+  .gitpop .gerr .oct { color: var(--danger); flex: none; margin-top: 2px; }
   .gitpop .gchoice { display: grid; gap: 6px; padding: 8px; border: 1px solid var(--attention); border-radius: var(--radius); background: var(--attention-subtle); font-size: 12px; }
   .gitpop .gacts { display: flex; gap: 6px; flex-wrap: wrap; }
   .gitpop .glist { max-height: 220px; overflow: auto; display: grid; border: 1px solid var(--border-muted); border-radius: var(--radius); }
@@ -867,6 +871,9 @@ const EN = {
   "Tienes 1 cambio sin commit. ¿Qué hago con él al ir a {b}?": "You have 1 uncommitted change. What should I do with it when going to {b}?",
   "Guardar en stash": "Stash them",
   "Descartar": "Discard",
+  "en otra copia": "in another copy",
+  "Está en la copia de la tarea «{t}». Pulsa para abrirla": "It's in the copy of the task “{t}”. Click to open it",
+  "Está abierta en otra copia: {p}": "It's checked out in another copy: {p}",
   "¿Seguro? Se pierden": "Sure? They're lost",
   "Deja los archivos como en el último commit (git reset --hard) y cambia de rama. No se puede deshacer. Los archivos nuevos sin seguimiento no se tocan": "Puts files back as in the last commit (git reset --hard) and switches branch. Can't be undone. New untracked files are left alone",
   "Cambia de rama con los cambios tal cual (git switch). Si chocan con la otra rama, git no cambia y no se pierde nada": "Switches branch keeping the changes as they are (git switch). If they clash with the other branch, git doesn't switch and nothing is lost",
@@ -1651,11 +1658,13 @@ async function openGitMenu(anchor) {
   document.body.append(pop); gitPop = pop;
   document.addEventListener("click", gitOutside, true);
   pop.addEventListener("keydown", (e) => { if (e.key === "Escape") { closeGitMenu(); anchor.focus(); } });
+  let lastErr = "";
   const run = async (op, extra = {}, btn) => {
+    lastErr = "";
     pop.querySelectorAll("button, input").forEach((x) => (x.disabled = true));
     if (btn) btn.textContent = L("…");
     try { const g = await api(`/api/chats/${id}/git`, { op, ...extra }); toast(g.note); render(g); if (op === "switch" || op === "create") refreshState(); }
-    catch (e) { toast(e.message, 8000, "error"); load(); }
+    catch (e) { toast(e.message, 8000, "error"); lastErr = e.message; load(); }
   };
   const render = (g) => {
     if (gitPop !== pop) return;
@@ -1700,6 +1709,13 @@ async function openGitMenu(anchor) {
       for (const name of g.branches.filter((n) => n.toLowerCase().includes(q.toLowerCase()))) {
         const x = el("button"); x.type = "button"; x.append(oct(name === g.branch ? "check" : "git-branch"), document.createTextNode(name));
         if (name === g.branch) { x.setAttribute("aria-current", "true"); x.disabled = true; }
+        else if (g.elsewhere?.[name]) {
+          // Checked out in another copy: git can't switch here. Offer that copy's task instead.
+          x.classList.add("away"); x.append(el("span", "where", L("en otra copia")));
+          const owner = state.chats.find((c) => !c.archived && c.worktree?.branch === name);
+          x.title = owner ? L("Está en la copia de la tarea «{t}». Pulsa para abrirla", { t: owner.title || name }) : L("Está abierta en otra copia: {p}", { p: g.elsewhere[name] });
+          x.onclick = () => { if (owner) { closeGitMenu(); openChat(owner.id); } else { lastErr = x.title; render(g); } };
+        }
         else x.onclick = () => go("switch", name);
         list.append(x);
       }
@@ -1710,6 +1726,7 @@ async function openGitMenu(anchor) {
     filter.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); list.querySelector("button:not([disabled])")?.click(); } };
     fill();
     pop.replaceChildren(st, acts, filter, choice, list);
+    if (lastErr) { const er = el("div", "gerr"); er.setAttribute("role", "alert"); er.append(oct("x-circle-fill"), el("span", null, lastErr)); pop.insertBefore(er, filter); }
     filter.focus();
   };
   const load = async () => {

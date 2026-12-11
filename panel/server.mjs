@@ -132,6 +132,7 @@ const EN = {
   "Ahora en {b}. Tus cambios están en el stash (git stash pop para recuperarlos)": "Now on {b}. Your changes are in the stash (git stash pop to get them back)",
   "Ahora en {b}, con tus cambios sin commit": "Now on {b}, with your uncommitted changes",
   "Cambios descartados. Ahora en {b}": "Changes discarded. Now on {b}",
+  "{b} está abierta en otra copia ({p}). Ábrela allí o ciérrala antes": "{b} is checked out in another copy ({p}). Open it there or close it first",
   "Otra tarea está trabajando en esta carpeta. Espera a que termine.": "Another task is working in this folder. Wait for it to finish.",
   "Ahora en {b}": "Now on {b}",
   "Ese cambio de estado ya no está disponible": "That status change is no longer available",
@@ -1871,20 +1872,28 @@ const server = http.createServer(async (req, res) => {
     const op = String(body.op || "status");
     const g = (...a) => gitLong(chat.cwd, ...a);
     const st = async () => {
-      const [br, up, dirty, list] = await Promise.all([
+      const [br, up, dirty, list, wts] = await Promise.all([
         git(chat.cwd, "branch", "--show-current"),
         git(chat.cwd, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"),
         // Only tracked files: untracked ones (e.g. .claude/worktrees/) don't stop a switch; git itself refuses if one would be overwritten.
         git(chat.cwd, "status", "--porcelain", "--untracked-files=no"),
         git(chat.cwd, "for-each-ref", "--sort=-committerdate", "--format=%(refname:short)", "refs/heads"),
+        git(chat.cwd, "worktree", "list", "--porcelain"),
       ]);
+      // Branches checked out in another folder (git worktree): git won't switch to them here.
+      const elsewhere = {};
+      const here = (await git(chat.cwd, "rev-parse", "--show-toplevel")).out;
+      for (const blk of wts.ok ? wts.out.split("\n\n") : []) {
+        const p = blk.match(/^worktree (.+)$/m)?.[1], b = blk.match(/^branch refs\/heads\/(.+)$/m)?.[1];
+        if (p && b && path.resolve(p) !== path.resolve(here)) elsewhere[b] = p;
+      }
       if (!br.ok) throw new Error(L("Aquí no hay un repositorio git"));
       let ahead = 0, behind = 0;
       if (up.ok) {
         const c = await git(chat.cwd, "rev-list", "--left-right", "--count", "HEAD...@{u}");
         if (c.ok) [ahead, behind] = c.out.split(/\s+/).map(Number);
       }
-      return { branch: br.out, upstream: up.ok ? up.out : "", ahead, behind, changes: dirty.ok && dirty.out ? dirty.out.split("\n").length : 0, branches: list.ok ? list.out.split("\n").filter(Boolean).slice(0, 30) : [] };
+      return { branch: br.out, upstream: up.ok ? up.out : "", ahead, behind, changes: dirty.ok && dirty.out ? dirty.out.split("\n").length : 0, branches: list.ok ? list.out.split("\n").filter(Boolean).slice(0, 30) : [], elsewhere };
     };
     try {
       if (op === "status") return sendJSON(res, 200, await st());
@@ -1902,6 +1911,7 @@ const server = http.createServer(async (req, res) => {
       } else if (op === "switch" || op === "create") {
         const b = String(body.branch || "").trim();
         if (!b || b.startsWith("-") || !(await git(chat.cwd, "check-ref-format", "--branch", b)).ok) throw new Error(L("Nombre de rama no válido"));
+        if (op === "switch" && before.elsewhere[b]) throw new Error(L("{b} está abierta en otra copia ({p}). Ábrela allí o ciérrala antes", { b, p: before.elsewhere[b] }));
         // Uncommitted changes: the person chooses to take them along (plain git switch, which refuses on conflict) or to stash them.
         const keep = before.changes ? String(body.with || "") : "";
         if (before.changes && !["carry", "stash", "discard"].includes(keep)) throw new Error(L("Hay {n} cambios sin commit: elige si te los llevas a la otra rama o los guardas en stash", { n: before.changes }));
