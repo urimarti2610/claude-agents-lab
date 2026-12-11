@@ -31,6 +31,32 @@ panel/start.sh   # installs deps if missing, starts the server if not running, o
 - Dependabot (GitHub → Security, only in repos of your GitHub account with a root `pnpm-lock.yaml`): installs the setup kept in a templates repo (`templates/dependabot`; `urimarti2610/platform` by default, change it with `CLAUDE_PANEL_DEPENDABOT_TEMPLATES=owner/repo`): repo settings now, the two files in a PR on `chore/dependabot-platform`. Hidden when the templates repo can't be read.
 - Install as an app: in Chrome/Edge, the install icon in the address bar (or ⋮ → Cast, save and share → Install page as app). The server must be running for the app to load.
 - `panel/app.sh`: Linux only, opens it as a Chrome app window via a `claude-panel` systemd user service.
+- macOS, start the server at login: a LaunchAgent in `~/Library/LaunchAgents/claude-panel.plist` (below; replace `/path/to/claude-agents-lab`, `/Users/you` and `$TMPDIR` with absolute paths), then `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/claude-panel.plist`. It restarts the server after a crash but not after the stop command above; start it again with `launchctl kickstart gui/$(id -u)/claude-panel`, remove it with `launchctl bootout gui/$(id -u)/claude-panel` and delete the file. launchd doesn't read your shell profile: `PATH` must reach `node`, `claude` and `gh`, and other variables (`CLAUDE_PANEL_*`) go in `EnvironmentVariables`.
+  <details><summary>claude-panel.plist</summary>
+
+  ```xml
+  <?xml version="1.0" encoding="UTF-8"?>
+  <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+  <plist version="1.0">
+  <dict>
+    <key>Label</key><string>claude-panel</string>
+    <key>ProgramArguments</key>
+    <array><string>/usr/bin/env</string><string>node</string><string>server.mjs</string></array>
+    <key>WorkingDirectory</key><string>/path/to/claude-agents-lab/panel</string>
+    <key>EnvironmentVariables</key>
+    <dict>
+      <key>PATH</key><string>/Users/you/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+      <key>SHELL</key><string>/bin/zsh</string>
+    </dict>
+    <key>RunAtLoad</key><true/>
+    <key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>
+    <key>ThrottleInterval</key><integer>10</integer>
+    <key>StandardOutPath</key><string>$TMPDIR/claude-panel-$USER.log</string>
+    <key>StandardErrorPath</key><string>$TMPDIR/claude-panel-$USER.log</string>
+  </dict>
+  </plist>
+  ```
+  </details>
 
 ## Try it
 1. `claude agents --cwd ~/dev/claude-agents-lab`: panel.
