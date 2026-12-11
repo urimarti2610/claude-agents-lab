@@ -1163,6 +1163,9 @@ const EN = {
   "Relanzado": "Re-run started",
   "Que lo mire Claude": "Let Claude look at it",
   "Dependabot no está disponible.": "Dependabot is not available.",
+  "Activar alertas": "Turn on alerts",
+  "Activa Dependabot alerts en GitHub (hace falta ser admin del repo)": "Turns on Dependabot alerts on GitHub (you need to be the repo's admin)",
+  "Dependabot alerts activado": "Dependabot alerts turned on",
   "Dependabot abrirá PR con los parches": "Dependabot will open PRs with the patches",
   "Parches automáticos desactivados": "Automatic patches turned off",
   "Que Dependabot abra PR con los parches (security updates)": "Let Dependabot open PRs with the patches (security updates)",
@@ -2639,7 +2642,21 @@ async function refreshGh(fresh) {
     }
     secBox.push(box);
   }
-  if (!sec.enabled) secBox.push(el("div", "jnote", sec.error || L("Dependabot no está disponible.")));
+  if (!sec.enabled) {
+    const note = el("div", "jnote", sec.error || L("Dependabot no está disponible."));
+    if (sec.disabled) {
+      const on = el("button", "btn sm"); on.type = "button"; on.append(oct("shield-check"), document.createTextNode(L("Activar alertas")));
+      on.title = L("Activa Dependabot alerts en GitHub (hace falta ser admin del repo)");
+      on.style.marginLeft = "8px";
+      on.onclick = async () => {
+        on.disabled = true;
+        try { await api("/api/gh/alerts", { project, repo }); toast(L("Dependabot alerts activado")); refreshGh(true); }
+        catch (e) { toast(e.message, 8000); on.disabled = false; }
+      };
+      note.append(on);
+    }
+    secBox.push(note);
+  }
   else {
     const auto = el("label", "jnote"); auto.style.display = "flex"; auto.style.gap = "6px"; auto.style.alignItems = "center";
     const cb = el("input"); cb.type = "checkbox"; cb.checked = !!sec.autoFix;
