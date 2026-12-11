@@ -1176,6 +1176,10 @@ const EN = {
   "Relanzado": "Re-run started",
   "Que lo mire Claude": "Let Claude look at it",
   "Dependabot no está disponible.": "Dependabot is not available.",
+  "Unir los {n} PR de Dependabot en uno": "Combine the {n} Dependabot PRs into one",
+  "Abre una tarea nueva que los junta en un solo PR, arregla lo que se rompa y espera a que la CI esté en verde. No hace merge.": "Opens a new task that combines them into a single PR, fixes whatever breaks and waits for CI to be green. It doesn't merge.",
+  "Unir {n} PR de Dependabot": "Combine {n} Dependabot PRs",
+  "Une en un solo PR los {n} PR de Dependabot abiertos en {repo}:\n{lines}\n\n1. Esta carpeta es una copia aparte. Crea la rama `{br}` desde `origin/{base}` (`git fetch origin` y `git switch -c {br} origin/{base}`).\n2. Trae los PR uno a uno (`git fetch origin <rama>` y `git merge --no-edit FETCH_HEAD`). Si chocan los lockfiles, no los edites a mano: deja bien los manifiestos y regenera el lockfile con el gestor del proyecto.\n3. Instala, compila y pasa lint y tests: lo mismo que hace la CI (mira .github/workflows). Si una actualización rompe algo, arréglalo en el código. Si es una versión mayor que no se puede arreglar con seguridad, déjala fuera y dime por qué.\n4. Haz push y abre un solo PR contra {base} con `gh pr create`, con el título \"chore(deps): actualizaciones de Dependabot\" y, en la descripción, los PR incluidos (#n), los que has dejado fuera y qué has tenido que cambiar.\n5. Espera a los checks del PR (`gh pr checks --watch`) y arregla lo que falle hasta que estén en verde.\n6. Comenta en cada PR de Dependabot incluido \"Incluido en #<nuevo>\". No los cierres (Dependabot los cierra solo cuando se mergee el tuyo). No hagas merge.": "Combine into one PR the {n} open Dependabot PRs in {repo}:\n{lines}\n\n1. This folder is a separate copy. Create the branch `{br}` from `origin/{base}` (`git fetch origin` and `git switch -c {br} origin/{base}`).\n2. Bring in the PRs one by one (`git fetch origin <branch>` and `git merge --no-edit FETCH_HEAD`). If lockfiles conflict, don't edit them by hand: get the manifests right and regenerate the lockfile with the project's package manager.\n3. Install, build and run lint and tests: the same as CI (see .github/workflows). If an update breaks something, fix it in the code. If it is a major version that can't be fixed safely, leave it out and tell me why.\n4. Push and open a single PR against {base} with `gh pr create`, titled \"chore(deps): Dependabot updates\", listing in the description the PRs included (#n), the ones left out and what you had to change.\n5. Wait for the PR's checks (`gh pr checks --watch`) and fix whatever fails until they are green.\n6. Comment \"Included in #<new>\" on each Dependabot PR included. Don't close them (Dependabot closes them itself once yours is merged). Don't merge.",
   "Activar alertas": "Turn on alerts",
   "Activa Dependabot alerts en GitHub (hace falta ser admin del repo)": "Turns on Dependabot alerts on GitHub (you need to be the repo's admin)",
   "Dependabot alerts activado": "Dependabot alerts turned on",
@@ -2618,6 +2622,19 @@ async function refreshGh(fresh) {
     mk.onclick = () => sendToAgent(myBranch, L("Abre un PR de esta rama ({b}) contra {base}: commit de lo pendiente, push y `gh pr create`. " +
       "Si la tarea viene de Jira, pon la clave al principio del título (p. ej. \"ABC-12: …\") y el enlace en la descripción. Explica cómo lo has probado. No hagas merge.", { b: myBranch, base: g.defaultBranch }));
     const wrap = el("div", "gbtns"); wrap.style.margin = "6px 0"; wrap.append(mk); prBox.unshift(wrap);
+  }
+  // Several Dependabot PRs: one task combines them in a single PR, makes it build and pass CI.
+  const deps = g.prs.filter((p) => /^dependabot\//.test(p.branch));
+  if (deps.length > 1) {
+    const base = deps[0].base || g.defaultBranch;
+    const comb = el("button", "btn sm"); comb.type = "button"; comb.append(oct("git-merge"), document.createTextNode(L("Unir los {n} PR de Dependabot en uno", { n: deps.length })));
+    comb.title = L("Abre una tarea nueva que los junta en un solo PR, arregla lo que se rompa y espera a que la CI esté en verde. No hace merge.");
+    comb.onclick = () => {
+      const br = `deps/combinado-${new Date().toISOString().slice(0, 10)}`;
+      const lines = deps.map((p) => `- #${p.number} ${p.title} (${p.branch})`).join("\n");
+      ghFixTask(project, repo, comb, L("Unir {n} PR de Dependabot", { n: deps.length }), L("Une en un solo PR los {n} PR de Dependabot abiertos en {repo}:\n{lines}\n\n1. Esta carpeta es una copia aparte. Crea la rama `{br}` desde `origin/{base}` (`git fetch origin` y `git switch -c {br} origin/{base}`).\n2. Trae los PR uno a uno (`git fetch origin <rama>` y `git merge --no-edit FETCH_HEAD`). Si chocan los lockfiles, no los edites a mano: deja bien los manifiestos y regenera el lockfile con el gestor del proyecto.\n3. Instala, compila y pasa lint y tests: lo mismo que hace la CI (mira .github/workflows). Si una actualización rompe algo, arréglalo en el código. Si es una versión mayor que no se puede arreglar con seguridad, déjala fuera y dime por qué.\n4. Haz push y abre un solo PR contra {base} con `gh pr create`, con el título \"chore(deps): actualizaciones de Dependabot\" y, en la descripción, los PR incluidos (#n), los que has dejado fuera y qué has tenido que cambiar.\n5. Espera a los checks del PR (`gh pr checks --watch`) y arregla lo que falle hasta que estén en verde.\n6. Comenta en cada PR de Dependabot incluido \"Incluido en #<nuevo>\". No los cierres (Dependabot los cierra solo cuando se mergee el tuyo). No hagas merge.", { n: deps.length, repo: g.repo, lines, br, base }));
+    };
+    const wrap = el("div", "gbtns"); wrap.style.margin = "6px 0"; wrap.append(comb); prBox.unshift(wrap);
   }
   if (g.prs.length) prBox.unshift(bulkBox);
   renderBulk();
