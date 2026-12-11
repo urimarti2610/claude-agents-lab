@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Claude · Panel</title>
+<style>
+  :root {
+    --bg: #f6f5f2; --card: #fff; --ink: #1d1c1a; --muted: #6b6862; --line: #e4e1da;
+    --ask: #c2410c; --ask-bg: #fff4ec; --work: #1d4ed8; --work-bg: #eef3ff;
+    --done: #15803d; --done-bg: #effaf2; --ready: #6b6862; --ready-bg: #f3f2ef;
+    --radius: 14px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#141412; --card:#1f1e1b; --ink:#f1efe9; --muted:#a29e95; --line:#34322d;
+      --ask:#fb923c; --ask-bg:#2b1d12; --work:#7aa2ff; --work-bg:#151d33;
+      --done:#4ade80; --done-bg:#12261a; --ready:#a29e95; --ready-bg:#24231f; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: var(--bg); color: var(--ink); }
+  header { display: flex; align-items: center; gap: 16px; padding: 18px 28px;
+    border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--bg); z-index: 2; }
+  header h1 { font-size: 18px; margin: 0; font-weight: 650; }
+  .counts { display: flex; gap: 8px; margin-left: auto; flex-wrap: wrap; }
+  .pill { padding: 4px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; }
+  .pill.ask { background: var(--ask-bg); color: var(--ask); }
+  .pill.work { background: var(--work-bg); color: var(--work); }
+  .pill.done { background: var(--done-bg); color: var(--done); }
+  button { font: inherit; cursor: pointer; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--card); color: var(--ink); padding: 7px 12px; }
+  button:hover { border-color: var(--muted); }
+  button.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 28px; padding: 24px 28px; }
+  @media (max-width: 960px) { main { grid-template-columns: 1fr; } }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted);
+    margin: 0 0 10px; font-weight: 650; }
+  section + section { margin-top: 26px; }
+  .cards { display: grid; gap: 12px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-left: 5px solid var(--c);
+    border-radius: var(--radius); padding: 16px 18px; }
+  .card.ask { --c: var(--ask); background: linear-gradient(var(--ask-bg), var(--card) 70%); }
+  .card.work { --c: var(--work); }
+  .card.done { --c: var(--done); }
+  .card.ready { --c: var(--ready); }
+  .top { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .proj { font-size: 22px; font-weight: 700; letter-spacing: -.01em; }
+  .branch { font: 12.5px ui-monospace, monospace; padding: 2px 8px; border-radius: 6px;
+    background: var(--ready-bg); color: var(--muted); }
+  .ago { margin-left: auto; color: var(--muted); font-size: 13px; }
+  .status { margin-top: 8px; font-size: 16px; font-weight: 600; color: var(--c); display: flex; gap: 8px; align-items: center; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--c); flex: none; }
+  .work .dot { animation: pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .25; } }
+  .question { margin-top: 8px; padding: 10px 12px; border-radius: 10px; background: var(--ask-bg);
+    color: var(--ink); font-weight: 500; }
+  .howto { margin-top: 8px; color: var(--muted); font-size: 13.5px; }
+  .prompt { margin-top: 8px; color: var(--muted); font-size: 14px; }
+  .prompt b { color: var(--ink); font-weight: 600; }
+  details { margin-top: 8px; }
+  summary { cursor: pointer; color: var(--muted); font-size: 14px; }
+  .msg { white-space: pre-wrap; margin: 8px 0 0; padding: 10px 12px; background: var(--ready-bg);
+    border-radius: 10px; font-size: 14px; max-height: 320px; overflow: auto; }
+  .actions { margin-top: 12px; display: flex; gap: 8px; }
+  .empty { color: var(--muted); padding: 18px; border: 1px dashed var(--line); border-radius: var(--radius); }
+  aside .proj-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px;
+    border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+  aside .proj-row + .proj-row { margin-top: 8px; }
+  .proj-row .name { font-weight: 600; }
+  .proj-row .meta { font-size: 12.5px; color: var(--muted); }
+  .proj-row .grow { flex: 1; min-width: 0; }
+  .proj-row .busy { color: var(--work); font-weight: 600; }
+  .newbranch { display: flex; gap: 6px; margin-top: 8px; }
+  .newbranch input { flex: 1; font: 13px ui-monospace, monospace; padding: 6px 8px; border-radius: 8px;
+    border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--ink);
+    color: var(--bg); padding: 10px 16px; border-radius: 10px; display: none; max-width: 90vw; }
+  .legend { font-size: 13px; color: var(--muted); margin-top: 20px; line-height: 1.7; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Claude · Panel</h1>
+  <div class="counts" id="counts"></div>
+  <button id="notifBtn" title="Avisos del navegador">🔔 Activar avisos</button>
+</header>
+<main>
+  <div>
+    <section><h2>Te necesitan</h2><div class="cards" id="ask"></div></section>
+    <section><h2>Trabajando</h2><div class="cards" id="work"></div></section>
+    <section><h2>Terminado: esperan tu siguiente orden</h2><div class="cards" id="done"></div></section>
+  </div>
+  <aside>
+    <h2>Abrir proyecto</h2>
+    <div id="projects"></div>
+    <p class="legend">
+      <b>Cómo funciona:</b> cada tarjeta es una ventana de terminal con Claude abierta.
+      Para responder, ve a la ventana cuyo título contiene el nombre del proyecto.<br>
+      <b>Cuando Claude pregunta</b> verás opciones numeradas: pulsa el número (o muévete con ↑ ↓ y pulsa Enter).
+      <b>Esc</b> para a Claude si va por mal camino.
+    </p>
+  </aside>
+</main>
+<div class="toast" id="toast"></div>
+<script>
+const $ = (s) => document.querySelector(s);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+let prevStates = {};
+let first = true;
+
+function ago(ts, now) {
+  const s = Math.max(0, Math.round(now - ts));
+  if (s < 10) return "ahora";
+  if (s < 60) return `hace ${s} s`;
+  if (s < 3600) return `hace ${Math.round(s / 60)} min`;
+  return `hace ${Math.round(s / 3600)} h`;
+}
+
+const LABEL = { ask: "Te está preguntando algo", work: "Trabajando", done: "Ha terminado", ready: "Abierta, sin orden todavía" };
+
+function card(s, now) {
+  const kind = s.state === "asking" ? "ask" : s.state === "working" ? "work" : s.state === "ready" ? "ready" : "done";
+  const c = el("div", `card ${kind}`);
+  const top = el("div", "top");
+  top.append(el("span", "proj", s.project || "?"));
+  if (s.branch) top.append(el("span", "branch", "rama: " + s.branch));
+  top.append(el("span", "ago", ago(s.updated_at, now)));
+  c.append(top);
+
+  const st = el("div", "status"); st.append(el("span", "dot"));
+  let label = LABEL[kind];
+  if (kind === "work") {
+    label = s.detail || "Trabajando";
+    if (now - s.updated_at > 600) label += " · sin novedades hace rato, ¿se ha parado?";
+  }
+  st.append(el("span", null, label));
+  c.append(st);
+
+  if (kind === "ask") {
+    c.append(el("div", "question", s.question || "Necesita tu respuesta"));
+    c.append(el("div", "howto", "Ve a la terminal de " + s.project + " y elige una opción (número o ↑ ↓ + Enter)."));
+  }
+  if (s.prompt) {
+    const p = el("div", "prompt"); p.append(el("b", null, "Le pediste: "), document.createTextNode(s.prompt));
+    c.append(p);
+  }
+  if (s.last_message && kind !== "work") {
+    const d = el("details"); d.append(el("summary", null, "Ver su última respuesta"), el("div", "msg", s.last_message));
+    if (kind === "done") d.open = false;
+    c.append(d);
+  }
+  const a = el("div", "actions");
+  const hide = el("button", null, "Quitar del panel");
+  hide.title = "Solo la oculta aquí; no cierra Claude";
+  hide.onclick = () => post("/api/dismiss", { session_id: s.session_id }).then(refresh);
+  a.append(hide);
+  c.append(a);
+  return c;
+}
+
+function projectRow(p, busy, now) {
+  const wrap = el("div", "proj-row");
+  const g = el("div", "grow");
+  g.append(el("div", "name", p.name));
+  const meta = el("div", "meta");
+  meta.textContent = `rama ${p.branch || "?"}${p.dirty ? " · cambios sin guardar" : ""}` + (p.last_commit ? ` · último commit ${ago(p.last_commit, now)}` : "");
+  g.append(meta);
+  if (busy) g.append(el("div", "meta busy", `${busy} sesión(es) abiertas`));
+  const nb = el("div", "newbranch"); nb.style.display = "none";
+  const input = el("input"); input.placeholder = "nombre-de-la-rama"; input.value = "";
+  const go = el("button", "primary", "Abrir");
+  go.onclick = () => openProject(p.name, input.value.trim());
+  input.onkeydown = (e) => { if (e.key === "Enter") go.click(); };
+  nb.append(input, go);
+  g.append(nb);
+  const btns = el("div"); btns.style.display = "flex"; btns.style.flexDirection = "column"; btns.style.gap = "6px";
+  const open = el("button", "primary", "Abrir Claude");
+  open.title = `Abre una terminal en ${p.name} con Claude, en la rama actual`;
+  open.onclick = () => openProject(p.name, "");
+  const br = el("button", null, "En otra rama…");
+  br.onclick = () => { nb.style.display = nb.style.display === "none" ? "flex" : "none"; input.focus(); };
+  btns.append(open, br);
+  wrap.append(g, btns);
+  return wrap;
+}
+
+async function post(url, body) {
+  const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || "Error");
+  return j;
+}
+
+async function openProject(name, branch) {
+  try {
+    await post("/api/open", { project: name, branch });
+    toast(`Abriendo ${name}${branch ? " en la rama " + branch : ""}…`);
+    setTimeout(refresh, 1500);
+  } catch (e) { toast(e.message, 6000); }
+}
+
+function toast(msg, ms = 2500) {
+  const t = $("#toast"); t.textContent = msg; t.style.display = "block";
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.style.display = "none", ms);
+}
+
+function beep() {
+  try {
+    const ctx = new AudioContext(); const o = ctx.createOscillator(); const g = ctx.createGain();
+    o.frequency.value = 880; g.gain.value = 0.08; o.connect(g); g.connect(ctx.destination);
+    o.start(); o.stop(ctx.currentTime + 0.18);
+  } catch {}
+}
+
+function notify(title, body) {
+  if ("Notification" in window && Notification.permission === "granted") {
+    const n = new Notification(title, { body, tag: title });
+    n.onclick = () => window.focus();
+  }
+  beep();
+}
+
+async function refresh() {
+  let data;
+  try { data = await (await fetch("/api/state", { cache: "no-store" })).json(); }
+  catch { toast("No conecto con el servidor del panel", 3000); return; }
+  const { sessions, projects, now } = data;
+  sessions.sort((a, b) => b.updated_at - a.updated_at);
+  const groups = { ask: [], work: [], done: [] };
+  for (const s of sessions) {
+    const k = s.state === "asking" ? "ask" : s.state === "working" ? "work" : "done";
+    groups[k].push(s);
+    const prev = prevStates[s.session_id];
+    if (!first && prev !== s.state) {
+      if (s.state === "asking") notify(`❓ ${s.project} te pregunta`, s.question || "");
+      else if (s.state === "done" && prev === "working") notify(`✅ ${s.project} ha terminado`, (s.last_message || "").slice(0, 140));
+    }
+    prevStates[s.session_id] = s.state;
+  }
+  first = false;
+  for (const k of ["ask", "work", "done"]) {
+    const box = $("#" + k); box.replaceChildren();
+    if (!groups[k].length) box.append(el("div", "empty",
+      k === "ask" ? "Nadie te está esperando." : k === "work" ? "Ninguna sesión trabajando ahora." : "Nada terminado pendiente."));
+    for (const s of groups[k]) box.append(card(s, now));
+  }
+  const c = $("#counts"); c.replaceChildren();
+  if (groups.ask.length) c.append(el("span", "pill ask", `${groups.ask.length} te pregunta${groups.ask.length > 1 ? "n" : ""}`));
+  if (groups.work.length) c.append(el("span", "pill work", `${groups.work.length} trabajando`));
+  if (groups.done.length) c.append(el("span", "pill done", `${groups.done.length} terminado${groups.done.length > 1 ? "s" : ""}`));
+  document.title = (groups.ask.length ? `(${groups.ask.length}) ❓ ` : "") + "Claude · Panel";
+
+  const busy = {};
+  for (const s of sessions) busy[s.project_dir] = (busy[s.project_dir] || 0) + 1;
+  const pbox = $("#projects");
+  if (!pbox.contains(document.activeElement)) {
+    pbox.replaceChildren(...projects.map((p) => projectRow(p, busy[p.path], now)));
+  }
+}
+
+$("#notifBtn").onclick = async () => {
+  if (!("Notification" in window)) return toast("Este navegador no admite avisos");
+  const p = await Notification.requestPermission();
+  updateNotifBtn(); if (p === "granted") notify("Avisos activados", "Te avisaré cuando Claude pregunte o termine.");
+};
+function updateNotifBtn() {
+  const ok = "Notification" in window && Notification.permission === "granted";
+  $("#notifBtn").style.display = ok ? "none" : "";
+}
+updateNotifBtn();
+refresh();
+setInterval(refresh, 1500);
+</script>
+</body>
+</html>
