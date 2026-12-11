@@ -129,6 +129,8 @@
   .filters button:hover { color: var(--fg); }
   .filters button[aria-selected="true"] { color: var(--fg); font-weight: 600; border-bottom-color: #fd8c73; }
   #tasks { overflow: auto; overflow-x: hidden; }
+  #tasks .archlink { display: inline-flex; gap: 6px; align-items: center; margin: 12px 16px; font-size: 12px; color: var(--fg-muted); }
+  #tasks .archlink:hover { color: var(--accent); }
   .pgroup { border-bottom: 1px solid var(--border); }
   .phead { display: flex; align-items: center; gap: 6px; padding: 8px 8px 8px 16px; background: var(--canvas-subtle); font-weight: 600; position: sticky; top: 0; z-index: 1; }
   .phead .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -240,7 +242,7 @@
   .gpr .gtop a { color: var(--accent); text-decoration: none; font-family: var(--mono); }
   .gpr .gtop a:hover { text-decoration: underline; }
   .gpr .gtitle { font-size: 13px; overflow-wrap: anywhere; }
-  .gpr .gtitle.mine::before { content: "esta tarea · "; color: var(--accent); font-size: 11px; }
+  .gpr .gtitle.mine::before { content: var(--mine-label, "esta tarea · "); color: var(--accent); font-size: 11px; }
   .gpr .gmeta { font-size: 12px; color: var(--fg-muted); display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   .gpr .gmeta code { font: 11px var(--mono); background: var(--canvas-subtle); padding: 0 4px; border-radius: 4px; overflow-wrap: anywhere; }
   .gpr .add { color: var(--success); } .gpr .del { color: var(--danger); }
@@ -264,6 +266,10 @@
   .jissue .jkey { font: 12px var(--mono); color: var(--accent); text-decoration: none; }
   .jissue .jkey:hover { text-decoration: underline; }
   .jissue .jstat { font-size: 11px; font-weight: 500; padding: 0 7px; border-radius: 2em; line-height: 18px; white-space: nowrap; border: 1px solid transparent; }
+  .jissue button.jstat { font-family: inherit; cursor: pointer; display: inline-flex; align-items: center; gap: 2px; }
+  .jissue button.jstat .oct { width: 12px; height: 12px; opacity: .7; }
+  .jissue button.jstat:hover { filter: brightness(.95); border-color: var(--border); }
+  .jissue .jtrans { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; padding: 4px 0 2px; }
   .jstat.new { background: var(--canvas-subtle); color: var(--fg-muted); border-color: var(--border); }
   .jstat.indeterminate { background: var(--accent-subtle); color: var(--accent); }
   .jstat.done { background: var(--success-subtle); color: var(--success); }
@@ -624,7 +630,12 @@
     <nav class="tabnav dlgtabs" role="tablist">
       <button type="button" role="tab" id="dtNew" aria-selected="true"><span data-oct="plus"></span>Empezar nueva</button>
       <button type="button" role="tab" id="dtImport" aria-selected="false"><span data-oct="terminal"></span>Traer de la terminal</button>
+      <button type="button" role="tab" id="dtArch" aria-selected="false"><span data-oct="archive"></span>Archivadas</button>
     </nav>
+    <div class="main" id="archPane" hidden>
+      <p class="muted" style="margin:0">Tareas que archivaste, de la más reciente a la más antigua. Al reabrirla vuelve a la lista con todo su historial.</p>
+      <div id="archList" class="importlist"></div>
+    </div>
     <div class="main" id="importPane" hidden>
       <p class="muted" style="margin:0">Sesiones de Claude Code en ~/dev, de la más reciente a la más antigua. Al traerla verás su historial y seguirás la misma conversación aquí.</p>
       <div id="importList" class="importlist"></div>
@@ -736,6 +747,7 @@ document.querySelectorAll("[data-oct]").forEach((n) => {
 const $ = (s) => document.querySelector(s);
 // ---------- language: Spanish text is the key, EN holds its English ----------
 const LANG = localStorage.getItem("panelLang") || (/^es\b/i.test(navigator.language) ? "es" : "en");
+if (LANG === "en") document.documentElement.style.setProperty("--mine-label", '"this task · "');
 document.documentElement.lang = LANG;
 const EN = {
   "Lista de tareas": "Task list",
@@ -785,6 +797,18 @@ const EN = {
   "Ver todos": "See all",
   "Abiertas": "Open",
   "Mías": "Mine",
+  "#{n}: rama actualizada": "#{n}: branch updated",
+  "GitHub no deja mergearlo ahora": "GitHub won't merge it right now",
+  "Archivadas": "Archived",
+  "Archivadas ({n})": "Archived ({n})",
+  "Reabrir": "Reopen",
+  "Tarea reabierta": "Task reopened",
+  "No hay tareas archivadas.": "No archived tasks.",
+  "Sin título": "Untitled",
+  "Tareas que archivaste, de la más reciente a la más antigua. Al reabrirla vuelve a la lista con todo su historial.": "Tasks you archived, newest first. Reopening one brings it back to the list with all its history.",
+  "Cambiar el estado en Jira": "Change the status in Jira",
+  "Mover {x} a": "Move {x} to",
+  "No hay otros estados disponibles.": "No other statuses available.",
   "De todos": "Everyone",
   "Ver las de todos": "Show everyone's",
   "Qué incidencias": "Which issues",
@@ -1367,6 +1391,10 @@ function renderSide() {
     }
     box.append(g);
   }
+  if (state.archivedCount) {
+    const a = el("button", "linkbtn archlink"); a.type = "button"; a.append(oct("archive"), document.createTextNode(L("Archivadas ({n})", { n: state.archivedCount })));
+    a.onclick = openArchived; box.append(a);
+  }
   document.title = (counts.waiting ? `(${counts.waiting}) ` : "") + "Claude · Panel";
 }
 
@@ -1828,12 +1856,37 @@ function updRepo() {
 }
 $("#newRepo").addEventListener("change", () => { updWorktree(); updRepo(); });
 function setDlgTab(t) {
-  $("#dtNew").setAttribute("aria-selected", String(t === "new")); $("#dtImport").setAttribute("aria-selected", String(t === "import"));
-  $("#newPane").hidden = t !== "new"; $("#importPane").hidden = t !== "import"; $("#createBtn").hidden = t !== "new";
+  $("#dtNew").setAttribute("aria-selected", String(t === "new")); $("#dtImport").setAttribute("aria-selected", String(t === "import")); $("#dtArch").setAttribute("aria-selected", String(t === "arch"));
+  $("#newPane").hidden = t !== "new"; $("#importPane").hidden = t !== "import"; $("#archPane").hidden = t !== "arch"; $("#createBtn").hidden = t !== "new";
   if (t === "import") loadSessions();
+  if (t === "arch") loadArchived();
 }
 $("#dtNew").onclick = () => setDlgTab("new");
 $("#dtImport").onclick = () => setDlgTab("import");
+$("#dtArch").onclick = () => setDlgTab("arch");
+async function loadArchived() {
+  const box = $("#archList"); box.replaceChildren(el("div", "blank", L("Cargando…")));
+  let list;
+  try { list = (await api("/api/archived")).chats; } catch (e) { box.replaceChildren(el("div", "blank", e.message)); return; }
+  box.replaceChildren();
+  if (!list.length) box.append(el("div", "blank", L("No hay tareas archivadas.")));
+  for (const x of list) {
+    const b = el("button", "sess"); b.type = "button";
+    const ic = el("span", "identicon"); identicon(ic, x.project);
+    const mid = el("div");
+    const top = el("div", "t"); top.append(el("b", null, x.repo ? `${x.project} / ${x.repo}` : x.project), document.createTextNode(" · " + (x.title || L("Sin título"))));
+    const m = el("div", "m"); m.append(timeEl(x.updated));
+    mid.append(top, m);
+    b.append(ic, mid, el("span", "go", L("Reabrir")));
+    b.onclick = async () => {
+      b.disabled = true;
+      try { await api(`/api/chats/${x.id}/unarchive`, {}); $("#dlg").close(); await refreshState(); openChat(x.id); location.hash = x.id; toast(L("Tarea reabierta")); }
+      catch (e) { toast(e.message, 6000); b.disabled = false; }
+    };
+    box.append(b);
+  }
+}
+function openArchived() { openNew(); setDlgTab("arch"); }
 async function loadSessions() {
   const box = $("#importList"); box.replaceChildren(el("div", "blank", L("Buscando sesiones…")));
   let list;
@@ -1970,7 +2023,11 @@ async function refreshJira(fresh) {
     const row = el("div", "jissue");
     const top = el("div", "jtop");
     const key = el("a", "jkey", i.key); key.href = i.url; key.target = "_blank"; key.rel = "noopener noreferrer";
-    top.append(key, el("span", "jstat " + i.category, i.status), el("span", "jmeta", [i.type, i.assignee || L("Sin asignar")].filter(Boolean).join(" · ")));
+    const stat = el("button", "jstat " + i.category); stat.type = "button";
+    stat.append(document.createTextNode(i.status), oct("chevron-down"));
+    stat.title = L("Cambiar el estado en Jira"); stat.setAttribute("aria-haspopup", "menu"); stat.setAttribute("aria-expanded", "false");
+    stat.onclick = () => issueStatusMenu(i, stat, row);
+    top.append(key, stat, el("span", "jmeta", [i.type, i.assignee || L("Sin asignar")].filter(Boolean).join(" · ")));
     const btns = el("div", "jbtns");
     const give = el("button", "btn sm"); give.type = "button"; give.append(oct("play"), document.createTextNode(L("Dar a Claude")));
     give.title = L("La marca en curso, te la asigna y se la pide a Claude en esta tarea");
@@ -2006,6 +2063,31 @@ async function refreshJira(fresh) {
   add.onclick = () => { form.hidden = !form.hidden; add.hidden = !form.hidden; if (!form.hidden) sum.focus(); };
 
   box.replaceChildren(links, list, add, form);
+}
+// Status pill -> the statuses Jira allows from here; picking one moves the issue.
+async function issueStatusMenu(i, btn, row) {
+  const open = row.querySelector(".jtrans");
+  if (open) { open.remove(); btn.setAttribute("aria-expanded", "false"); return; }
+  btn.disabled = true;
+  let ts;
+  try { ts = (await api("/api/jira/transitions", { key: i.key })).transitions; }
+  catch (e) { toast(e.message, 6000); return; }
+  finally { btn.disabled = false; }
+  const menu = el("div", "jtrans"); menu.setAttribute("role", "menu"); menu.setAttribute("aria-label", L("Mover {x} a", { x: i.key }));
+  const choices = ts.filter((t) => t.to !== i.status);
+  if (!choices.length) menu.append(el("span", "jnote", L("No hay otros estados disponibles.")));
+  for (const t of choices) {
+    const b = el("button", "jstat " + t.category, t.to); b.type = "button"; b.setAttribute("role", "menuitem");
+    if (t.name !== t.to) b.title = t.name;
+    b.onclick = async () => {
+      menu.querySelectorAll("button").forEach((x) => (x.disabled = true));
+      try { const r = await api("/api/jira/transition", { key: i.key, id: t.id }); toast(`${i.key} → ${r.status}`); refreshJira(true); }
+      catch (e) { toast(e.message, 6000); menu.querySelectorAll("button").forEach((x) => (x.disabled = false)); }
+    };
+    menu.append(b);
+  }
+  row.querySelector(".jtop").after(menu); btn.setAttribute("aria-expanded", "true");
+  menu.querySelector("button")?.focus();
 }
 async function startIssue(i, btn) {
   if (btn) btn.disabled = true;
@@ -2076,6 +2158,8 @@ async function sendToAgent(branch, text) {
   catch (e) { toast(e.message, 6000); }
 }
 const MERGE_LABEL = { squash: "Squash and merge", merge: "Merge commit", rebase: "Rebase and merge" };
+// GitHub's mergeStateStatus: only these can be merged right now (UNSTABLE = a non-required check fails).
+const MERGEABLE = new Set(["CLEAN", "HAS_HOOKS", "UNSTABLE"]);
 const STATE_NOTE = { DIRTY: L("Tiene conflictos"), BEHIND: L("Va por detrás de la rama base"), BLOCKED: L("Bloqueado por reglas del repo"), UNSTABLE: L("Algún check falla"), DRAFT: L("Borrador"), UNKNOWN: L("GitHub aún lo está calculando") };
 
 // ---------- several PRs at once: direct actions (gh) or a task for Claude ----------
@@ -2137,7 +2221,7 @@ async function bulkDirect(action, sel) {
       const body = { project, repo, number: p.number };
       if (action === "merge") {
         if (p.draft) throw new Error(L("es borrador"));
-        if (p.state === "DIRTY") throw new Error(L("tiene conflictos"));
+        if (!MERGEABLE.has(p.state)) throw new Error(STATE_NOTE[p.state] || L("GitHub no deja mergearlo ahora"));
         const r = await api("/api/gh/merge", { ...body, method, deleteBranch: true, jiraKey: p.jiraKey || "" });
         ok.push(`#${p.number}${r.jiraStatus ? ` (${r.jiraKey} → ${r.jiraStatus})` : ""}`);
       } else {
@@ -2265,13 +2349,16 @@ async function refreshGh(fresh) {
       const ready = el("button", "btn sm", L("Listo para revisar")); ready.type = "button";
       ready.onclick = async () => { ready.disabled = true; try { await api("/api/gh/ready", { project, repo, number: p.number }); toast(L("#{n} listo para revisar", { n: p.number })); refreshGh(true); } catch (e) { toast(e.message, 6000); ready.disabled = false; } };
       btns.append(ready);
-    } else if (g.methods.length) {
+    } else if (p.state === "BEHIND") {
+      // Not mergeable until it has the base's latest commits: offer that instead of Merge.
+      const upd = el("button", "btn sm", L("Actualizar rama")); upd.type = "button";
+      upd.onclick = async () => { upd.disabled = true; try { await api("/api/gh/update-branch", { project, repo, number: p.number }); toast(L("#{n}: rama actualizada", { n: p.number })); refreshGh(true); } catch (e) { toast(e.message, 6000); upd.disabled = false; } };
+      btns.append(upd);
+    } else if (g.methods.length && MERGEABLE.has(p.state)) {
       const sel = el("select", "input"); sel.setAttribute("aria-label", L("Tipo de merge"));
       for (const m of g.methods) sel.append(new Option(MERGE_LABEL[m], m));
       sel.value = g.methods.includes(prefs.merge) ? prefs.merge : g.methods[0];
       const merge = el("button", "btn sm primary"); merge.type = "button"; merge.append(oct("git-merge"), document.createTextNode("Merge"));
-      const blocked = p.state === "DIRTY";
-      merge.disabled = blocked; if (blocked) merge.title = L("Tiene conflictos: resuélvelos primero");
       let armed = false, armT;
       merge.onclick = async () => {
         // Two clicks: merging is hard to undo.
