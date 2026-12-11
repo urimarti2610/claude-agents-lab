@@ -29,6 +29,39 @@ DATA = os.path.expanduser("~/.local/share/claude-panel")
 APP_ID = "dev.claudeagentslab.Panel"
 SIZE_FILE = os.path.join(DATA, "window.json")
 
+ES = os.environ.get("LANG", "").startswith("es") or os.environ.get("LANGUAGE", "").startswith("es")
+T = {
+    "title": ("¿Cerrar Claude Panel?", "Close Claude Panel?"),
+    "body": ("Si solo cierras la ventana, el servidor sigue en marcha: las tareas siguen trabajando y te avisa si alguna te necesita.",
+             "If you only close the window, the server keeps running: tasks keep working and you get a notice when one needs you."),
+    "busy": ("Ahora hay {n} tareas trabajando: si paras el servidor, se cortan.", "{n} tasks are working right now: stopping the server cuts them off."),
+    "cancel": ("Cancelar", "Cancel"),
+    "window": ("Solo la ventana", "Just the window"),
+    "stop": ("Parar el servidor también", "Stop the server too"),
+}
+
+
+def t(key, **kw):
+    return T[key][0 if ES else 1].format(**kw)
+
+
+def working_tasks():
+    try:
+        with urllib.request.urlopen(ORIGIN + "/api/state", timeout=1) as r:
+            return sum(1 for c in json.load(r).get("chats", []) if c.get("status") == "working")
+    except Exception:
+        return 0
+
+
+def stop_server():
+    req = urllib.request.Request(ORIGIN + "/api/stop", data=b'{"force":true}', method="POST",
+                                 headers={"Content-Type": "application/json", "Origin": ORIGIN})
+    try:
+        urllib.request.urlopen(req, timeout=3).close()
+    except Exception as e:
+        print("could not stop the server:", e, file=sys.stderr)
+
+
 WAITING = """<!doctype html><meta charset=utf-8><body style="margin:0;height:100vh;display:grid;place-content:center;
 font:15px system-ui;color:#59636e;background:#fff"><p>{text}</p>"""
 
@@ -68,6 +101,7 @@ class PanelApp(Adw.Application):
     def __init__(self):
         super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.DEFAULT_FLAGS)
         self.win = None
+        self.closing = False
 
     def do_activate(self):
         # A second launch just brings the window to the front.
@@ -89,7 +123,7 @@ class PanelApp(Adw.Application):
         view.connect("decide-policy", self.on_policy)
         view.connect("create", self.on_create)
         view.connect("permission-request", self.on_permission)
-        view.connect("close", lambda *_: self.quit())
+        view.connect("close", lambda *_: self.quit_now())
         view.connect("load-failed", self.on_load_failed)
         self.view = view
 
@@ -111,6 +145,8 @@ class PanelApp(Adw.Application):
         keys = Gtk.ShortcutController()
         keys.add_shortcut(Gtk.Shortcut(trigger=Gtk.ShortcutTrigger.parse_string("F5"),
                                        action=Gtk.CallbackAction.new(lambda *_: view.reload() or True)))
+        keys.add_shortcut(Gtk.Shortcut(trigger=Gtk.ShortcutTrigger.parse_string("<Control>q"),
+                                       action=Gtk.CallbackAction.new(lambda *_: self.win.close() or True)))
         self.win.add_controller(keys)
         self.win.present()
 
@@ -152,9 +188,37 @@ class PanelApp(Adw.Application):
 
     def on_message(self, manager, value):
         if value.is_string() and value.to_string() == "quit":
-            self.quit()
+            self.quit_now()
+
+    def quit_now(self):
+        self.closing = True
+        self.quit()
 
     def on_close(self, win):
+        # Ask first: close only the window (the server and its tasks go on) or stop the server too.
+        if self.closing:
+            return self.save_size(win)
+        n = working_tasks()
+        dlg = Adw.AlertDialog(heading=t("title"), body=t("body") + ("\n\n" + t("busy", n=n) if n else ""))
+        dlg.add_response("cancel", t("cancel"))
+        dlg.add_response("window", t("window"))
+        dlg.add_response("stop", t("stop"))
+        dlg.set_response_appearance("stop", Adw.ResponseAppearance.DESTRUCTIVE)
+        dlg.set_default_response("window")
+        dlg.set_close_response("cancel")
+        dlg.connect("response", self.on_close_answer)
+        dlg.present(win)
+        return True
+
+    def on_close_answer(self, dlg, response):
+        if response == "cancel":
+            return
+        if response == "stop":
+            stop_server()
+        self.closing = True
+        self.win.close()
+
+    def save_size(self, win):
         try:
             with open(SIZE_FILE, "w") as f:
                 json.dump({"w": win.get_width(), "h": win.get_height()}, f)
