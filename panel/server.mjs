@@ -17,7 +17,7 @@ import os from "node:os";
 import crypto from "node:crypto";
 import { execFile, execFileSync, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { query, listSessions, getSessionMessages } from "@anthropic-ai/claude-agent-sdk";
+import { query, listSessions, getSessionMessages, forkSession } from "@anthropic-ai/claude-agent-sdk";
 
 const PORT = Number(process.env.CLAUDE_PANEL_PORT || 4777);
 const DEV = process.env.CLAUDE_PANEL_DEV || path.join(os.homedir(), "dev");
@@ -44,6 +44,19 @@ const EN = {
   "Auto": "Auto",
   "Modo: {m}": "Mode: {m}",
   "Modelo: {m}": "Model: {m}",
+  "Ese mensaje no se puede deshacer (es de antes de esta función)": "That message can't be undone (it predates this feature)",
+  "Espera a que Claude termine (o páralo) antes de deshacer": "Wait for Claude to finish (or stop it) before undoing",
+  "Esta tarea aún no ha empezado": "This task hasn't started yet",
+  "No se pudo deshacer: ": "Could not undo: ",
+  "No hay copia de los archivos de ese momento": "There is no copy of the files from that moment",
+  "Deshecho: {n} archivos como estaban antes de «{m}» (+{a} −{d})": "Undone: {n} files back to before “{m}” (+{a} −{d})",
+  "Ese mensaje no se puede usar para bifurcar (es de antes de esta función)": "That message can't be used to fork (it predates this feature)",
+  "No se pudo bifurcar: ": "Could not fork: ",
+  "tarea": "task",
+  "{t} (bifurcada)": "{t} (fork)",
+  "Bifurcada de «{t}»": "Forked from “{t}”",
+  ", justo antes de «{m}»": ", just before “{m}”",
+  ". Comparte carpeta con la original: los cambios de archivos de una se ven en la otra.": ". It shares the folder with the original: file changes in one show in the other.",
   "Esfuerzo: {e}": "Effort: {e}",
   "el de siempre": "the default",
   "el del modelo": "the model's default",
@@ -309,6 +322,8 @@ function addSpend(usd) {
   writeJSON(SPEND_FILE, spend);
 }
 
+// Cut to n characters keeping line breaks (for text that is shown as written).
+const clip = (s, n) => (s = String(s ?? "").trim()).length > n ? s.slice(0, n - 1) + "…" : s;
 const short = (s, n) => (s = String(s ?? "").replace(/\s+/g, " ").trim()).length > n ? s.slice(0, n - 1) + "…" : s;
 
 // Text and icon for what a tool call is doing. Icons are drawn by the page.
@@ -442,8 +457,36 @@ function restartSelf() {
 }
 
 function summary(c) {
-  const { log, ...rest } = c;
-  return { ...rest, running: runtime.has(c.id), chromeOn: chromeOn(c), extIdle: extIdle(c) };
+  const { log, agents, ...rest } = c;
+  return { ...rest, agents: agentsLite(agents), running: runtime.has(c.id), chromeOn: chromeOn(c), extIdle: extIdle(c) };
+}
+
+// ---------- subagents ----------
+// One entry per Agent/Task call, keyed by its tool_use id: what it was asked, how it goes, and its last steps.
+// The steps travel apart ("agentStep" events and GET /api/chats/:id) so every chat update stays small.
+const MAX_AGENTS = 15, MAX_STEPS = 80;
+function agentsLite(agents) {
+  if (!agents) return undefined;
+  return Object.fromEntries(Object.entries(agents).map(([k, a]) => { const { steps, ...r } = a; return [k, { ...r, nSteps: steps?.length || 0 }]; }));
+}
+function agentOf(chat, id) {
+  const all = (chat.agents ||= {});
+  if (!all[id]) {
+    all[id] = { id, desc: "", type: "", status: "running", started: Date.now(), tools: 0, tokens: 0, steps: [] };
+    const ids = Object.keys(all);
+    for (const old of ids.slice(0, Math.max(0, ids.length - MAX_AGENTS))) delete all[old];
+  }
+  return all[id];
+}
+function agentStep(chat, a, step) {
+  step.ts = Date.now();
+  a.steps.push(step);
+  if (a.steps.length > MAX_STEPS) a.steps.splice(0, a.steps.length - MAX_STEPS);
+  broadcast({ type: "agentStep", chatId: chat.id, agentId: a.id, step });
+}
+function agentEnd(a, status) {
+  if (a.status !== "running") return;
+  a.status = status; a.ended = Date.now();
 }
 
 // Server-sent events
@@ -469,8 +512,8 @@ function makeInput() {
   let wake = null;
   let closed = false;
   return {
-    push(text) {
-      buf.push({ type: "user", message: { role: "user", content: text }, parent_tool_use_id: null });
+    push(text, uuid) {
+      buf.push({ type: "user", message: { role: "user", content: text }, parent_tool_use_id: null, ...(uuid && { uuid }) });
       wake?.();
     },
     close() {
@@ -538,6 +581,11 @@ function startRuntime(chat) {
       systemPrompt: { type: "preset", preset: "claude_code" },
       pathToClaudeCodeExecutable: CLAUDE,
       permissionMode: MODES.has(chat.mode) ? chat.mode : undefined,
+      // Subagents: their text too (not only their tool calls), and a one-line summary of what each is doing every ~30 s.
+      forwardSubagentText: true,
+      // Backups of the files Claude changes, so a message's changes can be undone (rewindFiles).
+      enableFileCheckpointing: true,
+      agentProgressSummaries: true,
       model: chat.modelPref || undefined,
       effort: EFFORTS.has(chat.effort) ? chat.effort : undefined,
       // Claude in Chrome: SDK sessions only get it with the CLI's --chrome flag.
@@ -558,6 +606,7 @@ function startRuntime(chat) {
       clearTimeout(rt.idleTimer);
       for (const p of rt.pending.values()) p.resolve({ behavior: "deny", message: "Sesión cerrada" });
       runtime.delete(chat.id);
+      for (const a of Object.values(chat.agents || {})) agentEnd(a, "stopped");
       chat.status = "idle";
       chat.activity = "";
       chat.pending = null;
@@ -568,22 +617,44 @@ function startRuntime(chat) {
 }
 
 function handleMessage(chat, msg) {
+  if (msg.uuid && !msg.parent_tool_use_id && (msg.type === "assistant" || msg.type === "user")) chat.lastUuid = msg.uuid;
   if (msg.type === "system" && msg.subtype === "init") {
     chat.sdkSessionId = msg.session_id;
     chat.model = msg.model;
     touch(chat);
     return;
   }
+  if (msg.type === "system" && /^task_(started|progress|notification)$/.test(msg.subtype) && msg.tool_use_id && (!msg.task_type || msg.task_type === "local_agent")) {
+    const a = agentOf(chat, msg.tool_use_id);
+    if (msg.description && !a.desc) a.desc = msg.description;
+    if (msg.subagent_type) a.type = msg.subagent_type;
+    if (msg.is_backgrounded) a.bg = true;
+    if (msg.usage) { a.tokens = msg.usage.total_tokens || a.tokens; a.tools = msg.usage.tool_uses ?? a.tools; a.ms = msg.usage.duration_ms; }
+    if (msg.summary) a.summary = short(msg.summary, 300);
+    if (msg.subtype === "task_notification") agentEnd(a, msg.status === "completed" ? "done" : msg.status === "failed" ? "failed" : "stopped");
+    touch(chat);
+    return;
+  }
   if (msg.type === "assistant") {
     if (msg.parent_tool_use_id) {
-      // Subagent work: show as activity only, keep the conversation readable.
-      const tu = (msg.message?.content || []).find((b) => b.type === "tool_use");
-      if (tu) {
-        noteExt(chat, tu.name, tu.input, tu.id, true);
-        chat.activity = L("Ayudante · ") + describeTool(tu.name, tu.input).text;
-        chat.activityIcon = "agent";
-        touch(chat);
+      // Subagent work: kept on its Agent row (and the task list), not in the conversation.
+      const a = agentOf(chat, msg.parent_tool_use_id);
+      let changed = false;
+      for (const b of msg.message?.content || []) {
+        if (b.type === "tool_use") {
+          noteExt(chat, b.name, b.input, b.id, true);
+          const d = describeTool(b.name, b.input);
+          a.last = d.text; a.seen = (a.seen || 0) + 1; a.tools = Math.max(a.tools, a.seen);
+          agentStep(chat, a, { k: "tool", icon: d.icon, text: d.text });
+          chat.activity = L("Ayudante · ") + d.text;
+          chat.activityIcon = "agent";
+          changed = true;
+        } else if (b.type === "text" && b.text.trim()) {
+          agentStep(chat, a, { k: "text", text: clip(b.text, 1200) });
+          changed = true;
+        }
       }
+      if (changed) touch(chat);
       return;
     }
     for (const b of msg.message?.content || []) {
@@ -598,6 +669,13 @@ function handleMessage(chat, msg) {
         chat.activity = d.text;
         chat.activityIcon = d.icon;
         const entry = { t: "tool", id: b.id, name: b.name, icon: d.icon, text: d.text, ...toolDetail(b.name, b.input) };
+        if (b.name === "Agent" || b.name === "Task") {
+          const a = agentOf(chat, b.id);
+          a.desc = b.input?.description || short(b.input?.prompt, 80) || "";
+          a.type = b.input?.subagent_type || "general-purpose";
+          a.prompt = clip(b.input?.prompt, 2000);
+          if (b.input?.model) a.model = b.input.model;
+        }
         runtime.get(chat.id)?.tools.set(b.id, entry);
         touch(chat, entry);
       }
@@ -615,6 +693,8 @@ function handleMessage(chat, msg) {
       entry.outLines = out ? out.split("\n").length : 0;
       entry.isError = !!b.is_error;
       tools.delete(b.tool_use_id);
+      const a = chat.agents?.[b.tool_use_id];
+      if (a && !a.bg) agentEnd(a, b.is_error ? "failed" : "done");
       save(chat);
       broadcast({ type: "chat", chat: summary(chat), update: { id: entry.id, output: entry.output, outLines: entry.outLines, isError: entry.isError } });
     }
@@ -866,8 +946,10 @@ function send(chat, text) {
   if (!chat.title) chat.title = short(text, 70);
   chat.status = chat.pending ? "waiting" : "working";
   if (!chat.activity) { chat.activity = L("Pensando"); chat.activityIcon = "sync"; }
-  rt.input.push(text);
-  touch(chat, { t: "user", text });
+  // uuid: what "Deshacer desde aquí" rewinds to; prev: the last message before it, where "Bifurcar desde aquí" cuts.
+  const uuid = crypto.randomUUID();
+  rt.input.push(text, uuid);
+  touch(chat, { t: "user", text, uuid, prev: chat.lastUuid || null });
 }
 
 // Claude in Chrome per task; a task that never chose follows Claude Code's own default (/chrome in the terminal).
@@ -1474,19 +1556,23 @@ async function importSession(sessionId) {
   const msgs = await getSessionMessages(sessionId);
   const chat = createChat({ name: locate(info.cwd).project, path: info.cwd }, short(info.customTitle || info.summary || info.firstPrompt || "", 80));
   chat.sdkSessionId = sessionId;
+  chat.lastUuid = msgs.findLast((m) => m.uuid && !m.parent_tool_use_id && (m.type === "user" || m.type === "assistant"))?.uuid || null;
   chat.titleManual = !!info.customTitle; // a /rename from the terminal stays; a summary can be improved
   const ts = info.lastModified;
   const tools = new Map();
+  let prev = null;
   for (const m of msgs) {
     const content = m.message?.content;
     if (m.parent_tool_use_id) continue;
+    const ids = { uuid: m.uuid, prev };
+    if (m.uuid && (m.type === "user" || m.type === "assistant")) prev = m.uuid;
     if (m.type === "user") {
       if (typeof content === "string") {
-        if (content.trim() && !content.startsWith("<")) { chat.log.push({ t: "user", ts, text: content }); chat.asks.push({ ts, text: content }); }
+        if (content.trim() && !content.startsWith("<")) { chat.log.push({ t: "user", ts, text: content, ...ids }); chat.asks.push({ ts, text: content }); }
         continue;
       }
       for (const b of content || []) {
-        if (b.type === "text" && b.text.trim() && !b.text.startsWith("<")) { chat.log.push({ t: "user", ts, text: b.text }); chat.asks.push({ ts, text: b.text }); }
+        if (b.type === "text" && b.text.trim() && !b.text.startsWith("<")) { chat.log.push({ t: "user", ts, text: b.text, ...ids }); chat.asks.push({ ts, text: b.text }); }
         if (b.type === "tool_result" && tools.has(b.tool_use_id)) {
           const e = tools.get(b.tool_use_id); const out = resultText(b.content);
           e.output = out.length > 6000 ? out.slice(0, 6000) + "\n…" : out; e.outLines = out ? out.split("\n").length : 0; e.isError = !!b.is_error;
@@ -1564,7 +1650,7 @@ const server = http.createServer(async (req, res) => {
       const tail = Number(url.searchParams.get("tail")) || 0;
       const log = tail > 0 ? c.log.slice(-tail) : c.log;
       const msgCount = c.log.reduce((n, e) => n + (e.t === "user" || e.t === "claude" ? 1 : 0), 0);
-      return sendJSON(res, 200, { ...summary(c), ...(await chatGit(c)), log, logTotal: c.log.length, msgCount });
+      return sendJSON(res, 200, { ...summary(c), agents: c.agents, ...(await chatGit(c)), log, logTotal: c.log.length, msgCount });
     }
     if (url.pathname === "/api/sessions") {
       try {
@@ -1993,6 +2079,54 @@ const server = http.createServer(async (req, res) => {
     return sendJSON(res, 200, { ok: true, chrome: chat.chrome });
   }
 
+  // Undo: files back to how they were before one of your messages. The conversation stays as it is.
+  if (action === "rewind") {
+    const entry = chat.log.find((e) => e.t === "user" && e.uuid && e.uuid === body.uuid);
+    if (!entry) return sendJSON(res, 404, { error: L("Ese mensaje no se puede deshacer (es de antes de esta función)") });
+    if (chat.status !== "idle") return sendJSON(res, 409, { error: L("Espera a que Claude termine (o páralo) antes de deshacer") });
+    if (!chat.sdkSessionId) return sendJSON(res, 409, { error: L("Esta tarea aún no ha empezado") });
+    const rt = runtime.get(chat.id) || startRuntime(chat);
+    let r;
+    // The preview lists the files; the real rewind only says whether it worked, so it goes after one.
+    try {
+      await rt.q.initializationResult();
+      r = await rt.q.rewindFiles(entry.uuid, { dryRun: true });
+      if (r?.canRewind && !body.dryRun) { const done = await rt.q.rewindFiles(entry.uuid); r = { ...r, ...done, filesChanged: r.filesChanged, insertions: r.insertions, deletions: r.deletions }; }
+    }
+    catch (e) { armIdle(chat); return sendJSON(res, 409, { error: L("No se pudo deshacer: ") + short(e.message, 200) }); }
+    armIdle(chat);
+    if (!r?.canRewind) return sendJSON(res, 409, { error: r?.error ? L("No se pudo deshacer: ") + short(r.error, 200) : L("No hay copia de los archivos de ese momento") });
+    const files = (r.filesChanged || []).map((f) => path.relative(chat.cwd, f) || f);
+    if (!body.dryRun) {
+      touch(chat, { t: "system", icon: "history", text: L("Deshecho: {n} archivos como estaban antes de «{m}» (+{a} −{d})", { n: files.length, m: short(entry.text, 60), a: r.insertions || 0, d: r.deletions || 0 }) });
+      gitStateCache.delete(chat.cwd);
+    }
+    return sendJSON(res, 200, { ok: true, files, insertions: r.insertions || 0, deletions: r.deletions || 0, skippedLinks: r.skippedLinks || 0 });
+  }
+  // Fork: a new task that starts from this conversation (whole, or cut just before one of your messages).
+  if (action === "fork") {
+    const at = body.uuid ? chat.log.findIndex((e) => e.t === "user" && e.uuid === body.uuid) : -1;
+    if (body.uuid && at < 0) return sendJSON(res, 404, { error: L("Ese mensaje no se puede usar para bifurcar (es de antes de esta función)") });
+    const cut = at >= 0 ? chat.log[at].prev : undefined;
+    let sessionId = null;
+    if (chat.sdkSessionId && !(at >= 0 && !cut)) {
+      try { ({ sessionId } = await forkSession(chat.sdkSessionId, { dir: chat.cwd, ...(cut && { upToMessageId: cut }) })); }
+      catch (e) { return sendJSON(res, 409, { error: L("No se pudo bifurcar: ") + short(e.message, 200) }); }
+    }
+    const base = chat.title || L("tarea");
+    const copy = createChat({ name: chat.project, path: chat.cwd }, short(L("{t} (bifurcada)", { t: base }), 80), chat.mode, {
+      cwd: chat.cwd, ...(chat.repo && { repo: chat.repo }), ...(chat.worktree && { worktree: chat.worktree }), ...(chat.jiraKey && { jiraKey: chat.jiraKey }),
+      ...(chat.modelPref && { modelPref: chat.modelPref }), ...(chat.effort && { effort: chat.effort }), ...(typeof chat.chrome === "boolean" && { chrome: chat.chrome }),
+      sdkSessionId: sessionId, lastUuid: null, forkOf: chat.id,
+    });
+    // The fork renumbers every message: the copied ones can't be undone or forked from, and "prev" for the next one is the fork's own last message.
+    if (sessionId) copy.lastUuid = (await getSessionMessages(sessionId, { dir: chat.cwd }).catch(() => [])).findLast((m) => m.uuid && !m.parent_tool_use_id && (m.type === "user" || m.type === "assistant"))?.uuid || null;
+    copy.log = (at >= 0 ? chat.log.slice(0, at) : chat.log.slice()).map(({ uuid, prev, ...e }) => e);
+    copy.asks = (at >= 0 ? chat.asks.slice(0, chat.log.slice(0, at).filter((e) => e.t === "user").length) : chat.asks.slice());
+    copy.titleManual = true;
+    touch(copy, { t: "system", icon: "git-branch", text: L("Bifurcada de «{t}»", { t: short(base, 60) }) + (at >= 0 ? L(", justo antes de «{m}»", { m: short(chat.log[at].text, 60) }) : "") + L(". Comparte carpeta con la original: los cambios de archivos de una se ven en la otra.") });
+    return sendJSON(res, 200, { ok: true, id: copy.id, text: at >= 0 ? chat.log[at].text : "" });
+  }
   if (action === "model") {
     const model = String(body.model || "");
     if (model && !MODEL_RE.test(model)) return sendJSON(res, 400, { error: L("Modelo no válido") });
