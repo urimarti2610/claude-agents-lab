@@ -121,7 +121,7 @@
   .layout { display: grid; grid-template-columns: 22% minmax(0, 1fr); min-height: 0; }
 
   /* ---- task list ---- */
-  #side { border-right: 1px solid var(--border); display: grid; grid-template-rows: auto minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); min-height: 0; min-width: 0; }
+  #side { border-right: 1px solid var(--border); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; grid-template-columns: minmax(0, 1fr); min-height: 0; min-width: 0; }
   #side > * { min-width: 0; }
   .filters { display: flex; gap: 0; border-bottom: 1px solid var(--border); padding: 0 8px; }
   .filters button { font: inherit; font-size: 13px; background: none; border: 0; padding: 10px 6px 9px; color: var(--fg-muted); cursor: pointer;
@@ -129,8 +129,9 @@
   .filters button:hover { color: var(--fg); }
   .filters button[aria-selected="true"] { color: var(--fg); font-weight: 600; border-bottom-color: #fd8c73; }
   #tasks { overflow: auto; overflow-x: hidden; }
-  #tasks .archlink { display: inline-flex; gap: 6px; align-items: center; margin: 12px 16px; font-size: 12px; color: var(--fg-muted); }
-  #tasks .archlink:hover { color: var(--accent); }
+  #sideFoot { border-top: 1px solid var(--border-muted); padding: 8px 16px; background: var(--canvas); }
+  #sideFoot .archlink { display: inline-flex; gap: 6px; align-items: center; margin: 0; font-size: 12px; color: var(--fg-muted); }
+  #sideFoot .archlink:hover { color: var(--accent); }
   .pgroup { border-bottom: 1px solid var(--border); }
   .phead { display: flex; align-items: center; gap: 6px; padding: 8px 8px 8px 16px; background: var(--canvas-subtle); font-weight: 600; position: sticky; top: 0; z-index: 1; }
   .phead .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -334,12 +335,10 @@
   .foldmenu label { display: flex; gap: 8px; align-items: center; white-space: nowrap; cursor: pointer; }
   .tabnav button[aria-selected="true"] { font-weight: 600; border-bottom-color: #fd8c73; }
   /* Open folder without a task: only its name and the right panel (GitHub, Jira). */
-  #main.projmode .pagehead .actions > :not(#panelBtn), #main.projmode .submeta, #main.projmode .tabnav, #main.projmode #composer,
-  #main.projmode #log, #main.projmode #askTab, #main.projmode #title, #main.projmode #sbtDet, #main.projmode .crumbs .sep, #main:not(.projmode) #projInfo { display: none !important; }
-  #projInfo { padding-top: 48px; }
-  .pgroup .pempty { display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 16px 10px 40px; border: 0; border-bottom: 1px solid var(--border-muted); background: none; color: var(--fg-muted); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
-  .pgroup .pempty:hover { background: var(--row-hover); color: var(--fg); }
-  .pgroup .pempty.active { background: var(--row-active); color: var(--fg); }
+  #main.projmode .pagehead .actions > :not(#panelBtn), #main.projmode .submeta, #main.projmode .tabnav, 
+  #main.projmode #log, #main.projmode #askTab, #main.projmode #title, #main.projmode #sbtDet, #main.projmode .crumbs .sep { display: none !important; }
+  .task.pempty { color: var(--fg-muted); }
+  .task.pempty .what { font-style: italic; }
   .content { display: grid; grid-template-columns: minmax(0, 1fr) 36%; gap: 24px; padding: 0 24px; min-height: 0; overflow: auto; }
   .brand, .meter b, .meter .reset { white-space: nowrap; }
   /* Narrow: the right panel becomes a drawer over the conversation, opened from its button. */
@@ -561,6 +560,7 @@
   <aside id="side" aria-label="Tareas">
     <div class="filters" role="tablist" id="filters"></div>
     <div id="tasks"></div>
+    <div id="sideFoot" hidden></div>
   </aside>
 
   <div id="mainWrap">
@@ -614,7 +614,6 @@
       </nav>
       <div class="content" id="scroller">
         <div>
-          <div id="projInfo" class="blank"></div>
           <div id="log"></div>
           <ol class="asklist" id="askTab" hidden></ol>
         </div>
@@ -858,10 +857,8 @@ const EN = {
   "Crear rama «{b}»": "Create branch “{b}”",
   "Tienes {n} cambios sin commit. ¿Qué hago con ellos al ir a {b}?": "You have {n} uncommitted changes. What should I do with them when going to {b}?",
   "Llevármelos": "Take them along",
-  "Elige una de sus tareas a la izquierda, o mira aquí al lado sus PR, Actions y Jira.": "Pick one of its tasks on the left, or look at its PRs, Actions and Jira here.",
-  "No tiene tareas abiertas. Aquí al lado tienes sus PR, Actions y Jira para decidir qué hacer.": "It has no open tasks. Its PRs, Actions and Jira are right here to decide what to do.",
   "Cerrar la carpeta {p} (vuelve a salir al crear una tarea)": "Close the {p} folder (it comes back when you create a task)",
-  "Sin tareas · ver sus PR, Actions y Jira": "No tasks · see its PRs, Actions and Jira",
+  "Tarea vacía: escribe para empezar. A la derecha, sus PR, Actions y Jira": "Empty task: type to start. Its PRs, Actions and Jira on the right",
   "1 cambio sin commit": "1 uncommitted change",
   "Tienes 1 cambio sin commit. ¿Qué hago con él al ir a {b}?": "You have 1 uncommitted change. What should I do with it when going to {b}?",
   "Guardar en stash": "Stash them",
@@ -1516,8 +1513,9 @@ function renderSide() {
     } else head.append(fold, tl, add);
     g.append(head);
     if (!isFolded && !cs.length) {
-      const e = el("button", "pempty" + (projView === project ? " active" : "")); e.type = "button";
-      e.append(oct("eye"), document.createTextNode(L("Sin tareas · ver sus PR, Actions y Jira")));
+      const e = el("button", "task pempty" + (projView === project ? " active" : "")); e.type = "button";
+      e.title = L("Tarea vacía: escribe para empezar. A la derecha, sus PR, Actions y Jira");
+      e.append(oct("circle"), el("div", "what", L("Tarea nueva")));
       e.onclick = () => openProject(project);
       g.append(e);
     }
@@ -1542,9 +1540,10 @@ function renderSide() {
     }
     box.append(g);
   }
+  const foot = $("#sideFoot"); foot.replaceChildren(); foot.hidden = !state.archivedCount;
   if (state.archivedCount) {
     const a = el("button", "linkbtn archlink"); a.type = "button"; a.append(oct("archive"), document.createTextNode(L("Archivadas ({n})", { n: state.archivedCount })));
-    a.onclick = openArchived; box.append(a);
+    a.onclick = openArchived; foot.append(a);
   }
   document.title = (counts.waiting ? `(${counts.waiting}) ` : "") + "Claude · Panel";
 }
@@ -1596,16 +1595,12 @@ function openProject(p) {
   if (termUI.open) { $("#termPane").hidden = true; $("#mainWrap").classList.remove("withTerm"); }
   $("#welcome").hidden = true; $("#main").hidden = false; $("#main").classList.add("projmode");
   identicon($("#heroAvatar"), p); $("#heroProject").textContent = p;
-  const box = $("#projInfo"); box.replaceChildren();
-  const n = state.chats.filter((c) => c.project === p).length;
-  box.append(oct("file-directory"), el("h2", null, p),
-    el("p", null, n ? L("Elige una de sus tareas a la izquierda, o mira aquí al lado sus PR, Actions y Jira.") : L("No tiene tareas abiertas. Aquí al lado tienes sus PR, Actions y Jira para decidir qué hacer.")));
-  const nb = el("button", "btn primary"); nb.type = "button"; nb.append(oct("plus"), document.createTextNode(L("Nueva tarea en {p}", { p })));
-  nb.onclick = () => openNew(p);
-  box.append(nb);
+  // An empty task: just the box to write in. The task is created with the first message.
+  $("#text").value = ""; autosize(); $("#pending").replaceChildren(); $("#toBottom").hidden = true;
+  $("#mode").value = prefs.mode; $("#mode").className = "input m-" + prefs.mode;
   if (sbTab === "det") setSbTab(!$("#sbtGh").hidden ? "gh" : !$("#sbtJira").hidden ? "jira" : "det", false);
   if (!narrow.matches && $("#scroller").classList.contains("noside")) setRight(true);
-  renderSide(); refreshJira(); refreshGh();
+  renderSide(); refreshJira(); refreshGh(); $("#text").focus();
 }
 function closeFolder(p) {
   openFolders.delete(p); localStorage.setItem("panelOpenFolders", JSON.stringify([...openFolders]));
@@ -1966,11 +1961,25 @@ function renderPending() {
 
 function renderChat(scroll) { renderHeader(); renderLog(scroll); renderAsks(); renderPending(); }
 
+// First message in an open folder's empty task: now the task exists (in its own copy if others work there).
+async function startFromFolder(project, text) {
+  const t = $("#text"), btn = $("#sendBtn");
+  const p = state.projects.find((x) => x.name === project);
+  const worktree = !!p?.branch && wantWorktree(state.chats.some((c) => c.project === project));
+  t.value = ""; autosize(); btn.disabled = true;
+  try {
+    const { id } = await api("/api/chats", { project, text, mode: $("#mode").value, worktree });
+    await refreshState(); openChat(id);
+  } catch (e) { toast(e.message, 6000, "error"); if (projView === project && !current) { t.value = text; autosize(); } }
+  finally { btn.disabled = false; }
+}
 async function answer(body) {
   try { await api(`/api/chats/${current.id}/answer`, { pendingId: current.pending.id, ...body }); } catch (e) { toast(e.message, "error"); }
 }
 async function sendText() {
-  const t = $("#text"); const text = t.value.trim(); if (!text || !current) return;
+  const t = $("#text"); const text = t.value.trim();
+  if (text && !current && projView) return startFromFolder(projView, text);
+  if (!text || !current) return;
   const id = current.id;
   t.value = ""; autosize(); localStorage.removeItem(draftKey(id));
   try { await api(`/api/chats/${id}/send`, { text }); }
@@ -1990,6 +1999,7 @@ const MODES = [
 ];
 for (const sel of [$("#mode"), $("#newMode")]) for (const [v, label, help] of MODES) { const o = el("option", null, L("Modo: ") + label); o.value = v; o.title = help; sel.append(o); }
 $("#mode").addEventListener("change", async (e) => {
+  if (!current) { e.target.className = "input m-" + e.target.value; e.target.blur(); return; } // empty task: used when it's created
   try { const r = await api(`/api/chats/${current.id}/mode`, { mode: e.target.value }); current.mode = r.mode; toast(MODES.find((m) => m[0] === r.mode)?.[2] || L("Modo cambiado"), 4000, "info"); }
   catch (err) { toast(err.message, 6000, "error"); }
   renderHeader(); e.target.blur();
