@@ -20,6 +20,7 @@ panel/start.sh   # installs deps if missing, starts the server if not running, o
 - Language: Spanish or English, in Preferences (gear icon). Defaults to the browser language.
 - Data: `~/.local/share/claude-panel/`. Log: `$TMPDIR/claude-panel-$USER.log`.
 - Stop: `kill $(lsof -ti tcp:4777 -sTCP:LISTEN)`.
+- Dependabot (GitHub → Security, only in repos of your GitHub account with a root `pnpm-lock.yaml`): installs the setup kept in a templates repo (`templates/dependabot`; `urimarti2610/platform` by default, change it with `CLAUDE_PANEL_DEPENDABOT_TEMPLATES=owner/repo`): repo settings now, the two files in a PR on `chore/dependabot-platform`. Hidden when the templates repo can't be read.
 - Install as an app: in Chrome/Edge, the install icon in the address bar (or ⋮ → Cast, save and share → Install page as app). The server must be running for the app to load.
 - `panel/app.sh`: Linux only, opens it as a Chrome app window via a `claude-panel` systemd user service.
 
@@ -28,3 +29,9 @@ panel/start.sh   # installs deps if missing, starts the server if not running, o
 2. In another tab: `cd ~/dev/claude-agents-lab && git switch -c test-1 && claude --bg "add a fizzbuzz.py and commit it"`.
 3. Ask something that needs permission, check the desktop notification.
 4. `bin/cc`: recent projects menu.
+
+## Contributing
+Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for how to run the panel, the rules the code keeps and what to check before a PR.
+
+## License
+[MIT](LICENSE). The panel inlines [Octicons](https://primer.style/octicons) (© GitHub, Inc., MIT License) and serves [xterm.js](https://xtermjs.org) (MIT) from its dependencies.
