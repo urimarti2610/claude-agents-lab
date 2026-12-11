@@ -195,12 +195,12 @@
   #jira .jlinks { display: flex; gap: 12px; margin-bottom: 8px; font-size: 12px; }
   #jira .jlinks a { color: var(--accent); text-decoration: none; display: inline-flex; gap: 4px; align-items: center; }
   #jira .jlinks a:hover { text-decoration: underline; }
-  #jira .jscope { font: inherit; font-size: 12px; background: none; border: 0; padding: 2px 4px; color: var(--fg-muted); cursor: pointer; border-radius: var(--radius); }
+  #jira .jscope, #pDensity .jscope { font: inherit; font-size: 12px; background: none; border: 0; padding: 2px 4px; color: var(--fg-muted); cursor: pointer; border-radius: var(--radius); }
   /* Two segmented controls (what / whose) so the active filter is obvious at a glance. */
-  #jira .jseg { display: inline-flex; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
-  #jira .jseg .jscope { border-radius: 0; padding: 3px 10px; }
-  #jira .jseg .jscope + .jscope { border-left: 1px solid var(--border); }
-  #jira .jseg .jscope[aria-pressed="true"] { background: var(--accent-subtle); color: var(--accent); }
+  #jira .jseg, #pDensity { display: inline-flex; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+  #jira .jseg .jscope, #pDensity .jscope { border-radius: 0; padding: 3px 10px; }
+  #jira .jseg .jscope + .jscope, #pDensity .jscope + .jscope { border-left: 1px solid var(--border); }
+  #jira .jseg .jscope[aria-pressed="true"], #pDensity .jscope[aria-pressed="true"] { background: var(--accent-subtle); color: var(--accent); }
   #jira .jcats { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
   .dbsetup { display: grid; gap: 8px; justify-items: start; padding: 8px 0; border-bottom: 1px solid var(--border-muted); }
   .dbsetup > svg { display: inline; }
@@ -356,7 +356,7 @@
   @media (max-width: 1280px) { .brand .name { display: none; } }
 
   /* ---- transcript ---- */
-  #log { padding: 16px 0 24px; width: 100%; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start; }
+  #log { padding: 16px 0 24px; width: 100%; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--chat-gap, 14px); align-content: start; }
   /* Entries off screen skip layout and paint until scrolled near: a long log stays cheap to open. */
   #log > * { min-width: 0; content-visibility: auto; contain-intrinsic-size: auto 80px; }
   .sidebar { background: var(--canvas); }
@@ -366,10 +366,10 @@
   .who-line { display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--fg-muted); margin-bottom: 4px; }
   .who-line b { color: var(--fg); font-weight: 600; }
   .prompt { border: 1px solid var(--border); border-radius: var(--radius); background: var(--canvas-subtle); padding: 8px 12px;
-    font: 13px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 8px; }
+    font: calc(var(--chat-size, 14px) - 1px)/var(--chat-lh, 1.5) var(--mine-font, var(--mono)); white-space: pre-wrap; overflow-wrap: anywhere; display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 8px; }
   .prompt .oct { color: var(--accent); margin-top: 2px; }
-  .md { overflow-wrap: anywhere; }
-  .md p { margin: 0 0 8px; } .md p:last-child, .md ul:last-child, .md ol:last-child, .md pre:last-child { margin-bottom: 0; }
+  .md { overflow-wrap: anywhere; font-family: var(--chat-font, inherit); font-size: var(--chat-size, 14px); line-height: var(--chat-lh, 1.5); }
+  .md p { margin: 0 0 var(--chat-par, .6em); } .md p:last-child, .md ul:last-child, .md ol:last-child, .md pre:last-child { margin-bottom: 0; }
   .md ul, .md ol { margin: 0 0 8px; padding-left: 2em; }
   .md li + li { margin-top: 2px; }
   .md pre { background: var(--canvas-subtle); border: 1px solid var(--border-muted); border-radius: var(--radius); padding: 12px 16px; overflow: auto; font: 12px/1.45 var(--mono); margin: 0 0 8px; }
@@ -512,6 +512,11 @@
   .dlg > header { padding: 16px; border-bottom: 1px solid var(--border); }
   .dlg > header h2 { margin: 0; font-size: 14px; font-weight: 600; }
   .dlg .main { padding: 16px; display: grid; gap: 16px; }
+  .ctrow { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; font-size: 13px; }
+  .ctrow label { display: inline-flex; gap: 6px; align-items: center; }
+  .ctrow select.input, .ctrow input.input { width: auto; font-size: 13px; padding: 2px 8px; }
+  .ctrow input[type=range] { width: 120px; }
+  .ctprev { font-weight: 400; border: 1px solid var(--border-muted); border-radius: var(--radius); padding: 10px 12px; margin-top: 8px; display: grid; gap: 8px; }
   #prefsDlg .main { max-height: min(72vh, 760px); overflow: auto; }
   .keys { display: grid; grid-template-columns: 1fr auto; gap: 6px 16px; margin: 4px 0 0; align-items: center; font-size: 13px; }
   .keys dd { margin: 0; display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; align-items: center; }
@@ -660,7 +665,6 @@
             <details class="sb" data-k="ctx" open><summary><span data-oct="chevron-down"></span><h2>Contexto</h2></summary><div id="sbContext"></div></details>
             <details class="sb" data-k="tok" open><summary><span data-oct="chevron-down"></span><h2>Tokens de esta sesión</h2></summary><dl id="sbTokens"></dl></details>
             <details class="sb" data-k="ext" open><summary><span data-oct="chevron-down"></span><h2>MCP y skills</h2><button class="linkbtn" type="button" id="extManage" title="Activar o apagar MCP, plugins y skills en este proyecto"><span data-oct="plug"></span>Gestionar</button></summary><ul class="ext" id="sbExt"></ul></details>
-            <details class="sb" data-k="asks" open><summary><span data-oct="chevron-down"></span><h2>Últimos pedidos</h2></summary><ol id="asks"></ol><button class="linkbtn" type="button" id="allAsks">Ver todos</button></details>
           </div>
           <div id="jira" hidden>
             <div class="jhead">
@@ -784,6 +788,27 @@
           <option value="merge">Merge commit</option>
           <option value="rebase">Rebase and merge</option>
         </select></label>
+      <div class="field" id="pTextBox">Texto del chat <small>Para las respuestas de Claude y tus mensajes. Los cambios se ven al momento.</small>
+        <div class="ctrow">
+          <span class="jseg" role="group" aria-label="Densidad" id="pDensity">
+            <button type="button" class="jscope" data-d="compact" aria-pressed="false">Compacto</button>
+            <button type="button" class="jscope" data-d="comfy" aria-pressed="false">Cómodo</button>
+            <button type="button" class="jscope" data-d="wide" aria-pressed="false">Amplio</button></span>
+          <label>Fuente <select id="pFont" class="input">
+            <option value="sans">Sin serifa (la de siempre)</option>
+            <option value="serif">Con serifa</option>
+            <option value="mono">Monoespaciada</option>
+            <option value="custom">Otra…</option></select></label>
+          <input id="pFontName" class="input" placeholder="Nombre de la fuente, p. ej. Inter" aria-label="Nombre de la fuente" hidden>
+          <label>Tamaño <select id="pSize" class="input"></select></label>
+          <label>Interlineado <input type="range" id="pLh" min="1.2" max="2.2" step="0.05"> <output id="pLhOut" class="mono"></output></label>
+          <label><input type="checkbox" id="pMonoMine"> Mis mensajes en monoespaciada</label>
+        </div>
+        <div class="ctprev">
+          <div class="prompt" id="pPrevMine"><span data-oct="person"></span><span>Añade un export a CSV en la página de pedidos.</span></div>
+          <div class="md"><p>Hecho. He añadido el botón <code>Exportar CSV</code> encima de la tabla: respeta los filtros que tengas puestos y descarga solo las filas visibles.</p><p>Los tests pasan y he abierto el PR para que lo revises.</p></div>
+        </div>
+        <button class="linkbtn" type="button" id="pTextReset" style="justify-self:start">Volver al texto de siempre</button></div>
       <div class="field" id="pKeysBox">Atajos de teclado <small>Pulsa + y luego la combinación que quieras. × quita un atajo.</small>
         <dl class="keys" id="pKeys"></dl>
         <button class="linkbtn" type="button" id="pKeysReset" style="justify-self:start">Volver a los atajos de siempre</button></div>
@@ -831,6 +856,24 @@ const LANG = localStorage.getItem("panelLang") || (/^es\b/i.test(navigator.langu
 if (LANG === "en") document.documentElement.style.setProperty("--mine-label", '"this task · "');
 document.documentElement.lang = LANG;
 const EN = {
+  "Densidad": "Density",
+  "Compacto": "Compact",
+  "Cómodo": "Comfortable",
+  "Amplio": "Spacious",
+  "Texto del chat": "Chat text",
+  "Para las respuestas de Claude y tus mensajes. Los cambios se ven al momento.": "For Claude's replies and your messages. Changes show right away.",
+  "Fuente": "Font",
+  "Sin serifa (la de siempre)": "Sans serif (the usual)",
+  "Con serifa": "Serif",
+  "Monoespaciada": "Monospace",
+  "Otra…": "Other…",
+  "Nombre de la fuente, p. ej. Inter": "Font name, e.g. Inter",
+  "Nombre de la fuente": "Font name",
+  "Tamaño": "Size",
+  "Interlineado": "Line height",
+  "Mis mensajes en monoespaciada": "My messages in monospace",
+  "Añade un export a CSV en la página de pedidos.": "Add a CSV export to the orders page.",
+  "Volver al texto de siempre": "Back to the usual text",
   "Atajos de teclado": "Keyboard shortcuts",
   "Siguiente tarea de la lista": "Next task in the list",
   "Tarea anterior": "Previous task",
@@ -890,8 +933,6 @@ const EN = {
   "Panel pequeño (Ctrl+Shift+.)": "Small panel (Ctrl+Shift+.)",
   "Contexto": "Context",
   "Tokens de esta sesión": "Tokens in this session",
-  "Últimos pedidos": "Latest requests",
-  "Ver todos": "See all",
   "Abiertas": "Open",
   "Mías": "Mine",
   "Git: pull, push y ramas": "Git: pull, push and branches",
@@ -1079,7 +1120,6 @@ const EN = {
   " · {n} tokens leídos y escritos (caché incluida)": " · {n} tokens read and written (cache included)",
   "Tú": "You",
   "Escribe abajo qué quieres que haga Claude en este proyecto.": "Write below what you want Claude to do in this project.",
-  "Nada todavía.": "Nothing yet.",
   "Todavía no le has pedido nada en esta tarea.": "You have not asked anything in this task yet.",
   "Claude pide permiso": "Claude asks for permission",
   "Permitir": "Allow",
@@ -1669,7 +1709,7 @@ $("#toBottom").onclick = () => { follow = true; userScrollAt = 0; const sc = $("
 // Opening another task: right away, drop what the side panel shows of the previous one (another project's Jira,
 // another repo's GitHub, its context and tokens) instead of leaving it there until the new data arrives.
 function sideSwitching(next) {
-  $("#sbContext").replaceChildren(); $("#sbTokens").replaceChildren(); $("#sbExt").replaceChildren(); $("#asks").replaceChildren();
+  $("#sbContext").replaceChildren(); $("#sbTokens").replaceChildren(); $("#sbExt").replaceChildren();
   $("#sbDetails").setAttribute("aria-busy", "true");
   if (!next) return;
   if (jiraFor !== next.project) {
@@ -1727,7 +1767,6 @@ function setTab(t) {
 }
 $("#tabConv").onclick = () => { setTab("conv"); renderLog(true); };
 $("#tabAsks").onclick = () => setTab("asks");
-$("#allAsks").onclick = () => setTab("asks");
 
 // Git menu from the branch pill: status, fetch/pull/push and switching or creating a branch in the task's folder.
 let gitPop = null;
@@ -2056,10 +2095,6 @@ function queueChatPaint() {
 function renderAsks() {
   const asks = current.asks || [];
   $("#cntAsks").textContent = asks.length;
-  const side = $("#asks"); side.replaceChildren();
-  if (!asks.length) side.append(el("li", "muted", L("Nada todavía.")));
-  for (const a of asks.slice(-4).reverse()) { const li = el("li"); li.append(timeEl(a.ts), document.createTextNode(a.text)); side.append(li); }
-  $("#allAsks").hidden = asks.length <= 4;
   const list = $("#askTab"); list.replaceChildren();
   if (!asks.length) list.append(el("li", "muted", L("Todavía no le has pedido nada en esta tarea.")));
   asks.forEach((a, i) => {
@@ -2270,17 +2305,61 @@ $("#toolsBtn").onclick = () => { $("#moreMenu").open = false; if (current) openT
 $("#sumBtn").onclick = () => api(`/api/chats/${current.id}/send`, { text:
   L("Resúmeme en español, en 4-6 líneas: qué me pediste hacer al principio, qué has hecho ya, en qué punto estamos ahora y qué falta. Sin tecnicismos innecesarios.") }).catch((e) => toast(e.message, "error"));
 
+// ---------- chat text: font, size and line height ----------
+// Density sets the space between entries and paragraphs, and a line height that the slider can fine-tune.
+const DENSITY = { compact: { lh: 1.4, gap: 8, par: 0.4 }, comfy: { lh: 1.6, gap: 14, par: 0.6 }, wide: { lh: 1.85, gap: 22, par: 0.9 } };
+const CHAT_TEXT_DEFAULT = { density: "comfy", font: "sans", name: "", size: 14, lh: 1.6, monoMine: true };
+let chatText = { ...CHAT_TEXT_DEFAULT, ...JSON.parse(localStorage.getItem("panelChatText") || "{}") };
+// null: the panel's own font.
+function fontStack(t) {
+  if (t.font === "serif") return 'Georgia, "Noto Serif", "DejaVu Serif", serif';
+  if (t.font === "mono") return "var(--mono)";
+  const name = t.font === "custom" ? t.name.replace(/["';{}()\\]/g, "").trim() : "";
+  return name ? `"${name}", system-ui, sans-serif` : null;
+}
+function applyChatText(t) {
+  const st = document.documentElement.style, f = fontStack(t);
+  f ? st.setProperty("--chat-font", f) : st.removeProperty("--chat-font");
+  st.setProperty("--chat-size", t.size + "px");
+  st.setProperty("--chat-lh", String(t.lh));
+  const d = DENSITY[t.density] || DENSITY.comfy;
+  st.setProperty("--chat-gap", d.gap + "px"); st.setProperty("--chat-par", d.par + "em");
+  st.setProperty("--mine-font", t.monoMine ? "var(--mono)" : "var(--chat-font, inherit)");
+}
+applyChatText(chatText);
+for (let n = 12; n <= 20; n++) { const o = el("option", null, n + " px"); o.value = n; $("#pSize").append(o); }
+function chatTextControls(t) {
+  $("#pFont").value = t.font; $("#pFontName").value = t.name; $("#pFontName").hidden = t.font !== "custom";
+  $("#pSize").value = t.size; $("#pLh").value = t.lh; $("#pLhOut").textContent = Number(t.lh).toFixed(2);
+  $("#pMonoMine").checked = t.monoMine;
+  $("#pDensity").dataset.v = t.density;
+  for (const b of $("#pDensity").children) b.setAttribute("aria-pressed", String(b.dataset.d === t.density));
+}
+const readChatText = () => ({ density: $("#pDensity").dataset.v || "comfy", font: $("#pFont").value, name: $("#pFontName").value, size: +$("#pSize").value, lh: +$("#pLh").value, monoMine: $("#pMonoMine").checked });
+for (const id of ["#pFont", "#pFontName", "#pSize", "#pLh", "#pMonoMine"]) $(id).addEventListener("input", () => {
+  const t = readChatText(); $("#pFontName").hidden = t.font !== "custom"; $("#pLhOut").textContent = t.lh.toFixed(2); applyChatText(t);
+});
+for (const b of $("#pDensity").children) b.onclick = () => {
+  const t = { ...readChatText(), density: b.dataset.d, lh: DENSITY[b.dataset.d].lh };
+  chatTextControls(t); applyChatText(t);
+};
+$("#pTextReset").onclick = () => { chatTextControls(CHAT_TEXT_DEFAULT); applyChatText(CHAT_TEXT_DEFAULT); };
+// Closing without Guardar goes back to what was saved.
+$("#prefsDlg").addEventListener("close", () => applyChatText(chatText));
+
 // ---------- preferences for new tasks ----------
 const wantWorktree = (busy) => prefs.worktree === "always" || (prefs.worktree === "busy" && busy);
 $("#prefsBtn").onclick = () => {
   if (!$("#pMode").options.length) for (const [v, label, help] of MODES) { const o = el("option", null, label); o.value = v; o.title = help; $("#pMode").append(o); }
   $("#pLang").value = LANG; $("#pMode").value = prefs.mode; $("#pWorktree").value = prefs.worktree; $("#pPlus").value = prefs.plus; $("#pMerge").value = prefs.merge;
   keysDraft = JSON.parse(JSON.stringify(keys)); recording = null; renderKeys();
+  chatTextControls(chatText);
   $("#prefsDlg").showModal();
 };
 $("#pSave").onclick = () => {
   prefs = { mode: $("#pMode").value, worktree: $("#pWorktree").value, plus: $("#pPlus").value, merge: $("#pMerge").value };
   localStorage.setItem("panelPrefs", JSON.stringify(prefs));
+  chatText = readChatText(); localStorage.setItem("panelChatText", JSON.stringify(chatText));
   if (keysDraft) { keys = keysDraft; localStorage.setItem("panelKeys", JSON.stringify(keys)); keyHints(); }
   if ($("#pLang").value !== LANG) { localStorage.setItem("panelLang", $("#pLang").value); location.reload(); return; }
   toast(L("Preferencias guardadas")); renderSide();
