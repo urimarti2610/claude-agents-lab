@@ -1,0 +1,26 @@
+# Product
+
+<!-- impeccable:product-schema 1 -->
+
+## Platform
+
+web
+
+## Users
+One developer (the owner), on a Fedora desktop, running several Claude Code sessions in parallel across their own projects in ~/dev. They check in on and off all day, often coming back hours later to a task they no longer remember in detail.
+
+## Product Purpose
+A local web panel (127.0.0.1 only) to talk to Claude Code per project: start a task in a project, chat while Claude works, answer its permission requests and questions, and pick up any task later. Success: at a glance the owner knows which project each task belongs to, what is being done, which tasks need them right now, and how much has been spent.
+
+## Capabilities
+- Tasks = real Claude Code sessions (Claude Agent SDK driving the user's own `claude`), resumable, also openable in a terminal.
+- Live status per task (working / needs you / ready), current activity, history of what the owner asked, on-demand summary.
+- Permission and question cards answered with buttons; permission mode per task (Preguntar, Aceptar ediciones, Auto, Solo planificar).
+- Spend per task, today and total (estimate at API prices).
+- New task on any git repo in ~/dev, optionally on a new branch.
+
+## Constraints
+- UI copy in Spanish.
+- No external assets or network requests: single self-contained index.html served by the local server, strict CSP.
+- Light and dark, following the OS setting.
+- Visual direction requested by the owner: GitHub-like (binding).
