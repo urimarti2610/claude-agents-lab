@@ -123,6 +123,8 @@ const EN = {
   "El tablero de {k} no tiene sprints": "The {k} board has no sprints",
   "Ese cambio de estado ya no está disponible": "That status change is no longer available",
   "Estado no válido": "Invalid status",
+  "Claude in Chrome activado": "Claude in Chrome on",
+  "Claude in Chrome desactivado": "Claude in Chrome off",
   "Abierta en una terminal. Si escribes allí, vuelve aquí después y sigue: el panel retoma la conversación.": "Opened in a terminal. If you write there, come back here afterwards and carry on: the panel picks up the conversation."
 };
 function L(es, vars) {
@@ -355,7 +357,7 @@ for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(sig, () => { flush
 
 function summary(c) {
   const { log, ...rest } = c;
-  return { ...rest, running: runtime.has(c.id) };
+  return { ...rest, running: runtime.has(c.id), chromeOn: chromeOn(c) };
 }
 
 // Server-sent events
@@ -450,6 +452,8 @@ function startRuntime(chat) {
       systemPrompt: { type: "preset", preset: "claude_code" },
       pathToClaudeCodeExecutable: CLAUDE,
       permissionMode: MODES.has(chat.mode) ? chat.mode : undefined,
+      // Claude in Chrome: SDK sessions only get it with the CLI's --chrome flag.
+      extraArgs: chromeOn(chat) ? { chrome: null } : undefined,
       // Skills switched off for this project in the panel (panel chats only; the terminal has no per-project switch).
       skills: toolPrefs[chat.project]?.skillsOff?.length && toolPrefs[chat.project].skillsOn ? toolPrefs[chat.project].skillsOn : undefined,
     },
@@ -736,6 +740,14 @@ function send(chat, text) {
   rt.input.push(text);
   touch(chat, { t: "user", text });
 }
+
+// Claude in Chrome per task; a task that never chose follows Claude Code's own default (/chrome in the terminal).
+function chromeOn(chat) {
+  if (typeof chat.chrome === "boolean") return chat.chrome;
+  if (Date.now() - chromeDefault.t > 30_000) chromeDefault = { t: Date.now(), on: readJSON(path.join(os.homedir(), ".claude.json"), {}).claudeInChromeDefaultEnabled === true };
+  return chromeDefault.on;
+}
+let chromeDefault = { t: 0, on: false };
 
 function createChat(project, title, mode, extra = {}) {
   const id = crypto.randomUUID();
@@ -1391,7 +1403,7 @@ const server = http.createServer(async (req, res) => {
       const list = await Promise.all([...chats.values()].filter((c) => !c.archived).map(async (c) => ({ ...summary(c), ...(await chatGit(c)) })));
       const total = Object.values(spend).reduce((a, b) => a + b, 0);
       const archivedCount = [...chats.values()].filter((c) => c.archived).length;
-      return sendJSON(res, 200, { chats: list, projects: projs, spendToday: spend[today()] || 0, spendTotal: total, archivedCount });
+      return sendJSON(res, 200, { chats: list, projects: projs, spendToday: spend[today()] || 0, spendTotal: total, chromeDefault: chromeOn({}), archivedCount });
     }
     if (parts[0] === "api" && parts[1] === "chats" && parts[2] && parts.length === 3) {
       const c = chats.get(parts[2]);
@@ -1527,7 +1539,7 @@ const server = http.createServer(async (req, res) => {
     // Workspace root: Claude sees every repo, but there is no git there to branch or copy.
     if (!proj) {
       if (body.worktree || branch) return sendJSON(res, 400, { error: L("En la raíz de {p} no hay git: elige un repo para trabajar en una rama o copia aparte.", { p: ws.name }) });
-      const chat = createChat(ws, short(body.title, 80), body.mode);
+      const chat = createChat(ws, short(body.title, 80), body.mode, typeof body.chrome === "boolean" ? { chrome: body.chrome } : {});
       if (String(body.text || "").trim()) send(chat, String(body.text).trim());
       else touch(chat);
       return sendJSON(res, 200, { id: chat.id });
@@ -1557,7 +1569,7 @@ const server = http.createServer(async (req, res) => {
           fs.appendFileSync(abs, (cur && !cur.endsWith("\n") ? "\n" : "") + "/.claude/worktrees/\n");
         }
       } catch {}
-      const chat = createChat(where, short(body.title, 80), body.mode, { cwd: dir, worktree: { path: dir, branch } });
+      const chat = createChat(where, short(body.title, 80), body.mode, { cwd: dir, worktree: { path: dir, branch }, ...(typeof body.chrome === "boolean" && { chrome: body.chrome }) });
       if (String(body.text || "").trim()) send(chat, String(body.text).trim());
       else touch(chat);
       return sendJSON(res, 200, { id: chat.id });
@@ -1571,7 +1583,7 @@ const server = http.createServer(async (req, res) => {
       if (!r.ok) return sendJSON(res, 409, { error: "git: " + r.out });
       invalidateGit();
     }
-    const chat = createChat(where, short(body.title, 80), body.mode);
+    const chat = createChat(where, short(body.title, 80), body.mode, typeof body.chrome === "boolean" ? { chrome: body.chrome } : {});
     if (String(body.text || "").trim()) send(chat, String(body.text).trim());
     else touch(chat);
     return sendJSON(res, 200, { id: chat.id });
@@ -1780,6 +1792,15 @@ const server = http.createServer(async (req, res) => {
     if (rt) await rt.q.interrupt().catch(() => {});
     touch(chat, { t: "system", icon: "stop", text: L("Parado por ti") });
     return sendJSON(res, 200, { ok: true });
+  }
+
+  if (action === "chrome") {
+    const rt = runtime.get(chat.id);
+    if (rt && chat.status !== "idle") return sendJSON(res, 409, { error: L("Está trabajando. Espera a que termine o párala.") });
+    chat.chrome = !!body.on;
+    rt?.input.close(); // the next message starts the session again with or without --chrome
+    touch(chat, { t: "system", icon: "globe", text: L(chat.chrome ? "Claude in Chrome activado" : "Claude in Chrome desactivado") });
+    return sendJSON(res, 200, { ok: true, chrome: chat.chrome });
   }
 
   if (action === "mode") {
