@@ -3176,6 +3176,7 @@ $("#pStop").onclick = async (e) => {
   $("#prefsDlg").close();
   document.body.replaceChildren(Object.assign(el("div", "blank"), { style: "height:100vh;display:grid;place-content:center;text-align:center" }));
   document.body.firstChild.append(el("h2", null, L("Servidor parado")), el("p", null, L("Puedes cerrar esta ventana. Para volver, abre la app desde su icono.")));
+  window.webkit?.messageHandlers?.panel?.postMessage("quit"); // native Linux app (desktop.py)
   window.close();
 };
 async function refreshState() { state = await api("/api/state"); renderSide(); }
