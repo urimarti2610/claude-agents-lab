@@ -121,6 +121,8 @@ const EN = {
   "Falta el secreto PACKAGES_READ_TOKEN: gh secret set PACKAGES_READ_TOKEN --app dependabot -R {r}": "The PACKAGES_READ_TOKEN secret is missing: gh secret set PACKAGES_READ_TOKEN --app dependabot -R {r}",
   "Los checks van en una sola línea": "Checks must be a single line",
   "El tablero de {k} no tiene sprints": "The {k} board has no sprints",
+  "Ese cambio de estado ya no está disponible": "That status change is no longer available",
+  "Estado no válido": "Invalid status",
   "Abierta en una terminal. Si escribes allí, vuelve aquí después y sigue: el panel retoma la conversación.": "Opened in a terminal. If you write there, come back here afterwards and carry on: the panel picks up the conversation."
 };
 function L(es, vars) {
@@ -943,6 +945,23 @@ async function jiraStart(issueKey) {
   return { status: t?.to?.name || null };
 }
 
+// The statuses an issue can move to from where it is now (Jira workflows decide which).
+async function jiraTransitions(issueKey) {
+  const cfg = jiraConfig();
+  if (!cfg) throw new Error(L("Jira no está configurado"));
+  const { transitions = [] } = await jira(cfg, "GET", `/rest/api/3/issue/${issueKey}/transitions`);
+  return transitions.map((t) => ({ id: String(t.id), name: t.name, to: t.to?.name || t.name, category: t.to?.statusCategory?.key || "new" }));
+}
+async function jiraTransition(issueKey, id) {
+  const cfg = jiraConfig();
+  if (!cfg) throw new Error(L("Jira no está configurado"));
+  const t = (await jiraTransitions(issueKey)).find((x) => x.id === id);
+  if (!t) throw new Error(L("Ese cambio de estado ya no está disponible"));
+  await jira(cfg, "POST", `/rest/api/3/issue/${issueKey}/transitions`, { transition: { id } });
+  jiraCache.clear();
+  return { status: t.to, category: t.category };
+}
+
 // Moves an issue to the first "done" status, if Jira is connected. Used when its PR is merged from the panel.
 async function jiraDone(issueKey) {
   const cfg = jiraConfig();
@@ -1371,7 +1390,8 @@ const server = http.createServer(async (req, res) => {
       const projs = await projectsNow();
       const list = await Promise.all([...chats.values()].filter((c) => !c.archived).map(async (c) => ({ ...summary(c), ...(await chatGit(c)) })));
       const total = Object.values(spend).reduce((a, b) => a + b, 0);
-      return sendJSON(res, 200, { chats: list, projects: projs, spendToday: spend[today()] || 0, spendTotal: total });
+      const archivedCount = [...chats.values()].filter((c) => c.archived).length;
+      return sendJSON(res, 200, { chats: list, projects: projs, spendToday: spend[today()] || 0, spendTotal: total, archivedCount });
     }
     if (parts[0] === "api" && parts[1] === "chats" && parts[2] && parts.length === 3) {
       const c = chats.get(parts[2]);
@@ -1428,6 +1448,11 @@ const server = http.createServer(async (req, res) => {
       } catch (e) {
         return sendJSON(res, 200, { configured: true, linked: jiraLinks[project] || null, error: short(e.message, 300), issues: [] });
       }
+    }
+    if (url.pathname === "/api/archived") {
+      const list = [...chats.values()].filter((c) => c.archived).sort((a, b) => b.updated - a.updated)
+        .map((c) => ({ id: c.id, title: c.title, project: c.project, repo: locate(c.cwd).repo || "", updated: c.updated, turns: c.turns || 0 }));
+      return sendJSON(res, 200, { chats: list });
     }
     // Web app manifest and icons: lets the browser install the panel as an app.
     const APP_FILES = { "manifest.webmanifest": "application/manifest+json", "icon.svg": "image/svg+xml", "icon-192.png": "image/png", "icon-512.png": "image/png" };
@@ -1688,6 +1713,14 @@ const server = http.createServer(async (req, res) => {
         if (!summary) return sendJSON(res, 400, { error: L("Ponle un título") });
         return sendJSON(res, 200, await jiraCreate(project, summary, short(body.description, 5000)));
       }
+      if (parts[2] === "transitions" || parts[2] === "transition") {
+        const key = String(body.key || "");
+        if (!JIRA_ISSUE_RE.test(key)) return sendJSON(res, 400, { error: L("Incidencia no válida") });
+        if (parts[2] === "transitions") return sendJSON(res, 200, { transitions: await jiraTransitions(key) });
+        const id = String(body.id || "");
+        if (!/^\d{1,10}$/.test(id)) return sendJSON(res, 400, { error: L("Estado no válido") });
+        return sendJSON(res, 200, await jiraTransition(key, id));
+      }
       if (parts[2] === "start") {
         const key = String(body.key || "");
         if (!JIRA_ISSUE_RE.test(key)) return sendJSON(res, 400, { error: L("Incidencia no válida") });
@@ -1808,6 +1841,12 @@ const server = http.createServer(async (req, res) => {
     if (rt && chat.status !== "idle") return sendJSON(res, 409, { error: L("Está trabajando. Párala antes de archivarla.") });
     rt?.input.close();
     chat.archived = true;
+    touch(chat);
+    return sendJSON(res, 200, { ok: true });
+  }
+
+  if (action === "unarchive") {
+    chat.archived = false;
     touch(chat);
     return sendJSON(res, 200, { ok: true });
   }
