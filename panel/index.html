@@ -1537,10 +1537,30 @@ $("#scroller").addEventListener("scroll", updToBottom, { passive: true });
 new ResizeObserver(([e]) => $("#scroller").style.setProperty("--sc-h", e.contentRect.height + "px")).observe($("#scroller"));
 $("#toBottom").onclick = () => { const sc = $("#scroller"); sc.scrollTo({ top: sc.scrollHeight, behavior: "smooth" }); };
 
+// Opening another task: right away, drop what the side panel shows of the previous one (another project's Jira,
+// another repo's GitHub, its context and tokens) instead of leaving it there until the new data arrives.
+function sideSwitching(next) {
+  $("#sbContext").replaceChildren(); $("#sbTokens").replaceChildren(); $("#asks").replaceChildren();
+  $("#sbDetails").setAttribute("aria-busy", "true");
+  if (!next) return;
+  if (jiraFor !== next.project) {
+    jiraSeq++; jiraFor = null;
+    $("#jiraBody").replaceChildren(loading(L("Cargando…"))); $("#cntJira").hidden = true;
+  }
+  const want = ghPick[next.id] || ghRepoOf(next) || localStorage.getItem("panelGhRepo:" + next.project) || "";
+  if (ghFor !== next.project + "\n" + want) {
+    ghSeq++; ghFor = null;
+    $("#ghBody").replaceChildren(loading(L("Cargando…"))); $("#ghRepo").replaceChildren(); $("#ghRepos").hidden = true; $("#cntGh").hidden = true;
+  } else setBusy($("#ghRefresh"), $("#ghBody"), true); // same repo: dimmed until it's redrawn for this task
+}
 async function openChat(id) {
   if (attention.delete(id)) renderSide();
   if (current?.id !== id) saveDraft();
-  try { current = await api(`/api/chats/${id}?tail=${LOG_TAIL}`); } catch (e) { return toast(e.message, "error"); }
+  const switching = current?.id !== id;
+  if (switching) sideSwitching(state.chats.find((c) => c.id === id));
+  try { current = await api(`/api/chats/${id}?tail=${LOG_TAIL}`); }
+  catch (e) { $("#sbDetails").setAttribute("aria-busy", "false"); if (current) { refreshJira(); refreshGh(); } return toast(e.message, "error"); }
+  $("#sbDetails").setAttribute("aria-busy", "false");
   location.hash = id;
   $("#welcome").hidden = true; $("#main").hidden = false;
   setTab("conv"); renderChat(true); renderSide(); refreshJira(); refreshGh(); loadDraft(); updToBottom(); $("#text").focus();
@@ -2196,7 +2216,7 @@ async function refreshJira(fresh) {
   let j;
   try { j = await api(`/api/jira?project=${encodeURIComponent(project)}&scope=${jiraScope}${jiraSprint ? "&sprint=1" : ""}${fresh ? "&fresh=1" : ""}`).finally(() => seq === jiraSeq && setBusy($("#jiraRefresh"), box, false)); }
   catch (e) { box.replaceChildren(el("div", "jnote", e.message)); return; }
-  if (current?.project !== project) return; // switched task meanwhile
+  if (current?.project !== project || seq !== jiraSeq) return; // switched task meanwhile
   if (!j.configured) { setJiraStatus({ configured: false }); return; }
   $("#cntJira").hidden = !j.linked || !!j.error; $("#cntJira").textContent = String(j.issues?.length ?? 0);
   if (j.error && !j.linked) { box.replaceChildren(el("div", "jnote", j.error)); return; }
