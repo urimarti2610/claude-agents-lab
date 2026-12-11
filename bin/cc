@@ -1,0 +1,18 @@
+#!/usr/bin/env zsh
+# cc — open a recent project with Claude Code.
+#   cc            menu of git repos in ~/dev, most recently changed first
+#   cc <name>     open ~/dev/<name> directly
+#   cc -a         open the agent view (all sessions)
+# Inside the project: `claude` on the current branch (no new folders).
+DEV=${CC_DEV_DIR:-$HOME/dev}
+if [[ $1 == -a ]]; then exec claude agents; fi
+if [[ -n $1 ]]; then cd "$DEV/$1" || exit 1; exec claude; fi
+repos=(${(f)"$(for d in $DEV/*/.git(N); do p=${d:h}; print "$(git -C $p log -1 --format=%ct 2>/dev/null || print 0) ${p:t}"; done | sort -rn | cut -d' ' -f2)"})
+(( ${#repos} )) || { print "No git repos in $DEV"; exit 1; }
+i=1; for r in $repos; do
+  b=$(git -C $DEV/$r branch --show-current 2>/dev/null)
+  printf "%2d) %-28s %s\n" $i $r "$b"; ((i++))
+done
+read "n?Proyecto #: "
+[[ $n == <-> && $n -ge 1 && $n -le ${#repos} ]] || exit 1
+cd "$DEV/${repos[$n]}" && exec claude
