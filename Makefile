@@ -22,7 +22,9 @@ start-mac:
 # Linux: a systemd user service (starts at login, restarts after a crash) and a menu entry.
 # The service runs through a login shell so PATH reaches node and claude.
 start-linux:
-	@cd panel && pnpm install --frozen-lockfile --silent
+	@# A failing install (e.g. pnpm's minimumReleaseAge on a very new package) doesn't stop it when
+	@# dependencies are already installed: the panel keeps running on those.
+	@cd panel && { pnpm install --frozen-lockfile --silent || { [ -d node_modules ] && echo "pnpm install failed: keeping the installed dependencies"; }; }
 	@mkdir -p "$(dir $(UNIT))" "$(dir $(DESKTOP))"
 	@printf '%s\n' '[Unit]' 'Description=Claude Panel' '' '[Service]' \
 	  'WorkingDirectory=$(CURDIR)/panel' "ExecStart=/bin/bash -lc 'exec node server.mjs'" \
