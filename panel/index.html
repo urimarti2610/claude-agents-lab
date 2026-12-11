@@ -252,6 +252,16 @@
   .proj .sel { margin-left: auto; color: var(--accent); }
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
   .dlg > footer { display: flex; justify-content: flex-end; gap: 8px; padding: 16px; border-top: 1px solid var(--border); }
+  .dlgtabs { padding: 0 16px; }
+  .importlist { border: 1px solid var(--border); border-radius: var(--radius); max-height: 420px; overflow: auto; }
+  .sess { width: 100%; display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 8px 10px; align-items: start; padding: 10px 12px; background: none; border: 0;
+    border-top: 1px solid var(--border-muted); font: inherit; color: var(--fg); cursor: pointer; text-align: left; }
+  .sess:first-child { border-top: 0; }
+  .sess:hover { background: var(--row-hover); }
+  .sess .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sess .m { color: var(--fg-muted); font-size: 12px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .sess .warn { color: var(--attention); display: inline-flex; gap: 4px; align-items: center; }
+  .sess .go { color: var(--accent); font-size: 12px; font-weight: 600; padding-top: 2px; }
   #newText { width: 100%; resize: vertical; min-height: 96px; font: 13px/1.5 var(--mono); }
 
   .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--fg); color: var(--canvas); box-shadow: var(--shadow-overlay);
@@ -342,7 +352,15 @@
 <dialog id="dlg" aria-labelledby="dlgTitle">
   <form class="dlg" method="dialog" id="dlgForm">
     <header><h2 id="dlgTitle">Nueva tarea</h2></header>
-    <div class="main">
+    <nav class="tabnav dlgtabs" role="tablist">
+      <button type="button" role="tab" id="dtNew" aria-selected="true"><span data-oct="plus"></span>Empezar nueva</button>
+      <button type="button" role="tab" id="dtImport" aria-selected="false"><span data-oct="terminal"></span>Traer de la terminal</button>
+    </nav>
+    <div class="main" id="importPane" hidden>
+      <p class="muted" style="margin:0">Sesiones de Claude Code en ~/dev, de la más reciente a la más antigua. Al traerla verás su historial y seguirás la misma conversación aquí.</p>
+      <div id="importList" class="importlist"></div>
+    </div>
+    <div class="main" id="newPane">
       <label class="field">Proyecto
         <input id="projFilter" class="input" placeholder="Buscar en ~/dev…" autocomplete="off">
       </label>
@@ -354,7 +372,7 @@
       <label class="field">Nombre de la tarea <small>Opcional. Si no, usa tu primer mensaje.</small><input id="newTitle" class="input" placeholder="p. ej. Arreglar el checkout" autocomplete="off"></label>
       <label class="field">¿Qué quieres que haga?<textarea id="newText" class="input" rows="4" placeholder="Explícaselo como a un compañero…"></textarea></label>
     </div>
-    <footer>
+    <footer id="dlgFooter">
       <button class="btn" value="cancel" formnovalidate>Cancelar</button>
       <button id="createBtn" class="btn primary" value="ok">Empezar tarea</button>
     </footer>
@@ -756,10 +774,42 @@ function renderProjects() {
     box.append(b);
   }
 }
+function setDlgTab(t) {
+  $("#dtNew").setAttribute("aria-selected", String(t === "new")); $("#dtImport").setAttribute("aria-selected", String(t === "import"));
+  $("#newPane").hidden = t !== "new"; $("#importPane").hidden = t !== "import"; $("#createBtn").hidden = t !== "new";
+  if (t === "import") loadSessions();
+}
+$("#dtNew").onclick = () => setDlgTab("new");
+$("#dtImport").onclick = () => setDlgTab("import");
+async function loadSessions() {
+  const box = $("#importList"); box.replaceChildren(el("div", "blank", "Buscando sesiones…"));
+  let list;
+  try { list = (await api("/api/sessions")).sessions; } catch (e) { box.replaceChildren(el("div", "blank", e.message)); return; }
+  box.replaceChildren();
+  if (!list.length) box.append(el("div", "blank", "No hay sesiones de terminal pendientes de traer."));
+  for (const x of list) {
+    const b = el("button", "sess"); b.type = "button";
+    const ic = el("span", "identicon"); identicon(ic, x.project);
+    const mid = el("div");
+    const top = el("div", "t"); top.append(el("b", null, x.project), document.createTextNode(" · " + x.title));
+    const m = el("div", "m");
+    if (x.branch) { const br = el("span", "mono"); br.append(oct("git-branch"), document.createTextNode(" " + x.branch)); m.append(br); }
+    m.append(timeEl(x.lastModified));
+    if (x.open) { const w = el("span", "warn"); w.append(oct("terminal"), document.createTextNode("Abierta en una terminal: al traerla, ciérrala allí con /exit")); m.append(w); }
+    mid.append(top, m);
+    b.append(ic, mid, el("span", "go", "Traer"));
+    b.onclick = async () => {
+      b.disabled = true;
+      try { const { id } = await api("/api/import", { sessionId: x.sessionId }); $("#dlg").close(); await refreshState(); openChat(id); toast("Sesión traída. Si sigue abierta en la terminal, ciérrala con /exit.", 6000); }
+      catch (e) { toast(e.message, 6000); b.disabled = false; }
+    };
+    box.append(b);
+  }
+}
 function openNew() {
   selectedProject = null; $("#projFilter").value = ""; $("#newBranch").value = ""; $("#newTitle").value = ""; $("#newText").value = "";
   $("#newBranch").placeholder = "rama actual"; $("#newMode").value = localStorage.getItem("panelMode") || "default";
-  renderProjects(); $("#dlg").showModal(); $("#projFilter").focus();
+  renderProjects(); setDlgTab("new"); $("#dlg").showModal(); $("#projFilter").focus();
 }
 $("#newBtn").onclick = openNew; $("#welcomeNew").onclick = openNew;
 $("#projFilter").addEventListener("input", renderProjects);

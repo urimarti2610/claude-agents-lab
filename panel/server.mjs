@@ -17,7 +17,7 @@ import os from "node:os";
 import crypto from "node:crypto";
 import { execFileSync, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { query } from "@anthropic-ai/claude-agent-sdk";
+import { query, listSessions, getSessionMessages } from "@anthropic-ai/claude-agent-sdk";
 
 const PORT = Number(process.env.CLAUDE_PANEL_PORT || 4777);
 const DEV = process.env.CLAUDE_PANEL_DEV || path.join(os.homedir(), "dev");
@@ -441,6 +441,91 @@ async function planUsage() {
   return usageCache.inflight;
 }
 
+// ---------- bring terminal sessions into the panel ----------
+
+const SID_RE = /^[0-9a-f-]{36}$/i;
+const inDev = (dir) => !!dir && (dir === DEV || dir.startsWith(DEV + path.sep)) && !dir.includes(`${path.sep}.claude${path.sep}worktrees`);
+
+// Folders where an interactive `claude` is running in a terminal right now.
+function openTerminalCwds() {
+  const cwds = new Set();
+  for (const pid of fs.readdirSync("/proc")) {
+    if (!/^\d+$/.test(pid)) continue;
+    try {
+      if (fs.readFileSync(`/proc/${pid}/comm`, "utf8").trim() !== "claude") continue;
+      const argv = fs.readFileSync(`/proc/${pid}/cmdline`, "utf8").split("\0");
+      if (argv.some((a) => a === "daemon" || a === "bg-pty-host" || a === "--bg" || a === "stream-json" || a === "--print" || a === "-p")) continue;
+      cwds.add(fs.readlinkSync(`/proc/${pid}/cwd`));
+    } catch {}
+  }
+  return cwds;
+}
+
+async function terminalSessions() {
+  const imported = new Set([...chats.values()].map((c) => c.sdkSessionId).filter(Boolean));
+  const all = await listSessions({ limit: 60 });
+  const open = openTerminalCwds();
+  const newestInCwd = new Map();
+  for (const x of all) if (!newestInCwd.has(x.cwd) || newestInCwd.get(x.cwd).lastModified < x.lastModified) newestInCwd.set(x.cwd, x);
+  const projectOf = (dir) => { const r = git(dir, "rev-parse", "--show-toplevel"); return path.basename(r.ok && r.out ? r.out : dir); };
+  return all
+    .filter((x) => inDev(x.cwd) && !imported.has(x.sessionId) && !x.archived)
+    .map((x) => ({
+      sessionId: x.sessionId, cwd: x.cwd, project: projectOf(x.cwd),
+      open: open.has(x.cwd) && newestInCwd.get(x.cwd) === x,
+      title: short(x.customTitle || x.summary || x.firstPrompt || "(sin título)", 90), branch: x.gitBranch || "",
+      lastModified: x.lastModified,
+    }))
+    .sort((a, b) => b.open - a.open || b.lastModified - a.lastModified)
+    .slice(0, 30);
+}
+
+// Rebuild the panel's log from a Claude Code transcript.
+async function importSession(sessionId) {
+  const info = (await listSessions({ limit: 200 })).find((x) => x.sessionId === sessionId);
+  if (!info || !inDev(info.cwd)) throw new Error("No encuentro esa sesión en ~/dev");
+  const msgs = await getSessionMessages(sessionId);
+  const r = git(info.cwd, "rev-parse", "--show-toplevel");
+  const top = r.ok && r.out ? r.out : info.cwd;
+  const chat = createChat({ name: path.basename(top), path: info.cwd }, short(info.customTitle || info.summary || info.firstPrompt || "", 80));
+  chat.sdkSessionId = sessionId;
+  const ts = info.lastModified;
+  const tools = new Map();
+  for (const m of msgs) {
+    const content = m.message?.content;
+    if (m.parent_tool_use_id) continue;
+    if (m.type === "user") {
+      if (typeof content === "string") {
+        if (content.trim() && !content.startsWith("<")) { chat.log.push({ t: "user", ts, text: content }); chat.asks.push({ ts, text: content }); }
+        continue;
+      }
+      for (const b of content || []) {
+        if (b.type === "text" && b.text.trim() && !b.text.startsWith("<")) { chat.log.push({ t: "user", ts, text: b.text }); chat.asks.push({ ts, text: b.text }); }
+        if (b.type === "tool_result" && tools.has(b.tool_use_id)) {
+          const e = tools.get(b.tool_use_id); const out = resultText(b.content);
+          e.output = out.length > 6000 ? out.slice(0, 6000) + "\n…" : out; e.outLines = out ? out.split("\n").length : 0; e.isError = !!b.is_error;
+        }
+      }
+    } else if (m.type === "assistant") {
+      for (const b of content || []) {
+        if (b.type === "text" && b.text.trim()) { chat.log.push({ t: "claude", ts, text: b.text }); chat.lastReply = b.text; }
+        else if (b.type === "tool_use") {
+          const d = describeTool(b.name, b.input);
+          const e = { t: "tool", ts, id: b.id, name: b.name, icon: d.icon, text: d.text, ...toolDetail(b.name, b.input) };
+          tools.set(b.id, e); chat.log.push(e);
+        }
+      }
+    }
+  }
+  if (chat.log.length > MAX_LOG) chat.log.splice(0, chat.log.length - MAX_LOG);
+  chat.turns = chat.log.filter((e) => e.t === "claude").length;
+  chat.log.push({ t: "system", icon: "terminal", ts: Date.now(), text: "Sesión traída de la terminal. Si sigue abierta allí, ciérrala (/exit) antes de escribir aquí." });
+  chat.updated = Date.now();
+  save(chat);
+  broadcast({ type: "chat", chat: summary(chat), entry: null });
+  return chat;
+}
+
 // ---------- HTTP ----------
 
 function sendJSON(res, code, body) {
@@ -481,6 +566,13 @@ const server = http.createServer(async (req, res) => {
     if (parts[0] === "api" && parts[1] === "chats" && parts[2] && parts.length === 3) {
       const c = chats.get(parts[2]);
       return c ? sendJSON(res, 200, { ...summary(c), branch: chatBranch(c), log: c.log }) : sendJSON(res, 404, { error: "no existe" });
+    }
+    if (url.pathname === "/api/sessions") {
+      try {
+        return sendJSON(res, 200, { sessions: await terminalSessions() });
+      } catch (e) {
+        return sendJSON(res, 500, { error: "No puedo leer las sesiones: " + short(e.message, 200) });
+      }
     }
     if (url.pathname === "/api/usage") {
       try {
@@ -534,6 +626,18 @@ const server = http.createServer(async (req, res) => {
     if (String(body.text || "").trim()) send(chat, String(body.text).trim());
     else touch(chat);
     return sendJSON(res, 200, { id: chat.id });
+  }
+
+  if (url.pathname === "/api/import") {
+    const sid = String(body.sessionId || "");
+    if (!SID_RE.test(sid)) return sendJSON(res, 400, { error: "Id de sesión no válido" });
+    if ([...chats.values()].some((c) => c.sdkSessionId === sid)) return sendJSON(res, 409, { error: "Esa sesión ya está en el panel" });
+    try {
+      const chat = await importSession(sid);
+      return sendJSON(res, 200, { id: chat.id });
+    } catch (e) {
+      return sendJSON(res, 400, { error: short(e.message, 300) });
+    }
   }
 
   const chat = parts[0] === "api" && parts[1] === "chats" ? chats.get(parts[2]) : null;
