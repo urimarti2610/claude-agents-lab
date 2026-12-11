@@ -759,6 +759,8 @@ function chromeOn(chat) {
 }
 let chromeDefault = { t: 0, on: false };
 
+// The Jira issue a task works on ("Dar a Claude"): shown in the list, the header and the Jira tab.
+const jiraOf = (body) => (JIRA_ISSUE_RE.test(String(body.jiraKey || "")) ? { jiraKey: String(body.jiraKey) } : {});
 function createChat(project, title, mode, extra = {}) {
   const id = crypto.randomUUID();
   const chat = {
@@ -1415,7 +1417,7 @@ const server = http.createServer(async (req, res) => {
       const list = await Promise.all([...chats.values()].filter((c) => !c.archived).map(async (c) => ({ ...summary(c), ...(await chatGit(c)) })));
       const total = Object.values(spend).reduce((a, b) => a + b, 0);
       const archivedCount = [...chats.values()].filter((c) => c.archived).length;
-      return sendJSON(res, 200, { chats: list, projects: projs, spendToday: spend[today()] || 0, spendTotal: total, chromeDefault: chromeOn({}), archivedCount });
+      return sendJSON(res, 200, { chats: list, projects: projs, spendToday: spend[today()] || 0, spendTotal: total, chromeDefault: chromeOn({}), archivedCount, jiraSite: jiraConfig()?.site || "" });
     }
     if (parts[0] === "api" && parts[1] === "chats" && parts[2] && parts.length === 3) {
       const c = chats.get(parts[2]);
@@ -1551,7 +1553,7 @@ const server = http.createServer(async (req, res) => {
     // Workspace root: Claude sees every repo, but there is no git there to branch or copy.
     if (!proj) {
       if (body.worktree || branch) return sendJSON(res, 400, { error: L("En la raíz de {p} no hay git: elige un repo para trabajar en una rama o copia aparte.", { p: ws.name }) });
-      const chat = createChat(ws, short(body.title, 80), body.mode, typeof body.chrome === "boolean" ? { chrome: body.chrome } : {});
+      const chat = createChat(ws, short(body.title, 80), body.mode, { ...jiraOf(body), ...(typeof body.chrome === "boolean" && { chrome: body.chrome }) });
       if (String(body.text || "").trim()) send(chat, String(body.text).trim());
       else touch(chat);
       return sendJSON(res, 200, { id: chat.id });
@@ -1581,7 +1583,7 @@ const server = http.createServer(async (req, res) => {
           fs.appendFileSync(abs, (cur && !cur.endsWith("\n") ? "\n" : "") + "/.claude/worktrees/\n");
         }
       } catch {}
-      const chat = createChat(where, short(body.title, 80), body.mode, { cwd: dir, worktree: { path: dir, branch }, ...(typeof body.chrome === "boolean" && { chrome: body.chrome }) });
+      const chat = createChat(where, short(body.title, 80), body.mode, { cwd: dir, worktree: { path: dir, branch }, ...jiraOf(body), ...(typeof body.chrome === "boolean" && { chrome: body.chrome }) });
       if (String(body.text || "").trim()) send(chat, String(body.text).trim());
       else touch(chat);
       return sendJSON(res, 200, { id: chat.id });
@@ -1595,7 +1597,7 @@ const server = http.createServer(async (req, res) => {
       if (!r.ok) return sendJSON(res, 409, { error: "git: " + r.out });
       invalidateGit();
     }
-    const chat = createChat(where, short(body.title, 80), body.mode, typeof body.chrome === "boolean" ? { chrome: body.chrome } : {});
+    const chat = createChat(where, short(body.title, 80), body.mode, { ...jiraOf(body), ...(typeof body.chrome === "boolean" && { chrome: body.chrome }) });
     if (String(body.text || "").trim()) send(chat, String(body.text).trim());
     else touch(chat);
     return sendJSON(res, 200, { id: chat.id });
