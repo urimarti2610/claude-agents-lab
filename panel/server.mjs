@@ -33,6 +33,95 @@ const MAX_LOG = 3000;
 // bypassPermissions is deliberately not offered.
 const MODES = new Set(["default", "acceptEdits", "plan", "auto"]);
 const MODE_LABEL = { default: "Preguntar", acceptEdits: "Aceptar ediciones", plan: "Solo planificar", auto: "Auto" };
+// Language of what the panel shows: Spanish text is the key, EN holds its English.
+// Text meant only for Claude (deny reasons, title prompt) stays as is.
+const LANGS = new Set(["es", "en"]);
+let uiLang = "es";
+const EN = {
+  "Preguntar": "Ask",
+  "Aceptar ediciones": "Accept edits",
+  "Solo planificar": "Plan only",
+  "Auto": "Auto",
+  "Modo: {m}": "Mode: {m}",
+  "Proyecto desconocido": "Unknown project",
+  "{r} no es un repo de {p}": "{r} is not a repo of {p}",
+  "Nombre no válido": "Invalid name",
+  "Tipo no válido": "Invalid type",
+  "archivos": "files",
+  "Editando {x}": "Editing {x}",
+  "Leyendo {x}": "Reading {x}",
+  "Buscando {x}": "Searching {x}",
+  "Buscando «{x}»": "Searching “{x}”",
+  "Ayudante: {x}": "Helper: {x}",
+  "Ayudante · ": "Helper · ",
+  "Actualizando su lista de tareas": "Updating its to-do list",
+  "Te hace una pregunta": "Asks you a question",
+  "Te propone un plan": "Proposes a plan",
+  "El panel se reinició. Escribe para continuar donde lo dejasteis.": "The panel restarted. Write to continue where you left off.",
+  "Te ha hecho una pregunta": "Asked you a question",
+  "Pide permiso: {x}": "Asks for permission: {x}",
+  "Error de Claude: ": "Claude error: ",
+  "Escribiendo": "Writing",
+  "Pensando": "Thinking",
+  "La tarea se cortó: ": "The task stopped: ",
+  "Terminado en {n} s": "Done in {n} s",
+  "Jira rechaza el token. Revisa email y token en ": "Jira rejects the token. Check email and token in ",
+  "Este proyecto no tiene Jira vinculado": "This project has no linked Jira",
+  "No encuentro un tipo de incidencia para crear en ": "No issue type to create in ",
+  "Jira no está configurado": "Jira is not set up",
+  "Dependabot alerts está desactivado en este repo": "Dependabot alerts are turned off in this repo",
+  "(sin título)": "(untitled)",
+  "No encuentro esa sesión en ~/dev": "Can't find that session in ~/dev",
+  "Sesión traída de la terminal. Si sigue abierta allí, ciérrala (/exit) antes de escribir aquí.": "Session brought from the terminal. If it is still open there, close it (/exit) before writing here.",
+  "no existe": "does not exist",
+  "No puedo leer las sesiones: ": "Can't read the sessions: ",
+  "JSON inválido": "Invalid JSON",
+  "En la raíz de {p} no hay git: elige un repo para trabajar en una rama o copia aparte.": "There is no git at the root of {p}: pick a repo to work on a branch or a separate copy.",
+  "Nombre de rama no válido": "Invalid branch name",
+  "{b} ya está en la carpeta principal. Pon otra rama para la copia aparte.": "{b} is already in the main folder. Use another branch for the separate copy.",
+  "Ya hay una copia aparte con esa rama": "There is already a separate copy with that branch",
+  "Hay otra tarea abierta en {p}. Cambiar de rama le movería los archivos. Termínala o usa la rama actual ({b}).": "Another task is open in {p}. Switching branch would move its files. Finish it or use the current branch ({b}).",
+  "Enlace no válido": "Invalid link",
+  "Solo abro enlaces web": "I only open web links",
+  "Id de sesión no válido": "Invalid session id",
+  "Esa sesión ya está en el panel": "That session is already in the panel",
+  "Este proyecto no tiene repo en GitHub": "This project has no GitHub repo",
+  "PR no válido": "Invalid PR",
+  "Ese tipo de merge no está permitido en el repo": "That merge type is not allowed in the repo",
+  "Ejecución no válida": "Invalid run",
+  "El sitio es del tipo tu-sitio.atlassian.net": "The site looks like your-site.atlassian.net",
+  "Email no válido": "Invalid email",
+  "Pega el token de API completo": "Paste the whole API token",
+  "Jira no acepta ese email y token. Revisa que el token sea de esta cuenta.": "Jira does not accept that email and token. Check the token belongs to this account.",
+  "Clave de proyecto Jira no válida": "Invalid Jira project key",
+  "Ponle un título": "Give it a title",
+  "Incidencia no válida": "Invalid issue",
+  "Tarea no encontrada": "Task not found",
+  "Mensaje vacío": "Empty message",
+  "Esa pregunta ya no está pendiente": "That question is no longer pending",
+  "(sin respuesta)": "(no answer)",
+  "Permitido (y no volverá a preguntar)": "Allowed (and won't ask again)",
+  "Permitido": "Allowed",
+  "No permitido": "Denied",
+  "Parado por ti": "Stopped by you",
+  "Modo no válido": "Invalid mode",
+  "Claude no acepta ese modo: ": "Claude does not accept that mode: ",
+  "La terminal no está abierta": "The terminal is not open",
+  "Demasiado texto de golpe": "Too much text at once",
+  "Ya es un repositorio git": "It is already a git repository",
+  "Solo creo repositorios en una carpeta de proyecto dentro de ~/dev": "I only create repositories in a project folder inside ~/dev",
+  "Repositorio git creado (rama main)": "Git repository created (branch main)",
+  "Está trabajando. Párala antes de archivarla.": "It is working. Stop it before archiving it.",
+  "Esta tarea aún no ha empezado": "This task has not started yet",
+  "Está trabajando. Espera a que termine o párala.": "It is working. Wait for it to finish or stop it.",
+  "No pude abrir la terminal: ": "Could not open the terminal: ",
+  "El tablero de {k} no tiene sprints": "The {k} board has no sprints",
+  "Abierta en una terminal. Si escribes allí, vuelve aquí después y sigue: el panel retoma la conversación.": "Opened in a terminal. If you write there, come back here afterwards and carry on: the panel picks up the conversation."
+};
+function L(es, vars) {
+  const s = uiLang === "en" ? EN[es] ?? es : es;
+  return vars ? s.replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? "") : s;
+}
 
 fs.mkdirSync(CHATS, { recursive: true });
 // A stopped Claude process must never take the panel down with it.
@@ -100,11 +189,11 @@ function projects() {
 // `repo` empty on a workspace means its root (no git there).
 function projectTarget(projectName, repo) {
   const proj = projects().find((p) => p.name === projectName);
-  if (!proj) throw new Error("Proyecto desconocido");
+  if (!proj) throw new Error(L("Proyecto desconocido"));
   if (!proj.workspace) return { proj, target: proj };
   if (!repo) return { proj, target: null };
   const target = proj.repos.find((r) => r.name === repo);
-  if (!target) throw new Error(`${repo} no es un repo de ${proj.name}`);
+  if (!target) throw new Error(L("{r} no es un repo de {p}", { r: repo, p: proj.name }));
   return { proj, target };
 }
 // Top-level ~/dev folder a path belongs to (the project), and the workspace repo inside it, if any.
@@ -150,16 +239,16 @@ function describeTool(name, inp = {}) {
   const file = path.basename(inp.file_path || inp.notebook_path || inp.path || "");
   switch (name) {
     case "Edit": case "MultiEdit": case "Write": case "NotebookEdit":
-      return { icon: "pencil", text: `Editando ${file || "archivos"}` };
-    case "Read": return { icon: "file", text: `Leyendo ${file || "archivos"}` };
+      return { icon: "pencil", text: L("Editando {x}", { x: file || L("archivos") }) };
+    case "Read": return { icon: "file", text: L("Leyendo {x}", { x: file || L("archivos") }) };
     case "Bash": return { icon: "terminal", text: short(inp.description || inp.command, 90) };
-    case "Grep": case "Glob": return { icon: "search", text: `Buscando ${short(inp.pattern, 50)}` };
-    case "WebFetch": return { icon: "globe", text: `Leyendo ${short(inp.url, 70)}` };
-    case "WebSearch": return { icon: "globe", text: `Buscando «${short(inp.query, 60)}»` };
-    case "Agent": case "Task": return { icon: "agent", text: `Ayudante: ${short(inp.description || inp.prompt, 70)}` };
-    case "TodoWrite": return { icon: "checklist", text: "Actualizando su lista de tareas" };
-    case "AskUserQuestion": return { icon: "question", text: "Te hace una pregunta" };
-    case "ExitPlanMode": return { icon: "checklist", text: "Te propone un plan" };
+    case "Grep": case "Glob": return { icon: "search", text: L("Buscando {x}", { x: short(inp.pattern, 50) }) };
+    case "WebFetch": return { icon: "globe", text: L("Leyendo {x}", { x: short(inp.url, 70) }) };
+    case "WebSearch": return { icon: "globe", text: L("Buscando «{x}»", { x: short(inp.query, 60) }) };
+    case "Agent": case "Task": return { icon: "agent", text: L("Ayudante: {x}", { x: short(inp.description || inp.prompt, 70) }) };
+    case "TodoWrite": return { icon: "checklist", text: L("Actualizando su lista de tareas") };
+    case "AskUserQuestion": return { icon: "question", text: L("Te hace una pregunta") };
+    case "ExitPlanMode": return { icon: "checklist", text: L("Te propone un plan") };
     default:
       if (name.startsWith("mcp__")) return { icon: "plug", text: name.split("__").slice(1).join(" · ").replace(/_/g, " ") };
       return { icon: "gear", text: name };
@@ -214,7 +303,7 @@ for (const f of fs.readdirSync(CHATS)) {
   if (c.status !== "idle") {
     c.status = "idle";
     c.activity = "";
-    c.log.push({ t: "system", ts: Date.now(), text: "El panel se reinició. Escribe para continuar donde lo dejasteis." });
+    c.log.push({ t: "system", ts: Date.now(), text: L("El panel se reinició. Escribe para continuar donde lo dejasteis.") });
   }
   c.pending = null;
   chats.set(c.id, c);
@@ -303,7 +392,7 @@ function startRuntime(chat) {
       };
       chat.status = "waiting";
       rt.pending.set(pid, { resolve, toolInput, suggestions, toolName });
-      touch(chat, isQuestion ? { t: "tool", icon: "question", text: "Te ha hecho una pregunta" } : { t: "tool", icon: "lock", text: `Pide permiso: ${describeTool(toolName, toolInput).text}` });
+      touch(chat, isQuestion ? { t: "tool", icon: "question", text: L("Te ha hecho una pregunta") } : { t: "tool", icon: "lock", text: L("Pide permiso: {x}", { x: describeTool(toolName, toolInput).text }) });
       signal?.addEventListener("abort", () => {
         if (rt.pending.delete(pid)) {
           chat.pending = null;
@@ -334,7 +423,7 @@ function startRuntime(chat) {
     try {
       for await (const msg of q) handleMessage(chat, msg);
     } catch (e) {
-      touch(chat, { t: "error", text: "Error de Claude: " + short(e.message, 500) });
+      touch(chat, { t: "error", text: L("Error de Claude: ") + short(e.message, 500) });
     } finally {
       clearTimeout(rt.idleTimer);
       for (const p of rt.pending.values()) p.resolve({ behavior: "deny", message: "Sesión cerrada" });
@@ -360,7 +449,7 @@ function handleMessage(chat, msg) {
       // Subagent work: show as activity only, keep the conversation readable.
       const tu = (msg.message?.content || []).find((b) => b.type === "tool_use");
       if (tu) {
-        chat.activity = "Ayudante · " + describeTool(tu.name, tu.input).text;
+        chat.activity = L("Ayudante · ") + describeTool(tu.name, tu.input).text;
         chat.activityIcon = "agent";
         touch(chat);
       }
@@ -369,7 +458,7 @@ function handleMessage(chat, msg) {
     for (const b of msg.message?.content || []) {
       if (b.type === "text" && b.text.trim()) {
         chat.lastReply = b.text;
-        chat.activity = "Escribiendo";
+        chat.activity = L("Escribiendo");
         chat.activityIcon = "comment";
         touch(chat, { t: "claude", text: b.text });
       } else if (b.type === "tool_use" && b.name !== "AskUserQuestion") {
@@ -418,9 +507,9 @@ function handleMessage(chat, msg) {
     chat.activity = "";
     chat.turns = (chat.turns || 0) + 1;
     if (msg.is_error || msg.subtype !== "success") {
-      touch(chat, { t: "error", text: "La tarea se cortó: " + (msg.subtype || "error") });
+      touch(chat, { t: "error", text: L("La tarea se cortó: ") + (msg.subtype || "error") });
     } else {
-      touch(chat, { t: "done", text: `Terminado en ${Math.round((msg.duration_ms || 0) / 1000)} s`, turnTokens: (msg.usage?.input_tokens || 0) + (msg.usage?.output_tokens || 0) + (msg.usage?.cache_read_input_tokens || 0) + (msg.usage?.cache_creation_input_tokens || 0) });
+      touch(chat, { t: "done", text: L("Terminado en {n} s", { n: Math.round((msg.duration_ms || 0) / 1000) }), turnTokens: (msg.usage?.input_tokens || 0) + (msg.usage?.output_tokens || 0) + (msg.usage?.cache_read_input_tokens || 0) + (msg.usage?.cache_creation_input_tokens || 0) });
     }
     armIdle(chat);
     if (!msg.is_error && msg.subtype === "success") retitle(chat);
@@ -474,7 +563,7 @@ const pluginState = (dir, name) => {
 
 async function toolCatalog(projectName, fresh) {
   const proj = projects().find((p) => p.name === projectName);
-  if (!proj) throw new Error("Proyecto desconocido");
+  if (!proj) throw new Error(L("Proyecto desconocido"));
   let hit = catalogCache.get(proj.path);
   if (fresh || !hit || Date.now() - hit.t > 10 * 60_000) {
     const data = await withProbe(proj.path, async (q) => {
@@ -509,8 +598,8 @@ async function toolCatalog(projectName, fresh) {
 
 async function setTool(projectName, kind, name, enabled) {
   const proj = projects().find((p) => p.name === projectName);
-  if (!proj) throw new Error("Proyecto desconocido");
-  if (!name || name.length > 200) throw new Error("Nombre no válido");
+  if (!proj) throw new Error(L("Proyecto desconocido"));
+  if (!name || name.length > 200) throw new Error(L("Nombre no válido"));
   const pref = (toolPrefs[proj.name] ||= {});
   const flip = (list) => (enabled ? (list || []).filter((n) => n !== name) : [...new Set([...(list || []), name])]);
   let failed = [];
@@ -533,7 +622,7 @@ async function setTool(projectName, kind, name, enabled) {
     pref.skillsOff = flip(pref.skillsOff);
     const all = catalogCache.get(proj.path)?.data.skills.map((x) => x.name) || [];
     pref.skillsOn = all.filter((n) => !pref.skillsOff.includes(n));
-  } else throw new Error("Tipo no válido");
+  } else throw new Error(L("Tipo no válido"));
   writeJSON(TOOLS_FILE, toolPrefs);
   if (kind !== "skill") catalogCache.delete(proj.path);
   if (failed.length) throw new Error(failed[0]);
@@ -605,7 +694,7 @@ function send(chat, text) {
   chat.asks.push({ ts: Date.now(), text });
   if (!chat.title) chat.title = short(text, 70);
   chat.status = chat.pending ? "waiting" : "working";
-  if (!chat.activity) { chat.activity = "Pensando"; chat.activityIcon = "sync"; }
+  if (!chat.activity) { chat.activity = L("Pensando"); chat.activityIcon = "sync"; }
   rt.input.push(text);
   touch(chat, { t: "user", text });
 }
@@ -702,7 +791,7 @@ async function jira(cfg, method, apiPath, body) {
     body: body ? JSON.stringify(body) : undefined,
     signal: AbortSignal.timeout(15_000),
   });
-  if (r.status === 401) throw new Error("Jira rechaza el token. Revisa email y token en " + JIRA_CONFIG);
+  if (r.status === 401) throw new Error(L("Jira rechaza el token. Revisa email y token en ") + JIRA_CONFIG);
   const text = await r.text();
   const j = text ? JSON.parse(text) : {};
   if (!r.ok) throw new Error(`Jira ${r.status}: ` + short([...(j.errorMessages || []), ...Object.values(j.errors || {})].join(" ") || text, 200));
@@ -730,7 +819,7 @@ const issueRow = (cfg, i) => ({
 });
 
 // Everything the right-hand Jira box needs for one panel project.
-async function jiraForProject(projectName, scope, fresh) {
+async function jiraForProject(projectName, scope, sprint, fresh) {
   const cfg = jiraConfig();
   if (!cfg) return { configured: false, configPath: JIRA_CONFIG };
   if (fresh) jiraCache.clear();
@@ -739,29 +828,40 @@ async function jiraForProject(projectName, scope, fresh) {
     const list = await jiraCached(cfg, "/rest/api/3/project/search?maxResults=100&orderBy=name", 300_000);
     return { configured: true, site: cfg.site, linked: null, projects: (list.values || []).map((p) => ({ key: p.key, name: p.name })) };
   }
-  const jql = `project = "${key}" AND statusCategory != Done` + (scope === "mine" ? " AND assignee = currentUser()" : "") + " ORDER BY statusCategory DESC, rank ASC";
-  const [found, boards] = await Promise.all([
-    jiraCached(cfg, "/rest/api/3/search/jql", 30_000, { jql, maxResults: 50, fields: ["summary", "status", "priority", "issuetype", "assignee"] }),
-    jiraCached(cfg, `/rest/agile/1.0/board?projectKeyOrId=${encodeURIComponent(key)}&maxResults=1`, 600_000).catch(() => ({})),
-  ]);
+  const boards = await jiraCached(cfg, `/rest/agile/1.0/board?projectKeyOrId=${encodeURIComponent(key)}&maxResults=1`, 600_000).catch(() => ({}));
   const board = boards.values?.[0];
+  // Current sprint = the board's active one. openSprints() would also bring the future ones.
+  // Scrum and team-managed ("simple") boards can both have sprints; kanban ones answer with an error.
+  let active = [];
+  if (sprint) {
+    const r = board && await jiraCached(cfg, `/rest/agile/1.0/board/${board.id}/sprint?state=active`, 60_000).catch(() => null);
+    if (!r) throw new Error(L("El tablero de {k} no tiene sprints", { k: key }));
+    active = r.values || [];
+  }
+  const sprintIds = active.map((x) => x.id);
+  // The current sprint shows everything in it, closed included; otherwise only what is still open.
+  const jql = `project = "${key}"` + (sprint ? "" : " AND statusCategory != Done") + (scope === "mine" ? " AND assignee = currentUser()" : "") +
+    (sprint ? ` AND sprint in (${sprintIds.join(",")})` : "") + " ORDER BY statusCategory DESC, rank ASC";
+  const found = sprint && !sprintIds.length ? { issues: [] } // no sprint running
+    : await jiraCached(cfg, "/rest/api/3/search/jql", 30_000, { jql, maxResults: sprint ? 100 : 50, fields: ["summary", "status", "priority", "issuetype", "assignee"] });
   const base = `https://${cfg.site}/jira/software/projects/${key}`;
   return {
     configured: true, site: cfg.site, linked: key,
     boardUrl: board ? `${base}/boards/${board.id}` : `https://${cfg.site}/browse/${key}`,
     backlogUrl: board && board.type === "scrum" ? `${base}/boards/${board.id}/backlog` : null,
     issues: (found.issues || []).map((i) => issueRow(cfg, i)),
+    sprints: active.map((x) => ({ name: x.name, end: x.endDate || null })),
   };
 }
 
 async function jiraCreate(projectName, summary, description) {
   const cfg = jiraConfig();
   const key = jiraLinks[projectName];
-  if (!cfg || !key) throw new Error("Este proyecto no tiene Jira vinculado");
+  if (!cfg || !key) throw new Error(L("Este proyecto no tiene Jira vinculado"));
   const types = await jiraCached(cfg, `/rest/api/3/issue/createmeta/${encodeURIComponent(key)}/issuetypes`, 600_000);
   const list = types.issueTypes || types.values || [];
   const type = list.find((t) => !t.subtask && /^(task|tarea)$/i.test(t.name)) || list.find((t) => !t.subtask && t.hierarchyLevel === 0) || list.find((t) => !t.subtask);
-  if (!type) throw new Error("No encuentro un tipo de incidencia para crear en " + key);
+  if (!type) throw new Error(L("No encuentro un tipo de incidencia para crear en ") + key);
   const me = await jiraCached(cfg, "/rest/api/3/myself", 3_600_000);
   const fields = { project: { key }, summary, issuetype: { id: type.id }, assignee: { accountId: me.accountId } };
   if (description) fields.description = { type: "doc", version: 1, content: [{ type: "paragraph", content: [{ type: "text", text: description }] }] };
@@ -773,7 +873,7 @@ async function jiraCreate(projectName, summary, description) {
 // Assign to me and move to the first "in progress" status the workflow offers.
 async function jiraStart(issueKey) {
   const cfg = jiraConfig();
-  if (!cfg) throw new Error("Jira no está configurado");
+  if (!cfg) throw new Error(L("Jira no está configurado"));
   const me = await jiraCached(cfg, "/rest/api/3/myself", 3_600_000);
   await jira(cfg, "PUT", `/rest/api/3/issue/${issueKey}/assignee`, { accountId: me.accountId });
   const { transitions = [] } = await jira(cfg, "GET", `/rest/api/3/issue/${issueKey}/transitions`);
@@ -862,7 +962,7 @@ async function dependabotAlerts(repo) {
       })).sort((x, y) => (SEVERITY_RANK[y.severity] || 0) - (SEVERITY_RANK[x.severity] || 0)),
     };
   } catch (e) {
-    return { enabled: false, alerts: [], error: /disabled|not enabled/i.test(e.message) ? "Dependabot alerts está desactivado en este repo" : e.message };
+    return { enabled: false, alerts: [], error: /disabled|not enabled/i.test(e.message) ? L("Dependabot alerts está desactivado en este repo") : e.message };
   }
 }
 async function securityFixesOn(repo) {
@@ -982,17 +1082,34 @@ const SID_RE = /^[0-9a-f-]{36}$/i;
 const inDev = (dir) => !!dir && (dir === DEV || dir.startsWith(DEV + path.sep)) && !dir.includes(`${path.sep}.claude${path.sep}worktrees`);
 
 // Folders where an interactive `claude` is running in a terminal right now.
+const NOT_INTERACTIVE = new Set(["daemon", "bg-pty-host", "--bg", "stream-json", "--print", "-p"]);
 function openTerminalCwds() {
   const cwds = new Set();
-  for (const pid of fs.readdirSync("/proc")) {
-    if (!/^\d+$/.test(pid)) continue;
-    try {
-      if (fs.readFileSync(`/proc/${pid}/comm`, "utf8").trim() !== "claude") continue;
-      const argv = fs.readFileSync(`/proc/${pid}/cmdline`, "utf8").split("\0");
-      if (argv.some((a) => a === "daemon" || a === "bg-pty-host" || a === "--bg" || a === "stream-json" || a === "--print" || a === "-p")) continue;
-      cwds.add(fs.readlinkSync(`/proc/${pid}/cwd`));
-    } catch {}
+  if (process.platform === "linux") {
+    for (const pid of fs.readdirSync("/proc")) {
+      if (!/^\d+$/.test(pid)) continue;
+      try {
+        if (fs.readFileSync(`/proc/${pid}/comm`, "utf8").trim() !== "claude") continue;
+        const argv = fs.readFileSync(`/proc/${pid}/cmdline`, "utf8").split("\0");
+        if (argv.some((a) => NOT_INTERACTIVE.has(a))) continue;
+        cwds.add(fs.readlinkSync(`/proc/${pid}/cwd`));
+      } catch {}
+    }
+    return cwds;
   }
+  // macOS: no /proc. ps finds the processes, lsof their working folders.
+  try {
+    const pids = execFileSync("ps", ["-axo", "pid=,comm=,args="], { encoding: "utf8", timeout: 4000 }).split("\n")
+      .map((l) => l.trim().split(/\s+/))
+      .filter(([pid, comm, ...argv]) => /^\d+$/.test(pid) && path.basename(comm || "") === "claude" && !argv.some((a) => NOT_INTERACTIVE.has(a)))
+      .map(([pid]) => pid);
+    if (!pids.length) return cwds;
+    // lsof exits 1 when one of the processes is gone by now; its output is still good.
+    let out;
+    try { out = execFileSync("lsof", ["-a", "-d", "cwd", "-Fn", "-p", pids.join(",")], { encoding: "utf8", timeout: 4000, stdio: ["ignore", "pipe", "ignore"] }); }
+    catch (e) { out = String(e.stdout || ""); }
+    for (const l of out.split("\n")) if (l.startsWith("n/")) cwds.add(l.slice(1));
+  } catch {}
   return cwds;
 }
 
@@ -1007,7 +1124,7 @@ async function terminalSessions() {
     .map((x) => ({
       sessionId: x.sessionId, cwd: x.cwd, ...locate(x.cwd),
       open: open.has(x.cwd) && newestInCwd.get(x.cwd) === x,
-      title: short(x.customTitle || x.summary || x.firstPrompt || "(sin título)", 90), branch: x.gitBranch || "",
+      title: short(x.customTitle || x.summary || x.firstPrompt || L("(sin título)"), 90), branch: x.gitBranch || "",
       lastModified: x.lastModified,
     }))
     .sort((a, b) => b.open - a.open || b.lastModified - a.lastModified)
@@ -1017,7 +1134,7 @@ async function terminalSessions() {
 // Rebuild the panel's log from a Claude Code transcript.
 async function importSession(sessionId) {
   const info = (await listSessions({ limit: 200 })).find((x) => x.sessionId === sessionId);
-  if (!info || !inDev(info.cwd)) throw new Error("No encuentro esa sesión en ~/dev");
+  if (!info || !inDev(info.cwd)) throw new Error(L("No encuentro esa sesión en ~/dev"));
   const msgs = await getSessionMessages(sessionId);
   const chat = createChat({ name: locate(info.cwd).project, path: info.cwd }, short(info.customTitle || info.summary || info.firstPrompt || "", 80));
   chat.sdkSessionId = sessionId;
@@ -1052,7 +1169,7 @@ async function importSession(sessionId) {
   }
   if (chat.log.length > MAX_LOG) chat.log.splice(0, chat.log.length - MAX_LOG);
   chat.turns = chat.log.filter((e) => e.t === "claude").length;
-  chat.log.push({ t: "system", icon: "terminal", ts: Date.now(), text: "Sesión traída de la terminal. Si sigue abierta allí, ciérrala (/exit) antes de escribir aquí." });
+  chat.log.push({ t: "system", icon: "terminal", ts: Date.now(), text: L("Sesión traída de la terminal. Si sigue abierta allí, ciérrala (/exit) antes de escribir aquí.") });
   chat.updated = Date.now();
   save(chat);
   broadcast({ type: "chat", chat: summary(chat), entry: null });
@@ -1079,6 +1196,7 @@ async function readBody(req) {
 
 const server = http.createServer(async (req, res) => {
   if (!ALLOWED_HOSTS.has(req.headers.host || "")) return sendJSON(res, 403, { error: "bad host" });
+  if (LANGS.has(req.headers["x-panel-lang"])) uiLang = req.headers["x-panel-lang"];
   const url = new URL(req.url, `http://${req.headers.host}`);
   const parts = url.pathname.split("/").filter(Boolean); // e.g. ["api","chats",id,"send"]
 
@@ -1098,13 +1216,13 @@ const server = http.createServer(async (req, res) => {
     }
     if (parts[0] === "api" && parts[1] === "chats" && parts[2] && parts.length === 3) {
       const c = chats.get(parts[2]);
-      return c ? sendJSON(res, 200, { ...summary(c), ...chatGit(c), log: c.log }) : sendJSON(res, 404, { error: "no existe" });
+      return c ? sendJSON(res, 200, { ...summary(c), ...chatGit(c), log: c.log }) : sendJSON(res, 404, { error: L("no existe") });
     }
     if (url.pathname === "/api/sessions") {
       try {
         return sendJSON(res, 200, { sessions: await terminalSessions() });
       } catch (e) {
-        return sendJSON(res, 500, { error: "No puedo leer las sesiones: " + short(e.message, 200) });
+        return sendJSON(res, 500, { error: L("No puedo leer las sesiones: ") + short(e.message, 200) });
       }
     }
     if (url.pathname === "/api/usage") {
@@ -1130,7 +1248,7 @@ const server = http.createServer(async (req, res) => {
       const number = Number(url.searchParams.get("number"));
       try {
         const r = await projectRepo(String(url.searchParams.get("project") || ""), String(url.searchParams.get("repo") || ""));
-        if (!r || !Number.isInteger(number) || number < 1) return sendJSON(res, 400, { error: "PR no válido" });
+        if (!r || !Number.isInteger(number) || number < 1) return sendJSON(res, 400, { error: L("PR no válido") });
         return sendJSON(res, 200, await prDetail(r.repo, number));
       } catch (e) {
         return sendJSON(res, 502, { error: short(e.message, 300) });
@@ -1147,10 +1265,16 @@ const server = http.createServer(async (req, res) => {
       const project = String(url.searchParams.get("project") || "");
       const scope = url.searchParams.get("scope") === "mine" ? "mine" : "open";
       try {
-        return sendJSON(res, 200, await jiraForProject(project, scope, url.searchParams.has("fresh")));
+        return sendJSON(res, 200, await jiraForProject(project, scope, url.searchParams.get("sprint") === "1", url.searchParams.has("fresh")));
       } catch (e) {
         return sendJSON(res, 200, { configured: true, linked: jiraLinks[project] || null, error: short(e.message, 300), issues: [] });
       }
+    }
+    // Web app manifest and icons: lets the browser install the panel as an app.
+    const APP_FILES = { "manifest.webmanifest": "application/manifest+json", "icon.svg": "image/svg+xml", "icon-192.png": "image/png", "icon-512.png": "image/png" };
+    if (parts.length === 1 && APP_FILES[parts[0]]) {
+      res.writeHead(200, { "Content-Type": APP_FILES[parts[0]], "Cache-Control": "max-age=3600" });
+      return res.end(fs.readFileSync(path.join(HERE, parts[0])));
     }
     if (parts[0] === "vendor") {
       const files = {
@@ -1165,7 +1289,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (parts[0] === "api" && parts[1] === "chats" && parts[3] === "term" && parts.length === 4) {
       const c = chats.get(parts[2]);
-      if (!c) return sendJSON(res, 404, { error: "no existe" });
+      if (!c) return sendJSON(res, 404, { error: L("no existe") });
       const t = termOpen(c);
       res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store", Connection: "keep-alive" });
       res.write(`data: ${JSON.stringify({ d: t.backlog.join("") })}\n\n`);
@@ -1200,7 +1324,7 @@ const server = http.createServer(async (req, res) => {
   try {
     body = await readBody(req);
   } catch {
-    return sendJSON(res, 400, { error: "JSON inválido" });
+    return sendJSON(res, 400, { error: L("JSON inválido") });
   }
 
   // New task
@@ -1212,7 +1336,7 @@ const server = http.createServer(async (req, res) => {
     let branch = String(body.branch || "").trim();
     // Workspace root: Claude sees every repo, but there is no git there to branch or copy.
     if (!proj) {
-      if (body.worktree || branch) return sendJSON(res, 400, { error: `En la raíz de ${ws.name} no hay git: elige un repo para trabajar en una rama o copia aparte.` });
+      if (body.worktree || branch) return sendJSON(res, 400, { error: L("En la raíz de {p} no hay git: elige un repo para trabajar en una rama o copia aparte.", { p: ws.name }) });
       const chat = createChat(ws, short(body.title, 80), body.mode);
       if (String(body.text || "").trim()) send(chat, String(body.text).trim());
       else touch(chat);
@@ -1222,10 +1346,10 @@ const server = http.createServer(async (req, res) => {
     // Another agent in the same project: its own git worktree (own folder, own branch), so they never share files.
     if (body.worktree) {
       if (!branch) branch = `agent/${new Date().toISOString().slice(5, 10)}-${crypto.randomBytes(2).toString("hex")}`;
-      if (!BRANCH_RE.test(branch)) return sendJSON(res, 400, { error: "Nombre de rama no válido" });
-      if (branch === proj.branch) return sendJSON(res, 409, { error: `${branch} ya está en la carpeta principal. Pon otra rama para la copia aparte.` });
+      if (!BRANCH_RE.test(branch)) return sendJSON(res, 400, { error: L("Nombre de rama no válido") });
+      if (branch === proj.branch) return sendJSON(res, 409, { error: L("{b} ya está en la carpeta principal. Pon otra rama para la copia aparte.", { b: branch }) });
       const dir = path.join(proj.path, ".claude", "worktrees", branch.replace(/[^A-Za-z0-9._-]+/g, "-"));
-      if (fs.existsSync(dir)) return sendJSON(res, 409, { error: "Ya hay una copia aparte con esa rama" });
+      if (fs.existsSync(dir)) return sendJSON(res, 409, { error: L("Ya hay una copia aparte con esa rama") });
       const exists = git(proj.path, "rev-parse", "--verify", "--quiet", `refs/heads/${branch}`).ok;
       const r = exists ? git(proj.path, "worktree", "add", dir, branch) : git(proj.path, "worktree", "add", "-b", branch, dir);
       if (!r.ok) return sendJSON(res, 409, { error: "git: " + short(r.out, 300) });
@@ -1249,9 +1373,9 @@ const server = http.createServer(async (req, res) => {
       return sendJSON(res, 200, { id: chat.id });
     }
     if (branch && branch !== proj.branch) {
-      if (!BRANCH_RE.test(branch)) return sendJSON(res, 400, { error: "Nombre de rama no válido" });
+      if (!BRANCH_RE.test(branch)) return sendJSON(res, 400, { error: L("Nombre de rama no válido") });
       const busy = [...chats.values()].some((c) => c.cwd === proj.path && runtime.has(c.id));
-      if (busy) return sendJSON(res, 409, { error: `Hay otra tarea abierta en ${proj.name}. Cambiar de rama le movería los archivos. Termínala o usa la rama actual (${proj.branch}).` });
+      if (busy) return sendJSON(res, 409, { error: L("Hay otra tarea abierta en {p}. Cambiar de rama le movería los archivos. Termínala o usa la rama actual ({b}).", { p: proj.name, b: proj.branch }) });
       const exists = git(proj.path, "rev-parse", "--verify", "--quiet", `refs/heads/${branch}`).ok;
       const r = exists ? git(proj.path, "switch", branch) : git(proj.path, "switch", "-c", branch);
       if (!r.ok) return sendJSON(res, 409, { error: "git: " + r.out });
@@ -1276,16 +1400,16 @@ const server = http.createServer(async (req, res) => {
 
   if (url.pathname === "/api/open") {
     let target;
-    try { target = new URL(String(body.url || "")); } catch { return sendJSON(res, 400, { error: "Enlace no válido" }); }
-    if (!["http:", "https:"].includes(target.protocol)) return sendJSON(res, 400, { error: "Solo abro enlaces web" });
-    spawn("xdg-open", [target.href], { detached: true, stdio: "ignore" }).on("error", () => {}).unref();
+    try { target = new URL(String(body.url || "")); } catch { return sendJSON(res, 400, { error: L("Enlace no válido") }); }
+    if (!["http:", "https:"].includes(target.protocol)) return sendJSON(res, 400, { error: L("Solo abro enlaces web") });
+    spawn(process.platform === "darwin" ? "open" : "xdg-open", [target.href], { detached: true, stdio: "ignore" }).on("error", () => {}).unref();
     return sendJSON(res, 200, { ok: true });
   }
 
   if (url.pathname === "/api/import") {
     const sid = String(body.sessionId || "");
-    if (!SID_RE.test(sid)) return sendJSON(res, 400, { error: "Id de sesión no válido" });
-    if ([...chats.values()].some((c) => c.sdkSessionId === sid)) return sendJSON(res, 409, { error: "Esa sesión ya está en el panel" });
+    if (!SID_RE.test(sid)) return sendJSON(res, 400, { error: L("Id de sesión no válido") });
+    if ([...chats.values()].some((c) => c.sdkSessionId === sid)) return sendJSON(res, 409, { error: L("Esa sesión ya está en el panel") });
     try {
       const chat = await importSession(sid);
       return sendJSON(res, 200, { id: chat.id });
@@ -1299,13 +1423,13 @@ const server = http.createServer(async (req, res) => {
     try {
       const project = String(body.project || "");
       const r = await projectRepo(project, String(body.repo || ""));
-      if (!r) return sendJSON(res, 400, { error: "Este proyecto no tiene repo en GitHub" });
+      if (!r) return sendJSON(res, 400, { error: L("Este proyecto no tiene repo en GitHub") });
       const number = Number(body.number);
       const okNumber = Number.isInteger(number) && number > 0;
       if (parts[2] === "merge") {
         const method = String(body.method || "");
-        if (!okNumber) return sendJSON(res, 400, { error: "PR no válido" });
-        if (!r.methods.includes(method)) return sendJSON(res, 400, { error: "Ese tipo de merge no está permitido en el repo" });
+        if (!okNumber) return sendJSON(res, 400, { error: L("PR no válido") });
+        if (!r.methods.includes(method)) return sendJSON(res, 400, { error: L("Ese tipo de merge no está permitido en el repo") });
         const args = ["pr", "merge", String(number), "-R", r.repo, "--" + method];
         if (body.deleteBranch) args.push("--delete-branch");
         await gh(args, { timeout: 60_000 });
@@ -1319,20 +1443,20 @@ const server = http.createServer(async (req, res) => {
         return sendJSON(res, 200, { ok: true, jiraKey: key || null, jiraStatus, jiraError });
       }
       if (parts[2] === "ready") {
-        if (!okNumber) return sendJSON(res, 400, { error: "PR no válido" });
+        if (!okNumber) return sendJSON(res, 400, { error: L("PR no válido") });
         await gh(["pr", "ready", String(number), "-R", r.repo]);
         ghCache.clear();
         return sendJSON(res, 200, { ok: true });
       }
       if (parts[2] === "rerun") {
         const id = String(body.runId || "");
-        if (!/^\d{1,20}$/.test(id)) return sendJSON(res, 400, { error: "Ejecución no válida" });
+        if (!/^\d{1,20}$/.test(id)) return sendJSON(res, 400, { error: L("Ejecución no válida") });
         await gh(["run", "rerun", id, "-R", r.repo, ...(body.failedOnly ? ["--failed"] : [])]);
         ghCache.clear();
         return sendJSON(res, 200, { ok: true });
       }
       if (parts[2] === "close") {
-        if (!okNumber) return sendJSON(res, 400, { error: "PR no válido" });
+        if (!okNumber) return sendJSON(res, 400, { error: L("PR no válido") });
         const comment = short(String(body.comment || ""), 2000).trim();
         await gh(["pr", "close", String(number), "-R", r.repo, ...(comment ? ["--comment", comment] : [])]);
         ghCache.clear();
@@ -1340,7 +1464,7 @@ const server = http.createServer(async (req, res) => {
       }
       if (parts[2] === "update-branch") {
         // Brings the base branch into the PR branch (a merge commit), the same as GitHub's "Update branch".
-        if (!okNumber) return sendJSON(res, 400, { error: "PR no válido" });
+        if (!okNumber) return sendJSON(res, 400, { error: L("PR no válido") });
         await gh(["pr", "update-branch", String(number), "-R", r.repo], { timeout: 60_000 });
         ghCache.clear();
         return sendJSON(res, 200, { ok: true });
@@ -1365,14 +1489,14 @@ const server = http.createServer(async (req, res) => {
         const site = String(body.site || "").trim().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
         const email = String(body.email || "").trim();
         const token = String(body.token || "").trim();
-        if (!/^[A-Za-z0-9.-]+\.atlassian\.net$/.test(site)) return sendJSON(res, 400, { error: "El sitio es del tipo tu-sitio.atlassian.net" });
-        if (!/^[^\s@]+@[^\s@]+$/.test(email) || email.length > 200) return sendJSON(res, 400, { error: "Email no válido" });
-        if (!token || token.length > 1000 || /\s/.test(token)) return sendJSON(res, 400, { error: "Pega el token de API completo" });
+        if (!/^[A-Za-z0-9.-]+\.atlassian\.net$/.test(site)) return sendJSON(res, 400, { error: L("El sitio es del tipo tu-sitio.atlassian.net") });
+        if (!/^[^\s@]+@[^\s@]+$/.test(email) || email.length > 200) return sendJSON(res, 400, { error: L("Email no válido") });
+        if (!token || token.length > 1000 || /\s/.test(token)) return sendJSON(res, 400, { error: L("Pega el token de API completo") });
         let me;
         try {
           me = await jira({ site, email, token }, "GET", "/rest/api/3/myself");
         } catch {
-          return sendJSON(res, 400, { error: "Jira no acepta ese email y token. Revisa que el token sea de esta cuenta." });
+          return sendJSON(res, 400, { error: L("Jira no acepta ese email y token. Revisa que el token sea de esta cuenta.") });
         }
         fs.mkdirSync(path.dirname(JIRA_CONFIG), { recursive: true, mode: 0o700 });
         fs.writeFileSync(JIRA_CONFIG, JSON.stringify({ site, email, token }), { mode: 0o600 });
@@ -1386,21 +1510,21 @@ const server = http.createServer(async (req, res) => {
         return sendJSON(res, 200, { ok: true });
       }
       if (parts[2] === "link") {
-        if (!projects().some((p) => p.name === project)) return sendJSON(res, 400, { error: "Proyecto desconocido" });
+        if (!projects().some((p) => p.name === project)) return sendJSON(res, 400, { error: L("Proyecto desconocido") });
         const key = String(body.key || "").trim().toUpperCase();
-        if (key && !JIRA_KEY_RE.test(key)) return sendJSON(res, 400, { error: "Clave de proyecto Jira no válida" });
+        if (key && !JIRA_KEY_RE.test(key)) return sendJSON(res, 400, { error: L("Clave de proyecto Jira no válida") });
         if (key) jiraLinks[project] = key; else delete jiraLinks[project];
         writeJSON(JIRA_LINKS_FILE, jiraLinks);
         return sendJSON(res, 200, { ok: true });
       }
       if (parts[2] === "create") {
         const summary = short(body.summary, 250);
-        if (!summary) return sendJSON(res, 400, { error: "Ponle un título" });
+        if (!summary) return sendJSON(res, 400, { error: L("Ponle un título") });
         return sendJSON(res, 200, await jiraCreate(project, summary, short(body.description, 5000)));
       }
       if (parts[2] === "start") {
         const key = String(body.key || "");
-        if (!JIRA_ISSUE_RE.test(key)) return sendJSON(res, 400, { error: "Incidencia no válida" });
+        if (!JIRA_ISSUE_RE.test(key)) return sendJSON(res, 400, { error: L("Incidencia no válida") });
         return sendJSON(res, 200, await jiraStart(key));
       }
     } catch (e) {
@@ -1410,12 +1534,12 @@ const server = http.createServer(async (req, res) => {
   }
 
   const chat = parts[0] === "api" && parts[1] === "chats" ? chats.get(parts[2]) : null;
-  if (!chat) return sendJSON(res, 404, { error: "Tarea no encontrada" });
+  if (!chat) return sendJSON(res, 404, { error: L("Tarea no encontrada") });
   const action = parts[3];
 
   if (action === "send") {
     const text = String(body.text || "").trim();
-    if (!text) return sendJSON(res, 400, { error: "Mensaje vacío" });
+    if (!text) return sendJSON(res, 400, { error: L("Mensaje vacío") });
     send(chat, text);
     return sendJSON(res, 200, { ok: true });
   }
@@ -1423,7 +1547,7 @@ const server = http.createServer(async (req, res) => {
   if (action === "answer") {
     const rt = runtime.get(chat.id);
     const p = rt?.pending.get(body.pendingId);
-    if (!p) return sendJSON(res, 409, { error: "Esa pregunta ya no está pendiente" });
+    if (!p) return sendJSON(res, 409, { error: L("Esa pregunta ya no está pendiente") });
     rt.pending.delete(body.pendingId);
     const kind = chat.pending?.kind;
     chat.pending = null;
@@ -1432,16 +1556,16 @@ const server = http.createServer(async (req, res) => {
       const answers = {};
       for (const [k, v] of Object.entries(body.answers || {})) answers[String(k)] = short(v, 2000);
       p.resolve({ behavior: "allow", updatedInput: { ...p.toolInput, answers } });
-      touch(chat, { t: "user", text: Object.values(answers).join(" · ") || "(sin respuesta)" });
+      touch(chat, { t: "user", text: Object.values(answers).join(" · ") || L("(sin respuesta)") });
     } else if (body.decision === "allow" || body.decision === "always") {
       // Approving a plan leaves plan mode, as in the terminal.
       if (p.toolName === "ExitPlanMode" && chat.mode === "plan") chat.mode = "default";
       p.resolve({ behavior: "allow", updatedInput: p.toolInput, ...(body.decision === "always" ? { updatedPermissions: p.suggestions } : {}) });
-      touch(chat, { t: "tool", icon: "check", text: body.decision === "always" ? "Permitido (y no volverá a preguntar)" : "Permitido" });
+      touch(chat, { t: "tool", icon: "check", text: body.decision === "always" ? L("Permitido (y no volverá a preguntar)") : L("Permitido") });
     } else {
       const why = short(body.message, 500);
       p.resolve({ behavior: "deny", message: why ? `El usuario no lo permite: ${why}` : "El usuario no lo permite. Pregúntale cómo seguir." });
-      touch(chat, { t: "tool", icon: "x", text: "No permitido" + (why ? `: ${why}` : "") });
+      touch(chat, { t: "tool", icon: "x", text: L("No permitido") + (why ? `: ${why}` : "") });
     }
     return sendJSON(res, 200, { ok: true });
   }
@@ -1449,25 +1573,25 @@ const server = http.createServer(async (req, res) => {
   if (action === "stop") {
     const rt = runtime.get(chat.id);
     if (rt) await rt.q.interrupt().catch(() => {});
-    touch(chat, { t: "system", icon: "stop", text: "Parado por ti" });
+    touch(chat, { t: "system", icon: "stop", text: L("Parado por ti") });
     return sendJSON(res, 200, { ok: true });
   }
 
   if (action === "mode") {
     const mode = String(body.mode || "");
-    if (!MODES.has(mode)) return sendJSON(res, 400, { error: "Modo no válido" });
+    if (!MODES.has(mode)) return sendJSON(res, 400, { error: L("Modo no válido") });
     const rt = runtime.get(chat.id);
     if (rt) {
       try {
         const r = await rt.q.setPermissionMode(mode);
         chat.mode = r?.mode && MODES.has(r.mode) ? r.mode : mode;
       } catch (e) {
-        return sendJSON(res, 409, { error: "Claude no acepta ese modo: " + short(e.message, 200) });
+        return sendJSON(res, 409, { error: L("Claude no acepta ese modo: ") + short(e.message, 200) });
       }
     } else {
       chat.mode = mode; // applied when the session starts again
     }
-    touch(chat, { t: "system", text: `Modo: ${MODE_LABEL[chat.mode] || chat.mode}` });
+    touch(chat, { t: "system", text: L("Modo: {m}", { m: MODE_LABEL[chat.mode] ? L(MODE_LABEL[chat.mode]) : chat.mode }) });
     return sendJSON(res, 200, { ok: true, mode: chat.mode });
   }
 
@@ -1478,10 +1602,10 @@ const server = http.createServer(async (req, res) => {
       t?.proc.kill("SIGHUP");
       return sendJSON(res, 200, { ok: true });
     }
-    if (!t) return sendJSON(res, 409, { error: "La terminal no está abierta" });
+    if (!t) return sendJSON(res, 409, { error: L("La terminal no está abierta") });
     if (what === "input") {
       const data = String(body.data ?? "");
-      if (data.length > 100_000) return sendJSON(res, 413, { error: "Demasiado texto de golpe" });
+      if (data.length > 100_000) return sendJSON(res, 413, { error: L("Demasiado texto de golpe") });
       t.proc.stdin.write(data);
       return sendJSON(res, 200, { ok: true });
     }
@@ -1495,12 +1619,12 @@ const server = http.createServer(async (req, res) => {
 
   if (action === "git-init") {
     const g = chatGit(chat);
-    if (g.isRepo) return sendJSON(res, 409, { error: "Ya es un repositorio git" });
-    if (!g.canInit) return sendJSON(res, 400, { error: "Solo creo repositorios en una carpeta de proyecto dentro de ~/dev" });
+    if (g.isRepo) return sendJSON(res, 409, { error: L("Ya es un repositorio git") });
+    if (!g.canInit) return sendJSON(res, 400, { error: L("Solo creo repositorios en una carpeta de proyecto dentro de ~/dev") });
     const r = git(chat.cwd, "init", "-b", "main");
     if (!r.ok) return sendJSON(res, 500, { error: "git: " + short(r.out, 300) });
     projectsCache.t = 0;
-    touch(chat, { t: "system", icon: "git-branch", text: "Repositorio git creado (rama main)" });
+    touch(chat, { t: "system", icon: "git-branch", text: L("Repositorio git creado (rama main)") });
     return sendJSON(res, 200, { ok: true, ...chatGit(chat) });
   }
 
@@ -1515,7 +1639,7 @@ const server = http.createServer(async (req, res) => {
 
   if (action === "archive") {
     const rt = runtime.get(chat.id);
-    if (rt && chat.status !== "idle") return sendJSON(res, 409, { error: "Está trabajando. Párala antes de archivarla." });
+    if (rt && chat.status !== "idle") return sendJSON(res, 409, { error: L("Está trabajando. Párala antes de archivarla.") });
     rt?.input.close();
     chat.archived = true;
     touch(chat);
@@ -1523,13 +1647,21 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (action === "terminal") {
-    if (!chat.sdkSessionId) return sendJSON(res, 409, { error: "Esta tarea aún no ha empezado" });
+    if (!chat.sdkSessionId) return sendJSON(res, 409, { error: L("Esta tarea aún no ha empezado") });
     const rt = runtime.get(chat.id);
-    if (rt && chat.status !== "idle") return sendJSON(res, 409, { error: "Está trabajando. Espera a que termine o párala." });
+    if (rt && chat.status !== "idle") return sendJSON(res, 409, { error: L("Está trabajando. Espera a que termine o párala.") });
     rt?.input.close();
     if (!/^[A-Za-z0-9-]+$/.test(chat.sdkSessionId)) return sendJSON(res, 500, { error: "id raro" });
-    spawn("ptyxis", ["--new-window", "-d", chat.cwd, "--", "zsh", "-ic", `claude --resume ${chat.sdkSessionId}; exec zsh`], { detached: true, stdio: "ignore" }).unref();
-    touch(chat, { t: "system", icon: "terminal", text: "Abierta en una terminal. Si escribes allí, vuelve aquí después y sigue: el panel retoma la conversación." });
+    const cmd = `claude --resume ${chat.sdkSessionId}; exec zsh`;
+    let child;
+    if (process.platform === "darwin") {
+      // A .command file opens in the default terminal app, with no automation permission needed.
+      const file = path.join(os.tmpdir(), `claude-panel-${chat.id}.command`);
+      fs.writeFileSync(file, `#!/bin/zsh -i\ncd ${JSON.stringify(chat.cwd)} && ${cmd}\n`, { mode: 0o700 });
+      child = spawn("open", [file], { detached: true, stdio: "ignore" });
+    } else child = spawn("ptyxis", ["--new-window", "-d", chat.cwd, "--", "zsh", "-ic", cmd], { detached: true, stdio: "ignore" });
+    child.on("error", (e) => touch(chat, { t: "error", text: L("No pude abrir la terminal: ") + e.message })).unref();
+    touch(chat, { t: "system", icon: "terminal", text: L("Abierta en una terminal. Si escribes allí, vuelve aquí después y sigue: el panel retoma la conversación.") });
     return sendJSON(res, 200, { ok: true });
   }
 

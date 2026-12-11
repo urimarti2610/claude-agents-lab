@@ -20,7 +20,7 @@ A local web panel (127.0.0.1 only) to talk to Claude Code per project: start a t
 - New task on any git repo in ~/dev, optionally on a new branch.
 
 ## Constraints
-- UI copy in Spanish.
+- UI copy in Spanish and English (Preferences → Language; defaults to the browser language). Spanish text is the key, English lives in the `EN` maps of index.html and server.mjs.
 - No external assets or network requests: single self-contained index.html served by the local server, strict CSP.
 - Light and dark, following the OS setting.
 - Visual direction requested by the owner: GitHub-like (binding).
