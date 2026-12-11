@@ -300,6 +300,16 @@
   #title:focus { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: -1px; }
   .actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
   .submeta { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; color: var(--fg-muted); min-width: 0; }
+  button.branch { border: 0; cursor: pointer; }
+  button.branch:hover { filter: brightness(.95); text-decoration: underline; }
+  .gitpop { position: fixed; z-index: 30; width: 320px; background: var(--canvas); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow-overlay); padding: 10px; display: grid; gap: 8px; font-size: 13px; }
+  .gitpop .gst { color: var(--fg-muted); font-size: 12px; display: flex; flex-wrap: wrap; gap: 4px 10px; }
+  .gitpop .gst b { color: var(--fg); font: 600 12px var(--mono); }
+  .gitpop .gacts { display: flex; gap: 6px; flex-wrap: wrap; }
+  .gitpop .glist { max-height: 220px; overflow: auto; display: grid; border: 1px solid var(--border-muted); border-radius: var(--radius); }
+  .gitpop .glist button { font: 12px var(--mono); text-align: left; background: none; border: 0; padding: 5px 8px; cursor: pointer; color: var(--fg); display: flex; gap: 6px; align-items: center; }
+  .gitpop .glist button:hover, .gitpop .glist button:focus-visible { background: var(--row-hover); }
+  .gitpop .glist button[aria-current="true"] { color: var(--accent); font-weight: 600; }
   .branch { display: inline-flex; align-items: center; gap: 4px; font: 12px var(--mono); color: var(--accent); background: var(--accent-subtle); padding: 2px 6px; border-radius: var(--radius); }
   #activity { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; display: inline-flex; gap: 6px; align-items: center; font: 12px var(--mono); }
   .tabnav { display: flex; gap: 8px; padding: 0 24px; border-bottom: 1px solid var(--border); }
@@ -561,7 +571,7 @@
         </div>
         <div class="submeta">
           <span id="stateLabel" class="state idle"></span>
-          <span class="branch" id="heroBranch"></span>
+          <button type="button" class="branch" id="heroBranch" aria-haspopup="dialog" title="Git: pull, push y ramas"></button>
           <button class="btn sm" type="button" id="gitInit" hidden title="Esta carpeta no está en git. Crea un repositorio (git init, rama main)"><span data-oct="git-branch"></span>Crear repositorio git</button>
           <span id="activity"></span>
         </div>
@@ -801,6 +811,21 @@ const EN = {
   "Ver todos": "See all",
   "Abiertas": "Open",
   "Mías": "Mine",
+  "Git: pull, push y ramas": "Git: pull, push and branches",
+  "(sin rama)": "(no branch)",
+  "sin rama remota": "no remote branch",
+  "↑{n} por subir": "↑{n} to push",
+  "↓{n} por bajar": "↓{n} to pull",
+  "{n} cambios sin commit": "{n} uncommitted changes",
+  "al día": "up to date",
+  "Trae las novedades del remoto sin tocar tus archivos": "Gets the remote's news without touching your files",
+  "Solo avance rápido: si las ramas se han separado, no mezcla nada": "Fast-forward only: if the branches have diverged, nothing gets merged",
+  "Sube tus commits (nunca con force)": "Pushes your commits (never forced)",
+  "Crea la rama en origin y la sigue": "Creates the branch on origin and tracks it",
+  "Cambiar a otra rama o crear una…": "Switch to another branch or create one…",
+  "Rama": "Branch",
+  "Crear rama «{b}»": "Create branch “{b}”",
+  "Con cambios sin commit no se puede cambiar de rama. Pídele a Claude que haga commit, o guárdalos tú.": "With uncommitted changes you can't switch branch. Ask Claude to commit, or save them yourself.",
   "#{n}: rama actualizada": "#{n}: branch updated",
   "GitHub no deja mergearlo ahora": "GitHub won't merge it right now",
   "Archivadas": "Archived",
@@ -1450,12 +1475,75 @@ $("#tabConv").onclick = () => { setTab("conv"); renderLog(true); };
 $("#tabAsks").onclick = () => setTab("asks");
 $("#allAsks").onclick = () => setTab("asks");
 
+// Git menu from the branch pill: status, fetch/pull/push and switching or creating a branch in the task's folder.
+let gitPop = null;
+function closeGitMenu() { gitPop?.remove(); gitPop = null; document.removeEventListener("click", gitOutside, true); }
+function gitOutside(e) { if (gitPop && !gitPop.contains(e.target) && e.target !== $("#heroBranch")) closeGitMenu(); }
+async function openGitMenu(anchor) {
+  if (gitPop) return closeGitMenu();
+  const id = current.id;
+  const pop = el("div", "gitpop"); pop.setAttribute("role", "dialog"); pop.setAttribute("aria-label", "Git");
+  const r = anchor.getBoundingClientRect();
+  pop.style.top = r.bottom + 6 + "px"; pop.style.left = Math.min(r.left, innerWidth - 336) + "px";
+  pop.append(loading(L("Cargando…")));
+  document.body.append(pop); gitPop = pop;
+  document.addEventListener("click", gitOutside, true);
+  pop.addEventListener("keydown", (e) => { if (e.key === "Escape") { closeGitMenu(); anchor.focus(); } });
+  const run = async (op, extra = {}, btn) => {
+    pop.querySelectorAll("button, input").forEach((x) => (x.disabled = true));
+    if (btn) btn.textContent = L("…");
+    try { const g = await api(`/api/chats/${id}/git`, { op, ...extra }); toast(g.note); render(g); if (op === "switch" || op === "create") refreshState(); }
+    catch (e) { toast(e.message, 8000); load(); }
+  };
+  const render = (g) => {
+    if (gitPop !== pop) return;
+    const st = el("div", "gst");
+    st.append(el("b", null, g.branch || L("(sin rama)")));
+    st.append(document.createTextNode(g.upstream ? `→ ${g.upstream}` : L("sin rama remota")));
+    if (g.ahead) st.append(document.createTextNode(L("↑{n} por subir", { n: g.ahead })));
+    if (g.behind) st.append(document.createTextNode(L("↓{n} por bajar", { n: g.behind })));
+    if (g.changes) st.append(document.createTextNode(L("{n} cambios sin commit", { n: g.changes })));
+    if (!g.ahead && !g.behind && g.upstream) st.append(document.createTextNode(L("al día")));
+    const acts = el("div", "gacts");
+    const b = (label, op, title) => { const x = el("button", "btn sm", label); x.type = "button"; if (title) x.title = title; x.onclick = () => run(op, {}, x); acts.append(x); return x; };
+    b("Fetch", "fetch", L("Trae las novedades del remoto sin tocar tus archivos"));
+    const pull = b(g.behind ? `Pull ↓${g.behind}` : "Pull", "pull", L("Solo avance rápido: si las ramas se han separado, no mezcla nada"));
+    pull.disabled = !g.upstream;
+    b(g.ahead ? `Push ↑${g.ahead}` : "Push", "push", g.upstream ? L("Sube tus commits (nunca con force)") : L("Crea la rama en origin y la sigue"));
+    const filter = el("input", "input"); filter.placeholder = L("Cambiar a otra rama o crear una…"); filter.setAttribute("aria-label", L("Rama"));
+    const list = el("div", "glist");
+    const fill = () => {
+      const q = filter.value.trim(); list.replaceChildren();
+      for (const name of g.branches.filter((n) => n.toLowerCase().includes(q.toLowerCase()))) {
+        const x = el("button"); x.type = "button"; x.append(oct(name === g.branch ? "check" : "git-branch"), document.createTextNode(name));
+        if (name === g.branch) { x.setAttribute("aria-current", "true"); x.disabled = true; }
+        else x.onclick = () => run("switch", { branch: name });
+        list.append(x);
+      }
+      if (q && !g.branches.includes(q)) { const x = el("button"); x.type = "button"; x.append(oct("plus"), document.createTextNode(L("Crear rama «{b}»", { b: q }))); x.onclick = () => run("create", { branch: q }); list.append(x); }
+      list.hidden = !list.childElementCount;
+    };
+    filter.oninput = fill;
+    filter.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); list.querySelector("button:not([disabled])")?.click(); } };
+    fill();
+    pop.replaceChildren(st, acts, filter, list);
+    if (g.changes) pop.append(el("div", "jnote", L("Con cambios sin commit no se puede cambiar de rama. Pídele a Claude que haga commit, o guárdalos tú.")));
+    filter.focus();
+  };
+  const load = async () => {
+    try { render(await api(`/api/chats/${id}/git`, { op: "status" })); }
+    catch (e) { if (gitPop === pop) pop.replaceChildren(el("div", "jnote", e.message)); }
+  };
+  load();
+}
+
 function renderHeader() {
   const c = current;
   identicon($("#heroAvatar"), c.project);
   $("#heroProject").textContent = c.repo ? `${c.project} / ${c.repo}` : c.project;
   const br = $("#heroBranch"); br.replaceChildren(); br.hidden = !c.branch;
   if (c.branch) br.append(oct("git-branch"), document.createTextNode(c.branch));
+  br.onclick = (ev) => { ev.stopPropagation(); openGitMenu(br); };
   const gi = $("#gitInit"); gi.hidden = c.isRepo !== false || !c.canInit;
   if (document.activeElement !== $("#title")) $("#title").value = c.title || "";
   $("#stateLabel").className = "state " + c.status;
