@@ -121,6 +121,16 @@ const EN = {
   "Falta el secreto PACKAGES_READ_TOKEN: gh secret set PACKAGES_READ_TOKEN --app dependabot -R {r}": "The PACKAGES_READ_TOKEN secret is missing: gh secret set PACKAGES_READ_TOKEN --app dependabot -R {r}",
   "Los checks van en una sola línea": "Checks must be a single line",
   "El tablero de {k} no tiene sprints": "The {k} board has no sprints",
+  "Aquí no hay un repositorio git": "There is no git repository here",
+  "Fetch hecho": "Fetched",
+  "La rama {b} no sigue ninguna rama remota": "Branch {b} does not track a remote branch",
+  "Pull de {u}": "Pulled {u}",
+  "No estás en ninguna rama": "You are not on a branch",
+  "Push de {b}": "Pushed {b}",
+  "Nombre de rama no válido": "Invalid branch name",
+  "Hay {n} cambios sin commit: guárdalos o descártalos antes de cambiar de rama": "There are {n} uncommitted changes: commit or discard them before switching branch",
+  "Otra tarea está trabajando en esta carpeta. Espera a que termine.": "Another task is working in this folder. Wait for it to finish.",
+  "Ahora en {b}": "Now on {b}",
   "Ese cambio de estado ya no está disponible": "That status change is no longer available",
   "Estado no válido": "Invalid status",
   "Abierta en una terminal. Si escribes allí, vuelve aquí después y sigue: el panel retoma la conversación.": "Opened in a terminal. If you write there, come back here afterwards and carry on: the panel picks up the conversation."
@@ -1093,7 +1103,8 @@ async function dependabotFiles({ checks, deploy }) {
 }
 // fetch and push can take a while: async, so the rest of the panel keeps answering meanwhile.
 const gitLong = (cwd, ...args) => new Promise((resolve, reject) => {
-  execFile("git", ["-C", cwd, ...args], { encoding: "utf8", timeout: 120_000, maxBuffer: 8 << 20 }, (err, stdout, stderr) => {
+  // No prompts: a push that needs a password fails with git's message instead of hanging.
+  execFile("git", ["-C", cwd, ...args], { encoding: "utf8", timeout: 120_000, maxBuffer: 8 << 20, env: { ...process.env, GIT_TERMINAL_PROMPT: "0" } }, (err, stdout, stderr) => {
     if (err) { err.message = String(stderr || err.message).trim(); reject(err); } else resolve(String(stdout).trim());
   });
 });
@@ -1820,6 +1831,55 @@ const server = http.createServer(async (req, res) => {
       return sendJSON(res, 200, { ok: true });
     }
     return sendJSON(res, 404, { error: "not found" });
+  }
+
+  // Git from the task's header: status, fetch, pull (fast-forward only), push (never forced), switch or create a branch.
+  if (action === "git") {
+    const op = String(body.op || "status");
+    const g = (...a) => gitLong(chat.cwd, ...a);
+    const st = async () => {
+      const [br, up, dirty, list] = await Promise.all([
+        git(chat.cwd, "branch", "--show-current"),
+        git(chat.cwd, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"),
+        git(chat.cwd, "status", "--porcelain"),
+        git(chat.cwd, "for-each-ref", "--sort=-committerdate", "--format=%(refname:short)", "refs/heads"),
+      ]);
+      if (!br.ok) throw new Error(L("Aquí no hay un repositorio git"));
+      let ahead = 0, behind = 0;
+      if (up.ok) {
+        const c = await git(chat.cwd, "rev-list", "--left-right", "--count", "HEAD...@{u}");
+        if (c.ok) [ahead, behind] = c.out.split(/\s+/).map(Number);
+      }
+      return { branch: br.out, upstream: up.ok ? up.out : "", ahead, behind, changes: dirty.ok && dirty.out ? dirty.out.split("\n").length : 0, branches: list.ok ? list.out.split("\n").filter(Boolean).slice(0, 30) : [] };
+    };
+    try {
+      if (op === "status") return sendJSON(res, 200, await st());
+      const rt = runtime.get(chat.id);
+      if (rt && chat.status !== "idle") return sendJSON(res, 409, { error: L("Está trabajando. Espera a que termine o párala.") });
+      const before = await st();
+      let note;
+      if (op === "fetch") { await g("fetch", "--prune"); note = L("Fetch hecho"); }
+      else if (op === "pull") {
+        if (!before.upstream) throw new Error(L("La rama {b} no sigue ninguna rama remota", { b: before.branch }));
+        await g("pull", "--ff-only"); note = L("Pull de {u}", { u: before.upstream });
+      } else if (op === "push") {
+        if (!before.branch) throw new Error(L("No estás en ninguna rama"));
+        await (before.upstream ? g("push") : g("push", "-u", "origin", before.branch)); note = L("Push de {b}", { b: before.branch });
+      } else if (op === "switch" || op === "create") {
+        const b = String(body.branch || "").trim();
+        if (!b || b.startsWith("-") || !(await git(chat.cwd, "check-ref-format", "--branch", b)).ok) throw new Error(L("Nombre de rama no válido"));
+        if (before.changes) throw new Error(L("Hay {n} cambios sin commit: guárdalos o descártalos antes de cambiar de rama", { n: before.changes }));
+        // Another task working in the same folder would have its files changed under it.
+        const busy = [...chats.values()].some((c) => c.id !== chat.id && !c.archived && c.cwd === chat.cwd && runtime.has(c.id) && c.status !== "idle");
+        if (busy) throw new Error(L("Otra tarea está trabajando en esta carpeta. Espera a que termine."));
+        await (op === "create" ? g("switch", "-c", b) : g("switch", b)); note = L("Ahora en {b}", { b });
+        invalidateGit();
+      } else return sendJSON(res, 400, { error: "op" });
+      touch(chat, { t: "system", icon: "git-branch", text: note });
+      return sendJSON(res, 200, { ok: true, note, ...(await st()) });
+    } catch (e) {
+      return sendJSON(res, 409, { error: "git: " + short(e.message, 400) });
+    }
   }
 
   if (action === "git-init") {
