@@ -57,6 +57,7 @@ const EN = {
   "Actualizando su lista de tareas": "Updating its to-do list",
   "Te hace una pregunta": "Asks you a question",
   "Te propone un plan": "Proposes a plan",
+  "Usa la skill {x}": "Uses the {x} skill",
   "El panel se reinició. Escribe para continuar donde lo dejasteis.": "The panel restarted. Write to continue where you left off.",
   "Te ha hecho una pregunta": "Asked you a question",
   "Pide permiso: {x}": "Asks for permission: {x}",
@@ -295,10 +296,23 @@ function describeTool(name, inp = {}) {
     case "TodoWrite": return { icon: "checklist", text: L("Actualizando su lista de tareas") };
     case "AskUserQuestion": return { icon: "question", text: L("Te hace una pregunta") };
     case "ExitPlanMode": return { icon: "checklist", text: L("Te propone un plan") };
+    case "Skill": return { icon: "gear", text: L("Usa la skill {x}", { x: inp.skill || "?" }) };
     default:
       if (name.startsWith("mcp__")) return { icon: "plug", text: name.split("__").slice(1).join(" · ").replace(/_/g, " ") };
       return { icon: "gear", text: name };
   }
+}
+
+// MCP servers and skills this task has used: calls, when last, and (MCP) the tool schemas loaded in its context.
+// Each keeps its last 20 calls (which tool, with what) to show what it looked up.
+function noteExt(chat, name, inp = {}, id, sub) {
+  const key = name.startsWith("mcp__") ? "mcp:" + name.split("__")[1] : name === "Skill" && inp.skill ? "skill:" + inp.skill : null;
+  if (!key) return;
+  const x = ((chat.ext ||= {})[key] ||= { calls: 0 });
+  x.calls++; x.last = Date.now();
+  const tool = name === "Skill" ? "" : name.split("__").slice(2).join("__");
+  const arg = name === "Skill" ? String(inp.args || "") : Object.entries(inp).map(([k, v]) => `${k}: ${typeof v === "string" ? v : JSON.stringify(v)}`).join(" · ");
+  x.recent = [...(x.recent || []), { tool, arg: short(arg, 200), ts: x.last, id, ...(sub && { sub: true }) }].slice(-20);
 }
 
 // What the transcript shows for a tool call: its argument and, for edits, a diff.
@@ -315,6 +329,7 @@ function toolDetail(name, inp = {}) {
     case "WebFetch": return { arg: inp.url || "" };
     case "WebSearch": return { arg: inp.query || "" };
     case "Agent": case "Task": return { arg: inp.description || "" };
+    case "Skill": return { arg: [inp.skill, inp.args].filter(Boolean).join("  ") };
     case "TodoWrite": return { arg: (inp.todos || []).map((t) => `${t.status === "completed" ? "[x]" : t.status === "in_progress" ? "[~]" : "[ ]"} ${t.content}`).join("\n").slice(0, 2000) };
     default: return { arg: cut(JSON.stringify(inp), 300) };
   }
@@ -398,7 +413,7 @@ function restartSelf() {
 
 function summary(c) {
   const { log, ...rest } = c;
-  return { ...rest, running: runtime.has(c.id), chromeOn: chromeOn(c) };
+  return { ...rest, running: runtime.has(c.id), chromeOn: chromeOn(c), extIdle: extIdle(c) };
 }
 
 // Server-sent events
@@ -532,6 +547,7 @@ function handleMessage(chat, msg) {
       // Subagent work: show as activity only, keep the conversation readable.
       const tu = (msg.message?.content || []).find((b) => b.type === "tool_use");
       if (tu) {
+        noteExt(chat, tu.name, tu.input, tu.id, true);
         chat.activity = L("Ayudante · ") + describeTool(tu.name, tu.input).text;
         chat.activityIcon = "agent";
         touch(chat);
@@ -546,6 +562,7 @@ function handleMessage(chat, msg) {
         touch(chat, { t: "claude", text: b.text });
       } else if (b.type === "tool_use" && b.name !== "AskUserQuestion") {
         const d = describeTool(b.name, b.input);
+        noteExt(chat, b.name, b.input, b.id);
         chat.activity = d.text;
         chat.activityIcon = d.icon;
         const entry = { t: "tool", id: b.id, name: b.name, icon: d.icon, text: d.text, ...toolDetail(b.name, b.input) };
@@ -580,6 +597,11 @@ function handleMessage(chat, msg) {
     const rtc = runtime.get(chat.id);
     rtc?.q.getContextUsage().then((c) => {
       chat.context = { pct: Math.round(c.percentage), used: c.totalTokens, max: c.maxTokens };
+      // Tokens each MCP server's loaded tools take in this task's context (deferred ones count once loaded).
+      const mcpTok = {};
+      for (const t of c.mcpTools || []) if (t.isLoaded !== false) mcpTok[t.serverName] = (mcpTok[t.serverName] || 0) + t.tokens;
+      for (const [k, x] of Object.entries(chat.ext ||= {})) if (k.startsWith("mcp:")) x.tokens = mcpTok[k.slice(4)] || 0;
+      for (const [srv, n] of Object.entries(mcpTok)) (chat.ext["mcp:" + srv] ||= { calls: 0 }).tokens = n;
       touch(chat);
     }).catch(() => {});
     usageCache.t = 0;
@@ -644,16 +666,31 @@ const pluginState = (dir, name) => {
   return name in local ? !!local[name] : name in shared ? !!shared[name] : undefined;
 };
 
+// Server name as it appears in tool names (mcp__<key>__tool), the way Claude Code normalizes it.
+const mcpKey = (name) => name.replace(/[^a-zA-Z0-9_-]/g, "_");
+
 async function toolCatalog(projectName, fresh) {
   const proj = projects().find((p) => p.name === projectName);
   if (!proj) throw new Error(L("Proyecto desconocido"));
   let hit = catalogCache.get(proj.path);
   if (fresh || !hit || Date.now() - hit.t > 10 * 60_000) {
     const data = await withProbe(proj.path, async (q) => {
-      const [st, cmds] = await Promise.all([q.mcpServerStatus(), q.supportedCommands()]);
+      // Remote servers are still connecting right after start; give them a moment so their tools count.
+      let st = await q.mcpServerStatus();
+      for (const end = Date.now() + 10_000; st.some((s) => s.status === "pending") && Date.now() < end; st = await q.mcpServerStatus()) await new Promise((r) => setTimeout(r, 500));
+      const [cmds, ctx] = await Promise.all([q.supportedCommands(), q.getContextUsage({ detail: "summary" }).catch(() => null)]);
+      // What each server puts in the context window: its tool schemas (deferred ones only once searched) and instructions.
+      const cost = {};
+      for (const t of ctx?.mcpTools || []) {
+        const c = (cost[t.serverName] ||= { tokens: 0, deferred: 0 });
+        c[t.isLoaded === false ? "deferred" : "tokens"] += t.tokens;
+      }
+      for (const i of ctx?.mcpInstructions || []) (cost[mcpKey(i.serverName)] ||= { tokens: 0, deferred: 0 }).tokens += i.tokens;
+      // A skill only puts its name and description in the context until it is used.
+      const skillTok = new Map((ctx?.skills?.skillFrontmatter || []).map((x) => [x.name, x.tokens]));
       return {
-        mcp: st.map((s) => ({ name: s.name, status: s.status, source: s.source || s.scope || "", type: s.config?.type || "", tools: s.tools?.length || 0 })),
-        skills: cmds.filter((c) => !c.builtin).map((c) => ({ name: c.name, description: short(c.description || "", 160) })),
+        mcp: st.map((s) => ({ name: s.name, status: s.status, source: s.source || s.scope || "", type: s.config?.type || "", tools: s.tools?.length || 0, ...cost[mcpKey(s.name)] })),
+        skills: cmds.filter((c) => !c.builtin).map((c) => ({ name: c.name, description: short(c.description || "", 160), tokens: skillTok.get(c.name) })),
       };
     });
     hit = { t: Date.now(), data };
@@ -667,7 +704,7 @@ async function toolCatalog(projectName, fresh) {
   }
   const pref = toolPrefs[proj.name] || {};
   const globalPlugins = readJSON(path.join(os.homedir(), ".claude", "settings.json"), {}).enabledPlugins || {};
-  return {
+  const cat = {
     project: proj.name, workspace: !!proj.workspace, folders: projectPaths(proj).length, checked: hit.t,
     mcp: hit.data.mcp.map((m) => ({ ...m, enabled: m.status !== "disabled" && !(pref.mcpOff || []).includes(m.name) }))
       .sort((a, b) => a.name.localeCompare(b.name)),
@@ -677,6 +714,22 @@ async function toolCatalog(projectName, fresh) {
     }),
     skills: hit.data.skills.map((x) => ({ ...x, enabled: !(pref.skillsOff || []).includes(x.name) })).sort((a, b) => a.name.localeCompare(b.name)),
   };
+  return cat;
+}
+
+// How many of this project's latest tasks in a row (archived too) have not used an MCP that is loaded in this one:
+// shown in the task's details to suggest switching it off. Only MCPs worth ≥2k tokens; skills weigh far less.
+function extIdle(c) {
+  const out = {};
+  const heavy = Object.entries(c.ext || {}).filter(([k, x]) => k.startsWith("mcp:") && !x.calls && (x.tokens || 0) >= 2000);
+  if (!heavy.length) return out;
+  const mine = [...chats.values()].filter((o) => o.project === c.project && o.ext).sort((a, b) => b.updated - a.updated);
+  for (const [k] of heavy) {
+    let n = 0;
+    for (const o of mine) { if (o.ext[k]?.calls) break; n++; }
+    if (n >= 3) out[k] = n;
+  }
+  return out;
 }
 
 async function setTool(projectName, kind, name, enabled) {
@@ -687,6 +740,9 @@ async function setTool(projectName, kind, name, enabled) {
   const flip = (list) => (enabled ? (list || []).filter((n) => n !== name) : [...new Set([...(list || []), name])]);
   let failed = [];
   if (kind === "mcp") {
+    // From a task's details the name comes as it appears in tool names (mcp__<key>__…): resolve the real one.
+    const known = (await toolCatalog(proj.name)).mcp.map((m) => m.name);
+    if (!known.includes(name)) name = known.find((n) => mcpKey(n) === name) || name;
     pref.mcpOff = flip(pref.mcpOff);
     const res = await eachLimited(projectPaths(proj), 3, (dir) => withProbe(dir, (q) => q.toggleMcpServer(name, enabled)));
     // A server that only exists in some folders (e.g. one added to a single repo) fails elsewhere: that's fine.

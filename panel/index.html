@@ -137,7 +137,6 @@
   .phead .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .phead .fold { background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; display: flex; align-items: center; gap: 6px; min-width: 0; margin-right: auto; }
   .phead .add { padding: 0 6px; }
-  .phead .tools { padding: 0 6px; }
   #toolsDlg { width: min(760px, 94vw); }
   #toolsSub { margin: 4px 0 0; font-size: 12px; }
   .toolsbody { max-height: min(60vh, 560px); overflow: auto; display: grid; gap: 14px; }
@@ -428,6 +427,7 @@
   details.sb > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 4px; margin: 0 0 8px; border-radius: var(--radius); }
   details.sb > summary::-webkit-details-marker { display: none; }
   details.sb > summary h2 { margin: 0; }
+  #extManage { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; font-size: 12px; }
   details.sb > summary .oct { color: var(--fg-muted); transition: transform .15s ease-out; }
   details.sb:not([open]) > summary { margin-bottom: 0; }
   details.sb:not([open]) > summary .oct { transform: rotate(-90deg); }
@@ -443,6 +443,22 @@
   .sb .val { font-size: 14px; display: flex; align-items: center; gap: 6px; }
   .sb .bar { margin: 6px 0 4px; }
   .sb dl { margin: 0; display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; }
+  .sb .ext { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  .sb .ext { gap: 10px; }
+  .sb .ext li { display: grid; grid-template-columns: auto 1fr auto; gap: 0 6px; align-items: center; }
+  .sb .ext .ename { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sb .ext .bar { grid-column: 2 / 4; margin: 4px 0 2px; height: 6px; }
+  .sb .ext .emeta { grid-column: 2 / 4; font-size: 12px; }
+  .sb .ext .etot { display: block; font-size: 12px; }
+  .sb .ext .eadv { grid-column: 2 / 4; margin-top: 6px; padding: 6px 8px; border: 1px solid var(--attention, var(--border-muted)); border-radius: 6px; font-size: 12px; display: grid; gap: 6px; justify-items: start; }
+  .sb .ext details.emeta > summary { cursor: pointer; }
+  .sb .ext .eq { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 2px; }
+  .sb .ext .eq li { display: block; -webkit-line-clamp: unset; }
+  .sb .ext .eqi { all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: auto auto 1fr auto; gap: 6px; align-items: baseline; padding: 3px 4px; border-radius: 6px; cursor: pointer; font-size: 12px; }
+  .sb .ext .eqi:hover, .sb .ext .eqi:focus-visible { background: var(--row-hover); }
+  .sb .ext .eqi:focus-visible { outline: 2px solid var(--accent); }
+  .sb .ext .earg { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono, ui-monospace, monospace); }
+  .tool.flash { outline: 2px solid var(--accent); outline-offset: 2px; transition: outline-color 1s; }
   .sb dt { color: var(--fg-muted); } .sb dd { margin: 0; font: 12px var(--mono); text-align: right; }
   .sb ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
   .sb li { font-size: 13px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
@@ -632,6 +648,7 @@
           <div id="sbDetails">
             <details class="sb" data-k="ctx" open><summary><span data-oct="chevron-down"></span><h2>Contexto</h2></summary><div id="sbContext"></div></details>
             <details class="sb" data-k="tok" open><summary><span data-oct="chevron-down"></span><h2>Tokens de esta sesión</h2></summary><dl id="sbTokens"></dl></details>
+            <details class="sb" data-k="ext" open><summary><span data-oct="chevron-down"></span><h2>MCP y skills</h2><button class="linkbtn" type="button" id="extManage" title="Activar o apagar MCP, plugins y skills en este proyecto"><span data-oct="plug"></span>Gestionar</button></summary><ul class="ext" id="sbExt"></ul></details>
             <details class="sb" data-k="asks" open><summary><span data-oct="chevron-down"></span><h2>Últimos pedidos</h2></summary><ol id="asks"></ol><button class="linkbtn" type="button" id="allAsks">Ver todos</button></details>
           </div>
           <div id="jira" hidden>
@@ -1008,7 +1025,6 @@ const EN = {
   "Cambia de pestaña para ver el resto.": "Switch tabs to see the rest.",
   "Nueva tarea en {p}": "New task in {p}",
   "Tarea nueva en {p} ya (opciones en Preferencias)": "New task in {p} right away (options in Preferences)",
-  "MCP, plugins y skills de {p}": "MCP, plugins and skills for {p}",
   "(sin nombre)": "(untitled)",
   "Archivar {x}": "Archive {x}",
   "tarea": "task",
@@ -1075,6 +1091,28 @@ const EN = {
   "apagado = no arranca": "off = does not start",
   "proceso local": "local process",
   "{n} herramientas": "{n} tools",
+  "MCP y skills": "MCP and skills",
+  "Aún no ha usado ninguno.": "None used yet.",
+  "Servidor MCP": "MCP server",
+  "1 uso": "1 use",
+  "{n} usos": "{n} uses",
+  "cargado, sin usar": "loaded, not used",
+  "tokens en el contexto": "tokens in context",
+  "argumentos": "arguments",
+  "Gestionar": "Manage",
+  "Activar o apagar MCP, plugins y skills en este proyecto": "Turn MCP, plugins and skills on or off in this project",
+  "No se ha usado en las últimas {n} tareas de {p}. ¿Desactivarlo en este proyecto?": "Not used in the last {n} tasks of {p}. Turn it off in this project?",
+  "Desactivar": "Turn off",
+  "Deja de cargarse en las tareas de {p}; lo vuelves a activar desde 🔌 del proyecto": "It stops loading in {p}'s tasks; turn it back on from the project's 🔌",
+  "Desactivado: deja de cargarse a partir de tu próximo mensaje.": "Turned off: it stops loading from your next message.",
+  "ayudante": "subagent",
+  "Lo hizo un ayudante: no sale en la conversación": "A subagent did it: it is not in the conversation",
+  "Esa llamada ya no está en la conversación cargada": "That call is no longer in the loaded conversation",
+  "MCP: {n} tokens, el {pct}% del contexto usado": "MCP: {n} tokens, {pct}% of the context in use",
+  "Tokens que ocupa en el contexto de cada tarea (esquemas de sus herramientas e instrucciones)": "Tokens it takes in every task's context (its tool schemas and instructions)",
+  "Herramientas diferidas: solo ocupan contexto cuando Claude las busca y carga": "Deferred tools: they only take context once Claude searches for and loads them",
+  " diferido": " deferred",
+  "Tokens que ocupan su nombre y descripción en el contexto de cada tarea; el resto se lee solo al usarla": "Tokens its name and description take in every task's context; the rest is read only when it is used",
   "sin autorizar": "not authorized",
   "falla": "failing",
   "traen skills y a veces MCP": "bring skills and sometimes MCP",
@@ -1525,13 +1563,11 @@ function renderSide() {
     const add = el("button", "btn sm add"); add.type = "button"; add.title = prefs.plus === "dialog" ? L("Nueva tarea en {p}", { p: project }) : L("Tarea nueva en {p} ya (opciones en Preferencias)", { p: project }); add.setAttribute("aria-label", add.title);
     add.append(oct("plus"));
     add.onclick = () => prefs.plus === "dialog" ? openNew(project) : quickNew(project, add);
-    const tl = el("button", "btn sm tools"); tl.type = "button"; tl.title = L("MCP, plugins y skills de {p}", { p: project }); tl.setAttribute("aria-label", tl.title);
-    tl.append(oct("plug")); tl.onclick = () => openTools(project);
     if (!cs.length && !state.chats.some((c) => c.project === project)) {
       const x = el("button", "btn sm"); x.type = "button"; x.title = L("Cerrar la carpeta {p} (vuelve a salir al crear una tarea)", { p: project }); x.setAttribute("aria-label", x.title);
       x.append(oct("x")); x.onclick = () => closeFolder(project);
-      head.append(fold, tl, add, x);
-    } else head.append(fold, tl, add);
+      head.append(fold, add, x);
+    } else head.append(fold, add);
     g.append(head);
     if (!isFolded && !cs.length) {
       const e = el("button", "task pempty" + (projView === project ? " active" : "")); e.type = "button";
@@ -1591,7 +1627,7 @@ $("#toBottom").onclick = () => { const sc = $("#scroller"); sc.scrollTo({ top: s
 // Opening another task: right away, drop what the side panel shows of the previous one (another project's Jira,
 // another repo's GitHub, its context and tokens) instead of leaving it there until the new data arrives.
 function sideSwitching(next) {
-  $("#sbContext").replaceChildren(); $("#sbTokens").replaceChildren(); $("#asks").replaceChildren();
+  $("#sbContext").replaceChildren(); $("#sbTokens").replaceChildren(); $("#sbExt").replaceChildren(); $("#asks").replaceChildren();
   $("#sbDetails").setAttribute("aria-busy", "true");
   if (!next) return;
   if (jiraFor !== next.project) {
@@ -1733,6 +1769,7 @@ async function openGitMenu(anchor) {
   load();
 }
 
+const extOpen = new Set(); // which "MCP y skills" rows show their calls (kept across re-renders)
 function renderHeader() {
   const c = current;
   identicon($("#heroAvatar"), c.project);
@@ -1765,6 +1802,59 @@ function renderHeader() {
   const t = c.tokens || {};
   for (const [k, v] of [["Entrada", t.input], ["Salida", t.output], ["Caché leída", t.cacheRead], ["Caché escrita", t.cacheWrite]]) dl.append(el("dt", null, L(k)), el("dd", "num", ktok(v || 0)));
   dl.append(el("dt", null, L("Modelo")), el("dd", null, c.model || "—"));
+  // MCP servers and skills of this task: the ones it used first (latest on top), then the ones only loaded.
+  const ext = Object.entries(c.ext || {}).sort(([, a], [, b]) => (b.last || 0) - (a.last || 0) || (b.tokens || 0) - (a.tokens || 0));
+  const ul = $("#sbExt"); ul.replaceChildren();
+  if (!ext.length) ul.append(el("li", "muted", L("Aún no ha usado ninguno.")));
+  // Bar chart: each MCP's tokens in this task's context, scaled to the largest one.
+  const maxTok = Math.max(1, ...ext.map(([, x]) => x.tokens || 0));
+  const mcpTok = ext.reduce((a, [, x]) => a + (x.tokens || 0), 0);
+  for (const [k, x] of ext) {
+    const skill = k.startsWith("skill:"), name = k.slice(k.indexOf(":") + 1).replace(/_/g, " ");
+    const li = el("li");
+    const uses = x.calls ? L(x.calls === 1 ? "1 uso" : "{n} usos", { n: x.calls }) + " · " + ago(x.last) : L("cargado, sin usar");
+    li.title = `${L(skill ? "Skill" : "Servidor MCP")} ${name}: ${uses}` + (x.tokens ? ` · ${x.tokens.toLocaleString()} ${L("tokens en el contexto")}` : "");
+    li.append(oct(skill ? "gear" : "plug"), el("span", "ename", name), el("span", "num eval", x.tokens ? ktok(x.tokens) + " tok" : ""));
+    if (x.tokens) { const bar = el("div", "bar"); const f = el("i"); f.style.width = Math.max(2, (x.tokens / maxTok) * 100) + "%"; bar.append(f); li.append(bar); }
+    if (x.recent?.length) {
+      // What it looked up: newest first; a click takes you to that call in the conversation.
+      const det = el("details", "emeta"); det.open = extOpen.has(k);
+      det.ontoggle = () => det.open ? extOpen.add(k) : extOpen.delete(k);
+      const sm = el("summary", "muted", uses); det.append(sm);
+      const ol = el("ol", "eq");
+      for (const r of [...x.recent].reverse()) {
+        const b = el("button", "eqi"); b.type = "button";
+        b.title = [r.tool, r.arg].filter(Boolean).join("\n");
+        b.append(el("span", "muted num", hhmm(r.ts)), el("b", null, r.tool || L("argumentos")), el("span", "earg", r.arg || "—"));
+        if (r.sub) b.append(el("span", "tag", L("ayudante")));
+        b.onclick = () => {
+          const row = r.id && document.querySelector(`.tool[data-tid="${CSS.escape(r.id)}"]`);
+          if (!row) return toast(L(r.sub ? "Lo hizo un ayudante: no sale en la conversación" : "Esa llamada ya no está en la conversación cargada"), "info");
+          row.scrollIntoView({ block: "center", behavior: "smooth" }); row.classList.add("flash"); setTimeout(() => row.classList.remove("flash"), 1500);
+        };
+        const it = el("li"); it.append(b); ol.append(it);
+      }
+      det.append(ol); li.append(det);
+    } else li.append(el("span", "muted emeta", uses));
+    const idle = c.extIdle?.[k];
+    if (idle) {
+      const box = el("div", "eadv");
+      box.append(el("span", null, L("No se ha usado en las últimas {n} tareas de {p}. ¿Desactivarlo en este proyecto?", { n: idle, p: c.project })));
+      const b = el("button", "btn sm"); b.type = "button"; b.textContent = L("Desactivar");
+      b.title = L("Deja de cargarse en las tareas de {p}; lo vuelves a activar desde 🔌 del proyecto", { p: c.project });
+      b.onclick = async () => {
+        b.disabled = true;
+        try {
+          await api("/api/tools", { project: c.project, kind: "mcp", name: k.slice(4), enabled: false });
+          toast(L("{x} desactivado en {p}", { x: name, p: c.project }));
+          box.replaceChildren(el("span", "muted", L("Desactivado: deja de cargarse a partir de tu próximo mensaje.")));
+        } catch (e) { b.disabled = false; toast(e.message, 6000, "error"); }
+      };
+      box.append(b); li.append(box);
+    }
+    ul.append(li);
+  }
+  if (mcpTok && c.context?.used) ul.append(el("li", "muted etot", L("MCP: {n} tokens, el {pct}% del contexto usado", { n: ktok(mcpTok), pct: Math.max(1, Math.round((mcpTok / c.context.used) * 100)) })));
 }
 
 // Tool outputs folded by default, per kind (saved in this browser). Bash starts folded.
@@ -1797,7 +1887,7 @@ function diffView(e) {
   return box;
 }
 function toolRow(e) {
-  const t = el("div", "tool");
+  const t = el("div", "tool"); if (e.id) t.dataset.tid = e.id;
   const head = el("button", "head"); head.type = "button";
   const pending = e.output === undefined && !e.isError;
   const dot = e.name ? (e.isError ? oct("x-circle-fill", "err") : pending ? oct("dot-fill", "run") : oct("dot-fill", "ok")) : oct(TOOL_ICON[e.icon] || "gear", "muted");
@@ -2105,14 +2195,18 @@ function renderTools() {
   };
   const heavy = (t) => el("span", "tag heavy", t);
   const tag = (t) => el("span", "tag", t);
+  const ctxTag = (n, help, extra = "") => { const t = el("span", "tag num", `≈${ktok(n)} tok${extra}`); t.title = help; return t; };
   $("#toolsBody").replaceChildren(
     section(L("Servidores MCP"), L("apagado = no arranca"), d.mcp, (m) => toggleRow("mcp", m, [
       m.type === "stdio" ? heavy(L("proceso local")) : tag(MCP_SOURCE[m.source] || m.source || m.type),
       m.tools ? tag(L("{n} herramientas", { n: m.tools })) : null,
+      m.tokens ? ctxTag(m.tokens, L("Tokens que ocupa en el contexto de cada tarea (esquemas de sus herramientas e instrucciones)")) : null,
+      m.deferred ? ctxTag(m.deferred, L("Herramientas diferidas: solo ocupan contexto cuando Claude las busca y carga"), L(" diferido")) : null,
       m.status === "needs-auth" ? tag(L("sin autorizar")) : m.status === "failed" ? tag(L("falla")) : null,
     ])),
     section("Plugins", L("traen skills y a veces MCP"), d.plugins, (p) => toggleRow("plugin", p, [p.global ? null : tag(L("apagado global"))])),
-    section(L("Skills y comandos"), L("solo en las tareas del panel"), d.skills, (x) => toggleRow("skill", x, [x.name.includes(":") ? tag("plugin") : null], x.description)),
+    section(L("Skills y comandos"), L("solo en las tareas del panel"), d.skills, (x) => toggleRow("skill", x, [x.name.includes(":") ? tag("plugin") : null,
+      x.tokens ? ctxTag(x.tokens, L("Tokens que ocupan su nombre y descripción en el contexto de cada tarea; el resto se lee solo al usarla")) : null], x.description)),
   );
 }
 $("#toolsFilter").addEventListener("input", renderTools);
@@ -2130,6 +2224,7 @@ $("#chromeBtn").onclick = async () => {
   try { const r = await api(`/api/chats/${current.id}/chrome`, { on: !current.chromeOn }); current.chromeOn = r.chrome; toast(L(r.chrome ? "Claude in Chrome activado: se aplica desde tu próximo mensaje" : "Claude in Chrome desactivado: se aplica desde tu próximo mensaje")); }
   catch (e) { toast(e.message, 6000, "error"); }
 };
+$("#extManage").onclick = (ev) => { ev.preventDefault(); if (current) openTools(current.project); };
 $("#toolsBtn").onclick = () => { $("#moreMenu").open = false; if (current) openTools(current.project); };
 $("#sumBtn").onclick = () => api(`/api/chats/${current.id}/send`, { text:
   L("Resúmeme en español, en 4-6 líneas: qué me pediste hacer al principio, qué has hecho ya, en qué punto estamos ahora y qué falta. Sin tecnicismos innecesarios.") }).catch((e) => toast(e.message, "error"));
