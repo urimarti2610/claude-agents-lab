@@ -76,6 +76,7 @@ const EN = {
   "no existe": "does not exist",
   "No puedo leer las sesiones: ": "Can't read the sessions: ",
   "JSON inválido": "Invalid JSON",
+  "Hay {n} tareas trabajando: se cortarán": "{n} tasks are working: they will be cut off",
   "En la raíz de {p} no hay git: elige un repo para trabajar en una rama o copia aparte.": "There is no git at the root of {p}: pick a repo to work on a branch or a separate copy.",
   "Nombre de rama no válido": "Invalid branch name",
   "{b} ya está en la carpeta principal. Pon otra rama para la copia aparte.": "{b} is already in the main folder. Use another branch for the separate copy.",
@@ -366,6 +367,21 @@ function flushSaves() {
   saveTimers.clear();
 }
 for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(sig, () => { flushSaves(); process.exit(0); });
+
+// Restart from the page (kill + start). Under systemd (INVOCATION_ID is set) systemd does it; otherwise
+// (start.sh, by hand) a detached copy starts once this one is gone.
+const BOOT = Date.now();
+function restartSelf() {
+  flushSaves();
+  if (process.env.INVOCATION_ID) {
+    spawn("systemctl", ["--user", "--no-block", "restart", process.env.CLAUDE_PANEL_UNIT || "claude-panel.service"], { detached: true, stdio: "ignore" }).unref();
+    setTimeout(() => process.exit(0), 5000); // in case systemd doesn't stop us
+    return;
+  }
+  const cmd = `sleep 1; exec ${JSON.stringify(process.execPath)} ${process.argv.slice(1).map((a) => JSON.stringify(a)).join(" ")}`;
+  spawn("/bin/sh", ["-c", cmd], { cwd: process.cwd(), env: process.env, detached: true, stdio: "inherit" }).unref();
+  process.exit(0);
+}
 
 function summary(c) {
   const { log, ...rest } = c;
@@ -1419,7 +1435,7 @@ const server = http.createServer(async (req, res) => {
       const list = await Promise.all([...chats.values()].filter((c) => !c.archived).map(async (c) => ({ ...summary(c), ...(await chatGit(c)) })));
       const total = Object.values(spend).reduce((a, b) => a + b, 0);
       const archivedCount = [...chats.values()].filter((c) => c.archived).length;
-      return sendJSON(res, 200, { chats: list, projects: projs, spendToday: spend[today()] || 0, spendTotal: total, chromeDefault: chromeOn({}), archivedCount, jiraSite: jiraConfig()?.site || "" });
+      return sendJSON(res, 200, { chats: list, projects: projs, spendToday: spend[today()] || 0, spendTotal: total, chromeDefault: chromeOn({}), archivedCount, jiraSite: jiraConfig()?.site || "", started: BOOT });
     }
     if (parts[0] === "api" && parts[1] === "chats" && parts[2] && parts.length === 3) {
       const c = chats.get(parts[2]);
@@ -1543,6 +1559,15 @@ const server = http.createServer(async (req, res) => {
     body = await readBody(req);
   } catch {
     return sendJSON(res, 400, { error: L("JSON inválido") });
+  }
+
+  if (url.pathname === "/api/restart") {
+    // Working tasks get cut: say so first, and only go ahead when asked again (force).
+    const busy = [...chats.values()].filter((c) => !c.archived && runtime.has(c.id) && c.status !== "idle");
+    if (busy.length && !body.force) return sendJSON(res, 409, { error: L("Hay {n} tareas trabajando: se cortarán", { n: busy.length }), busy: busy.length });
+    sendJSON(res, 200, { ok: true, started: BOOT });
+    setTimeout(restartSelf, 300);
+    return;
   }
 
   // New task
