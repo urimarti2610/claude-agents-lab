@@ -135,6 +135,9 @@ const EN = {
   "No permitido": "Denied",
   "Parado por ti": "Stopped by you",
   "Modo no válido": "Invalid mode",
+  "Archivo no válido": "Invalid file",
+  "No encuentro {f}": "Can't find {f}",
+  "No encuentro VS Code (el comando `code`). Instálalo o pon su ruta en CLAUDE_PANEL_EDITOR.": "Can't find VS Code (the `code` command). Install it or put its path in CLAUDE_PANEL_EDITOR.",
   "Claude no acepta ese modo: ": "Claude does not accept that mode: ",
   "La terminal no está abierta": "The terminal is not open",
   "Demasiado texto de golpe": "Too much text at once",
@@ -187,6 +190,19 @@ function claudeBin() {
   }
 }
 const CLAUDE = claudeBin();
+// VS Code's `code` command: CLAUDE_PANEL_EDITOR, then PATH, then where installers usually put it
+// (a panel started from the desktop may not have ~/.local/bin in its PATH).
+function vscodeBin() {
+  const env = process.env.CLAUDE_PANEL_EDITOR;
+  if (env) return env;
+  const dirs = [...(process.env.PATH || "").split(path.delimiter), path.join(os.homedir(), ".local/bin"), "/usr/local/bin", "/usr/bin", "/opt/homebrew/bin", "/snap/bin",
+    "/Applications/Visual Studio Code.app/Contents/Resources/app/bin"];
+  for (const d of dirs) {
+    const f = d && path.join(d, "code");
+    try { if (f && fs.statSync(f).isFile()) return f; } catch {}
+  }
+  return null;
+}
 
 // ---------- helpers ----------
 
@@ -2025,6 +2041,23 @@ const server = http.createServer(async (req, res) => {
   const chat = parts[0] === "api" && parts[1] === "chats" ? chats.get(parts[2]) : null;
   if (!chat) return sendJSON(res, 404, { error: L("Tarea no encontrada") });
   const action = parts[3];
+
+  // A file the chat talks about, opened in VS Code (in this task's folder window when it's inside it).
+  if (action === "vscode") {
+    const raw = String(body.file || "").trim();
+    if (!raw || raw.length > 1000 || raw.includes("\0")) return sendJSON(res, 400, { error: L("Archivo no válido") });
+    const line = Math.max(0, Math.min(1e7, parseInt(body.line, 10) || 0));
+    const abs = path.resolve(chat.cwd, raw.replace(/^~(?=\/|$)/, os.homedir()));
+    let st;
+    try { st = fs.statSync(abs); } catch { return sendJSON(res, 404, { error: L("No encuentro {f}", { f: raw }) }); }
+    const bin = vscodeBin();
+    if (!bin) return sendJSON(res, 409, { error: L("No encuentro VS Code (el comando `code`). Instálalo o pon su ruta en CLAUDE_PANEL_EDITOR.") });
+    const inside = abs === chat.cwd || abs.startsWith(chat.cwd + path.sep);
+    const target = st.isFile() && line ? `${abs}:${line}` : abs;
+    const args = inside && abs !== chat.cwd ? [chat.cwd, "-g", target] : st.isFile() ? ["-g", target] : [abs];
+    spawn(bin, args, { detached: true, stdio: "ignore" }).on("error", () => {}).unref();
+    return sendJSON(res, 200, { ok: true });
+  }
 
   if (action === "send") {
     const text = String(body.text || "").trim();
