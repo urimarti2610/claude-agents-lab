@@ -85,7 +85,7 @@
   .msg.claude pre { background: var(--bg); padding: 10px 12px; border-radius: 8px; overflow: auto; font-size: 13px; margin: 8px 0; }
   .msg.claude code { font: 13px ui-monospace, monospace; background: var(--bg); padding: 1px 4px; border-radius: 4px; }
   .msg.claude pre code { background: none; padding: 0; }
-  .msg.claude h4 { margin: 10px 0 4px; font-size: 15px; }
+  .msg.claude h3 { margin: 10px 0 4px; font-size: 15px; }
   .tools { font-size: 13.5px; color: var(--muted); }
   .tools summary { cursor: pointer; list-style: none; } .tools summary::-webkit-details-marker { display: none; }
   .tools summary::before { content: "▸ "; } .tools[open] summary::before { content: "▾ "; }
@@ -96,7 +96,7 @@
   .day { text-align: center; color: var(--muted); font-size: 12px; margin: 10px 0; }
 
   #memory { border-left: 1px solid var(--line); background: var(--panel); overflow: auto; padding: 18px; }
-  #memory h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); margin: 0 0 10px; }
+  #memory h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); margin: 0 0 10px; }
   .ask-item { padding: 8px 0 8px 12px; border-left: 2px solid var(--line); font-size: 14px; }
   .ask-item time { display: block; color: var(--muted); font-size: 12px; }
   .ask-item:last-child { border-color: var(--work); }
@@ -104,7 +104,7 @@
   #composer { border-top: 1px solid var(--line); padding: 12px 26px 16px; background: var(--bg); }
   #pending { margin-bottom: 10px; }
   .pend { border: 2px solid var(--ask); background: var(--ask-bg); border-radius: var(--radius); padding: 14px 16px; }
-  .pend h3 { margin: 0 0 6px; font-size: 16px; color: var(--ask); }
+  .pend h2 { margin: 0 0 6px; font-size: 16px; color: var(--ask); }
   .pend pre { white-space: pre-wrap; background: var(--card); padding: 10px; border-radius: 8px; font-size: 13px; max-height: 220px; overflow: auto; margin: 8px 0; }
   .pend .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; align-items: center; }
   .q { margin-top: 10px; } .q b { display: block; margin-bottom: 6px; }
@@ -164,7 +164,7 @@
     </div>
     <div id="body">
       <div id="log"></div>
-      <aside id="memory"><h3>Lo que le has pedido</h3><div id="asks"></div></aside>
+      <aside id="memory"><h2>Lo que le has pedido</h2><div id="asks"></div></aside>
     </div>
     <div id="composer">
       <div id="pending"></div>
@@ -230,7 +230,7 @@ function renderMarkdown(text) {
     for (const para of chunk.split(/\n{2,}/)) {
       if (!para.trim()) continue;
       const m = para.match(/^#{1,6}\s+(.*)$/);
-      if (m && !para.includes("\n")) { frag.append(el("h4", null, m[1])); continue; }
+      if (m && !para.includes("\n")) { frag.append(el("h3", null, m[1])); continue; }
       const p = el("p");
       for (const tok of para.split(/(`[^`]+`|\*\*[^*]+\*\*)/)) {
         if (tok.startsWith("`") && tok.endsWith("`") && tok.length > 1) p.append(el("code", null, tok.slice(1, -1)));
@@ -339,7 +339,7 @@ function renderPending() {
   const p = current.pending; if (!p) return;
   const card = el("div", "pend");
   if (p.kind === "permission") {
-    card.append(el("h3", null, "Claude pide permiso"), el("div", null, p.title));
+    card.append(el("h2", null, "Claude pide permiso"), el("div", null, p.title));
     if (p.detail) card.append(el("pre", null, p.detail));
     const row = el("div", "row");
     const yes = el("button", "primary", "Sí, adelante");
@@ -352,7 +352,7 @@ function renderPending() {
     row.append(yes); if (p.canAlways) row.append(always); row.append(no, why);
     card.append(row);
   } else {
-    card.append(el("h3", null, "Claude te pregunta"));
+    card.append(el("h2", null, "Claude te pregunta"));
     const answers = {};
     for (const q of p.questions || []) {
       const qd = el("div", "q"); qd.append(el("b", null, q.question));
