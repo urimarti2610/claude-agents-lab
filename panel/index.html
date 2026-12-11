@@ -758,6 +758,7 @@
         </select></label>
     </div>
     <footer>
+      <button class="btn danger" type="button" id="pStop" title="Para el servidor del panel y cierra esta ventana. Las tareas que estén trabajando se cortan; las conversaciones no se pierden. Vuelve a arrancar al abrir la app desde su icono."><span data-oct="stop"></span>Parar y cerrar</button>
       <button class="btn danger" type="button" id="pRestart" style="margin-right:auto" title="Para el servidor del panel y lo vuelve a arrancar (kill + start). Las tareas que estén trabajando se cortan; las conversaciones no se pierden."><span data-oct="sync"></span>Reiniciar servidor</button>
       <button class="btn" value="cancel" formnovalidate>Cancelar</button>
       <button class="btn primary" id="pSave" value="ok">Guardar</button>
@@ -1084,6 +1085,11 @@ const EN = {
   "Resúmeme en español, en 4-6 líneas: qué me pediste hacer al principio, qué has hecho ya, en qué punto estamos ahora y qué falta. Sin tecnicismos innecesarios.": "Summarize for me in English, in 4-6 lines: what I asked you to do at the start, what you have done so far, where we are now and what is left. No unnecessary jargon.",
   "Preferencias guardadas": "Preferences saved",
   "Reiniciar servidor": "Restart server",
+  "Parar y cerrar": "Stop and close",
+  "¿Parar y cerrar? Pulsa otra vez": "Stop and close? Click again",
+  "Servidor parado": "Server stopped",
+  "Puedes cerrar esta ventana. Para volver, abre la app desde su icono.": "You can close this window. To come back, open the app from its icon.",
+  "Para el servidor del panel y cierra esta ventana. Las tareas que estén trabajando se cortan; las conversaciones no se pierden. Vuelve a arrancar al abrir la app desde su icono.": "Stops the panel's server and closes this window. Working tasks are cut off; conversations are kept. It starts again when you open the app from its icon.",
   "¿Reiniciar? Pulsa otra vez": "Restart? Click again",
   "¿Igualmente?": "Go ahead?",
   "Reiniciando…": "Restarting…",
@@ -3149,6 +3155,28 @@ $("#pRestart").onclick = async (e) => {
   }
   b.disabled = false; b.dataset.step = ""; lbl.textContent = L("Reiniciar servidor");
   toast(L("El servidor no ha vuelto en 30 s. Ábrelo de nuevo desde el icono del panel."), "error");
+};
+// Stop the server and close the app: same clicks as restarting.
+$("#pStop").onclick = async (e) => {
+  const b = e.currentTarget, lbl = b.lastChild;
+  if (b.dataset.step !== "armed" && b.dataset.step !== "force") {
+    b.dataset.step = "armed"; lbl.textContent = L("¿Parar y cerrar? Pulsa otra vez");
+    clearTimeout(b._t); b._t = setTimeout(() => { b.dataset.step = ""; lbl.textContent = L("Parar y cerrar"); }, 6000);
+    return;
+  }
+  clearTimeout(b._t); b.disabled = true;
+  try { await api("/api/stop", { force: b.dataset.step === "force" }); }
+  catch (err) {
+    b.disabled = false;
+    if (/trabajando|working/.test(err.message)) { b.dataset.step = "force"; lbl.textContent = err.message + ". " + L("¿Igualmente?"); b._t = setTimeout(() => { b.dataset.step = ""; lbl.textContent = L("Parar y cerrar"); }, 8000); }
+    else { b.dataset.step = ""; lbl.textContent = L("Parar y cerrar"); toast(err.message, "error"); }
+    return;
+  }
+  // The server closes the app window itself; this is in case it can't (e.g. opened in a normal browser tab).
+  $("#prefsDlg").close();
+  document.body.replaceChildren(Object.assign(el("div", "blank"), { style: "height:100vh;display:grid;place-content:center;text-align:center" }));
+  document.body.firstChild.append(el("h2", null, L("Servidor parado")), el("p", null, L("Puedes cerrar esta ventana. Para volver, abre la app desde su icono.")));
+  window.close();
 };
 async function refreshState() { state = await api("/api/state"); renderSide(); }
 

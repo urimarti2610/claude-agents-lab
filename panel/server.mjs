@@ -372,6 +372,18 @@ for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(sig, () => { flush
 // Restart from the page (kill + start). Under systemd (INVOCATION_ID is set) systemd does it; otherwise
 // (start.sh, by hand) a detached copy starts once this one is gone.
 const BOOT = Date.now();
+// Stop from the page: close the app window (its own Chrome profile, see app.sh) and stop the server.
+// Under systemd, a stop (not a crash) so Restart=on-failure doesn't bring it back.
+function stopSelf() {
+  flushSaves();
+  execFile("pkill", ["-o", "-f", "--", `--user-data-dir=${path.join(DATA, "chrome")}`], () => {});
+  setTimeout(() => {
+    if (process.env.INVOCATION_ID) {
+      spawn("systemctl", ["--user", "--no-block", "stop", process.env.CLAUDE_PANEL_UNIT || "claude-panel.service"], { detached: true, stdio: "ignore" }).unref();
+      setTimeout(() => process.exit(0), 5000);
+    } else process.exit(0);
+  }, 500);
+}
 function restartSelf() {
   flushSaves();
   if (process.env.INVOCATION_ID) {
@@ -1562,6 +1574,13 @@ const server = http.createServer(async (req, res) => {
     return sendJSON(res, 400, { error: L("JSON inválido") });
   }
 
+  if (url.pathname === "/api/stop") {
+    const busy = [...chats.values()].filter((c) => !c.archived && runtime.has(c.id) && c.status !== "idle");
+    if (busy.length && !body.force) return sendJSON(res, 409, { error: L("Hay {n} tareas trabajando: se cortarán", { n: busy.length }), busy: busy.length });
+    sendJSON(res, 200, { ok: true });
+    setTimeout(stopSelf, 300);
+    return;
+  }
   if (url.pathname === "/api/restart") {
     // Working tasks get cut: say so first, and only go ahead when asked again (force).
     const busy = [...chats.values()].filter((c) => !c.archived && runtime.has(c.id) && c.status !== "idle");
