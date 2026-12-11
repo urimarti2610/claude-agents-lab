@@ -27,6 +27,7 @@ cd panel && pnpm install && node server.mjs
 | `panel/index.html` | The whole page: markup, CSS and JS in one file, no build step. |
 | `panel/ptybridge.py` | Pseudo-terminal for the console (Python's `pty`, so no native Node module). |
 | `panel/start.sh`, `panel/app.sh` | Start the server and open the page; `app.sh` is Linux only. |
+| `panel/desktop.py` | Linux native app: a GTK 4 + WebKitGTK window that starts the server if needed (`make start-linux` uses it when available). |
 | `panel/manifest.webmanifest`, `panel/icon*` | Lets the browser install the panel as an app. |
 
 ## Rules the code keeps

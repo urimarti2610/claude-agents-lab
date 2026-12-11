@@ -2,6 +2,11 @@
 APP := $(HOME)/Applications/Claude Panel.app
 UNIT := $(HOME)/.config/systemd/user/claude-panel.service
 DESKTOP := $(HOME)/.local/share/applications/claude-panel.desktop
+# Linux menu entry: a native window (panel/desktop.py: GTK 4 + WebKitGTK, no browser) when those
+# libraries are installed, else the Chrome app window (panel/app.sh).
+NATIVE := $(shell python3 -c 'import gi; gi.require_version("Gtk","4.0"); gi.require_version("Adw","1"); gi.require_version("WebKit","6.0")' 2>/dev/null && echo 1)
+LAUNCH := $(if $(NATIVE),$(CURDIR)/panel/desktop.py,$(CURDIR)/panel/app.sh)
+WMCLASS := $(if $(NATIVE),dev.claudeagentslab.Panel,ClaudePanel)
 
 .PHONY: start-mac start-linux
 
@@ -23,8 +28,9 @@ start-linux:
 	  'WorkingDirectory=$(CURDIR)/panel' "ExecStart=/bin/bash -lc 'exec node server.mjs'" \
 	  'Restart=on-failure' '' '[Install]' 'WantedBy=default.target' > "$(UNIT)"
 	@printf '%s\n' '[Desktop Entry]' 'Type=Application' 'Name=Claude Panel' \
-	  'Exec="$(CURDIR)/panel/app.sh"' 'Icon=$(CURDIR)/panel/icon-512.png' \
-	  'StartupWMClass=ClaudePanel' 'Categories=Development;' > "$(DESKTOP)"
+	  'Exec="$(LAUNCH)"' 'Icon=$(CURDIR)/panel/icon-512.png' \
+	  'StartupWMClass=$(WMCLASS)' 'Categories=Development;' 'Keywords=claude;panel;agents;jira;github;' > "$(DESKTOP)"
 	@systemctl --user daemon-reload && systemctl --user enable claude-panel.service
 	@echo "Created $(UNIT) and $(DESKTOP)"
-	@panel/app.sh >/dev/null 2>&1 &
+	@$(if $(NATIVE),,echo "Chrome window: install gtk4 libadwaita webkitgtk6.0 python3-gobject for the native one, then re-run")
+	@"$(LAUNCH)" >/dev/null 2>&1 &
