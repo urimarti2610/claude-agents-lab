@@ -1,16 +1,28 @@
 # claude-agents-lab
 
-Sandbox to try Claude Code's agent view + notifications before touching global config.
-
-Config lives only in `.claude/settings.json` (project scope):
-- `preferredNotifChannel: terminal_bell`: bell when Claude waits.
-- `Notification` hook: desktop notification via `.claude/hooks/notify.sh` (log in `/tmp/claude-notify-$USER.log`).
-- `worktree.bgIsolation: none`: background sessions work on the current branch, no `.claude/worktrees/`.
-
-## Panel (`panel/`)
-Local web page (127.0.0.1 only) to run and talk to Claude Code tasks per project in `~/dev`: live status, permission/question cards, permission mode per task, spend, resume in a terminal. See `PRODUCT.md`.
+A local web panel to run many Claude Code agents across the projects on your computer, and to drive the work around
+them, GitHub and Jira, from the same place.
 
 ![A task: Claude's work, a diff, test output and a summary table, with context and token use on the right](docs/screenshots/chat.png)
+
+## Three blocks
+
+```mermaid
+flowchart LR
+  J["<b>3 · Jira</b><br/>pick · create · assign"] -- "Give to Claude" --> A["<b>1 · Agents</b><br/>one per folder,<br/>own branch each"]
+  A -- "push + PR" --> G["<b>2 · GitHub</b><br/>PRs · Actions · Security"]
+  G -- "Let Claude fix it" --> A
+  G -- "Merge → issue Done" --> J
+```
+
+| | Block | What you get | Docs |
+| --- | --- | --- | --- |
+| 1 | **Many agents, one per folder of your PC** | Every folder in `~/dev` is a project. Run several Claude Code agents per project, each in its own git worktree and branch so they never touch each other's files. Live status (working / needs you / ready), permission and question cards, permission mode per task, context and plan usage, git and a console per task, sessions brought in from the terminal and back. | [docs/agents.md](docs/agents.md) |
+| 2 | **GitHub** | Open PRs with checks, reviews and why they can't be merged; merge, update, close, one or many at once. Actions runs, re-run failed. Dependabot alerts with background notifications. Anything that needs thinking (fix this PR, review these, combine the Dependabot PRs, fix this vulnerability) becomes a new agent. | [docs/github.md](docs/github.md) |
+| 3 | **Jira** | Link each folder to its Jira project. List mine / all / current sprint, create issues, assign, move status. *Give to Claude* starts an agent on its own branch that ends in a PR; merging that PR moves the issue to Done. | [docs/jira.md](docs/jira.md) |
+
+## Panel (`panel/`)
+Local web page (127.0.0.1 only). See `PRODUCT.md` for who it is for and its constraints.
 
 | New task | Dark theme | Focus mode |
 |---|---|---|
@@ -58,8 +70,15 @@ panel/start.sh   # installs deps if missing, starts the server if not running, o
   ```
   </details>
 
-## Try it
-1. `claude agents --cwd ~/dev/claude-agents-lab`: panel.
+## Claude Code config sandbox
+The repo is also a sandbox to try Claude Code's agent view and notifications before touching global config.
+Config lives only in `.claude/settings.json` (project scope):
+- `preferredNotifChannel: terminal_bell`: bell when Claude waits.
+- `Notification` hook: desktop notification via `.claude/hooks/notify.sh` (log in `/tmp/claude-notify-$USER.log`).
+- `worktree.bgIsolation: none`: background sessions work on the current branch, no `.claude/worktrees/`.
+
+### Try it
+1. `claude agents --cwd ~/dev/claude-agents-lab`: Claude Code's own agent view.
 2. In another tab: `cd ~/dev/claude-agents-lab && git switch -c test-1 && claude --bg "add a fizzbuzz.py and commit it"`.
 3. Ask something that needs permission, check the desktop notification.
 4. `bin/cc`: recent projects menu.
