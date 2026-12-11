@@ -512,9 +512,15 @@
   .dlg > header { padding: 16px; border-bottom: 1px solid var(--border); }
   .dlg > header h2 { margin: 0; font-size: 14px; font-weight: 600; }
   .dlg .main { padding: 16px; display: grid; gap: 16px; }
-  #keysDlg { width: min(520px, 94vw); }
-  .keys { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; margin: 0; align-items: baseline; }
-  .keys dt { white-space: nowrap; } .keys dd { margin: 0; }
+  #prefsDlg .main { max-height: min(72vh, 760px); overflow: auto; }
+  .keys { display: grid; grid-template-columns: 1fr auto; gap: 6px 16px; margin: 4px 0 0; align-items: center; font-size: 13px; }
+  .keys dd { margin: 0; display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; align-items: center; }
+  .keys .fixed { color: var(--fg-muted); }
+  .keys .chip { display: inline-flex; align-items: center; gap: 2px; }
+  .keys .chip button, .keys .addkey { font: inherit; font-size: 12px; background: none; border: 0; padding: 0 4px; color: var(--fg-muted); cursor: pointer; }
+  .keys .chip button:hover, .keys .addkey:hover { color: var(--accent); }
+  .keys .addkey.rec { color: var(--accent); font-weight: 600; }
+  .keys select.input { font-size: 12px; padding: 0 6px; height: 24px; width: auto; }
   .keys kbd { font: 12px var(--mono, ui-monospace, monospace); padding: 1px 6px; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 6px; background: var(--canvas-subtle, transparent); }
   .field { display: grid; gap: 6px; font-weight: 600; }
   .field .input { font-weight: 400; }
@@ -569,7 +575,7 @@
 </head>
 <body>
 <header class="topbar">
-  <button id="sideToggle" class="iconbtn" type="button" aria-pressed="true" aria-label="Lista de tareas" title="Mostrar u ocultar la lista de tareas (Ctrl+B)"><span data-oct="panel-left"></span></button>
+  <button id="sideToggle" class="iconbtn" type="button" aria-pressed="true" aria-label="Lista de tareas" title="Mostrar u ocultar la lista de tareas"><span data-oct="panel-left"></span></button>
   <div class="brand"><span class="mark" data-oct="comment-discussion"></span><span class="name">Claude · Panel</span></div>
   <div class="usage" id="usage" aria-label="Uso de tu plan"></div>
   <div class="topTools">
@@ -577,7 +583,7 @@
     <button id="prefsBtn" class="iconbtn" type="button" aria-label="Preferencias" title="Preferencias"><span data-oct="gear"></span></button>
     <button id="notifBtn" class="btn sm" type="button" title="Avisos del sistema cuando la ventana no está delante"><span data-oct="bell"></span>Activar avisos</button>
     <span class="sep" aria-hidden="true"></span>
-    <button id="newBtn" class="btn primary sm" type="button" title="Nueva tarea (Ctrl+N)"><span data-oct="plus"></span>Nueva tarea</button>
+    <button id="newBtn" class="btn primary sm" type="button" title="Nueva tarea"><span data-oct="plus"></span>Nueva tarea</button>
   </div>
 </header>
 
@@ -611,8 +617,8 @@
         </div>
         <div class="actions">
           <button id="stopBtn" class="btn sm danger" type="button" hidden><span data-oct="stop"></span><span class="lbl">Parar</span></button>
-          <button id="consoleBtn" class="btn sm" type="button" aria-pressed="false" title="Consola en la carpeta del proyecto, al lado (Ctrl+`). Lo que escribas ahí no pasa por Claude."><span data-oct="terminal"></span><span class="lbl">Consola</span></button>
-          <button id="panelBtn" class="btn sm" type="button" aria-pressed="true" title="Mostrar u ocultar el panel de detalles y Jira (Ctrl+.)"><span data-oct="panel-right"></span><span class="lbl">Detalles</span></button>
+          <button id="consoleBtn" class="btn sm" type="button" aria-pressed="false" title="Consola en la carpeta del proyecto, al lado. Lo que escribas ahí no pasa por Claude."><span data-oct="terminal"></span><span class="lbl">Consola</span></button>
+          <button id="panelBtn" class="btn sm" type="button" aria-pressed="true" title="Mostrar u ocultar el panel de detalles y Jira"><span data-oct="panel-right"></span><span class="lbl">Detalles</span></button>
           <details class="menu" id="moreMenu"><summary class="btn sm" aria-label="Más acciones" title="Más acciones"><span data-oct="kebab-horizontal"></span></summary>
             <div class="pop" role="menu">
               <button id="sumBtn" type="button" role="menuitem"><span data-oct="history"></span>¿Dónde estábamos?</button>
@@ -648,7 +654,7 @@
             <button type="button" role="tab" id="sbtJira" aria-selected="false" hidden>Jira <span class="counter num" id="cntJira" hidden></span></button>
             <button type="button" role="tab" id="sbtGh" aria-selected="false" hidden>GitHub <span class="counter num" id="cntGh" hidden></span></button>
             
-            <button type="button" class="iconbtn sm" id="sbClose" aria-label="Ocultar panel" title="Ocultar panel (Ctrl+.)"><span data-oct="x"></span></button>
+            <button type="button" class="iconbtn sm" id="sbClose" aria-label="Ocultar panel" title="Ocultar panel"><span data-oct="x"></span></button>
           </div>
           <div id="sbDetails">
             <details class="sb" data-k="ctx" open><summary><span data-oct="chevron-down"></span><h2>Contexto</h2></summary><div id="sbContext"></div></details>
@@ -683,7 +689,7 @@
             <textarea id="text" rows="2" placeholder="Escríbele a Claude…" aria-label="Mensaje para Claude"></textarea>
             <footer>
               <span id="hint">Enter envía · Shift+Enter nueva línea</span>
-              <select id="mode" class="input" aria-label="Modo de permisos" title="Cuánto te pregunta Claude antes de actuar (como Shift+Tab en la terminal)"></select>
+              <select id="mode" class="input" aria-label="Modo de permisos" title="Cuánto te pregunta Claude antes de actuar"></select>
               <button id="sendBtn" class="btn primary sm" type="button">Enviar</button>
             </footer>
           </div>
@@ -755,7 +761,6 @@
   <form class="dlg" method="dialog" id="prefsForm">
     <header><h2 id="prefsTitle">Preferencias</h2></header>
     <div class="main">
-      <button class="linkbtn" type="button" id="pKeys" style="justify-self:start">Atajos de teclado (Ctrl+/)</button>
       <label class="field">Idioma
         <select id="pLang" class="input">
           <option value="es">Español</option>
@@ -779,6 +784,9 @@
           <option value="merge">Merge commit</option>
           <option value="rebase">Rebase and merge</option>
         </select></label>
+      <div class="field" id="pKeysBox">Atajos de teclado <small>Pulsa + y luego la combinación que quieras. × quita un atajo.</small>
+        <dl class="keys" id="pKeys"></dl>
+        <button class="linkbtn" type="button" id="pKeysReset" style="justify-self:start">Volver a los atajos de siempre</button></div>
     </div>
     <footer>
       <button class="btn danger" type="button" id="pStop" title="Para el servidor del panel y cierra esta ventana. Las tareas que estén trabajando se cortan; las conversaciones no se pierden. Vuelve a arrancar al abrir la app desde su icono."><span data-oct="stop"></span>Parar y cerrar</button>
@@ -799,13 +807,6 @@
       <button class="btn" type="button" id="toolsRefresh"><span data-oct="sync"></span>Volver a leer</button>
       <button class="btn primary" value="ok">Hecho</button>
     </footer>
-  </form>
-</dialog>
-<dialog id="keysDlg" aria-labelledby="keysTitle">
-  <form class="dlg" method="dialog">
-    <header><h2 id="keysTitle">Atajos de teclado</h2></header>
-    <div class="main"><dl class="keys" id="keysList"></dl></div>
-    <footer><button class="btn primary" value="ok">Hecho</button></footer>
   </form>
 </dialog>
 <div class="toasts" id="toasts"></div>
@@ -831,18 +832,27 @@ if (LANG === "en") document.documentElement.style.setProperty("--mine-label", '"
 document.documentElement.lang = LANG;
 const EN = {
   "Atajos de teclado": "Keyboard shortcuts",
-  "Atajos de teclado (Ctrl+/)": "Keyboard shortcuts (Ctrl+/)",
-  "Nueva tarea (Ctrl+N)": "New task (Ctrl+N)",
   "Siguiente tarea de la lista": "Next task in the list",
   "Tarea anterior": "Previous task",
   "Ir a la tarea 1 a 9 de la lista": "Go to task 1 to 9 in the list",
-  "Cambiar de modo (escribiendo)": "Change mode (while writing)",
+  "Cambiar de modo": "Change mode",
+  "Ver y cambiar los atajos": "See and change the shortcuts",
+  "Desactivado": "Off",
+  "Pulsa + y luego la combinación que quieras. × quita un atajo.": "Press + and then the combination you want. × removes a shortcut.",
+  "Volver a los atajos de siempre": "Back to the default shortcuts",
+  "Quitar {k}": "Remove {k}",
+  "Pulsa la combinación… (Esc cancela)": "Press the combination… (Esc cancels)",
+  "Añadir un atajo para «{a}»": "Add a shortcut for “{a}”",
+  "{k} no vale: usa Ctrl, Alt o Cmd con otra tecla (o Shift con Tab, flechas o F1…F12).": "{k} won't do: use Ctrl, Alt or Cmd with another key (or Shift with Tab, arrows or F1…F12).",
+  "{k} ya no es «{a}»": "{k} is no longer “{a}”",
+  "Mostrar u ocultar el panel de detalles y Jira": "Show or hide the details and Jira panel",
+  "Ocultar panel": "Hide panel",
+  "Consola en la carpeta del proyecto, al lado. Lo que escribas ahí no pasa por Claude.": "Console in the project folder, alongside. What you type there does not go through Claude.",
+  "Cuánto te pregunta Claude antes de actuar": "How much Claude asks you before acting",
   "Enviar · nueva línea": "Send · new line",
   "Mostrar u ocultar la lista de tareas": "Show or hide the task list",
   "Mostrar u ocultar el panel de detalles": "Show or hide the details panel",
-  "Esta lista de atajos": "This list of shortcuts",
   "Lista de tareas": "Task list",
-  "Mostrar u ocultar la lista de tareas (Ctrl+B)": "Show or hide the task list (Ctrl+B)",
   "Uso de tu plan": "Your plan usage",
   "Conexión con Jira": "Jira connection",
   "Conectar Jira": "Connect Jira",
@@ -861,8 +871,6 @@ const EN = {
   "Nombre de la tarea": "Task name",
   "Ponle nombre a esta tarea": "Name this task",
   "Parar": "Stop",
-  "Consola en la carpeta del proyecto, al lado (Ctrl+`). Lo que escribas ahí no pasa por Claude.": "Console in the project folder, alongside (Ctrl+`). What you type there does not go through Claude.",
-  "Mostrar u ocultar el panel de detalles y Jira (Ctrl+.)": "Show or hide the details and Jira panel (Ctrl+.)",
   "Detalles": "Details",
   "Más acciones": "More actions",
   "¿Dónde estábamos?": "Where were we?",
@@ -876,12 +884,10 @@ const EN = {
   "Qué herramientas salen plegadas en la conversación": "Which tools show folded in the conversation",
   "Plegado": "Folding",
   "Salen plegadas por defecto": "Folded by default",
-  "Ocultar panel": "Hide panel",
   "Panel grande": "Large panel",
   "Panel grande (Ctrl+Shift+.)": "Large panel (Ctrl+Shift+.)",
   "Panel pequeño": "Small panel",
   "Panel pequeño (Ctrl+Shift+.)": "Small panel (Ctrl+Shift+.)",
-  "Ocultar panel (Ctrl+.)": "Hide panel (Ctrl+.)",
   "Contexto": "Context",
   "Tokens de esta sesión": "Tokens in this session",
   "Últimos pedidos": "Latest requests",
@@ -2269,11 +2275,13 @@ const wantWorktree = (busy) => prefs.worktree === "always" || (prefs.worktree ==
 $("#prefsBtn").onclick = () => {
   if (!$("#pMode").options.length) for (const [v, label, help] of MODES) { const o = el("option", null, label); o.value = v; o.title = help; $("#pMode").append(o); }
   $("#pLang").value = LANG; $("#pMode").value = prefs.mode; $("#pWorktree").value = prefs.worktree; $("#pPlus").value = prefs.plus; $("#pMerge").value = prefs.merge;
+  keysDraft = JSON.parse(JSON.stringify(keys)); recording = null; renderKeys();
   $("#prefsDlg").showModal();
 };
 $("#pSave").onclick = () => {
   prefs = { mode: $("#pMode").value, worktree: $("#pWorktree").value, plus: $("#pPlus").value, merge: $("#pMerge").value };
   localStorage.setItem("panelPrefs", JSON.stringify(prefs));
+  if (keysDraft) { keys = keysDraft; localStorage.setItem("panelKeys", JSON.stringify(keys)); keyHints(); }
   if ($("#pLang").value !== LANG) { localStorage.setItem("panelLang", $("#pLang").value); location.reload(); return; }
   toast(L("Preferencias guardadas")); renderSide();
 };
@@ -3144,7 +3152,6 @@ $("#termRestart").onclick = async () => {
   await api(`/api/chats/${termUI.chatId}/term/close`, {}).catch(() => {});
   termUI.chatId = null; setTimeout(termAttach, 200);
 };
-document.addEventListener("keydown", (e) => { if (e.ctrlKey && e.key === "`") { e.preventDefault(); setConsole(!termUI.open); } });
 
 $("#gitInit").onclick = async () => {
   if (!current) return;
@@ -3177,38 +3184,53 @@ $("#sideToggle").onclick = () => setSide(!pref("panelSide", "1"));
 $("#panelBtn").onclick = () => setRight(narrow.matches ? !$("#scroller").classList.contains("drawer") : !pref("panelRight", "1"));
 narrow.addEventListener("change", () => { $("#scroller").classList.remove("drawer"); setRight(narrow.matches ? false : pref("panelRight", "1")); });
 $("#sbClose").onclick = () => setRight(false);
-document.addEventListener("keydown", (e) => {
-  if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
-  if (e.key === "b") { e.preventDefault(); setSide(!pref("panelSide", "1")); }
-  if (e.key === ".") { e.preventDefault(); $("#panelBtn").click(); }
-});
 
-// ---------- keyboard shortcuts ----------
-// Ctrl+N, Ctrl+Tab and Ctrl+1…9 reach the page in the desktop app; a browser keeps them for itself, so Alt+↑/↓ also move between tasks.
-const KEYS = [
-  ["Ctrl+N", "Nueva tarea"],
-  ["Ctrl+Tab · Alt+↓", "Siguiente tarea de la lista"],
-  ["Ctrl+Shift+Tab · Alt+↑", "Tarea anterior"],
-  ["Ctrl+1 … 9", "Ir a la tarea 1 a 9 de la lista"],
-  ["Shift+Tab", "Cambiar de modo (escribiendo)"],
-  ["Enter · Shift+Enter", "Enviar · nueva línea"],
-  ["Ctrl+B", "Mostrar u ocultar la lista de tareas"],
-  ["Ctrl+.", "Mostrar u ocultar el panel de detalles"],
-  ["Ctrl+`", "Consola"],
-  ["Ctrl+,", "Preferencias"],
-  ["Ctrl+/", "Esta lista de atajos"],
+// ---------- keyboard shortcuts (editable in Preferences) ----------
+// Ctrl+N, Ctrl+Tab and Ctrl+1…9 reach the page in the desktop app; a browser keeps them for itself,
+// so Alt+↑/↓ also move between tasks.
+const KEY_ACTIONS = [
+  ["newTask", "Nueva tarea", ["Ctrl+N"], () => openNew()],
+  ["nextTask", "Siguiente tarea de la lista", ["Ctrl+Tab", "Alt+ArrowDown"], () => stepTask(1)],
+  ["prevTask", "Tarea anterior", ["Ctrl+Shift+Tab", "Alt+ArrowUp"], () => stepTask(-1)],
+  ["mode", "Cambiar de modo", ["Shift+Tab"], () => cycleMode()],
+  ["side", "Mostrar u ocultar la lista de tareas", ["Ctrl+B"], () => setSide(!pref("panelSide", "1"))],
+  ["details", "Mostrar u ocultar el panel de detalles", ["Ctrl+."], () => $("#panelBtn").click()],
+  ["console", "Consola", ["Ctrl+`"], () => setConsole(!termUI.open)],
+  ["prefs", "Preferencias", ["Ctrl+,"], () => $("#prefsBtn").click()],
+  ["keys", "Ver y cambiar los atajos", ["Ctrl+/"], () => openKeys()],
 ];
-function openKeys() {
-  const dl = $("#keysList"); dl.replaceChildren();
-  for (const [k, what] of KEYS) {
-    const dt = el("dt");
-    k.split(" · ").forEach((combo, i) => { if (i) dt.append(" · "); const kb = el("kbd", null, combo); dt.append(kb); });
-    dl.append(dt, el("dd", null, L(what)));
-  }
-  if ($("#prefsDlg").open) $("#prefsDlg").close();
-  $("#keysDlg").showModal();
+const GO_MODS = [["Ctrl", "Ctrl+1 … 9"], ["Alt", "Alt+1 … 9"], ["Ctrl+Alt", "Ctrl+Alt+1 … 9"], ["", "Desactivado"]];
+const keysDefault = () => ({ ...Object.fromEntries(KEY_ACTIONS.map(([id, , d]) => [id, [...d]])), goTask: "Ctrl" });
+let keys = { ...keysDefault(), ...JSON.parse(localStorage.getItem("panelKeys") || "{}") };
+let keysDraft = null, recording = null;
+
+// "Ctrl+Shift+Tab": modifiers in a fixed order, then the key. A symbol already says whether Shift was
+// pressed (Shift+7 is "/" on a Spanish keyboard), so Shift only counts with letters and named keys.
+function comboOf(e) {
+  let k = e.keyCode === 9 ? "Tab" : e.key;
+  if (!k || ["Control", "Alt", "Shift", "Meta", "AltGraph", "Dead", "Unidentified", "Process"].includes(k)) return null;
+  if (e.altKey && /^(Key[A-Z]|Digit\d)$/.test(e.code)) k = e.code.slice(-1); // Option+N on a Mac types "˜"
+  if (k === " ") k = "Space";
+  const sym = k.length === 1 && !/[a-z]/i.test(k);
+  if (k.length === 1) k = k.toUpperCase();
+  return [e.ctrlKey && "Ctrl", e.altKey && "Alt", e.shiftKey && !sym && "Shift", e.metaKey && "Cmd", k].filter(Boolean).join("+");
 }
-$("#pKeys").onclick = openKeys;
+const ARROWS = { ArrowUp: "↑", ArrowDown: "↓", ArrowLeft: "←", ArrowRight: "→" };
+const showCombo = (c) => c.replace(/Arrow(Up|Down|Left|Right)/, (a) => ARROWS[a]);
+// A shortcut needs Ctrl, Alt or Cmd; Shift is enough only with a key that does not type (Shift+Tab, Shift+F2); F-keys alone are fine.
+const plain = (c) => !/(^|\+)(Ctrl|Alt|Cmd)\+/.test(c);
+const comboOk = (c) => !plain(c) || /^Shift\+(Tab|F\d+|Arrow\w+|Page\w+|Home|End|Insert|Delete)$/.test(c) || /^F\d+$/.test(c);
+
+function keyHints() {
+  const hint = (id) => (keys[id] || []).map(showCombo).join(" · ");
+  for (const [sel, id, base] of [["#sideToggle", "side", "Mostrar u ocultar la lista de tareas"], ["#panelBtn", "details", "Mostrar u ocultar el panel de detalles y Jira"],
+    ["#sbClose", "details", "Ocultar panel"], ["#consoleBtn", "console", "Consola en la carpeta del proyecto, al lado. Lo que escribas ahí no pasa por Claude."],
+    ["#newBtn", "newTask", "Nueva tarea"], ["#mode", "mode", "Cuánto te pregunta Claude antes de actuar"]]) {
+    const h = hint(id); $(sel).title = L(base) + (h ? ` (${h})` : "");
+  }
+}
+keyHints();
+
 function stepTask(d) {
   const rows = [...document.querySelectorAll("#side .task")];
   if (!rows.length) return;
@@ -3216,32 +3238,75 @@ function stepTask(d) {
   const next = rows[i < 0 ? (d > 0 ? 0 : rows.length - 1) : (i + d + rows.length) % rows.length];
   next.click(); next.scrollIntoView({ block: "nearest" });
 }
-document.addEventListener("keydown", (e) => {
-  if (e.isComposing || e.defaultPrevented) return;
-  const ctrl = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
-  if (ctrl && !e.altKey && (k === "/" || e.code === "Slash")) {
-    e.preventDefault(); $("#keysDlg").open ? $("#keysDlg").close() : openKeys(); return;
-  }
-  if (document.querySelector("dialog[open]")) return;
-  const go = (f) => { e.preventDefault(); f(); };
-  if (ctrl && !e.altKey && !e.shiftKey && k === "n") return go(openNew);
-  if (ctrl && !e.altKey && k === ",") return go(() => $("#prefsBtn").click());
-  if (e.ctrlKey && !e.altKey && k === "tab") return go(() => stepTask(e.shiftKey ? -1 : 1));
-  if (e.altKey && !ctrl && !e.shiftKey && (k === "arrowdown" || k === "arrowup")) return go(() => stepTask(k === "arrowdown" ? 1 : -1));
-  if (ctrl && !e.altKey && !e.shiftKey && /^[1-9]$/.test(e.key)) {
-    const row = document.querySelectorAll("#side .task")[+e.key - 1];
-    if (row) go(() => { row.click(); row.scrollIntoView({ block: "nearest" }); });
-  }
-});
-// Shift+Tab while writing changes the mode, as in the terminal.
-$("#text").addEventListener("keydown", (e) => {
-  if (e.key !== "Tab" || !e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return;
-  e.preventDefault();
+function cycleMode() {
   const sel = $("#mode"), i = MODES.findIndex((m) => m[0] === sel.value);
   sel.value = MODES[(i + 1) % MODES.length][0];
   sel.dispatchEvent(new Event("change"));
   $("#text").focus();
+}
+function openKeys() {
+  if (!$("#prefsDlg").open) $("#prefsBtn").click();
+  $("#pKeysBox").scrollIntoView({ block: "start" });
+}
+
+document.addEventListener("keydown", (e) => {
+  if (e.isComposing || e.defaultPrevented || recording || document.querySelector("dialog[open]")) return;
+  const c = comboOf(e); if (!c) return;
+  // Shortcuts without Ctrl/Alt (Shift+Tab) only while writing to Claude or with nothing focused,
+  // so they don't take Shift+Tab away from the other fields and buttons.
+  const f = document.activeElement;
+  if (plain(c) && f && f !== document.body && f !== $("#text")) return;
+  const act = KEY_ACTIONS.find(([id]) => keys[id]?.includes(c));
+  if (act) { e.preventDefault(); act[3](); return; }
+  const m = /^(.*)\+([1-9])$/.exec(c);
+  if (m && keys.goTask && m[1] === keys.goTask) {
+    const row = document.querySelectorAll("#side .task")[+m[2] - 1];
+    if (row) { e.preventDefault(); row.click(); row.scrollIntoView({ block: "nearest" }); }
+  }
 });
+
+// The editor in Preferences works on a copy; Guardar keeps it, Cancelar drops it.
+function renderKeys() {
+  const dl = $("#pKeys"); dl.replaceChildren();
+  for (const [id, label] of KEY_ACTIONS) {
+    const dd = el("dd");
+    for (const c of keysDraft[id]) {
+      const chip = el("span", "chip"), x = el("button", null, "×"); x.type = "button";
+      x.title = L("Quitar {k}", { k: showCombo(c) }); x.setAttribute("aria-label", x.title);
+      x.onclick = () => { keysDraft[id] = keysDraft[id].filter((k) => k !== c); renderKeys(); };
+      chip.append(el("kbd", null, showCombo(c)), x); dd.append(chip);
+    }
+    const add = el("button", "addkey" + (recording === id ? " rec" : ""), recording === id ? L("Pulsa la combinación… (Esc cancela)") : "+");
+    add.type = "button"; add.title = L("Añadir un atajo para «{a}»", { a: L(label) });
+    add.onclick = () => { recording = recording === id ? null : id; renderKeys(); };
+    dd.append(add);
+    dl.append(el("dt", null, L(label)), dd);
+  }
+  const go = el("select", "input"); go.setAttribute("aria-label", L("Ir a la tarea 1 a 9 de la lista"));
+  for (const [v, t] of GO_MODS) { const o = el("option", null, L(t)); o.value = v; go.append(o); }
+  go.value = keysDraft.goTask; go.onchange = () => { keysDraft.goTask = go.value; };
+  const ddGo = el("dd"); ddGo.append(go);
+  dl.append(el("dt", null, L("Ir a la tarea 1 a 9 de la lista")), ddGo);
+  const ddFix = el("dd", "fixed"); ddFix.append(el("kbd", null, "Enter"), " · ", el("kbd", null, "Shift+Enter"));
+  dl.append(el("dt", "fixed", L("Enviar · nueva línea")), ddFix);
+}
+window.addEventListener("keydown", (e) => {
+  if (!recording) return;
+  e.preventDefault(); e.stopPropagation();
+  if (e.key === "Escape") { recording = null; return renderKeys(); }
+  const c = comboOf(e); if (!c) return; // just a modifier so far
+  if (!comboOk(c)) return toast(L("{k} no vale: usa Ctrl, Alt o Cmd con otra tecla (o Shift con Tab, flechas o F1…F12).", { k: showCombo(c) }), 5000, "warning");
+  const id = recording; recording = null;
+  for (const [other, label] of KEY_ACTIONS) if (other !== id && keysDraft[other].includes(c)) {
+    keysDraft[other] = keysDraft[other].filter((k) => k !== c);
+    toast(L("{k} ya no es «{a}»", { k: showCombo(c), a: L(label) }), 4000, "info");
+  }
+  if (!keysDraft[id].includes(c)) keysDraft[id].push(c);
+  renderKeys();
+}, true);
+$("#prefsDlg").addEventListener("cancel", (e) => { if (recording) { e.preventDefault(); recording = null; renderKeys(); } });
+$("#prefsDlg").addEventListener("close", () => { recording = null; });
+$("#pKeysReset").onclick = () => { keysDraft = keysDefault(); renderKeys(); };
 setSide(pref("panelSide", "1")); setRight(narrow.matches ? false : pref("panelRight", "1"));
 
 const sbClosed = new Set(JSON.parse(localStorage.getItem("panelSbClosed") || "[]"));
