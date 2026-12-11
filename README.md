@@ -12,11 +12,15 @@ Local web page (127.0.0.1 only) to run and talk to Claude Code tasks per project
 
 ![A task: Claude's work, a diff, test output and a summary table, with context and token use on the right](docs/screenshots/chat.png)
 
+| GitHub: PRs, checks, merge | Jira: sprint, status, give to Claude |
+|---|---|
+| ![GitHub tab: PRs with checks, merge when GitHub allows it, update branch, bulk actions](docs/screenshots/github.png) | ![Jira tab: current sprint, status menu on an issue](docs/screenshots/jira.png) |
+
 | New task | Dark theme | Focus mode |
 |---|---|---|
 | ![New task dialog: project, worktree, branch, permission mode](docs/screenshots/new-task.png) | ![The same task in dark mode](docs/screenshots/chat-dark.png) | ![Both side panels closed](docs/screenshots/focus.png) |
 
-<sub>Screenshots use a demo folder with made-up projects.</sub>
+<sub>Screenshots use a demo folder with made-up projects, PRs and Jira issues.</sub>
 
 Requirements: Node 18+, pnpm, `claude` in `PATH`, `python3` (terminal view), optional `gh`.
 
