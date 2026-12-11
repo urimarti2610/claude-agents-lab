@@ -44,6 +44,7 @@ const EN = {
   "Auto": "Auto",
   "Modo: {m}": "Mode: {m}",
   "Modelo: {m}": "Model: {m}",
+  "No encuentro ese proyecto": "I can't find that project",
   "Ese mensaje no se puede deshacer (es de antes de esta función)": "That message can't be undone (it predates this feature)",
   "Espera a que Claude termine (o páralo) antes de deshacer": "Wait for Claude to finish (or stop it) before undoing",
   "Esta tarea aún no ha empezado": "This task hasn't started yet",
@@ -569,6 +570,8 @@ function startRuntime(chat) {
       forwardSubagentText: true,
       // Backups of the files Claude changes, so a message's changes can be undone (rewindFiles).
       enableFileCheckpointing: true,
+      // After each turn, a guess of what you'll ask next (rides on the prompt cache, so nearly free).
+      promptSuggestions: true,
       agentProgressSummaries: true,
       model: chat.modelPref || undefined,
       effort: EFFORTS.has(chat.effort) ? chat.effort : undefined,
@@ -682,6 +685,11 @@ function handleMessage(chat, msg) {
       save(chat);
       broadcast({ type: "chat", chat: summary(chat), update: { id: entry.id, output: entry.output, outLines: entry.outLines, isError: entry.isError } });
     }
+    return;
+  }
+  if (msg.type === "prompt_suggestion") {
+    chat.suggestion = short(msg.suggestion, 500) || null;
+    touch(chat);
     return;
   }
   if (msg.type === "result") {
@@ -931,6 +939,7 @@ function send(chat, text) {
   chat.status = chat.pending ? "waiting" : "working";
   if (!chat.activity) { chat.activity = L("Pensando"); chat.activityIcon = "sync"; }
   // uuid: what "Deshacer desde aquí" rewinds to; prev: the last message before it, where "Bifurcar desde aquí" cuts.
+  chat.suggestion = null;
   const uuid = crypto.randomUUID();
   rt.input.push(text, uuid);
   touch(chat, { t: "user", text, uuid, prev: chat.lastUuid || null });
@@ -952,6 +961,18 @@ const MODEL_RE = /^[\w.\-\[\]]{1,80}$/;
 const modelOf = (body) => ({ ...(MODEL_RE.test(body.model || "") && { modelPref: body.model }), ...(EFFORTS.has(body.effort) && { effort: body.effort }) });
 // The models this Claude Code offers (as in /model), read once an hour from an idle process: no model call.
 const modelsCache = { t: 0, data: null, inflight: null };
+// /commands and skills of a folder, for the autocomplete in the box: from the running session, or an idle probe (cached 10 min).
+const commandsCache = new Map(); // cwd -> { t, data, inflight }
+async function listCommands(cwd) {
+  const rt = [...runtime.entries()].find(([id]) => chats.get(id)?.cwd === cwd)?.[1];
+  let c = commandsCache.get(cwd);
+  if (!c) commandsCache.set(cwd, (c = { t: 0, data: null, inflight: null }));
+  if (c.data && Date.now() - c.t < 600_000) return c.data;
+  c.inflight ||= (rt ? rt.q.supportedCommands() : withProbe(cwd, (q) => q.supportedCommands()))
+    .then((list) => { c.data = list.map(({ name, description, argumentHint, aliases }) => ({ name, description, argumentHint, aliases })); c.t = Date.now(); return c.data; })
+    .finally(() => { c.inflight = null; });
+  return c.inflight;
+}
 async function listModels() {
   if (modelsCache.data && Date.now() - modelsCache.t < 3600_000) return modelsCache.data;
   modelsCache.inflight ||= withProbe(DEV, (q) => q.supportedModels())
@@ -1614,6 +1635,14 @@ const server = http.createServer(async (req, res) => {
         "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; frame-ancestors 'none'",
       });
       return res.end(fs.readFileSync(path.join(HERE, "index.html")));
+    }
+    if (url.pathname === "/api/commands") {
+      const chat = chats.get(url.searchParams.get("chat") || "");
+      const proj = !chat && projects().find((p) => p.name === url.searchParams.get("project"));
+      const cwd = chat?.cwd || proj?.path;
+      if (!cwd) return sendJSON(res, 404, { error: L("No encuentro ese proyecto") });
+      try { return sendJSON(res, 200, { commands: await listCommands(cwd) }); }
+      catch (e) { return sendJSON(res, 502, { error: short(e.message, 200) }); }
     }
     if (url.pathname === "/api/models") {
       try { return sendJSON(res, 200, { models: await listModels() }); }

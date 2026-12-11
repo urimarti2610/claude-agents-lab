@@ -524,7 +524,20 @@
   .opt small { color: var(--fg-muted); font-size: 12px; }
   .opt[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-subtle); }
   .q .other { margin-top: 8px; width: 100%; }
-  .editor { border: 1px solid var(--border); border-radius: var(--radius); background: var(--canvas); }
+  .editor { border: 1px solid var(--border); border-radius: var(--radius); background: var(--canvas); position: relative; }
+  #suggest { display: flex; gap: 4px; align-items: center; min-width: 0; }
+  #suggest .sgbtn { display: inline-flex; gap: 6px; align-items: center; min-width: 0; max-width: 100%; font: inherit; font-size: 13px; color: var(--fg-muted);
+    background: var(--canvas-subtle); border: 1px dashed var(--border); border-radius: 2em; padding: 3px 12px; cursor: pointer; text-align: left; }
+  #suggest .sgbtn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #suggest .sgbtn:hover { color: var(--fg); border-color: var(--accent); }
+  #suggest .sgbtn .oct { color: var(--accent); flex: none; }
+  #suggest kbd { font: 11px var(--mono); color: var(--fg-muted); border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; }
+  #cmdPop { position: absolute; left: 0; right: 0; bottom: calc(100% + 6px); z-index: 5; list-style: none; margin: 0; padding: 4px; background: var(--canvas);
+    border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-overlay); max-height: 320px; overflow: auto; }
+  #cmdPop li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 10px; padding: 5px 8px; border-radius: var(--radius); cursor: pointer; }
+  #cmdPop li[aria-selected="true"] { background: var(--accent-subtle); }
+  #cmdPop b { font: 600 13px var(--mono); } #cmdPop .hint { font: 12px var(--mono); color: var(--fg-muted); }
+  #cmdPop small { grid-column: 1 / -1; color: var(--fg-muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .editor:focus-within { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: -1px; }
   #text { display: block; width: 100%; font: 13px/1.5 var(--mono); color: var(--fg); background: transparent; border: 0; resize: none; padding: 8px 12px; min-height: 60px; max-height: 260px; outline: none; }
   #text::placeholder { color: var(--fg-muted); }
@@ -724,7 +737,9 @@
         <button id="toBottom" class="btn sm" type="button" hidden title="Ir al final de la conversación"><span data-oct="arrow-down"></span>Ir al final</button>
         <div class="composer-inner">
           <div id="pending"></div>
+          <div id="suggest" hidden></div>
           <div class="editor">
+            <ul id="cmdPop" role="listbox" aria-label="Comandos" hidden></ul>
             <textarea id="text" rows="2" placeholder="Escríbele a Claude…" aria-label="Mensaje para Claude"></textarea>
             <footer>
               <span id="hint">Enter envía · Shift+Enter nueva línea</span>
@@ -909,6 +924,8 @@ const LANG = localStorage.getItem("panelLang") || (/^es\b/i.test(navigator.langu
 if (LANG === "en") document.documentElement.style.setProperty("--mine-label", '"this task · "');
 document.documentElement.lang = LANG;
 const EN = {
+  "Comandos": "Commands",
+  "Claude cree que esto es lo siguiente que le pedirás. Pulsa para escribirlo (o Tab con el cuadro vacío).": "Claude thinks this is what you'll ask next. Click to write it (or Tab with the box empty).",
   "Deshacer desde aquí": "Undo from here",
   "Bifurcar desde aquí": "Fork from here",
   "Devuelve los archivos a como estaban antes de este mensaje. La conversación se queda como está.": "Puts the files back as they were before this message. The conversation stays as it is.",
@@ -1831,7 +1848,7 @@ function openProject(p) {
   $("#welcome").hidden = true; $("#main").hidden = false; $("#main").classList.add("projmode");
   identicon($("#heroAvatar"), p); $("#heroProject").textContent = p;
   // An empty task: just the box to write in. The task is created with the first message.
-  $("#text").value = ""; autosize(); $("#pending").replaceChildren(); $("#toBottom").hidden = true;
+  $("#text").value = ""; autosize(); $("#pending").replaceChildren(); $("#toBottom").hidden = true; $("#suggest").hidden = true; hideCmdPop();
   $("#mode").value = prefs.mode; $("#mode").className = "input m-" + prefs.mode;
   fillModels($("#model"), prefs.model); fillEfforts($("#effort"), prefs.model, prefs.effort);
   if (sbTab === "det") setSbTab(!$("#sbtGh").hidden ? "gh" : !$("#sbtJira").hidden ? "jira" : "det", false);
@@ -2272,7 +2289,69 @@ function renderAsks() {
   });
 }
 
+// ---------- suggested next message and /commands ----------
+function renderSuggest() {
+  const box = $("#suggest"), sg = current?.status === "idle" && current.suggestion;
+  box.hidden = !sg || !!$("#text").value;
+  if (box.hidden) return;
+  const b = el("button", "sgbtn"); b.type = "button"; b.title = L("Claude cree que esto es lo siguiente que le pedirás. Pulsa para escribirlo (o Tab con el cuadro vacío).");
+  b.append(oct("sparkle-fill"), el("span", null, sg), el("kbd", null, "Tab"));
+  b.onclick = useSuggestion;
+  box.replaceChildren(b);
+}
+function useSuggestion() { $("#text").value = current.suggestion; autosize(); $("#text").focus(); renderSuggest(); }
+
+let cmdCache = { key: "", list: null }, cmdSel = 0, cmdItems = [];
+async function commandsFor() {
+  const key = current ? "chat:" + current.id : projView ? "project:" + projView : "";
+  if (!key) return [];
+  if (cmdCache.key === key && cmdCache.list) return cmdCache.list;
+  if (cmdCache.key !== key) cmdCache = { key, list: null, p: api(`/api/commands?${current ? "chat=" + encodeURIComponent(current.id) : "project=" + encodeURIComponent(projView)}`).then((r) => r.commands, () => []) };
+  const list = await cmdCache.p;
+  // A failed read is not kept: the next key tries again.
+  if (cmdCache.key === key) { if (list.length) cmdCache.list = list; else cmdCache = { key: "", list: null }; }
+  return list;
+}
+const hideCmdPop = () => { $("#cmdPop").hidden = true; cmdItems = []; };
+async function updateCmdPop() {
+  const v = $("#text").value, m = /^\/([^\s]*)$/.exec(v);
+  if (!m) return hideCmdPop();
+  const all = await commandsFor();
+  if ($("#text").value !== v) return;
+  const q = m[1].toLowerCase(), starts = (c) => c.name.toLowerCase().startsWith(q) || (c.aliases || []).some((a) => a.toLowerCase().startsWith(q));
+  cmdItems = [...all.filter(starts), ...all.filter((c) => q && !starts(c) && c.name.toLowerCase().includes(q))].slice(0, 30);
+  if (!cmdItems.length) return hideCmdPop();
+  cmdSel = Math.min(cmdSel, cmdItems.length - 1);
+  renderCmdPop();
+}
+function renderCmdPop() {
+  const ul = $("#cmdPop");
+  ul.replaceChildren(...cmdItems.map((c, i) => {
+    const li = el("li"); li.setAttribute("role", "option"); li.setAttribute("aria-selected", String(i === cmdSel));
+    li.append(el("b", null, "/" + c.name), el("span", "hint", c.argumentHint || ""), el("small", null, c.description || ""));
+    li.title = c.description || "";
+    li.onmousedown = (ev) => { ev.preventDefault(); acceptCmd(i); };
+    return li;
+  }));
+  ul.hidden = false;
+  ul.children[cmdSel]?.scrollIntoView({ block: "nearest" });
+}
+function acceptCmd(i) { const c = cmdItems[i]; if (!c) return; $("#text").value = "/" + c.name + " "; hideCmdPop(); autosize(); $("#text").focus(); }
+$("#text").addEventListener("keydown", (e) => {
+  if (e.isComposing) return;
+  const stop = () => { e.preventDefault(); e.stopImmediatePropagation(); };
+  if (!$("#cmdPop").hidden && cmdItems.length) {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") { stop(); cmdSel = (cmdSel + (e.key === "ArrowDown" ? 1 : -1) + cmdItems.length) % cmdItems.length; renderCmdPop(); return; }
+    if ((e.key === "Enter" && !e.shiftKey) || (e.key === "Tab" && !e.shiftKey)) { stop(); acceptCmd(cmdSel); return; }
+    if (e.key === "Escape") { stop(); hideCmdPop(); return; }
+  }
+  if (e.key === "Tab" && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey && !$("#text").value && !$("#suggest").hidden) { stop(); useSuggestion(); }
+}, true);
+$("#text").addEventListener("input", () => { cmdSel = 0; updateCmdPop(); renderSuggest(); });
+document.addEventListener("mousedown", (e) => { if (!$("#cmdPop").hidden && !e.target.closest("#cmdPop, #text")) hideCmdPop(); });
+
 function renderPending() {
+  renderSuggest();
   const box = $("#pending"); box.replaceChildren();
   const p = current.pending; if (!p) return;
   const isQ = p.kind !== "permission";
