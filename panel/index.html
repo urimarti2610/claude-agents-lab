@@ -305,6 +305,7 @@
   .gitpop { position: fixed; z-index: 30; width: 320px; background: var(--canvas); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow-overlay); padding: 10px; display: grid; gap: 8px; font-size: 13px; }
   .gitpop .gst { color: var(--fg-muted); font-size: 12px; display: flex; flex-wrap: wrap; gap: 4px 10px; }
   .gitpop .gst b { color: var(--fg); font: 600 12px var(--mono); }
+  .gitpop .gchoice { display: grid; gap: 6px; padding: 8px; border: 1px solid var(--attention); border-radius: var(--radius); background: var(--attention-subtle); font-size: 12px; }
   .gitpop .gacts { display: flex; gap: 6px; flex-wrap: wrap; }
   .gitpop .glist { max-height: 220px; overflow: auto; display: grid; border: 1px solid var(--border-muted); border-radius: var(--radius); }
   .gitpop .glist button { font: 12px var(--mono); text-align: left; background: none; border: 0; padding: 5px 8px; cursor: pointer; color: var(--fg); display: flex; gap: 6px; align-items: center; }
@@ -847,7 +848,13 @@ const EN = {
   "Cambiar a otra rama o crear una…": "Switch to another branch or create one…",
   "Rama": "Branch",
   "Crear rama «{b}»": "Create branch “{b}”",
-  "Con cambios sin commit no se puede cambiar de rama. Pídele a Claude que haga commit, o guárdalos tú.": "With uncommitted changes you can't switch branch. Ask Claude to commit, or save them yourself.",
+  "Tienes {n} cambios sin commit. ¿Qué hago con ellos al ir a {b}?": "You have {n} uncommitted changes. What should I do with them when going to {b}?",
+  "Llevármelos": "Take them along",
+  "1 cambio sin commit": "1 uncommitted change",
+  "Tienes 1 cambio sin commit. ¿Qué hago con él al ir a {b}?": "You have 1 uncommitted change. What should I do with it when going to {b}?",
+  "Guardar en stash": "Stash them",
+  "Cambia de rama con los cambios tal cual (git switch). Si chocan con la otra rama, git no cambia y no se pierde nada": "Switches branch keeping the changes as they are (git switch). If they clash with the other branch, git doesn't switch and nothing is lost",
+  "Los guarda aparte (git stash) y cambia de rama. Los recuperas con git stash pop": "Puts them aside (git stash) and switches branch. Get them back with git stash pop",
   "#{n}: rama actualizada": "#{n}: branch updated",
   "GitHub no deja mergearlo ahora": "GitHub won't merge it right now",
   "Archivadas": "Archived",
@@ -1572,11 +1579,11 @@ async function openGitMenu(anchor) {
     if (gitPop !== pop) return;
     const st = el("div", "gst");
     st.append(el("b", null, g.branch || L("(sin rama)")));
-    st.append(document.createTextNode(g.upstream ? `→ ${g.upstream}` : L("sin rama remota")));
-    if (g.ahead) st.append(document.createTextNode(L("↑{n} por subir", { n: g.ahead })));
-    if (g.behind) st.append(document.createTextNode(L("↓{n} por bajar", { n: g.behind })));
-    if (g.changes) st.append(document.createTextNode(L("{n} cambios sin commit", { n: g.changes })));
-    if (!g.ahead && !g.behind && g.upstream) st.append(document.createTextNode(L("al día")));
+    st.append(el("span", null, g.upstream ? `→ ${g.upstream}` : L("sin rama remota")));
+    if (g.ahead) st.append(el("span", null, L("↑{n} por subir", { n: g.ahead })));
+    if (g.behind) st.append(el("span", null, L("↓{n} por bajar", { n: g.behind })));
+    if (g.changes) st.append(el("span", null, L(g.changes === 1 ? "1 cambio sin commit" : "{n} cambios sin commit", { n: g.changes })));
+    if (!g.ahead && !g.behind && g.upstream) st.append(el("span", null, L("al día")));
     const acts = el("div", "gacts");
     const b = (label, op, title) => { const x = el("button", "btn sm", label); x.type = "button"; if (title) x.title = title; x.onclick = () => run(op, {}, x); acts.append(x); return x; };
     b("Fetch", "fetch", L("Trae las novedades del remoto sin tocar tus archivos"));
@@ -1585,22 +1592,33 @@ async function openGitMenu(anchor) {
     b(g.ahead ? `Push ↑${g.ahead}` : "Push", "push", g.upstream ? L("Sube tus commits (nunca con force)") : L("Crea la rama en origin y la sigue"));
     const filter = el("input", "input"); filter.placeholder = L("Cambiar a otra rama o crear una…"); filter.setAttribute("aria-label", L("Rama"));
     const list = el("div", "glist");
+    // With uncommitted changes, ask first: take them along or stash them.
+    const choice = el("div", "gchoice"); choice.hidden = true;
+    const go = (op, branch) => {
+      if (!g.changes) return run(op, { branch });
+      choice.replaceChildren(el("div", null, L(g.changes === 1 ? "Tienes 1 cambio sin commit. ¿Qué hago con él al ir a {b}?" : "Tienes {n} cambios sin commit. ¿Qué hago con ellos al ir a {b}?", { n: g.changes, b: branch })));
+      const row = el("div", "gacts");
+      const opt = (label, w, title) => { const x = el("button", "btn sm", label); x.type = "button"; x.title = title; x.onclick = () => run(op, { branch, with: w }, x); row.append(x); return x; };
+      opt(L("Llevármelos"), "carry", L("Cambia de rama con los cambios tal cual (git switch). Si chocan con la otra rama, git no cambia y no se pierde nada"));
+      opt(L("Guardar en stash"), "stash", L("Los guarda aparte (git stash) y cambia de rama. Los recuperas con git stash pop"));
+      const no = el("button", "linkbtn", L("Cancelar")); no.type = "button"; no.onclick = () => { choice.hidden = true; filter.focus(); };
+      row.append(no); choice.append(row); choice.hidden = false; row.querySelector("button").focus();
+    };
     const fill = () => {
       const q = filter.value.trim(); list.replaceChildren();
       for (const name of g.branches.filter((n) => n.toLowerCase().includes(q.toLowerCase()))) {
         const x = el("button"); x.type = "button"; x.append(oct(name === g.branch ? "check" : "git-branch"), document.createTextNode(name));
         if (name === g.branch) { x.setAttribute("aria-current", "true"); x.disabled = true; }
-        else x.onclick = () => run("switch", { branch: name });
+        else x.onclick = () => go("switch", name);
         list.append(x);
       }
-      if (q && !g.branches.includes(q)) { const x = el("button"); x.type = "button"; x.append(oct("plus"), document.createTextNode(L("Crear rama «{b}»", { b: q }))); x.onclick = () => run("create", { branch: q }); list.append(x); }
+      if (q && !g.branches.includes(q)) { const x = el("button"); x.type = "button"; x.append(oct("plus"), document.createTextNode(L("Crear rama «{b}»", { b: q }))); x.onclick = () => go("create", q); list.append(x); }
       list.hidden = !list.childElementCount;
     };
     filter.oninput = fill;
     filter.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); list.querySelector("button:not([disabled])")?.click(); } };
     fill();
-    pop.replaceChildren(st, acts, filter, list);
-    if (g.changes) pop.append(el("div", "jnote", L("Con cambios sin commit no se puede cambiar de rama. Pídele a Claude que haga commit, o guárdalos tú.")));
+    pop.replaceChildren(st, acts, filter, choice, list);
     filter.focus();
   };
   const load = async () => {

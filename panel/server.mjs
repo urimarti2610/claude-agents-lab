@@ -128,7 +128,9 @@ const EN = {
   "No estás en ninguna rama": "You are not on a branch",
   "Push de {b}": "Pushed {b}",
   "Nombre de rama no válido": "Invalid branch name",
-  "Hay {n} cambios sin commit: guárdalos o descártalos antes de cambiar de rama": "There are {n} uncommitted changes: commit or discard them before switching branch",
+  "Hay {n} cambios sin commit: elige si te los llevas a la otra rama o los guardas en stash": "There are {n} uncommitted changes: choose whether to take them to the other branch or stash them",
+  "Ahora en {b}. Tus cambios están en el stash (git stash pop para recuperarlos)": "Now on {b}. Your changes are in the stash (git stash pop to get them back)",
+  "Ahora en {b}, con tus cambios sin commit": "Now on {b}, with your uncommitted changes",
   "Otra tarea está trabajando en esta carpeta. Espera a que termine.": "Another task is working in this folder. Wait for it to finish.",
   "Ahora en {b}": "Now on {b}",
   "Ese cambio de estado ya no está disponible": "That status change is no longer available",
@@ -1871,7 +1873,8 @@ const server = http.createServer(async (req, res) => {
       const [br, up, dirty, list] = await Promise.all([
         git(chat.cwd, "branch", "--show-current"),
         git(chat.cwd, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"),
-        git(chat.cwd, "status", "--porcelain"),
+        // Only tracked files: untracked ones (e.g. .claude/worktrees/) don't stop a switch; git itself refuses if one would be overwritten.
+        git(chat.cwd, "status", "--porcelain", "--untracked-files=no"),
         git(chat.cwd, "for-each-ref", "--sort=-committerdate", "--format=%(refname:short)", "refs/heads"),
       ]);
       if (!br.ok) throw new Error(L("Aquí no hay un repositorio git"));
@@ -1898,11 +1901,17 @@ const server = http.createServer(async (req, res) => {
       } else if (op === "switch" || op === "create") {
         const b = String(body.branch || "").trim();
         if (!b || b.startsWith("-") || !(await git(chat.cwd, "check-ref-format", "--branch", b)).ok) throw new Error(L("Nombre de rama no válido"));
-        if (before.changes) throw new Error(L("Hay {n} cambios sin commit: guárdalos o descártalos antes de cambiar de rama", { n: before.changes }));
+        // Uncommitted changes: the person chooses to take them along (plain git switch, which refuses on conflict) or to stash them.
+        const keep = before.changes ? String(body.with || "") : "";
+        if (before.changes && keep !== "carry" && keep !== "stash") throw new Error(L("Hay {n} cambios sin commit: elige si te los llevas a la otra rama o los guardas en stash", { n: before.changes }));
         // Another task working in the same folder would have its files changed under it.
         const busy = [...chats.values()].some((c) => c.id !== chat.id && !c.archived && c.cwd === chat.cwd && runtime.has(c.id) && c.status !== "idle");
         if (busy) throw new Error(L("Otra tarea está trabajando en esta carpeta. Espera a que termine."));
-        await (op === "create" ? g("switch", "-c", b) : g("switch", b)); note = L("Ahora en {b}", { b });
+        if (keep === "stash") await g("stash", "push", "-m", `panel: ${before.branch || "HEAD"} antes de ir a ${b}`);
+        try { await (op === "create" ? g("switch", "-c", b) : g("switch", b)); }
+        catch (e) { if (keep === "stash") await g("stash", "pop").catch(() => {}); throw e; }
+        note = keep === "stash" ? L("Ahora en {b}. Tus cambios están en el stash (git stash pop para recuperarlos)", { b })
+          : keep === "carry" ? L("Ahora en {b}, con tus cambios sin commit", { b }) : L("Ahora en {b}", { b });
         invalidateGit();
       } else return sendJSON(res, 400, { error: "op" });
       touch(chat, { t: "system", icon: "git-branch", text: note });
