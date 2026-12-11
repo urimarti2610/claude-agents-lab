@@ -15,7 +15,7 @@ import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
 import crypto from "node:crypto";
-import { execFileSync, spawn } from "node:child_process";
+import { execFile, execFileSync, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { query, listSessions, getSessionMessages } from "@anthropic-ai/claude-agent-sdk";
 
@@ -57,19 +57,64 @@ function git(cwd, ...args) {
   }
 }
 
+// A project is a folder directly under ~/dev: either a git repo, or a "workspace"
+// (no .git of its own) holding several repos one level down, e.g. frontend + backend + shopify app.
+// A sub-folder that is a git worktree of a sibling is listed as such (`worktreeOf`), not as another repo.
+function repoInfo(name, p) {
+  const common = git(p, "rev-parse", "--path-format=absolute", "--git-common-dir");
+  const main = common.ok ? path.dirname(common.out) : p;
+  return {
+    name, path: p, branch: git(p, "branch", "--show-current").out,
+    lastCommit: Number(git(p, "log", "-1", "--format=%ct").out) || 0,
+    worktreeOf: main !== p ? path.basename(main) : null,
+  };
+}
 let projectsCache = { t: 0, data: [] };
 function projects() {
   if (Date.now() - projectsCache.t < 10_000) return projectsCache.data;
   const out = [];
   for (const name of fs.readdirSync(DEV).sort()) {
     const p = path.join(DEV, name);
-    if (!fs.existsSync(path.join(p, ".git"))) continue;
-    const ts = Number(git(p, "log", "-1", "--format=%ct").out) || 0;
-    out.push({ name, path: p, branch: git(p, "branch", "--show-current").out, lastCommit: ts });
+    let st;
+    try { st = fs.statSync(p); } catch { continue; }
+    if (!st.isDirectory() || name.startsWith(".")) continue;
+    if (fs.existsSync(path.join(p, ".git"))) {
+      const r = repoInfo(name, p);
+      out.push({ name, path: p, branch: r.branch, lastCommit: r.lastCommit });
+      continue;
+    }
+    let subs = [];
+    try { subs = fs.readdirSync(p, { withFileTypes: true }); } catch { continue; }
+    const repos = subs
+      .filter((d) => d.isDirectory() && !d.name.startsWith(".") && fs.existsSync(path.join(p, d.name, ".git")))
+      .map((d) => repoInfo(d.name, path.join(p, d.name)))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    if (!repos.length) continue;
+    out.push({ name, path: p, branch: "", workspace: true, repos, lastCommit: Math.max(...repos.map((r) => r.lastCommit)) });
   }
   out.sort((a, b) => b.lastCommit - a.lastCommit);
   projectsCache = { t: Date.now(), data: out };
   return out;
+}
+// The git folder a request is about: the project itself, or one repo of a workspace.
+// `repo` empty on a workspace means its root (no git there).
+function projectTarget(projectName, repo) {
+  const proj = projects().find((p) => p.name === projectName);
+  if (!proj) throw new Error("Proyecto desconocido");
+  if (!proj.workspace) return { proj, target: proj };
+  if (!repo) return { proj, target: null };
+  const target = proj.repos.find((r) => r.name === repo);
+  if (!target) throw new Error(`${repo} no es un repo de ${proj.name}`);
+  return { proj, target };
+}
+// Top-level ~/dev folder a path belongs to (the project), and the workspace repo inside it, if any.
+function locate(dir) {
+  const rel = path.relative(DEV, dir);
+  if (!rel || rel.startsWith("..") || path.isAbsolute(rel)) return { project: path.basename(dir), repo: "" };
+  const [project] = rel.split(path.sep);
+  const proj = projects().find((p) => p.name === project);
+  const repo = proj?.workspace ? proj.repos.find((r) => dir === r.path || dir.startsWith(r.path + path.sep))?.name || "" : "";
+  return { project, repo };
 }
 
 function today() {
@@ -278,9 +323,12 @@ function startRuntime(chat) {
       systemPrompt: { type: "preset", preset: "claude_code" },
       pathToClaudeCodeExecutable: CLAUDE,
       permissionMode: MODES.has(chat.mode) ? chat.mode : undefined,
+      // Skills switched off for this project in the panel (panel chats only; the terminal has no per-project switch).
+      skills: toolPrefs[chat.project]?.skillsOff?.length && toolPrefs[chat.project].skillsOn ? toolPrefs[chat.project].skillsOn : undefined,
     },
   });
   rt.q = q;
+  applyMcpOff(chat, q);
 
   (async () => {
     try {
@@ -375,7 +423,180 @@ function handleMessage(chat, msg) {
       touch(chat, { t: "done", text: `Terminado en ${Math.round((msg.duration_ms || 0) / 1000)} s`, turnTokens: (msg.usage?.input_tokens || 0) + (msg.usage?.output_tokens || 0) + (msg.usage?.cache_read_input_tokens || 0) + (msg.usage?.cache_creation_input_tokens || 0) });
     }
     armIdle(chat);
+    if (!msg.is_error && msg.subtype === "success") retitle(chat);
   }
+}
+
+// ---------- tools per project: MCP servers, plugins, skills ----------
+// Everything is on globally; a project only stores what it switches off.
+// - MCP: saved by Claude Code itself (toggleMcpServer = what /mcp does) per folder in ~/.claude.json,
+//   so `claude` in a terminal there loads the same. A switched-off server never starts.
+// - Plugins: enabledPlugins in each folder's .claude/settings.local.json (never committed).
+// - Skills: panel chats only, through the SDK `skills` allow-list.
+// A workspace applies it to its root and to every repo inside.
+const TOOLS_FILE = path.join(DATA, "tools.json");
+const toolPrefs = readJSON(TOOLS_FILE, {}); // project -> { mcpOff: [], skillsOff: [], skillsOn: [] }
+const catalogCache = new Map(); // project path -> { t, data }
+
+// Worktrees are left out: Claude Code reads their main repo's switches.
+const projectPaths = (proj) => (proj.workspace ? [proj.path, ...proj.repos.filter((r) => !r.worktreeOf).map((r) => r.path)] : [proj.path]);
+
+// An idle Claude Code in a folder, just to ask it things; no model call is made.
+async function withProbe(cwd, fn) {
+  const ac = new AbortController();
+  let wake;
+  const never = { async *[Symbol.asyncIterator]() { await new Promise((r) => (wake = r)); } };
+  const q = query({ prompt: never, options: { cwd, settingSources: ["user", "project", "local"], pathToClaudeCodeExecutable: CLAUDE, abortController: ac, persistSession: false } });
+  try {
+    await q.initializationResult();
+    return await fn(q);
+  } finally {
+    wake?.();
+    ac.abort();
+  }
+}
+
+// A few at a time: each probe is a whole Claude Code process.
+async function eachLimited(items, n, fn) {
+  const out = [];
+  let i = 0;
+  await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => {
+    while (i < items.length) { const k = i++; out[k] = await fn(items[k]).then((v) => ({ ok: true, v }), (e) => ({ ok: false, e })); }
+  }));
+  return out;
+}
+
+const pluginState = (dir, name) => {
+  const local = readJSON(path.join(dir, ".claude", "settings.local.json"), {}).enabledPlugins || {};
+  const shared = readJSON(path.join(dir, ".claude", "settings.json"), {}).enabledPlugins || {};
+  return name in local ? !!local[name] : name in shared ? !!shared[name] : undefined;
+};
+
+async function toolCatalog(projectName, fresh) {
+  const proj = projects().find((p) => p.name === projectName);
+  if (!proj) throw new Error("Proyecto desconocido");
+  let hit = catalogCache.get(proj.path);
+  if (fresh || !hit || Date.now() - hit.t > 10 * 60_000) {
+    const data = await withProbe(proj.path, async (q) => {
+      const [st, cmds] = await Promise.all([q.mcpServerStatus(), q.supportedCommands()]);
+      return {
+        mcp: st.map((s) => ({ name: s.name, status: s.status, source: s.source || s.scope || "", type: s.config?.type || "", tools: s.tools?.length || 0 })),
+        skills: cmds.filter((c) => !c.builtin).map((c) => ({ name: c.name, description: short(c.description || "", 160) })),
+      };
+    });
+    hit = { t: Date.now(), data };
+    catalogCache.set(proj.path, hit);
+    // Skills installed since the last look stay on: the allow-list is everything minus what was switched off.
+    const pref = toolPrefs[proj.name];
+    if (pref?.skillsOff?.length) {
+      pref.skillsOn = data.skills.map((x) => x.name).filter((n) => !pref.skillsOff.includes(n));
+      writeJSON(TOOLS_FILE, toolPrefs);
+    }
+  }
+  const pref = toolPrefs[proj.name] || {};
+  const globalPlugins = readJSON(path.join(os.homedir(), ".claude", "settings.json"), {}).enabledPlugins || {};
+  return {
+    project: proj.name, workspace: !!proj.workspace, folders: projectPaths(proj).length, checked: hit.t,
+    mcp: hit.data.mcp.map((m) => ({ ...m, enabled: m.status !== "disabled" && !(pref.mcpOff || []).includes(m.name) }))
+      .sort((a, b) => a.name.localeCompare(b.name)),
+    plugins: Object.keys(globalPlugins).sort().map((name) => {
+      const here = pluginState(proj.path, name);
+      return { name, global: !!globalPlugins[name], enabled: here ?? !!globalPlugins[name] };
+    }),
+    skills: hit.data.skills.map((x) => ({ ...x, enabled: !(pref.skillsOff || []).includes(x.name) })).sort((a, b) => a.name.localeCompare(b.name)),
+  };
+}
+
+async function setTool(projectName, kind, name, enabled) {
+  const proj = projects().find((p) => p.name === projectName);
+  if (!proj) throw new Error("Proyecto desconocido");
+  if (!name || name.length > 200) throw new Error("Nombre no válido");
+  const pref = (toolPrefs[proj.name] ||= {});
+  const flip = (list) => (enabled ? (list || []).filter((n) => n !== name) : [...new Set([...(list || []), name])]);
+  let failed = [];
+  if (kind === "mcp") {
+    pref.mcpOff = flip(pref.mcpOff);
+    const res = await eachLimited(projectPaths(proj), 3, (dir) => withProbe(dir, (q) => q.toggleMcpServer(name, enabled)));
+    // A server that only exists in some folders (e.g. one added to a single repo) fails elsewhere: that's fine.
+    failed = res.filter((x) => !x.ok).length === res.length ? [short(res[0].e?.message || "error", 200)] : [];
+    for (const c of chats.values()) if (c.project === proj.name) runtime.get(c.id)?.q.toggleMcpServer(name, enabled).catch(() => {});
+  } else if (kind === "plugin") {
+    // settings.local.json is per folder, worktrees included.
+    for (const dir of proj.workspace ? [proj.path, ...proj.repos.map((r) => r.path)] : [proj.path]) {
+      const file = path.join(dir, ".claude", "settings.local.json");
+      const cur = readJSON(file, {});
+      cur.enabledPlugins = { ...(cur.enabledPlugins || {}), [name]: !!enabled };
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, JSON.stringify(cur, null, 2) + "\n");
+    }
+  } else if (kind === "skill") {
+    pref.skillsOff = flip(pref.skillsOff);
+    const all = catalogCache.get(proj.path)?.data.skills.map((x) => x.name) || [];
+    pref.skillsOn = all.filter((n) => !pref.skillsOff.includes(n));
+  } else throw new Error("Tipo no válido");
+  writeJSON(TOOLS_FILE, toolPrefs);
+  if (kind !== "skill") catalogCache.delete(proj.path);
+  if (failed.length) throw new Error(failed[0]);
+}
+
+// Chats in a folder Claude Code has no switches for yet (a git worktree copy) still follow the project.
+function applyMcpOff(chat, q) {
+  const off = toolPrefs[chat.project]?.mcpOff;
+  if (!off?.length) return;
+  q.initializationResult()
+    .then(() => q.mcpServerStatus())
+    .then((st) => { for (const s of st) if (off.includes(s.name) && s.status !== "disabled") q.toggleMcpServer(s.name, false).catch(() => {}); })
+    .catch(() => {});
+}
+
+// ---------- automatic titles ----------
+// After each turn a small one-shot call (no tools, nothing saved to disk) checks whether the
+// title still says what the conversation is about now, and replaces it if not.
+// A title typed by the person (rename) is never touched again.
+const TITLE_MODEL = process.env.CLAUDE_PANEL_TITLE_MODEL || "haiku";
+const retitling = new Set();
+async function retitle(chat) {
+  if (chat.titleManual || retitling.has(chat.id) || !chat.asks?.length) return;
+  retitling.add(chat.id);
+  const asks = chat.asks.slice(-8).map((a, i) => `${i + 1}. ${short(a.text, 400)}`).join("\n");
+  const prompt =
+    `Título actual de una conversación con un asistente de programación: "${chat.title || "(ninguno)"}"\n` +
+    `Proyecto: ${chat.project}\n\nÚltimos mensajes de la persona:\n${asks}\n\n` +
+    `Última respuesta del asistente (recortada):\n${short(chat.lastReply || "", 1500)}\n\n` +
+    `¿Describe el título actual el tema principal de la conversación ahora? Si sí, responde solo IGUAL. ` +
+    `Si no (es una frase copiada del primer mensaje, o el tema ha cambiado), responde solo un título nuevo. ` +
+    `Si la conversación ha pasado por varios temas, el título los engloba (p. ej. "Cambios en el panel"), no solo el primero; lo reciente pesa más. ` +
+    `Formato: ` +
+    `en el idioma de la persona, 2-6 palabras, máximo 50 caracteres, sin comillas ni punto final, sin el nombre del proyecto.`;
+  let out = "";
+  try {
+    const ac = new AbortController();
+    const timer = setTimeout(() => ac.abort(), 60_000);
+    const q = query({
+      prompt,
+      options: {
+        cwd: os.tmpdir(), model: TITLE_MODEL, tools: [], maxTurns: 1, settingSources: [], persistSession: false,
+        systemPrompt: "Pones títulos cortos a conversaciones. Respondes solo con el título o con IGUAL.",
+        pathToClaudeCodeExecutable: CLAUDE, abortController: ac,
+      },
+    });
+    for await (const m of q) {
+      if (m.type === "result") {
+        if (m.subtype === "success") out = String(m.result || "");
+        const cost = Number(m.total_cost_usd) || 0;
+        if (cost) addSpend(cost);
+      }
+    }
+    clearTimeout(timer);
+  } catch {
+    // A title is never worth an error in the chat.
+  } finally {
+    retitling.delete(chat.id);
+  }
+  const title = out.trim().split("\n")[0].replace(/^["'«“]+|["'»”.]+$/g, "").trim();
+  if (!title || /^igual$/i.test(title) || title.length > 80 || chat.titleManual || title === chat.title) return;
+  chat.title = title;
+  touch(chat);
 }
 
 function send(chat, text) {
@@ -389,22 +610,34 @@ function send(chat, text) {
   touch(chat, { t: "user", text });
 }
 
-function createChat(project, title, mode) {
+function createChat(project, title, mode, extra = {}) {
   const id = crypto.randomUUID();
   const chat = {
     id, project: project.name, cwd: project.path, title: title || "",
+    titleManual: !!title, // given by the person (form, Jira); automatic titles skip it
     mode: MODES.has(mode) ? mode : "default",
     created: Date.now(), updated: Date.now(), status: "idle", activity: "",
     costUsd: 0, asks: [], log: [], pending: null, archived: false,
     sdkSessionId: null, lastReply: "",
+    ...extra,
   };
   chats.set(id, chat);
   save(chat);
   return chat;
 }
 
-function chatBranch(chat) {
-  return git(chat.cwd, "branch", "--show-current").out;
+// Branch, or why there is none: a folder outside git gets "", not git's error text.
+function chatGit(chat) {
+  const { repo } = locate(chat.cwd);
+  const inside = git(chat.cwd, "rev-parse", "--is-inside-work-tree");
+  if (!inside.ok || inside.out !== "true") {
+    // Offer `git init` only in a project folder directly under ~/dev, never in ~/dev itself,
+    // and never at the root of a workspace: a repo there would wrap the repos inside it.
+    const ws = projects().some((p) => p.workspace && p.path === chat.cwd);
+    return { branch: "", isRepo: false, repo, canInit: !ws && path.dirname(chat.cwd) === DEV && fs.existsSync(chat.cwd) };
+  }
+  const b = git(chat.cwd, "branch", "--show-current");
+  return { branch: b.ok ? b.out : "", isRepo: true, repo, canInit: false };
 }
 
 // ---------- plan usage (same data as /usage) ----------
@@ -441,6 +674,308 @@ async function planUsage() {
   return usageCache.inflight;
 }
 
+// ---------- Jira (REST API with the person's own API token) ----------
+
+// {"site":"acme.atlassian.net","email":"you@example.com","token":"..."}; kept out of the repo, chmod 600.
+const JIRA_CONFIG = path.join(os.homedir(), ".config/claude-panel/jira.json");
+const JIRA_LINKS_FILE = path.join(DATA, "jira-links.json"); // panel project name -> Jira project key
+const jiraLinks = readJSON(JIRA_LINKS_FILE, {});
+const JIRA_KEY_RE = /^[A-Z][A-Z0-9_]{0,19}$/;
+const JIRA_ISSUE_RE = /^[A-Z][A-Z0-9_]{0,19}-\d{1,9}$/;
+const jiraCache = new Map(); // url -> { t, data }
+
+function jiraConfig() {
+  const c = readJSON(JIRA_CONFIG, null);
+  if (!c?.site || !c?.email || !c?.token) return null;
+  const site = String(c.site).replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+  return /^[A-Za-z0-9.-]+\.atlassian\.net$/.test(site) ? { ...c, site } : null;
+}
+
+async function jira(cfg, method, apiPath, body) {
+  const r = await fetch(`https://${cfg.site}${apiPath}`, {
+    method,
+    headers: {
+      Authorization: "Basic " + Buffer.from(`${cfg.email}:${cfg.token}`).toString("base64"),
+      Accept: "application/json",
+      ...(body ? { "Content-Type": "application/json" } : {}),
+    },
+    body: body ? JSON.stringify(body) : undefined,
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (r.status === 401) throw new Error("Jira rechaza el token. Revisa email y token en " + JIRA_CONFIG);
+  const text = await r.text();
+  const j = text ? JSON.parse(text) : {};
+  if (!r.ok) throw new Error(`Jira ${r.status}: ` + short([...(j.errorMessages || []), ...Object.values(j.errors || {})].join(" ") || text, 200));
+  return j;
+}
+
+async function jiraCached(cfg, apiPath, ttl, body) {
+  const k = apiPath + (body ? JSON.stringify(body) : "");
+  const hit = jiraCache.get(k);
+  if (hit && Date.now() - hit.t < ttl) return hit.data;
+  const data = await jira(cfg, body ? "POST" : "GET", apiPath, body);
+  jiraCache.set(k, { t: Date.now(), data });
+  return data;
+}
+
+const issueRow = (cfg, i) => ({
+  key: i.key,
+  summary: i.fields?.summary || "",
+  status: i.fields?.status?.name || "?",
+  category: i.fields?.status?.statusCategory?.key || "new", // new | indeterminate | done
+  priority: i.fields?.priority?.name || "",
+  type: i.fields?.issuetype?.name || "",
+  assignee: i.fields?.assignee?.displayName || "",
+  url: `https://${cfg.site}/browse/${i.key}`,
+});
+
+// Everything the right-hand Jira box needs for one panel project.
+async function jiraForProject(projectName, scope, fresh) {
+  const cfg = jiraConfig();
+  if (!cfg) return { configured: false, configPath: JIRA_CONFIG };
+  if (fresh) jiraCache.clear();
+  const key = jiraLinks[projectName];
+  if (!key) {
+    const list = await jiraCached(cfg, "/rest/api/3/project/search?maxResults=100&orderBy=name", 300_000);
+    return { configured: true, site: cfg.site, linked: null, projects: (list.values || []).map((p) => ({ key: p.key, name: p.name })) };
+  }
+  const jql = `project = "${key}" AND statusCategory != Done` + (scope === "mine" ? " AND assignee = currentUser()" : "") + " ORDER BY statusCategory DESC, rank ASC";
+  const [found, boards] = await Promise.all([
+    jiraCached(cfg, "/rest/api/3/search/jql", 30_000, { jql, maxResults: 50, fields: ["summary", "status", "priority", "issuetype", "assignee"] }),
+    jiraCached(cfg, `/rest/agile/1.0/board?projectKeyOrId=${encodeURIComponent(key)}&maxResults=1`, 600_000).catch(() => ({})),
+  ]);
+  const board = boards.values?.[0];
+  const base = `https://${cfg.site}/jira/software/projects/${key}`;
+  return {
+    configured: true, site: cfg.site, linked: key,
+    boardUrl: board ? `${base}/boards/${board.id}` : `https://${cfg.site}/browse/${key}`,
+    backlogUrl: board && board.type === "scrum" ? `${base}/boards/${board.id}/backlog` : null,
+    issues: (found.issues || []).map((i) => issueRow(cfg, i)),
+  };
+}
+
+async function jiraCreate(projectName, summary, description) {
+  const cfg = jiraConfig();
+  const key = jiraLinks[projectName];
+  if (!cfg || !key) throw new Error("Este proyecto no tiene Jira vinculado");
+  const types = await jiraCached(cfg, `/rest/api/3/issue/createmeta/${encodeURIComponent(key)}/issuetypes`, 600_000);
+  const list = types.issueTypes || types.values || [];
+  const type = list.find((t) => !t.subtask && /^(task|tarea)$/i.test(t.name)) || list.find((t) => !t.subtask && t.hierarchyLevel === 0) || list.find((t) => !t.subtask);
+  if (!type) throw new Error("No encuentro un tipo de incidencia para crear en " + key);
+  const me = await jiraCached(cfg, "/rest/api/3/myself", 3_600_000);
+  const fields = { project: { key }, summary, issuetype: { id: type.id }, assignee: { accountId: me.accountId } };
+  if (description) fields.description = { type: "doc", version: 1, content: [{ type: "paragraph", content: [{ type: "text", text: description }] }] };
+  const made = await jira(cfg, "POST", "/rest/api/3/issue", { fields });
+  jiraCache.clear();
+  return { key: made.key, url: `https://${cfg.site}/browse/${made.key}` };
+}
+
+// Assign to me and move to the first "in progress" status the workflow offers.
+async function jiraStart(issueKey) {
+  const cfg = jiraConfig();
+  if (!cfg) throw new Error("Jira no está configurado");
+  const me = await jiraCached(cfg, "/rest/api/3/myself", 3_600_000);
+  await jira(cfg, "PUT", `/rest/api/3/issue/${issueKey}/assignee`, { accountId: me.accountId });
+  const { transitions = [] } = await jira(cfg, "GET", `/rest/api/3/issue/${issueKey}/transitions`);
+  const t = transitions.find((x) => x.to?.statusCategory?.key === "indeterminate");
+  if (t) await jira(cfg, "POST", `/rest/api/3/issue/${issueKey}/transitions`, { transition: { id: t.id } });
+  jiraCache.clear();
+  return { status: t?.to?.name || null };
+}
+
+// Moves an issue to the first "done" status, if Jira is connected. Used when its PR is merged from the panel.
+async function jiraDone(issueKey) {
+  const cfg = jiraConfig();
+  if (!cfg || !JIRA_ISSUE_RE.test(issueKey)) return null;
+  const { transitions = [] } = await jira(cfg, "GET", `/rest/api/3/issue/${issueKey}/transitions`);
+  const t = transitions.find((x) => x.to?.statusCategory?.key === "done");
+  if (!t) return null;
+  await jira(cfg, "POST", `/rest/api/3/issue/${issueKey}/transitions`, { transition: { id: t.id } });
+  jiraCache.clear();
+  return t.to?.name || "Hecho";
+}
+
+// ---------- GitHub (through the `gh` CLI and the person's own login) ----------
+
+const REPO_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
+const ISSUE_IN_TEXT_RE = /\b([A-Z][A-Z0-9]{0,9}-\d{1,7})\b/;
+const ghCache = new Map(); // key -> { t, data }
+
+function gh(args, { cwd = DEV, timeout = 25_000 } = {}) {
+  return new Promise((resolve, reject) => {
+    execFile("gh", args, { cwd, timeout, maxBuffer: 8 << 20, env: { ...process.env, GH_PROMPT_DISABLED: "1", NO_COLOR: "1" } }, (err, stdout, stderr) => {
+      if (err) return reject(new Error(short(stderr || err.message, 400).replace(/^gh: /, "")));
+      resolve(stdout);
+    });
+  });
+}
+const ghJSON = async (args, opts) => JSON.parse((await gh(args, opts)) || "null");
+async function ghCached(key, ttl, fn) {
+  const hit = ghCache.get(key);
+  if (hit && Date.now() - hit.t < ttl) return hit.data;
+  const data = await fn();
+  ghCache.set(key, { t: Date.now(), data });
+  return data;
+}
+
+// owner/name of the project's GitHub remote, or null when it has none.
+// In a workspace, `repo` names the sub-folder; without it there is no single GitHub repo.
+async function projectRepo(projectName, repo) {
+  const { target: proj } = projectTarget(projectName, repo);
+  if (!proj) return null;
+  return ghCached("repo:" + proj.path, 600_000, async () => {
+    const remote = git(proj.path, "remote", "get-url", "origin");
+    if (!remote.ok) return null;
+    const m = remote.out.match(/github\.com[:/]([^/\s]+\/[^/\s]+?)(?:\.git)?\/?$/);
+    if (!m || !REPO_RE.test(m[1])) return null;
+    const info = await ghJSON(["repo", "view", m[1], "--json", "nameWithOwner,url,defaultBranchRef,squashMergeAllowed,mergeCommitAllowed,rebaseMergeAllowed,deleteBranchOnMerge,visibility"]);
+    return {
+      repo: info.nameWithOwner, url: info.url, defaultBranch: info.defaultBranchRef?.name || "main", visibility: info.visibility,
+      methods: [info.squashMergeAllowed && "squash", info.mergeCommitAllowed && "merge", info.rebaseMergeAllowed && "rebase"].filter(Boolean),
+      deleteBranchOnMerge: !!info.deleteBranchOnMerge,
+    };
+  });
+}
+
+function checkSummary(rollup = []) {
+  const s = { total: rollup.length, ok: 0, fail: 0, pending: 0, failed: [] };
+  for (const c of rollup) {
+    const state = String(c.conclusion || c.state || c.status || "").toUpperCase();
+    if (["SUCCESS", "NEUTRAL", "SKIPPED"].includes(state)) s.ok++;
+    else if (["FAILURE", "ERROR", "TIMED_OUT", "CANCELLED", "ACTION_REQUIRED", "STARTUP_FAILURE"].includes(state)) { s.fail++; s.failed.push(c.name || c.context || "check"); }
+    else s.pending++;
+  }
+  return s;
+}
+
+const SEVERITY_RANK = { critical: 4, high: 3, medium: 2, low: 1 };
+async function dependabotAlerts(repo) {
+  try {
+    const list = await ghJSON(["api", `repos/${repo}/dependabot/alerts?state=open&per_page=100`]);
+    return {
+      enabled: true,
+      alerts: (list || []).map((a) => ({
+        number: a.number, url: a.html_url, severity: a.security_advisory?.severity || a.security_vulnerability?.severity || "low",
+        package: a.dependency?.package?.name, ecosystem: a.dependency?.package?.ecosystem, manifest: a.dependency?.manifest_path,
+        summary: a.security_advisory?.summary, ghsa: a.security_advisory?.ghsa_id, cve: a.security_advisory?.cve_id,
+        fixedIn: a.security_vulnerability?.first_patched_version?.identifier || null, created: a.created_at,
+      })).sort((x, y) => (SEVERITY_RANK[y.severity] || 0) - (SEVERITY_RANK[x.severity] || 0)),
+    };
+  } catch (e) {
+    return { enabled: false, alerts: [], error: /disabled|not enabled/i.test(e.message) ? "Dependabot alerts está desactivado en este repo" : e.message };
+  }
+}
+async function securityFixesOn(repo) {
+  try { return !!(await ghJSON(["api", `repos/${repo}/automated-security-fixes`])).enabled; } catch { return false; }
+}
+
+async function githubForProject(projectName, repoName, fresh) {
+  if (fresh) ghCache.clear();
+  const proj = projects().find((p) => p.name === projectName);
+  // Workspace: the box picks one repo at a time; worktrees share their repo's GitHub, so they are left out.
+  const choices = proj?.workspace ? proj.repos.filter((x) => !x.worktreeOf).map((x) => x.name) : null;
+  if (choices) {
+    const own = proj.repos.find((x) => x.name === repoName);
+    repoName = own?.worktreeOf || own?.name || choices[0];
+  }
+  const r = await projectRepo(projectName, repoName);
+  if (!r) return { repo: null, ...(choices && { repos: choices, repoName }) };
+  const [prs, runs, sec, autoFix] = await Promise.all([
+    ghCached("prs:" + r.repo, 20_000, () => ghJSON(["pr", "list", "-R", r.repo, "--state", "open", "--limit", "30", "--json",
+      "number,title,headRefName,baseRefName,author,isDraft,url,reviewDecision,mergeStateStatus,statusCheckRollup,additions,deletions,changedFiles,updatedAt"])),
+    ghCached("runs:" + r.repo, 20_000, () => ghJSON(["run", "list", "-R", r.repo, "--limit", "12", "--json",
+      "databaseId,workflowName,displayTitle,status,conclusion,headBranch,event,url,createdAt"])),
+    ghCached("sec:" + r.repo, 300_000, () => dependabotAlerts(r.repo)),
+    ghCached("fix:" + r.repo, 600_000, () => securityFixesOn(r.repo)),
+  ]);
+  const site = jiraConfig()?.site;
+  return {
+    ...r,
+    ...(choices && { repos: choices, repoName }),
+    prs: prs.map((p) => {
+      const key = (p.title.match(ISSUE_IN_TEXT_RE) || p.headRefName.match(ISSUE_IN_TEXT_RE) || [])[1] || null;
+      return {
+        number: p.number, title: p.title, branch: p.headRefName, base: p.baseRefName, author: p.author?.login, draft: p.isDraft, url: p.url,
+        review: p.reviewDecision || "", state: p.mergeStateStatus, checks: checkSummary(p.statusCheckRollup),
+        additions: p.additions, deletions: p.deletions, files: p.changedFiles, updated: p.updatedAt,
+        jiraKey: key, jiraUrl: key && site ? `https://${site}/browse/${key}` : null,
+      };
+    }),
+    runs: runs.map((x) => ({ id: x.databaseId, workflow: x.workflowName, title: x.displayTitle, status: x.status, conclusion: x.conclusion, branch: x.headBranch, event: x.event, url: x.url, created: x.createdAt })),
+    security: { ...sec, autoFix },
+  };
+}
+
+async function prDetail(repo, number) {
+  const p = await ghJSON(["pr", "view", String(number), "-R", repo, "--json", "body,files,statusCheckRollup,reviews,commits"]);
+  return {
+    body: String(p.body || "").slice(0, 4000),
+    files: (p.files || []).slice(0, 200).map((f) => ({ path: f.path, additions: f.additions, deletions: f.deletions })),
+    checks: (p.statusCheckRollup || []).map((c) => ({ name: c.name || c.context, state: String(c.conclusion || c.state || c.status || "").toUpperCase(), url: c.detailsUrl || c.targetUrl || null })),
+    reviews: (p.reviews || []).slice(-5).map((r) => ({ author: r.author?.login, state: r.state })),
+    commits: (p.commits || []).length,
+  };
+}
+
+// Background sweep: new Dependabot alerts in any project repo reach the page as a notification.
+const SEC_SEEN_FILE = path.join(DATA, "security-seen.json");
+const secSeen = readJSON(SEC_SEEN_FILE, {}); // repo -> [alert numbers already shown]
+async function securitySweep() {
+  const done = new Set();
+  const targets = projects().flatMap((p) => p.workspace ? p.repos.filter((x) => !x.worktreeOf).map((x) => [p.name, x.name]) : [[p.name, ""]]);
+  for (const [name, repo] of targets) {
+    const p = { name };
+    let r;
+    try { r = await projectRepo(name, repo); } catch { continue; }
+    if (!r || done.has(r.repo)) continue;
+    done.add(r.repo);
+    const sec = await dependabotAlerts(r.repo);
+    ghCache.set("sec:" + r.repo, { t: Date.now(), data: sec });
+    if (!sec.enabled) continue;
+    const first = !(r.repo in secSeen);
+    const seen = new Set(secSeen[r.repo] || []);
+    const fresh = sec.alerts.filter((a) => !seen.has(a.number));
+    secSeen[r.repo] = sec.alerts.map((a) => a.number);
+    if (!first && fresh.length) broadcast({ security: { project: p.name, repo: r.repo, count: fresh.length, top: fresh[0] } });
+  }
+  writeJSON(SEC_SEEN_FILE, secSeen);
+}
+setTimeout(() => securitySweep().catch(() => {}), 30_000);
+setInterval(() => securitySweep().catch(() => {}), 30 * 60_000);
+
+// ---------- web terminal: a real shell in the task's folder, typed into directly ----------
+
+// The pty comes from ptybridge.py (Python's pty module), so no native Node module is needed.
+const terms = new Map(); // chat id -> { proc, backlog: string[], size, clients: Set<res> }
+const TERM_BACKLOG = 400_000; // bytes of output replayed to a page that reconnects
+
+function termOpen(chat) {
+  let t = terms.get(chat.id);
+  if (t) return t;
+  const proc = spawn("python3", ["-I", path.join(HERE, "ptybridge.py")], {
+    cwd: chat.cwd,
+    env: { ...process.env, SHELL: process.env.SHELL || "/bin/zsh" },
+    stdio: ["pipe", "pipe", "ignore", "pipe"],
+  });
+  t = { proc, backlog: [], size: 0, clients: new Set() };
+  terms.set(chat.id, t);
+  const push = (text) => {
+    t.backlog.push(text);
+    t.size += text.length;
+    while (t.size > TERM_BACKLOG && t.backlog.length > 1) t.size -= t.backlog.shift().length;
+    const frame = `data: ${JSON.stringify({ d: text })}\n\n`;
+    for (const res of t.clients) res.write(frame);
+  };
+  proc.stdout.setEncoding("utf8");
+  proc.stdout.on("data", push);
+  proc.on("exit", () => {
+    for (const res of t.clients) res.write(`data: ${JSON.stringify({ exit: true })}\n\n`);
+    terms.delete(chat.id);
+  });
+  for (const s of [proc.stdin, proc.stdio[3]]) s.on("error", () => {});
+  return t;
+}
+
 // ---------- bring terminal sessions into the panel ----------
 
 const SID_RE = /^[0-9a-f-]{36}$/i;
@@ -467,11 +1002,10 @@ async function terminalSessions() {
   const open = openTerminalCwds();
   const newestInCwd = new Map();
   for (const x of all) if (!newestInCwd.has(x.cwd) || newestInCwd.get(x.cwd).lastModified < x.lastModified) newestInCwd.set(x.cwd, x);
-  const projectOf = (dir) => { const r = git(dir, "rev-parse", "--show-toplevel"); return path.basename(r.ok && r.out ? r.out : dir); };
   return all
     .filter((x) => inDev(x.cwd) && !imported.has(x.sessionId) && !x.archived)
     .map((x) => ({
-      sessionId: x.sessionId, cwd: x.cwd, project: projectOf(x.cwd),
+      sessionId: x.sessionId, cwd: x.cwd, ...locate(x.cwd),
       open: open.has(x.cwd) && newestInCwd.get(x.cwd) === x,
       title: short(x.customTitle || x.summary || x.firstPrompt || "(sin título)", 90), branch: x.gitBranch || "",
       lastModified: x.lastModified,
@@ -485,10 +1019,9 @@ async function importSession(sessionId) {
   const info = (await listSessions({ limit: 200 })).find((x) => x.sessionId === sessionId);
   if (!info || !inDev(info.cwd)) throw new Error("No encuentro esa sesión en ~/dev");
   const msgs = await getSessionMessages(sessionId);
-  const r = git(info.cwd, "rev-parse", "--show-toplevel");
-  const top = r.ok && r.out ? r.out : info.cwd;
-  const chat = createChat({ name: path.basename(top), path: info.cwd }, short(info.customTitle || info.summary || info.firstPrompt || "", 80));
+  const chat = createChat({ name: locate(info.cwd).project, path: info.cwd }, short(info.customTitle || info.summary || info.firstPrompt || "", 80));
   chat.sdkSessionId = sessionId;
+  chat.titleManual = !!info.customTitle; // a /rename from the terminal stays; a summary can be improved
   const ts = info.lastModified;
   const tools = new Map();
   for (const m of msgs) {
@@ -559,13 +1092,13 @@ const server = http.createServer(async (req, res) => {
       return res.end(fs.readFileSync(path.join(HERE, "index.html")));
     }
     if (url.pathname === "/api/state") {
-      const list = [...chats.values()].filter((c) => !c.archived).map((c) => ({ ...summary(c), branch: chatBranch(c) }));
+      const list = [...chats.values()].filter((c) => !c.archived).map((c) => ({ ...summary(c), ...chatGit(c) }));
       const total = Object.values(spend).reduce((a, b) => a + b, 0);
       return sendJSON(res, 200, { chats: list, projects: projects(), spendToday: spend[today()] || 0, spendTotal: total });
     }
     if (parts[0] === "api" && parts[1] === "chats" && parts[2] && parts.length === 3) {
       const c = chats.get(parts[2]);
-      return c ? sendJSON(res, 200, { ...summary(c), branch: chatBranch(c), log: c.log }) : sendJSON(res, 404, { error: "no existe" });
+      return c ? sendJSON(res, 200, { ...summary(c), ...chatGit(c), log: c.log }) : sendJSON(res, 404, { error: "no existe" });
     }
     if (url.pathname === "/api/sessions") {
       try {
@@ -580,6 +1113,69 @@ const server = http.createServer(async (req, res) => {
       } catch (e) {
         return sendJSON(res, 200, { available: false, error: short(e.message, 200) });
       }
+    }
+    if (url.pathname === "/api/jira/status") {
+      const cfg = jiraConfig();
+      return sendJSON(res, 200, cfg ? { configured: true, site: cfg.site, email: cfg.email } : { configured: false });
+    }
+    if (url.pathname === "/api/gh") {
+      const project = String(url.searchParams.get("project") || "");
+      try {
+        return sendJSON(res, 200, await githubForProject(project, String(url.searchParams.get("repo") || ""), url.searchParams.has("fresh")));
+      } catch (e) {
+        return sendJSON(res, 200, { error: short(e.message, 300) });
+      }
+    }
+    if (url.pathname === "/api/gh/pr") {
+      const number = Number(url.searchParams.get("number"));
+      try {
+        const r = await projectRepo(String(url.searchParams.get("project") || ""), String(url.searchParams.get("repo") || ""));
+        if (!r || !Number.isInteger(number) || number < 1) return sendJSON(res, 400, { error: "PR no válido" });
+        return sendJSON(res, 200, await prDetail(r.repo, number));
+      } catch (e) {
+        return sendJSON(res, 502, { error: short(e.message, 300) });
+      }
+    }
+    if (url.pathname === "/api/tools") {
+      try {
+        return sendJSON(res, 200, await toolCatalog(String(url.searchParams.get("project") || ""), url.searchParams.has("fresh")));
+      } catch (e) {
+        return sendJSON(res, 200, { error: short(e.message, 300) });
+      }
+    }
+    if (url.pathname === "/api/jira") {
+      const project = String(url.searchParams.get("project") || "");
+      const scope = url.searchParams.get("scope") === "mine" ? "mine" : "open";
+      try {
+        return sendJSON(res, 200, await jiraForProject(project, scope, url.searchParams.has("fresh")));
+      } catch (e) {
+        return sendJSON(res, 200, { configured: true, linked: jiraLinks[project] || null, error: short(e.message, 300), issues: [] });
+      }
+    }
+    if (parts[0] === "vendor") {
+      const files = {
+        "xterm.js": ["@xterm/xterm/lib/xterm.js", "text/javascript"],
+        "xterm.css": ["@xterm/xterm/css/xterm.css", "text/css"],
+        "addon-fit.js": ["@xterm/addon-fit/lib/addon-fit.js", "text/javascript"],
+      };
+      const f = files[parts[1]];
+      if (!f || parts.length !== 2) return sendJSON(res, 404, { error: "not found" });
+      res.writeHead(200, { "Content-Type": f[1] + "; charset=utf-8", "Cache-Control": "max-age=3600" });
+      return res.end(fs.readFileSync(path.join(HERE, "node_modules", f[0])));
+    }
+    if (parts[0] === "api" && parts[1] === "chats" && parts[3] === "term" && parts.length === 4) {
+      const c = chats.get(parts[2]);
+      if (!c) return sendJSON(res, 404, { error: "no existe" });
+      const t = termOpen(c);
+      res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store", Connection: "keep-alive" });
+      res.write(`data: ${JSON.stringify({ d: t.backlog.join("") })}\n\n`);
+      t.clients.add(res);
+      const ping = setInterval(() => res.write(": ping\n\n"), 25_000);
+      req.on("close", () => {
+        clearInterval(ping);
+        t.clients.delete(res);
+      });
+      return;
     }
     if (url.pathname === "/api/events") {
       res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store", Connection: "keep-alive" });
@@ -610,9 +1206,48 @@ const server = http.createServer(async (req, res) => {
   // New task
   if (url.pathname === "/api/chats") {
     projectsCache.t = 0;
-    const proj = projects().find((p) => p.name === body.project);
-    if (!proj) return sendJSON(res, 400, { error: "Proyecto desconocido" });
-    const branch = String(body.branch || "").trim();
+    let ws, proj;
+    try { ({ proj: ws, target: proj } = projectTarget(body.project, String(body.repo || ""))); }
+    catch (e) { return sendJSON(res, 400, { error: e.message }); }
+    let branch = String(body.branch || "").trim();
+    // Workspace root: Claude sees every repo, but there is no git there to branch or copy.
+    if (!proj) {
+      if (body.worktree || branch) return sendJSON(res, 400, { error: `En la raíz de ${ws.name} no hay git: elige un repo para trabajar en una rama o copia aparte.` });
+      const chat = createChat(ws, short(body.title, 80), body.mode);
+      if (String(body.text || "").trim()) send(chat, String(body.text).trim());
+      else touch(chat);
+      return sendJSON(res, 200, { id: chat.id });
+    }
+    const where = { name: ws.name, path: proj.path };
+    // Another agent in the same project: its own git worktree (own folder, own branch), so they never share files.
+    if (body.worktree) {
+      if (!branch) branch = `agent/${new Date().toISOString().slice(5, 10)}-${crypto.randomBytes(2).toString("hex")}`;
+      if (!BRANCH_RE.test(branch)) return sendJSON(res, 400, { error: "Nombre de rama no válido" });
+      if (branch === proj.branch) return sendJSON(res, 409, { error: `${branch} ya está en la carpeta principal. Pon otra rama para la copia aparte.` });
+      const dir = path.join(proj.path, ".claude", "worktrees", branch.replace(/[^A-Za-z0-9._-]+/g, "-"));
+      if (fs.existsSync(dir)) return sendJSON(res, 409, { error: "Ya hay una copia aparte con esa rama" });
+      const exists = git(proj.path, "rev-parse", "--verify", "--quiet", `refs/heads/${branch}`).ok;
+      const r = exists ? git(proj.path, "worktree", "add", dir, branch) : git(proj.path, "worktree", "add", "-b", branch, dir);
+      if (!r.ok) return sendJSON(res, 409, { error: "git: " + short(r.out, 300) });
+      try {
+        const local = path.join(proj.path, ".claude", "settings.local.json");
+        if (fs.existsSync(local)) { fs.mkdirSync(path.join(dir, ".claude"), { recursive: true }); fs.copyFileSync(local, path.join(dir, ".claude", "settings.local.json")); }
+      } catch {}
+      // Keep the copies out of `git status` without touching the project's .gitignore.
+      const exclude = path.join(git(proj.path, "rev-parse", "--git-common-dir").out, "info", "exclude");
+      const abs = path.isAbsolute(exclude) ? exclude : path.join(proj.path, exclude);
+      try {
+        const cur = fs.existsSync(abs) ? fs.readFileSync(abs, "utf8") : "";
+        if (!cur.split("\n").includes("/.claude/worktrees/")) {
+          fs.mkdirSync(path.dirname(abs), { recursive: true });
+          fs.appendFileSync(abs, (cur && !cur.endsWith("\n") ? "\n" : "") + "/.claude/worktrees/\n");
+        }
+      } catch {}
+      const chat = createChat(where, short(body.title, 80), body.mode, { cwd: dir, worktree: { path: dir, branch } });
+      if (String(body.text || "").trim()) send(chat, String(body.text).trim());
+      else touch(chat);
+      return sendJSON(res, 200, { id: chat.id });
+    }
     if (branch && branch !== proj.branch) {
       if (!BRANCH_RE.test(branch)) return sendJSON(res, 400, { error: "Nombre de rama no válido" });
       const busy = [...chats.values()].some((c) => c.cwd === proj.path && runtime.has(c.id));
@@ -622,10 +1257,29 @@ const server = http.createServer(async (req, res) => {
       if (!r.ok) return sendJSON(res, 409, { error: "git: " + r.out });
       projectsCache.t = 0;
     }
-    const chat = createChat(proj, short(body.title, 80), body.mode);
+    const chat = createChat(where, short(body.title, 80), body.mode);
     if (String(body.text || "").trim()) send(chat, String(body.text).trim());
     else touch(chat);
     return sendJSON(res, 200, { id: chat.id });
+  }
+
+  // Links from the page open in the person's default browser (their profile and logins),
+  // not in the panel's own Chrome window. Only web links; nothing else gets handed to xdg-open.
+  if (url.pathname === "/api/tools") {
+    try {
+      await setTool(String(body.project || ""), String(body.kind || ""), String(body.name || ""), !!body.enabled);
+      return sendJSON(res, 200, { ok: true });
+    } catch (e) {
+      return sendJSON(res, 400, { error: short(e.message, 300) });
+    }
+  }
+
+  if (url.pathname === "/api/open") {
+    let target;
+    try { target = new URL(String(body.url || "")); } catch { return sendJSON(res, 400, { error: "Enlace no válido" }); }
+    if (!["http:", "https:"].includes(target.protocol)) return sendJSON(res, 400, { error: "Solo abro enlaces web" });
+    spawn("xdg-open", [target.href], { detached: true, stdio: "ignore" }).on("error", () => {}).unref();
+    return sendJSON(res, 200, { ok: true });
   }
 
   if (url.pathname === "/api/import") {
@@ -638,6 +1292,121 @@ const server = http.createServer(async (req, res) => {
     } catch (e) {
       return sendJSON(res, 400, { error: short(e.message, 300) });
     }
+  }
+
+  // GitHub actions from the panel. Each one is a click by the person; nothing here runs on its own.
+  if (parts[0] === "api" && parts[1] === "gh") {
+    try {
+      const project = String(body.project || "");
+      const r = await projectRepo(project, String(body.repo || ""));
+      if (!r) return sendJSON(res, 400, { error: "Este proyecto no tiene repo en GitHub" });
+      const number = Number(body.number);
+      const okNumber = Number.isInteger(number) && number > 0;
+      if (parts[2] === "merge") {
+        const method = String(body.method || "");
+        if (!okNumber) return sendJSON(res, 400, { error: "PR no válido" });
+        if (!r.methods.includes(method)) return sendJSON(res, 400, { error: "Ese tipo de merge no está permitido en el repo" });
+        const args = ["pr", "merge", String(number), "-R", r.repo, "--" + method];
+        if (body.deleteBranch) args.push("--delete-branch");
+        await gh(args, { timeout: 60_000 });
+        ghCache.clear();
+        // Close the loop: the Jira issue named in the PR goes to done.
+        let jiraStatus = null, jiraError = null;
+        const key = String(body.jiraKey || "");
+        if (key && JIRA_ISSUE_RE.test(key)) {
+          try { jiraStatus = await jiraDone(key); } catch (e) { jiraError = short(e.message, 200); }
+        }
+        return sendJSON(res, 200, { ok: true, jiraKey: key || null, jiraStatus, jiraError });
+      }
+      if (parts[2] === "ready") {
+        if (!okNumber) return sendJSON(res, 400, { error: "PR no válido" });
+        await gh(["pr", "ready", String(number), "-R", r.repo]);
+        ghCache.clear();
+        return sendJSON(res, 200, { ok: true });
+      }
+      if (parts[2] === "rerun") {
+        const id = String(body.runId || "");
+        if (!/^\d{1,20}$/.test(id)) return sendJSON(res, 400, { error: "Ejecución no válida" });
+        await gh(["run", "rerun", id, "-R", r.repo, ...(body.failedOnly ? ["--failed"] : [])]);
+        ghCache.clear();
+        return sendJSON(res, 200, { ok: true });
+      }
+      if (parts[2] === "close") {
+        if (!okNumber) return sendJSON(res, 400, { error: "PR no válido" });
+        const comment = short(String(body.comment || ""), 2000).trim();
+        await gh(["pr", "close", String(number), "-R", r.repo, ...(comment ? ["--comment", comment] : [])]);
+        ghCache.clear();
+        return sendJSON(res, 200, { ok: true });
+      }
+      if (parts[2] === "update-branch") {
+        // Brings the base branch into the PR branch (a merge commit), the same as GitHub's "Update branch".
+        if (!okNumber) return sendJSON(res, 400, { error: "PR no válido" });
+        await gh(["pr", "update-branch", String(number), "-R", r.repo], { timeout: 60_000 });
+        ghCache.clear();
+        return sendJSON(res, 200, { ok: true });
+      }
+      if (parts[2] === "autofix") {
+        // Dependabot security updates: GitHub opens the fix PRs itself.
+        await gh(["api", "-X", body.enable ? "PUT" : "DELETE", `repos/${r.repo}/automated-security-fixes`]);
+        ghCache.clear();
+        return sendJSON(res, 200, { ok: true, autoFix: !!body.enable });
+      }
+    } catch (e) {
+      return sendJSON(res, 502, { error: short(e.message, 300) });
+    }
+    return sendJSON(res, 404, { error: "not found" });
+  }
+
+  if (parts[0] === "api" && parts[1] === "jira") {
+    try {
+      const project = String(body.project || "");
+      // Connect from the page: the token goes from the form to a 0600 file, checked against Jira first.
+      if (parts[2] === "config") {
+        const site = String(body.site || "").trim().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+        const email = String(body.email || "").trim();
+        const token = String(body.token || "").trim();
+        if (!/^[A-Za-z0-9.-]+\.atlassian\.net$/.test(site)) return sendJSON(res, 400, { error: "El sitio es del tipo tu-sitio.atlassian.net" });
+        if (!/^[^\s@]+@[^\s@]+$/.test(email) || email.length > 200) return sendJSON(res, 400, { error: "Email no válido" });
+        if (!token || token.length > 1000 || /\s/.test(token)) return sendJSON(res, 400, { error: "Pega el token de API completo" });
+        let me;
+        try {
+          me = await jira({ site, email, token }, "GET", "/rest/api/3/myself");
+        } catch {
+          return sendJSON(res, 400, { error: "Jira no acepta ese email y token. Revisa que el token sea de esta cuenta." });
+        }
+        fs.mkdirSync(path.dirname(JIRA_CONFIG), { recursive: true, mode: 0o700 });
+        fs.writeFileSync(JIRA_CONFIG, JSON.stringify({ site, email, token }), { mode: 0o600 });
+        fs.chmodSync(JIRA_CONFIG, 0o600);
+        jiraCache.clear();
+        return sendJSON(res, 200, { ok: true, site, name: me.displayName || email });
+      }
+      if (parts[2] === "disconnect") {
+        fs.rmSync(JIRA_CONFIG, { force: true });
+        jiraCache.clear();
+        return sendJSON(res, 200, { ok: true });
+      }
+      if (parts[2] === "link") {
+        if (!projects().some((p) => p.name === project)) return sendJSON(res, 400, { error: "Proyecto desconocido" });
+        const key = String(body.key || "").trim().toUpperCase();
+        if (key && !JIRA_KEY_RE.test(key)) return sendJSON(res, 400, { error: "Clave de proyecto Jira no válida" });
+        if (key) jiraLinks[project] = key; else delete jiraLinks[project];
+        writeJSON(JIRA_LINKS_FILE, jiraLinks);
+        return sendJSON(res, 200, { ok: true });
+      }
+      if (parts[2] === "create") {
+        const summary = short(body.summary, 250);
+        if (!summary) return sendJSON(res, 400, { error: "Ponle un título" });
+        return sendJSON(res, 200, await jiraCreate(project, summary, short(body.description, 5000)));
+      }
+      if (parts[2] === "start") {
+        const key = String(body.key || "");
+        if (!JIRA_ISSUE_RE.test(key)) return sendJSON(res, 400, { error: "Incidencia no válida" });
+        return sendJSON(res, 200, await jiraStart(key));
+      }
+    } catch (e) {
+      return sendJSON(res, 502, { error: short(e.message, 300) });
+    }
+    return sendJSON(res, 404, { error: "not found" });
   }
 
   const chat = parts[0] === "api" && parts[1] === "chats" ? chats.get(parts[2]) : null;
@@ -702,9 +1471,45 @@ const server = http.createServer(async (req, res) => {
     return sendJSON(res, 200, { ok: true, mode: chat.mode });
   }
 
+  if (action === "term") {
+    const t = terms.get(chat.id);
+    const what = parts[4];
+    if (what === "close") {
+      t?.proc.kill("SIGHUP");
+      return sendJSON(res, 200, { ok: true });
+    }
+    if (!t) return sendJSON(res, 409, { error: "La terminal no está abierta" });
+    if (what === "input") {
+      const data = String(body.data ?? "");
+      if (data.length > 100_000) return sendJSON(res, 413, { error: "Demasiado texto de golpe" });
+      t.proc.stdin.write(data);
+      return sendJSON(res, 200, { ok: true });
+    }
+    if (what === "resize") {
+      const rows = Math.trunc(Number(body.rows)), cols = Math.trunc(Number(body.cols));
+      if (rows > 0 && rows < 1000 && cols > 0 && cols < 1000) t.proc.stdio[3].write(`${rows} ${cols}\n`);
+      return sendJSON(res, 200, { ok: true });
+    }
+    return sendJSON(res, 404, { error: "not found" });
+  }
+
+  if (action === "git-init") {
+    const g = chatGit(chat);
+    if (g.isRepo) return sendJSON(res, 409, { error: "Ya es un repositorio git" });
+    if (!g.canInit) return sendJSON(res, 400, { error: "Solo creo repositorios en una carpeta de proyecto dentro de ~/dev" });
+    const r = git(chat.cwd, "init", "-b", "main");
+    if (!r.ok) return sendJSON(res, 500, { error: "git: " + short(r.out, 300) });
+    projectsCache.t = 0;
+    touch(chat, { t: "system", icon: "git-branch", text: "Repositorio git creado (rama main)" });
+    return sendJSON(res, 200, { ok: true, ...chatGit(chat) });
+  }
+
   if (action === "rename") {
     chat.title = short(body.title, 80);
+    // Typed by the person: automatic titles leave it alone. Clearing it hands it back to them.
+    chat.titleManual = !!chat.title;
     touch(chat);
+    if (!chat.title) retitle(chat);
     return sendJSON(res, 200, { ok: true });
   }
 

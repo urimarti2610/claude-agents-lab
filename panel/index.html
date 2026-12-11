@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>Claude · Panel</title>
+<link rel="stylesheet" href="/vendor/xterm.css">
 <style>
   :root {
     --canvas: #ffffff; --canvas-subtle: #f6f8fa; --canvas-inset: #f6f8fa; --border: #d0d7de; --border-muted: #d8dee4;
@@ -77,7 +78,29 @@
   .topbar { display: flex; align-items: center; gap: 16px; padding: 12px 16px; background: var(--canvas-subtle); border-bottom: 1px solid var(--border); }
   .brand { display: flex; align-items: center; gap: 8px; font-weight: 600; }
   .brand .mark { width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--border); display: grid; place-items: center; background: var(--canvas); color: var(--fg); }
-  .usage { margin-left: auto; display: flex; gap: 24px; align-items: center; }
+  .usage { margin: 0 auto; display: flex; gap: 24px; align-items: center; }
+  .topTools { display: flex; align-items: center; gap: 8px; }
+  .topTools .sep { width: 1px; height: 20px; background: var(--border); margin: 0 4px; }
+  .iconbtn { font: inherit; display: inline-grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 1px solid transparent; border-radius: var(--radius); background: none; color: var(--fg-muted); cursor: pointer; }
+  .iconbtn:hover { background: var(--btn-hover); color: var(--fg); }
+  .iconbtn.sm { width: 28px; height: 28px; }
+  .iconbtn[aria-pressed="true"] { color: var(--fg); }
+  .btn[aria-pressed="true"] { background: var(--accent-subtle); border-color: color-mix(in srgb, var(--accent) 35%, var(--btn-border)); color: var(--accent); }
+  .btn[aria-pressed="true"] .oct { color: var(--accent); }
+  .jdot { width: 8px; height: 8px; border-radius: 50%; background: var(--fg-muted); opacity: .5; }
+  .jdot.on { background: var(--success); opacity: 1; }
+  .menu { position: relative; }
+  .menu > summary { list-style: none; }
+  .menu > summary::-webkit-details-marker { display: none; }
+  .menu .pop { position: absolute; right: 0; top: calc(100% + 4px); z-index: 6; min-width: 220px; padding: 4px; display: grid; background: var(--canvas); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow-overlay); }
+  .menu .pop button { font: inherit; font-size: 13px; display: flex; align-items: center; gap: 8px; padding: 6px 10px; border: 0; border-radius: var(--radius); background: none; color: var(--fg); cursor: pointer; text-align: left; white-space: nowrap; }
+  .menu .pop button .oct { color: var(--fg-muted); }
+  .menu .pop button:hover { background: var(--row-hover); }
+  .menu .pop hr { border: 0; border-top: 1px solid var(--border-muted); margin: 4px 0; }
+  .layout.noside { grid-template-columns: minmax(0, 1fr) !important; }
+  .layout.noside > #side { display: none; }
+  .content.noside { grid-template-columns: minmax(0, 1fr); }
+  .content.noside > .sidebar { display: none; }
   .meter { display: grid; grid-template-columns: auto 120px auto; gap: 2px 8px; align-items: center; font-size: 12px; }
   .meter b { font-weight: 600; }
   .meter .pct { font-weight: 600; font-variant-numeric: tabular-nums; min-width: 4ch; text-align: right; }
@@ -95,9 +118,48 @@
   .filters button:hover { color: var(--fg); }
   .filters button[aria-selected="true"] { color: var(--fg); font-weight: 600; border-bottom-color: #fd8c73; }
   #tasks { overflow: auto; overflow-x: hidden; }
+  .pgroup { border-bottom: 1px solid var(--border); }
+  .phead { display: flex; align-items: center; gap: 6px; padding: 8px 8px 8px 16px; background: var(--canvas-subtle); font-weight: 600; position: sticky; top: 0; z-index: 1; }
+  .phead .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .phead .fold { background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; display: flex; align-items: center; gap: 6px; min-width: 0; margin-right: auto; }
+  .phead .add { padding: 0 6px; }
+  .phead .tools { padding: 0 6px; }
+  #toolsDlg { width: min(760px, 94vw); }
+  #toolsSub { margin: 4px 0 0; font-size: 12px; }
+  .toolsbody { max-height: min(60vh, 560px); overflow: auto; display: grid; gap: 14px; }
+  .toolsbody h3 { margin: 0 0 4px; font-size: 13px; display: flex; gap: 8px; align-items: baseline; }
+  .toolsbody h3 small { font-weight: 400; color: var(--fg-muted); }
+  .trow { display: flex; align-items: center; gap: 10px; padding: 6px 4px; border-top: 1px solid var(--border-muted); font-size: 13px; }
+  .trow:first-of-type { border-top: 0; }
+  .trow .tname { font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }
+  .trow .tdesc { color: var(--fg-muted); font-size: 12px; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+  .trow .tmid { min-width: 0; flex: 1; display: grid; gap: 1px; }
+  .trow .tag { font-size: 11px; color: var(--fg-muted); border: 1px solid var(--border-muted); border-radius: 999px; padding: 0 6px; white-space: nowrap; }
+  .trow .tag.heavy { color: var(--attention-fg, #9a6700); border-color: currentColor; }
+  .trow.off .tname, .trow.off .tdesc { opacity: .55; text-decoration: line-through; }
+  .sw { position: relative; width: 32px; height: 18px; flex: none; appearance: none; background: var(--border); border-radius: 999px; cursor: pointer; transition: background .15s; margin: 0; }
+  .sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--canvas); transition: left .15s; }
+  .sw:checked { background: var(--accent); }
+  .sw:checked::after { left: 16px; }
+  .sw:disabled { opacity: .5; cursor: progress; }
+  .pgroup .task { padding-left: 24px; }
+  .task .wt { font: 11px var(--mono); color: var(--accent); }
+  .wtopt { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; margin: 4px 0 8px; }
+  .wtopt small { display: block; color: var(--fg-muted); }
   .task { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 8px; min-width: 0; padding: 10px 16px; border: 0; border-bottom: 1px solid var(--border-muted);
     cursor: pointer; text-align: left; width: 100%; background: none; font: inherit; color: inherit; }
   .task:hover { background: var(--row-hover); }
+  .taskrow { position: relative; }
+  /* A task that just sent a notice pulses until opened. */
+  @keyframes notifyPulse { 0%, 100% { background: var(--attention-subtle); box-shadow: inset 3px 0 0 var(--attention); } 50% { background: transparent; box-shadow: inset 3px 0 0 transparent; } }
+  .task.notify { animation: notifyPulse 1.4s ease-in-out infinite; }
+  .task.notify .what { font-weight: 600; }
+  .phead.notify .name::after { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--attention); margin-left: 6px; vertical-align: middle; animation: notifyDot 1.4s ease-in-out infinite; }
+  @keyframes notifyDot { 50% { opacity: .2; } }
+  @media (prefers-reduced-motion: reduce) { .task.notify, .phead.notify .name::after { animation: none; } .task.notify { background: var(--attention-subtle); box-shadow: inset 3px 0 0 var(--attention); } }
+  .taskrow .arch { position: absolute; right: 8px; top: 8px; opacity: 0; background: var(--canvas); }
+  .taskrow:hover .arch, .taskrow .arch:focus-visible { opacity: 1; }
+  .taskrow:hover .task .meta .mono:last-child { visibility: hidden; }
   .task.active { background: var(--row-active); }
   .task > .oct { margin-top: 2px; }
   .task .who { font-weight: 600; display: flex; align-items: center; gap: 6px; min-width: 0; }
@@ -111,12 +173,90 @@
   @keyframes spin { to { transform: rotate(360deg); } }
   @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
   .identicon { width: 20px; height: 20px; border-radius: 4px; display: inline-grid; place-items: center; flex: none; color: #fff; font-size: 11px; font-weight: 700; background: hsl(var(--h) 48% 46%); }
+  #jira .jhead { display: flex; align-items: center; gap: 4px; margin-bottom: 8px; }
+  #jira .jhead .iconbtn { margin-left: auto; }
+  #jira .jhead h2 { margin: 0 auto 0 0; display: flex; align-items: center; gap: 6px; }
+  #jira .jlinks { display: flex; gap: 12px; margin-bottom: 8px; font-size: 12px; }
+  #jira .jlinks a { color: var(--accent); text-decoration: none; display: inline-flex; gap: 4px; align-items: center; }
+  #jira .jlinks a:hover { text-decoration: underline; }
+  #jira .jscope { font: inherit; font-size: 12px; background: none; border: 0; padding: 2px 4px; color: var(--fg-muted); cursor: pointer; border-radius: var(--radius); }
+  #jira .jscope[aria-pressed="true"] { color: var(--fg); font-weight: 600; background: var(--canvas-subtle); }
+  #jira .jnote { font-size: 12px; color: var(--fg-muted); }
+  #jira .jnote code { font: 11px var(--mono); background: var(--canvas-subtle); padding: 1px 4px; border-radius: 4px; word-break: break-all; }
+  #jira .jrow { display: flex; gap: 6px; margin-top: 8px; }
+  #jira .jrow .input { flex: 1; min-width: 0; }
+  #jira .jnew { display: grid; gap: 6px; margin-top: 8px; }
+  #jira .jlist { max-height: 50vh; overflow: auto; }
+  #ghPane .jhead { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+  #ghPane .jhead .iconbtn { margin-left: auto; }
+  .ghrepo a { font: 12px var(--mono); color: var(--accent); text-decoration: none; }
+  .ghrepo a:hover { text-decoration: underline; }
+  .ghrepo { display: inline-flex; gap: 6px; align-items: center; }
+  .ghrepos { display: flex; flex-wrap: wrap; gap: 4px; margin: -2px 0 10px; }
+  .ghrepos button { font: 12px var(--mono); display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border: 1px solid var(--border-muted); border-radius: 999px; background: none; color: var(--fg-muted); cursor: pointer; }
+  .ghrepos button:hover { color: var(--fg); border-color: var(--fg-muted); }
+  .ghrepos button[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); background: var(--accent-subtle); font-weight: 600; }
+  .ghrepos button .here { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .gtabs { display: flex; gap: 2px; border-bottom: 1px solid var(--border); margin-bottom: 4px; position: sticky; top: 0; background: var(--canvas); z-index: 3; }
+  .gtabs button { font: inherit; font-size: 13px; background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; padding: 6px 10px; color: var(--fg-muted); cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
+  .gtabs button:hover { color: var(--fg); }
+  .gtabs button[aria-selected="true"] { color: var(--fg); font-weight: 600; border-bottom-color: var(--accent); }
+  .gtabs .counter.alert { background: var(--danger-subtle, #ffebe9); color: var(--danger-fg, #d1242f); }
+  .gpanel > .gpr:first-child, .gpanel > .gbulk + .gpr { border-top: 0; }
+  #ghBody details.gsec { border-bottom: 1px solid var(--border); padding: 4px 0 8px; }
+  #ghBody details.gsec > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; padding: 6px 0; }
+  #ghBody details.gsec > summary::-webkit-details-marker { display: none; }
+  #ghBody details.gsec > summary .octicon:first-child { transition: transform .12s; }
+  #ghBody details.gsec:not([open]) > summary .octicon:first-child { transform: rotate(-90deg); }
+  .gpr { padding: 8px 0; border-top: 1px solid var(--border-muted); display: grid; gap: 4px; }
+  .gpr:first-of-type { border-top: 0; }
+  .gpr .gtop { display: flex; align-items: center; gap: 6px; font-size: 12px; min-width: 0; color: var(--fg-muted); }
+  .gpr .gtop a { color: var(--accent); text-decoration: none; font-family: var(--mono); }
+  .gpr .gtop a:hover { text-decoration: underline; }
+  .gpr .gtitle { font-size: 13px; overflow-wrap: anywhere; }
+  .gpr .gtitle.mine::before { content: "esta tarea · "; color: var(--accent); font-size: 11px; }
+  .gpr .gmeta { font-size: 12px; color: var(--fg-muted); display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .gpr .gmeta code { font: 11px var(--mono); background: var(--canvas-subtle); padding: 0 4px; border-radius: 4px; overflow-wrap: anywhere; }
+  .gpr .add { color: var(--success); } .gpr .del { color: var(--danger); }
+  .gpr .gtop input.prsel { margin: 0; }
+  .gbulk { position: sticky; top: 0; z-index: 2; background: var(--accent-subtle); border: 1px solid var(--border-muted); border-radius: 6px; padding: 6px 8px; margin: 6px 0; display: grid; gap: 6px; font-size: 12px; }
+  .gbulk .gbtns { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .gpr .gbtns { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .gpr select.input { width: auto; font-size: 12px; padding: 2px 6px; height: 28px; }
+  .gpr .gdetail { font-size: 12px; display: grid; gap: 6px; background: var(--canvas-subtle); border-radius: var(--radius); padding: 8px; }
+  .gpr .gdetail ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; }
+  .gpr .gdetail li { display: flex; gap: 6px; align-items: center; min-width: 0; }
+  .gpr .gdetail li span.p { font-family: var(--mono); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
+  .gpr .gdetail pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; font: 12px var(--mono); max-height: 160px; overflow: auto; }
+  .gst { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; white-space: nowrap; }
+  .gst.ok { color: var(--success); } .gst.fail { color: var(--danger); } .gst.pend { color: var(--attention); } .gst.muted { color: var(--fg-muted); }
+  .sev { font-size: 11px; font-weight: 600; padding: 0 7px; border-radius: 2em; line-height: 18px; text-transform: uppercase; white-space: nowrap; }
+  .sev.critical { background: var(--danger); color: #fff; } .sev.high { background: var(--danger-subtle); color: var(--danger); }
+  .sev.medium { background: var(--attention-subtle); color: var(--attention); } .sev.low { background: var(--canvas-subtle); color: var(--fg-muted); }
+  .jissue { padding: 8px 0; border-bottom: 1px solid var(--border-muted); display: grid; gap: 3px; }
+  .jissue .jtop { display: flex; align-items: center; gap: 6px; font-size: 12px; min-width: 0; }
+  .jissue .jkey { font: 12px var(--mono); color: var(--accent); text-decoration: none; }
+  .jissue .jkey:hover { text-decoration: underline; }
+  .jissue .jstat { font-size: 11px; font-weight: 500; padding: 0 7px; border-radius: 2em; line-height: 18px; white-space: nowrap; border: 1px solid transparent; }
+  .jstat.new { background: var(--canvas-subtle); color: var(--fg-muted); border-color: var(--border); }
+  .jstat.indeterminate { background: var(--accent-subtle); color: var(--accent); }
+  .jstat.done { background: var(--success-subtle); color: var(--success); }
+  .jissue .jmeta { color: var(--fg-muted); margin-left: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .jissue .jsum { font-size: 13px; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .jissue .jbtns { display: flex; gap: 6px; flex-wrap: wrap; }
   .blank { padding: 32px 24px; text-align: center; color: var(--fg-muted); }
   .blank .oct { width: 24px; height: 24px; margin-bottom: 8px; }
   .blank h2 { font-size: 16px; color: var(--fg); margin: 0 0 4px; font-weight: 600; }
 
   /* ---- task page ---- */
-  #mainWrap { min-height: 0; display: grid; }
+  #mainWrap { min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
+  #mainWrap.withTerm { grid-template-columns: minmax(0, 1fr) minmax(380px, 46%); }
+  #mainWrap > #welcome, #mainWrap > #main { grid-column: 1; grid-row: 1; }
+  #termPane { grid-column: 2; grid-row: 1; display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; border-left: 1px solid var(--border); background: #0d1117; }
+  #termPane[hidden] { display: none; }
+  #termPane .thead { display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: var(--canvas-subtle); border-bottom: 1px solid var(--border); font-size: 12px; color: var(--fg-muted); }
+  #termPane .thead .path { font-family: var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-right: auto; }
+  #termBox { min-height: 0; padding: 6px 0 0 8px; }
   #main { display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; min-height: 0; }
   .pagehead { padding: 16px 24px 8px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; align-items: start; }
   .crumbs { display: flex; align-items: center; gap: 8px; font-size: 20px; min-width: 0; }
@@ -134,12 +274,28 @@
   .tabnav button { font: inherit; background: none; border: 0; padding: 8px 8px 10px; color: var(--fg); cursor: pointer; display: inline-flex; gap: 8px; align-items: center; border-bottom: 2px solid transparent; margin-bottom: -1px; }
   .tabnav button .oct { color: var(--fg-muted); }
   .tabnav button:hover { border-bottom-color: var(--border); }
+  .foldmenu { margin-left: auto; align-self: center; position: relative; font-size: 12px; }
+  .foldmenu summary { cursor: pointer; list-style: none; display: inline-flex; gap: 4px; align-items: center; color: var(--fg-muted); padding: 4px 6px; border-radius: var(--radius); }
+  .foldmenu summary::-webkit-details-marker { display: none; }
+  .foldmenu summary:hover { color: var(--fg); background: var(--canvas-subtle); }
+  .foldmenu .pop { position: absolute; right: 0; top: calc(100% + 4px); z-index: 5; background: var(--canvas); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-overlay); padding: 8px 12px; display: grid; gap: 6px; min-width: 220px; }
+  .foldmenu .pop b { font-size: 12px; color: var(--fg-muted); font-weight: 600; }
+  .foldmenu label { display: flex; gap: 8px; align-items: center; white-space: nowrap; cursor: pointer; }
   .tabnav button[aria-selected="true"] { font-weight: 600; border-bottom-color: #fd8c73; }
-  .content { display: grid; grid-template-columns: minmax(0, 1fr) 256px; gap: 24px; padding: 0 24px; min-height: 0; overflow: auto; }
-  @media (max-width: 1180px) { .content { grid-template-columns: minmax(0, 1fr); } .sidebar { display: none; } }
+  .content { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; padding: 0 24px; min-height: 0; overflow: auto; }
+  .brand, .meter b, .meter .reset { white-space: nowrap; }
+  /* Narrow: the right panel becomes a drawer over the conversation, opened from its button. */
+  @media (max-width: 1180px) {
+    .content { grid-template-columns: minmax(0, 1fr); }
+    .content > .sidebar { display: none; }
+    .content.drawer > .sidebar { display: block; position: fixed; right: 0; top: var(--sc-top, 120px); bottom: 0; width: min(340px, 90vw); height: auto; padding: 0 16px 16px; background: var(--canvas); border-left: 1px solid var(--border); box-shadow: -8px 0 24px rgb(31 35 40 / .12); z-index: 20; }
+  }
+  @media (max-width: 1280px) { .brand .name { display: none; } }
 
   /* ---- transcript ---- */
-  #log { padding: 16px 0 24px; max-width: 920px; width: 100%; display: grid; gap: 12px; align-content: start; }
+  #log { padding: 16px 0 24px; max-width: 920px; width: 100%; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start; }
+  #log > * { min-width: 0; }
+  .sidebar { background: var(--canvas); }
   .daysep { display: flex; align-items: center; gap: 12px; color: var(--fg-muted); font-size: 12px; margin: 4px 0; }
   .daysep::before, .daysep::after { content: ""; flex: 1; height: 1px; background: var(--border-muted); }
   .who-line { display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--fg-muted); margin-bottom: 4px; }
@@ -152,8 +308,20 @@
   .md ul, .md ol { margin: 0 0 8px; padding-left: 2em; }
   .md li + li { margin-top: 2px; }
   .md pre { background: var(--canvas-subtle); border: 1px solid var(--border-muted); border-radius: var(--radius); padding: 12px 16px; overflow: auto; font: 12px/1.45 var(--mono); margin: 0 0 8px; }
+  .md a { color: var(--accent); text-decoration: none; overflow-wrap: anywhere; }
+  .md a:hover { text-decoration: underline; }
   .md code { font: 85% var(--mono); background: color-mix(in srgb, var(--fg-muted) 15%, transparent); padding: .2em .4em; border-radius: 6px; }
   .md pre code { background: none; padding: 0; font-size: 100%; }
+  .codeblk { position: relative; margin: 0 0 8px; }
+  .codeblk pre { margin: 0; }
+  .codebar { position: absolute; top: 6px; right: 6px; display: flex; gap: 4px; opacity: 0; transition: opacity .12s ease-out; }
+  .codeblk:hover .codebar, .codeblk:focus-within .codebar { opacity: 1; }
+  @media (hover: none) { .codebar { opacity: 1; } }
+  .mdtable { overflow-x: auto; margin: 0 0 8px; }
+  .md table { border-collapse: collapse; font-size: 13px; }
+  .md th, .md td { border: 1px solid var(--border-muted); padding: 4px 10px; text-align: left; vertical-align: top; }
+  .md th { background: var(--canvas-subtle); font-weight: 600; }
+  .md tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--canvas-subtle) 50%, transparent); }
   .md h3 { font-size: 15px; margin: 12px 0 6px; font-weight: 600; }
   .tools { border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
   .tool + .tool { border-top: 1px solid var(--border-muted); }
@@ -190,8 +358,20 @@
   .asklist .txt { font: 13px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 
   /* sidebar */
-  .sidebar { padding: 16px 0; font-size: 12px; position: sticky; top: 0; align-self: start; max-height: 100%; overflow: auto; }
-  .sb { padding-bottom: 16px; margin-bottom: 16px; border-bottom: 1px solid var(--border-muted); }
+  .sidebar { padding: 0 0 16px; font-size: 12px; position: sticky; top: 0; align-self: start; height: var(--sc-h, 70vh); overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+  .sb { padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px solid var(--border-muted); }
+  details.sb > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 4px; margin: 0 0 8px; border-radius: var(--radius); }
+  details.sb > summary::-webkit-details-marker { display: none; }
+  details.sb > summary h2 { margin: 0; }
+  details.sb > summary .oct { color: var(--fg-muted); transition: transform .15s ease-out; }
+  details.sb:not([open]) > summary { margin-bottom: 0; }
+  details.sb:not([open]) > summary .oct { transform: rotate(-90deg); }
+  details.sb > summary:hover h2 { color: var(--fg); }
+  .sbtabs { display: flex; align-items: center; gap: 4px; margin-bottom: 12px; border-bottom: 1px solid var(--border); position: sticky; top: 0; background: var(--canvas); z-index: 2; padding-top: 12px; }
+  .sbtabs [role="tab"] { font: inherit; font-size: 13px; background: none; border: 0; padding: 6px 6px 8px; color: var(--fg-muted); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; display: inline-flex; gap: 6px; align-items: center; }
+  .sbtabs [role="tab"]:hover { color: var(--fg); }
+  .sbtabs [role="tab"][aria-selected="true"] { color: var(--fg); font-weight: 600; border-bottom-color: #fd8c73; }
+  .sbtabs .iconbtn { margin-left: auto; }
   .sb:last-child { border-bottom: 0; }
   .sb h2 { font-size: 12px; font-weight: 600; color: var(--fg-muted); margin: 0 0 8px; }
   .sb .val { font-size: 14px; display: flex; align-items: center; gap: 6px; }
@@ -205,7 +385,8 @@
   .linkbtn:hover { text-decoration: underline; }
 
   /* pending (merge box) + composer */
-  #composer { padding: 12px 24px 16px; border-top: 1px solid var(--border); }
+  #composer { padding: 12px 24px 16px; border-top: 1px solid var(--border); position: relative; }
+  #toBottom { position: absolute; top: -44px; left: 50%; transform: translateX(-50%); z-index: 2; box-shadow: var(--shadow-overlay); border-radius: 2em; }
   .composer-inner { max-width: 920px; display: grid; gap: 12px; }
   .merge { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 16px; }
   .merge .icon { width: 40px; height: 40px; border-radius: var(--radius); display: grid; place-items: center; color: #fff; background: var(--attention); }
@@ -237,11 +418,15 @@
 
   /* new task dialog */
   dialog { border: 0; border-radius: 12px; padding: 0; width: min(680px, 94vw); background: var(--canvas); color: var(--fg); box-shadow: var(--shadow-overlay); }
+  .jconn { display: grid; gap: 12px; }
+  .jconn p { margin: 0; color: var(--fg-muted); font-size: 13px; }
+  .jconn a { color: var(--accent); }
   dialog::backdrop { background: rgb(1 4 9 / .5); }
   .dlg > header { padding: 16px; border-bottom: 1px solid var(--border); }
   .dlg > header h2 { margin: 0; font-size: 14px; font-weight: 600; }
   .dlg .main { padding: 16px; display: grid; gap: 16px; }
   .field { display: grid; gap: 6px; font-weight: 600; }
+  .field .input { font-weight: 400; }
   .field small { font-weight: 400; color: var(--fg-muted); font-size: 12px; }
   #projList { max-height: 240px; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius); }
   .proj { width: 100%; display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: none; border: 0; border-top: 1px solid var(--border-muted); font: inherit; color: var(--fg); cursor: pointer; text-align: left; }
@@ -275,13 +460,21 @@
     .actions .lbl, .brand .name { display: none; }
   }
 </style>
+<script src="/vendor/xterm.js"></script>
+<script src="/vendor/addon-fit.js"></script>
 </head>
 <body>
 <header class="topbar">
+  <button id="sideToggle" class="iconbtn" type="button" aria-pressed="true" aria-label="Lista de tareas" title="Mostrar u ocultar la lista de tareas (Ctrl+B)"><span data-oct="panel-left"></span></button>
   <div class="brand"><span class="mark" data-oct="comment-discussion"></span><span class="name">Claude · Panel</span></div>
   <div class="usage" id="usage" aria-label="Uso de tu plan"></div>
-  <button id="notifBtn" class="btn sm" type="button"><span data-oct="bell"></span>Activar avisos</button>
-  <button id="newBtn" class="btn primary" type="button"><span data-oct="plus"></span>Nueva tarea</button>
+  <div class="topTools">
+    <button id="jiraBtn" class="btn sm" type="button" title="Conexión con Jira"><span class="jdot" id="jiraDot"></span><span id="jiraBtnLabel">Conectar Jira</span></button>
+    <button id="prefsBtn" class="iconbtn" type="button" aria-label="Preferencias" title="Preferencias de las tareas nuevas"><span data-oct="gear"></span></button>
+    <button id="notifBtn" class="btn sm" type="button" title="Avisos del sistema cuando la ventana no está delante"><span data-oct="bell"></span>Activar avisos</button>
+    <span class="sep" aria-hidden="true"></span>
+    <button id="newBtn" class="btn primary" type="button"><span data-oct="plus"></span>Nueva tarea</button>
+  </div>
 </header>
 
 <div class="layout">
@@ -291,6 +484,12 @@
   </aside>
 
   <div id="mainWrap">
+    <section id="termPane" hidden aria-label="Consola">
+      <div class="thead"><span data-oct="terminal"></span><span class="path" id="termPath"></span>
+        <button class="btn sm" type="button" id="termRestart" title="Cierra esta consola y abre otra">Reiniciar</button>
+        <button class="btn sm" type="button" id="termClose" title="Ocultar (la consola sigue viva)" aria-label="Ocultar consola"><span data-oct="x"></span></button></div>
+      <div id="termBox"></div>
+    </section>
     <div id="welcome" class="blank" style="align-self:center">
       <span data-oct="comment-discussion"></span>
       <h2>Elige una tarea o empieza una nueva</h2>
@@ -306,20 +505,30 @@
           <input id="title" aria-label="Nombre de la tarea" placeholder="Ponle nombre a esta tarea">
         </div>
         <div class="actions">
-          <button id="sumBtn" class="btn sm" type="button" title="Le pide a Claude un resumen de lo hecho y lo que falta"><span data-oct="history"></span><span class="lbl">¿Dónde estábamos?</span></button>
-          <button id="stopBtn" class="btn sm danger" type="button"><span data-oct="stop"></span><span class="lbl">Parar</span></button>
-          <button id="termBtn" class="btn sm" type="button" title="Abre esta misma sesión en una terminal"><span data-oct="terminal"></span><span class="lbl">Terminal</span></button>
-          <button id="archBtn" class="btn sm" type="button" title="Quitarla de la lista"><span data-oct="archive"></span><span class="lbl">Archivar</span></button>
+          <button id="stopBtn" class="btn sm danger" type="button" hidden><span data-oct="stop"></span><span class="lbl">Parar</span></button>
+          <button id="consoleBtn" class="btn sm" type="button" aria-pressed="false" title="Consola en la carpeta del proyecto, al lado (Ctrl+`). Lo que escribas ahí no pasa por Claude."><span data-oct="terminal"></span><span class="lbl">Consola</span></button>
+          <button id="panelBtn" class="btn sm" type="button" aria-pressed="true" title="Mostrar u ocultar el panel de detalles y Jira (Ctrl+.)"><span data-oct="panel-right"></span><span class="lbl">Detalles</span></button>
+          <details class="menu" id="moreMenu"><summary class="btn sm" aria-label="Más acciones" title="Más acciones"><span data-oct="kebab-horizontal"></span></summary>
+            <div class="pop" role="menu">
+              <button id="sumBtn" type="button" role="menuitem"><span data-oct="history"></span>¿Dónde estábamos?</button>
+              <button id="termBtn" type="button" role="menuitem"><span data-oct="link-external"></span>Abrir la sesión en una terminal</button>
+              <button id="toolsBtn" type="button" role="menuitem"><span data-oct="plug"></span>MCP, plugins y skills del proyecto</button>
+              <hr>
+              <button id="archBtn" type="button" role="menuitem"><span data-oct="archive"></span>Archivar</button>
+            </div></details>
         </div>
         <div class="submeta">
           <span id="stateLabel" class="state idle"></span>
           <span class="branch" id="heroBranch"></span>
+          <button class="btn sm" type="button" id="gitInit" hidden title="Esta carpeta no está en git. Crea un repositorio (git init, rama main)"><span data-oct="git-branch"></span>Crear repositorio git</button>
           <span id="activity"></span>
         </div>
       </div>
       <nav class="tabnav" role="tablist">
         <button type="button" role="tab" id="tabConv" aria-selected="true"><span data-oct="comment-discussion"></span>Sesión <span class="counter num" id="cntConv">0</span></button>
         <button type="button" role="tab" id="tabAsks" aria-selected="false"><span data-oct="tasklist"></span>Lo que le has pedido <span class="counter num" id="cntAsks">0</span></button>
+        <details class="foldmenu" id="foldMenu"><summary title="Qué herramientas salen plegadas en la conversación"><span data-oct="eye"></span>Plegado</summary>
+          <div class="pop"><b>Salen plegadas por defecto</b><div id="foldOpts"></div></div></details>
       </nav>
       <div class="content" id="scroller">
         <div>
@@ -327,12 +536,34 @@
           <ol class="asklist" id="askTab" hidden></ol>
         </div>
         <aside class="sidebar" id="memory" aria-label="Detalles">
-          <div class="sb"><h2>Contexto</h2><div id="sbContext"></div></div>
-          <div class="sb"><h2>Tokens de esta sesión</h2><dl id="sbTokens"></dl></div>
-          <div class="sb"><h2>Últimos pedidos</h2><ol id="asks"></ol><button class="linkbtn" type="button" id="allAsks">Ver todos</button></div>
+          <div class="sbtabs" role="tablist">
+            <button type="button" role="tab" id="sbtDet" aria-selected="true">Detalles</button>
+            <button type="button" role="tab" id="sbtJira" aria-selected="false" hidden>Jira <span class="counter num" id="cntJira" hidden></span></button>
+            <button type="button" role="tab" id="sbtGh" aria-selected="false" hidden>GitHub <span class="counter num" id="cntGh" hidden></span></button>
+            <button type="button" class="iconbtn sm" id="sbClose" aria-label="Ocultar panel" title="Ocultar panel (Ctrl+.)"><span data-oct="x"></span></button>
+          </div>
+          <div id="sbDetails">
+            <details class="sb" data-k="ctx" open><summary><span data-oct="chevron-down"></span><h2>Contexto</h2></summary><div id="sbContext"></div></details>
+            <details class="sb" data-k="tok" open><summary><span data-oct="chevron-down"></span><h2>Tokens de esta sesión</h2></summary><dl id="sbTokens"></dl></details>
+            <details class="sb" data-k="asks" open><summary><span data-oct="chevron-down"></span><h2>Últimos pedidos</h2></summary><ol id="asks"></ol><button class="linkbtn" type="button" id="allAsks">Ver todos</button></details>
+          </div>
+          <div id="jira" hidden>
+            <div class="jhead">
+              <button type="button" class="jscope" data-scope="open" aria-pressed="true">Abiertas</button>
+              <button type="button" class="jscope" data-scope="mine" aria-pressed="false">Mías</button>
+              <button type="button" class="iconbtn sm" id="jiraRefresh" title="Volver a leer Jira" aria-label="Refrescar Jira"><span data-oct="sync"></span></button></div>
+            <div id="jiraBody"><div class="jnote">Abre una tarea para ver su Jira.</div></div>
+          </div>
+          <div id="ghPane" hidden>
+            <div class="jhead"><span class="ghrepo" id="ghRepo"></span>
+              <button type="button" class="iconbtn sm" id="ghRefresh" title="Volver a leer GitHub" aria-label="Refrescar GitHub"><span data-oct="sync"></span></button></div>
+            <div id="ghRepos" class="ghrepos" role="group" aria-label="Repo del workspace" hidden></div>
+            <div id="ghBody"><div class="jnote">Abre una tarea para ver su repo.</div></div>
+          </div>
         </aside>
       </div>
       <div id="composer">
+        <button id="toBottom" class="btn sm" type="button" hidden title="Ir al final de la conversación"><span data-oct="arrow-down"></span>Ir al final</button>
         <div class="composer-inner">
           <div id="pending"></div>
           <div class="editor">
@@ -365,6 +596,8 @@
         <input id="projFilter" class="input" placeholder="Buscar en ~/dev…" autocomplete="off">
       </label>
       <div id="projList" role="listbox" aria-label="Proyectos"></div>
+      <label class="field" id="repoField" hidden>Repo <small id="repoHint">Dónde trabaja Claude dentro del workspace.</small><select id="newRepo" class="input"></select></label>
+      <label class="wtopt"><input type="checkbox" id="newWorktree"><span>Copia aparte (git worktree)<small id="wtHint">Su propia carpeta y su propia rama: no toca los archivos de los otros agentes de este proyecto.</small></span></label>
       <div class="grid2">
         <label class="field">Rama <small>Opcional. Se crea si no existe.</small><input id="newBranch" class="input mono" placeholder="rama actual" autocomplete="off"></label>
         <label class="field">Modo <small>Cuánto te pregunta antes de actuar.</small><select id="newMode" class="input"></select></label>
@@ -378,11 +611,74 @@
     </footer>
   </form>
 </dialog>
+<dialog id="jiraDlg" aria-labelledby="jiraDlgTitle">
+  <form class="dlg" method="dialog" id="jiraForm">
+    <header><h2 id="jiraDlgTitle">Jira</h2></header>
+    <div class="main jconn" id="jiraConnect">
+      <p>Crea un token de API en <a href="https://id.atlassian.com/manage-profile/security/api-tokens" target="_blank" rel="noopener noreferrer">id.atlassian.com → Seguridad → Tokens de API</a> y pégalo aquí. Se guarda solo en este ordenador (<code>~/.config/claude-panel/jira.json</code>, permisos 600) y no pasa por Claude.</p>
+      <label class="field">Sitio<input id="jSite" class="input mono" placeholder="tu-sitio.atlassian.net" autocomplete="off" required></label>
+      <label class="field">Email de tu cuenta Atlassian<input id="jEmail" class="input" type="email" autocomplete="username" required></label>
+      <label class="field">Token de API<input id="jToken" class="input mono" type="password" autocomplete="off" required></label>
+    </div>
+    <div class="main jconn" id="jiraConnected" hidden>
+      <p id="jiraWho"></p>
+      <p>Cada proyecto se vincula a su proyecto de Jira desde la pestaña Jira del panel derecho de una tarea.</p>
+    </div>
+    <footer>
+      <button class="btn danger" type="button" id="jDisconnect" hidden>Desconectar</button>
+      <span style="flex:1"></span>
+      <button class="btn" value="cancel" formnovalidate>Cerrar</button>
+      <button class="btn primary" id="jSave" value="ok">Conectar</button>
+    </footer>
+  </form>
+</dialog>
+<dialog id="prefsDlg" aria-labelledby="prefsTitle">
+  <form class="dlg" method="dialog" id="prefsForm">
+    <header><h2 id="prefsTitle">Preferencias de las tareas nuevas</h2></header>
+    <div class="main">
+      <label class="field">Modo por defecto <small>Cuánto te pregunta antes de actuar.</small><select id="pMode" class="input"></select></label>
+      <label class="field">Copia aparte (git worktree) <small>Carpeta y rama propias para el agente.</small>
+        <select id="pWorktree" class="input">
+          <option value="busy">Solo si el proyecto ya tiene agentes</option>
+          <option value="always">Siempre</option>
+          <option value="never">Nunca</option>
+        </select></label>
+      <label class="field">El botón + de cada proyecto
+        <select id="pPlus" class="input">
+          <option value="direct">Crea la tarea al momento con estas opciones</option>
+          <option value="dialog">Abre el formulario de tarea nueva</option>
+        </select></label>
+      <label class="field">Merge por defecto en GitHub
+        <select id="pMerge" class="input">
+          <option value="squash">Squash and merge</option>
+          <option value="merge">Merge commit</option>
+          <option value="rebase">Rebase and merge</option>
+        </select></label>
+    </div>
+    <footer>
+      <button class="btn" value="cancel" formnovalidate>Cancelar</button>
+      <button class="btn primary" id="pSave" value="ok">Guardar</button>
+    </footer>
+  </form>
+</dialog>
+<dialog id="toolsDlg" aria-labelledby="toolsTitle">
+  <form class="dlg" method="dialog">
+    <header><h2 id="toolsTitle">Herramientas</h2><p class="muted" id="toolsSub"></p></header>
+    <div class="main">
+      <input id="toolsFilter" class="input" placeholder="Filtrar…" autocomplete="off" aria-label="Filtrar herramientas">
+      <div id="toolsBody" class="toolsbody"><div class="jnote">Cargando…</div></div>
+    </div>
+    <footer>
+      <button class="btn" type="button" id="toolsRefresh"><span data-oct="sync"></span>Volver a leer</button>
+      <button class="btn primary" value="ok">Hecho</button>
+    </footer>
+  </form>
+</dialog>
 <div class="toast" id="toast" role="status"></div>
 
 <script>
 // Icons: Octicons by GitHub (https://primer.style/octicons), MIT License. 16px paths, inlined.
-const OCTICONS = {"plus":"<path d=\"M7.75 2a.75.75 0 0 1 .75.75V7h4.25a.75.75 0 0 1 0 1.5H8.5v4.25a.75.75 0 0 1-1.5 0V8.5H2.75a.75.75 0 0 1 0-1.5H7V2.75A.75.75 0 0 1 7.75 2Z\"></path>","bell":"<path d=\"M8 16a2 2 0 0 0 1.985-1.75c.017-.137-.097-.25-.235-.25h-3.5c-.138 0-.252.113-.235.25A2 2 0 0 0 8 16ZM3 5a5 5 0 0 1 10 0v2.947c0 .05.015.098.042.139l1.703 2.555A1.519 1.519 0 0 1 13.482 13H2.518a1.516 1.516 0 0 1-1.263-2.36l1.703-2.554A.255.255 0 0 0 3 7.947Zm5-3.5A3.5 3.5 0 0 0 4.5 5v2.947c0 .346-.102.683-.294.97l-1.703 2.556a.017.017 0 0 0-.003.01l.001.006c0 .002.002.004.004.006l.006.004.007.001h10.964l.007-.001.006-.004.004-.006.001-.007a.017.017 0 0 0-.003-.01l-1.703-2.554a1.745 1.745 0 0 1-.294-.97V5A3.5 3.5 0 0 0 8 1.5Z\"></path>","git-branch":"<path d=\"M9.5 3.25a2.25 2.25 0 1 1 3 2.122V6A2.5 2.5 0 0 1 10 8.5H6a1 1 0 0 0-1 1v1.128a2.251 2.251 0 1 1-1.5 0V5.372a2.25 2.25 0 1 1 1.5 0v1.836A2.493 2.493 0 0 1 6 7h4a1 1 0 0 0 1-1v-.628A2.25 2.25 0 0 1 9.5 3.25Zm-6 0a.75.75 0 1 0 1.5 0 .75.75 0 0 0-1.5 0Zm8.25-.75a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5ZM4.25 12a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Z\"></path>","check-circle":"<path d=\"M0 8a8 8 0 1 1 16 0A8 8 0 0 1 0 8Zm1.5 0a6.5 6.5 0 1 0 13 0 6.5 6.5 0 0 0-13 0Zm10.28-1.72-4.5 4.5a.75.75 0 0 1-1.06 0l-2-2a.751.751 0 0 1 .018-1.042.751.751 0 0 1 1.042-.018l1.47 1.47 3.97-3.97a.751.751 0 0 1 1.042.018.751.751 0 0 1 .018 1.042Z\"></path>","check-circle-fill":"<path d=\"M8 16A8 8 0 1 1 8 0a8 8 0 0 1 0 16Zm3.78-9.72a.751.751 0 0 0-.018-1.042.751.751 0 0 0-1.042-.018L6.75 9.19 5.28 7.72a.751.751 0 0 0-1.042.018.751.751 0 0 0-.018 1.042l2 2a.75.75 0 0 0 1.06 0Z\"></path>","alert":"<path d=\"M6.457 1.047c.659-1.234 2.427-1.234 3.086 0l6.082 11.378A1.75 1.75 0 0 1 14.082 15H1.918a1.75 1.75 0 0 1-1.543-2.575Zm1.763.707a.25.25 0 0 0-.44 0L1.698 13.132a.25.25 0 0 0 .22.368h12.164a.25.25 0 0 0 .22-.368Zm.53 3.996v2.5a.75.75 0 0 1-1.5 0v-2.5a.75.75 0 0 1 1.5 0ZM9 11a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z\"></path>","alert-fill":"<path d=\"M6.457 1.047c.659-1.234 2.427-1.234 3.086 0l6.082 11.378A1.75 1.75 0 0 1 14.082 15H1.918a1.75 1.75 0 0 1-1.543-2.575ZM8 5a.75.75 0 0 0-.75.75v2.5a.75.75 0 0 0 1.5 0v-2.5A.75.75 0 0 0 8 5Zm1 6a1 1 0 1 0-2 0 1 1 0 0 0 2 0Z\"></path>","sync":"<path d=\"M1.705 8.005a.75.75 0 0 1 .834.656 5.5 5.5 0 0 0 9.592 2.97l-1.204-1.204a.25.25 0 0 1 .177-.427h3.646a.25.25 0 0 1 .25.25v3.646a.25.25 0 0 1-.427.177l-1.38-1.38A7.002 7.002 0 0 1 1.05 8.84a.75.75 0 0 1 .656-.834ZM8 2.5a5.487 5.487 0 0 0-4.131 1.869l1.204 1.204A.25.25 0 0 1 4.896 6H1.25A.25.25 0 0 1 1 5.75V2.104a.25.25 0 0 1 .427-.177l1.38 1.38A7.002 7.002 0 0 1 14.95 7.16a.75.75 0 0 1-1.49.178A5.5 5.5 0 0 0 8 2.5Z\"></path>","circle":"<path d=\"M0 8a8 8 0 1 1 16 0A8 8 0 0 1 0 8Zm8-6.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13Z\"></path>","square":"<path d=\"M4 5.75C4 4.784 4.784 4 5.75 4h4.5c.966 0 1.75.784 1.75 1.75v4.5A1.75 1.75 0 0 1 10.25 12h-4.5A1.75 1.75 0 0 1 4 10.25Zm1.75-.25a.25.25 0 0 0-.25.25v4.5c0 .138.112.25.25.25h4.5a.25.25 0 0 0 .25-.25v-4.5a.25.25 0 0 0-.25-.25Z\"></path>","terminal":"<path d=\"M0 2.75C0 1.784.784 1 1.75 1h12.5c.966 0 1.75.784 1.75 1.75v10.5A1.75 1.75 0 0 1 14.25 15H1.75A1.75 1.75 0 0 1 0 13.25Zm1.75-.25a.25.25 0 0 0-.25.25v10.5c0 .138.112.25.25.25h12.5a.25.25 0 0 0 .25-.25V2.75a.25.25 0 0 0-.25-.25ZM7.25 8a.749.749 0 0 1-.22.53l-2.25 2.25a.749.749 0 0 1-1.275-.326.749.749 0 0 1 .215-.734L5.44 8 3.72 6.28a.749.749 0 0 1 .326-1.275.749.749 0 0 1 .734.215l2.25 2.25c.141.14.22.331.22.53Zm1.5 1.5h3a.75.75 0 0 1 0 1.5h-3a.75.75 0 0 1 0-1.5Z\"></path>","archive":"<path d=\"M0 2.75C0 1.784.784 1 1.75 1h12.5c.966 0 1.75.784 1.75 1.75v1.5A1.75 1.75 0 0 1 14.25 6H1.75A1.75 1.75 0 0 1 0 4.25ZM1.75 7a.75.75 0 0 1 .75.75v5.5c0 .138.112.25.25.25h10.5a.25.25 0 0 0 .25-.25v-5.5a.75.75 0 0 1 1.5 0v5.5A1.75 1.75 0 0 1 13.25 15H2.75A1.75 1.75 0 0 1 1 13.25v-5.5A.75.75 0 0 1 1.75 7Zm0-4.5a.25.25 0 0 0-.25.25v1.5c0 .138.112.25.25.25h12.5a.25.25 0 0 0 .25-.25v-1.5a.25.25 0 0 0-.25-.25ZM6.25 8h3.5a.75.75 0 0 1 0 1.5h-3.5a.75.75 0 0 1 0-1.5Z\"></path>","history":"<path d=\"m.427 1.927 1.215 1.215a8.002 8.002 0 1 1-1.6 5.685.75.75 0 1 1 1.493-.154 6.5 6.5 0 1 0 1.18-4.458l1.358 1.358A.25.25 0 0 1 3.896 6H.25A.25.25 0 0 1 0 5.75V2.104a.25.25 0 0 1 .427-.177ZM7.75 4a.75.75 0 0 1 .75.75v2.992l2.028.812a.75.75 0 0 1-.557 1.392l-2.5-1A.751.751 0 0 1 7 8.25v-3.5A.75.75 0 0 1 7.75 4Z\"></path>","pencil":"<path d=\"M11.013 1.427a1.75 1.75 0 0 1 2.474 0l1.086 1.086a1.75 1.75 0 0 1 0 2.474l-8.61 8.61c-.21.21-.47.364-.756.445l-3.251.93a.75.75 0 0 1-.927-.928l.929-3.25c.081-.286.235-.547.445-.758l8.61-8.61Zm.176 4.823L9.75 4.81l-6.286 6.287a.253.253 0 0 0-.064.108l-.558 1.953 1.953-.558a.253.253 0 0 0 .108-.064Zm1.238-3.763a.25.25 0 0 0-.354 0L10.811 3.75l1.439 1.44 1.263-1.263a.25.25 0 0 0 0-.354Z\"></path>","file":"<path d=\"M2 1.75C2 .784 2.784 0 3.75 0h6.586c.464 0 .909.184 1.237.513l2.914 2.914c.329.328.513.773.513 1.237v9.586A1.75 1.75 0 0 1 13.25 16h-9.5A1.75 1.75 0 0 1 2 14.25Zm1.75-.25a.25.25 0 0 0-.25.25v12.5c0 .138.112.25.25.25h9.5a.25.25 0 0 0 .25-.25V6h-2.75A1.75 1.75 0 0 1 9 4.25V1.5Zm6.75.062V4.25c0 .138.112.25.25.25h2.688l-.011-.013-2.914-2.914-.013-.011Z\"></path>","file-diff":"<path d=\"M1 1.75C1 .784 1.784 0 2.75 0h7.586c.464 0 .909.184 1.237.513l2.914 2.914c.329.328.513.773.513 1.237v9.586A1.75 1.75 0 0 1 13.25 16H2.75A1.75 1.75 0 0 1 1 14.25Zm1.75-.25a.25.25 0 0 0-.25.25v12.5c0 .138.112.25.25.25h10.5a.25.25 0 0 0 .25-.25V4.664a.25.25 0 0 0-.073-.177l-2.914-2.914a.25.25 0 0 0-.177-.073ZM8 3.25a.75.75 0 0 1 .75.75v1.5h1.5a.75.75 0 0 1 0 1.5h-1.5v1.5a.75.75 0 0 1-1.5 0V7h-1.5a.75.75 0 0 1 0-1.5h1.5V4A.75.75 0 0 1 8 3.25Zm-3 8a.75.75 0 0 1 .75-.75h4.5a.75.75 0 0 1 0 1.5h-4.5a.75.75 0 0 1-.75-.75Z\"></path>","eye":"<path d=\"M8 2c1.981 0 3.671.992 4.933 2.078 1.27 1.091 2.187 2.345 2.637 3.023a1.62 1.62 0 0 1 0 1.798c-.45.678-1.367 1.932-2.637 3.023C11.67 13.008 9.981 14 8 14c-1.981 0-3.671-.992-4.933-2.078C1.797 10.83.88 9.576.43 8.898a1.62 1.62 0 0 1 0-1.798c.45-.677 1.367-1.931 2.637-3.022C4.33 2.992 6.019 2 8 2ZM1.679 7.932a.12.12 0 0 0 0 .136c.411.622 1.241 1.75 2.366 2.717C5.176 11.758 6.527 12.5 8 12.5c1.473 0 2.825-.742 3.955-1.715 1.124-.967 1.954-2.096 2.366-2.717a.12.12 0 0 0 0-.136c-.412-.621-1.242-1.75-2.366-2.717C10.824 4.242 9.473 3.5 8 3.5c-1.473 0-2.825.742-3.955 1.715-1.124.967-1.954 2.096-2.366 2.717ZM8 10a2 2 0 1 1-.001-3.999A2 2 0 0 1 8 10Z\"></path>","search":"<path d=\"M10.68 11.74a6 6 0 0 1-7.922-8.982 6 6 0 0 1 8.982 7.922l3.04 3.04a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215ZM11.5 7a4.499 4.499 0 1 0-8.997 0A4.499 4.499 0 0 0 11.5 7Z\"></path>","globe":"<path d=\"M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0ZM5.78 8.75a9.64 9.64 0 0 0 1.363 4.177c.255.426.542.832.857 1.215.245-.296.551-.705.857-1.215A9.64 9.64 0 0 0 10.22 8.75Zm4.44-1.5a9.64 9.64 0 0 0-1.363-4.177c-.307-.51-.612-.919-.857-1.215a9.927 9.927 0 0 0-.857 1.215A9.64 9.64 0 0 0 5.78 7.25Zm-5.944 1.5H1.543a6.507 6.507 0 0 0 4.666 5.5c-.123-.181-.24-.365-.352-.552-.715-1.192-1.437-2.874-1.581-4.948Zm-2.733-1.5h2.733c.144-2.074.866-3.756 1.58-4.948.12-.197.237-.381.353-.552a6.507 6.507 0 0 0-4.666 5.5Zm10.181 1.5c-.144 2.074-.866 3.756-1.58 4.948-.12.197-.237.381-.353.552a6.507 6.507 0 0 0 4.666-5.5Zm2.733-1.5a6.507 6.507 0 0 0-4.666-5.5c.123.181.24.365.353.552.714 1.192 1.436 2.874 1.58 4.948Z\"></path>","person":"<path d=\"M10.561 8.073a6.005 6.005 0 0 1 3.432 5.142.75.75 0 1 1-1.498.07 4.5 4.5 0 0 0-8.99 0 .75.75 0 0 1-1.498-.07 6.004 6.004 0 0 1 3.431-5.142 3.999 3.999 0 1 1 5.123 0ZM10.5 5a2.5 2.5 0 1 0-5 0 2.5 2.5 0 0 0 5 0Z\"></path>","checklist":"<path d=\"M2.5 1.75v11.5c0 .138.112.25.25.25h3.17a.75.75 0 0 1 0 1.5H2.75A1.75 1.75 0 0 1 1 13.25V1.75C1 .784 1.784 0 2.75 0h8.5C12.216 0 13 .784 13 1.75v7.736a.75.75 0 0 1-1.5 0V1.75a.25.25 0 0 0-.25-.25h-8.5a.25.25 0 0 0-.25.25Zm13.274 9.537v-.001l-4.557 4.45a.75.75 0 0 1-1.055-.008l-1.943-1.95a.75.75 0 0 1 1.062-1.058l1.419 1.425 4.026-3.932a.75.75 0 1 1 1.048 1.074ZM4.75 4h4.5a.75.75 0 0 1 0 1.5h-4.5a.75.75 0 0 1 0-1.5ZM4 7.75A.75.75 0 0 1 4.75 7h2a.75.75 0 0 1 0 1.5h-2A.75.75 0 0 1 4 7.75Z\"></path>","question":"<path d=\"M0 8a8 8 0 1 1 16 0A8 8 0 0 1 0 8Zm8-6.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13ZM6.92 6.085h.001a.749.749 0 1 1-1.342-.67c.169-.339.436-.701.849-.977C6.845 4.16 7.369 4 8 4a2.756 2.756 0 0 1 1.637.525c.503.377.863.965.863 1.725 0 .448-.115.83-.329 1.15-.205.307-.47.513-.692.662-.109.072-.22.138-.313.195l-.006.004a6.24 6.24 0 0 0-.26.16.952.952 0 0 0-.276.245.75.75 0 0 1-1.248-.832c.184-.264.42-.489.692-.661.103-.067.207-.132.313-.195l.007-.004c.1-.061.182-.11.258-.161a.969.969 0 0 0 .277-.245C8.96 6.514 9 6.427 9 6.25a.612.612 0 0 0-.262-.525A1.27 1.27 0 0 0 8 5.5c-.369 0-.595.09-.74.187a1.01 1.01 0 0 0-.34.398ZM9 11a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z\"></path>","lock":"<path d=\"M4 4a4 4 0 0 1 8 0v2h.25c.966 0 1.75.784 1.75 1.75v5.5A1.75 1.75 0 0 1 12.25 15h-8.5A1.75 1.75 0 0 1 2 13.25v-5.5C2 6.784 2.784 6 3.75 6H4Zm8.25 3.5h-8.5a.25.25 0 0 0-.25.25v5.5c0 .138.112.25.25.25h8.5a.25.25 0 0 0 .25-.25v-5.5a.25.25 0 0 0-.25-.25ZM10.5 6V4a2.5 2.5 0 1 0-5 0v2Z\"></path>","check":"<path d=\"M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.751.751 0 0 1 .018-1.042.751.751 0 0 1 1.042-.018L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0Z\"></path>","x":"<path d=\"M3.72 3.72a.75.75 0 0 1 1.06 0L8 6.94l3.22-3.22a.749.749 0 0 1 1.275.326.749.749 0 0 1-.215.734L9.06 8l3.22 3.22a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215L8 9.06l-3.22 3.22a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042L6.94 8 3.72 4.78a.75.75 0 0 1 0-1.06Z\"></path>","x-circle-fill":"<path d=\"M2.343 13.657A8 8 0 1 1 13.658 2.343 8 8 0 0 1 2.343 13.657ZM6.03 4.97a.751.751 0 0 0-1.042.018.751.751 0 0 0-.018 1.042L6.94 8 4.97 9.97a.749.749 0 0 0 .326 1.275.749.749 0 0 0 .734-.215L8 9.06l1.97 1.97a.749.749 0 0 0 1.275-.326.749.749 0 0 0-.215-.734L9.06 8l1.97-1.97a.749.749 0 0 0-.326-1.275.749.749 0 0 0-.734.215L8 6.94Z\"></path>","gear":"<path d=\"M8 0a8.2 8.2 0 0 1 .701.031C9.444.095 9.99.645 10.16 1.29l.288 1.107c.018.066.079.158.212.224.231.114.454.243.668.386.123.082.233.09.299.071l1.103-.303c.644-.176 1.392.021 1.82.63.27.385.506.792.704 1.218.315.675.111 1.422-.364 1.891l-.814.806c-.049.048-.098.147-.088.294.016.257.016.515 0 .772-.01.147.038.246.088.294l.814.806c.475.469.679 1.216.364 1.891a7.977 7.977 0 0 1-.704 1.217c-.428.61-1.176.807-1.82.63l-1.102-.302c-.067-.019-.177-.011-.3.071a5.909 5.909 0 0 1-.668.386c-.133.066-.194.158-.211.224l-.29 1.106c-.168.646-.715 1.196-1.458 1.26a8.006 8.006 0 0 1-1.402 0c-.743-.064-1.289-.614-1.458-1.26l-.289-1.106c-.018-.066-.079-.158-.212-.224a5.738 5.738 0 0 1-.668-.386c-.123-.082-.233-.09-.299-.071l-1.103.303c-.644.176-1.392-.021-1.82-.63a8.12 8.12 0 0 1-.704-1.218c-.315-.675-.111-1.422.363-1.891l.815-.806c.05-.048.098-.147.088-.294a6.214 6.214 0 0 1 0-.772c.01-.147-.038-.246-.088-.294l-.815-.806C.635 6.045.431 5.298.746 4.623a7.92 7.92 0 0 1 .704-1.217c.428-.61 1.176-.807 1.82-.63l1.102.302c.067.019.177.011.3-.071.214-.143.437-.272.668-.386.133-.066.194-.158.211-.224l.29-1.106C6.009.645 6.556.095 7.299.03 7.53.01 7.764 0 8 0Zm-.571 1.525c-.036.003-.108.036-.137.146l-.289 1.105c-.147.561-.549.967-.998 1.189-.173.086-.34.183-.5.29-.417.278-.97.423-1.529.27l-1.103-.303c-.109-.03-.175.016-.195.045-.22.312-.412.644-.573.99-.014.031-.021.11.059.19l.815.806c.411.406.562.957.53 1.456a4.709 4.709 0 0 0 0 .582c.032.499-.119 1.05-.53 1.456l-.815.806c-.081.08-.073.159-.059.19.162.346.353.677.573.989.02.03.085.076.195.046l1.102-.303c.56-.153 1.113-.008 1.53.27.161.107.328.204.501.29.447.222.85.629.997 1.189l.289 1.105c.029.109.101.143.137.146a6.6 6.6 0 0 0 1.142 0c.036-.003.108-.036.137-.146l.289-1.105c.147-.561.549-.967.998-1.189.173-.086.34-.183.5-.29.417-.278.97-.423 1.529-.27l1.103.303c.109.029.175-.016.195-.045.22-.313.411-.644.573-.99.014-.031.021-.11-.059-.19l-.815-.806c-.411-.406-.562-.957-.53-1.456a4.709 4.709 0 0 0 0-.582c-.032-.499.119-1.05.53-1.456l.815-.806c.081-.08.073-.159.059-.19a6.464 6.464 0 0 0-.573-.989c-.02-.03-.085-.076-.195-.046l-1.102.303c-.56.153-1.113.008-1.53-.27a4.44 4.44 0 0 0-.501-.29c-.447-.222-.85-.629-.997-1.189l-.289-1.105c-.029-.11-.101-.143-.137-.146a6.6 6.6 0 0 0-1.142 0ZM11 8a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM9.5 8a1.5 1.5 0 1 0-3.001.001A1.5 1.5 0 0 0 9.5 8Z\"></path>","plug":"<path d=\"M4 8H2.5a1 1 0 0 0-1 1v5.25a.75.75 0 0 1-1.5 0V9a2.5 2.5 0 0 1 2.5-2.5H4V5.133a1.75 1.75 0 0 1 1.533-1.737l2.831-.353.76-.913c.332-.4.825-.63 1.344-.63h.782c.966 0 1.75.784 1.75 1.75V4h2.25a.75.75 0 0 1 0 1.5H13v4h2.25a.75.75 0 0 1 0 1.5H13v.75a1.75 1.75 0 0 1-1.75 1.75h-.782c-.519 0-1.012-.23-1.344-.63l-.761-.912-2.83-.354A1.75 1.75 0 0 1 4 9.867Zm6.276-4.91-.95 1.14a.753.753 0 0 1-.483.265l-3.124.39a.25.25 0 0 0-.219.248v4.734c0 .126.094.233.219.249l3.124.39a.752.752 0 0 1 .483.264l.95 1.14a.25.25 0 0 0 .192.09h.782a.25.25 0 0 0 .25-.25v-8.5a.25.25 0 0 0-.25-.25h-.782a.25.25 0 0 0-.192.09Z\"></path>","comment":"<path d=\"M1 2.75C1 1.784 1.784 1 2.75 1h10.5c.966 0 1.75.784 1.75 1.75v7.5A1.75 1.75 0 0 1 13.25 12H9.06l-2.573 2.573A1.458 1.458 0 0 1 4 13.543V12H2.75A1.75 1.75 0 0 1 1 10.25Zm1.75-.25a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h2a.75.75 0 0 1 .75.75v2.19l2.72-2.72a.749.749 0 0 1 .53-.22h4.5a.25.25 0 0 0 .25-.25v-7.5a.25.25 0 0 0-.25-.25Z\"></path>","comment-discussion":"<path d=\"M1.75 1h8.5c.966 0 1.75.784 1.75 1.75v5.5A1.75 1.75 0 0 1 10.25 10H7.061l-2.574 2.573A1.458 1.458 0 0 1 2 11.543V10h-.25A1.75 1.75 0 0 1 0 8.25v-5.5C0 1.784.784 1 1.75 1ZM1.5 2.75v5.5c0 .138.112.25.25.25h1a.75.75 0 0 1 .75.75v2.19l2.72-2.72a.749.749 0 0 1 .53-.22h3.5a.25.25 0 0 0 .25-.25v-5.5a.25.25 0 0 0-.25-.25h-8.5a.25.25 0 0 0-.25.25Zm13 2a.25.25 0 0 0-.25-.25h-.5a.75.75 0 0 1 0-1.5h.5c.966 0 1.75.784 1.75 1.75v5.5A1.75 1.75 0 0 1 14.25 12H14v1.543a1.458 1.458 0 0 1-2.487 1.03L9.22 12.28a.749.749 0 0 1 .326-1.275.749.749 0 0 1 .734.215l2.22 2.22v-2.19a.75.75 0 0 1 .75-.75h1a.25.25 0 0 0 .25-.25Z\"></path>","info":"<path d=\"M0 8a8 8 0 1 1 16 0A8 8 0 0 1 0 8Zm8-6.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13ZM6.5 7.75A.75.75 0 0 1 7.25 7h1a.75.75 0 0 1 .75.75v2.75h.25a.75.75 0 0 1 0 1.5h-2a.75.75 0 0 1 0-1.5h.25v-2h-.25a.75.75 0 0 1-.75-.75ZM8 6a1 1 0 1 1 0-2 1 1 0 0 1 0 2Z\"></path>","chevron-right":"<path d=\"M6.22 3.22a.75.75 0 0 1 1.06 0l4.25 4.25a.75.75 0 0 1 0 1.06l-4.25 4.25a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042L9.94 8 6.22 4.28a.75.75 0 0 1 0-1.06Z\"></path>","chevron-down":"<path d=\"M12.78 5.22a.749.749 0 0 1 0 1.06l-4.25 4.25a.749.749 0 0 1-1.06 0L3.22 6.28a.749.749 0 1 1 1.06-1.06L8 8.939l3.72-3.719a.749.749 0 0 1 1.06 0Z\"></path>","cpu":"<path d=\"M6.5.75V2h3V.75a.75.75 0 0 1 1.5 0V2h1.25c.966 0 1.75.784 1.75 1.75V5h1.25a.75.75 0 0 1 0 1.5H14v3h1.25a.75.75 0 0 1 0 1.5H14v1.25A1.75 1.75 0 0 1 12.25 14H11v1.25a.75.75 0 0 1-1.5 0V14h-3v1.25a.75.75 0 0 1-1.5 0V14H3.75A1.75 1.75 0 0 1 2 12.25V11H.75a.75.75 0 0 1 0-1.5H2v-3H.75a.75.75 0 0 1 0-1.5H2V3.75C2 2.784 2.784 2 3.75 2H5V.75a.75.75 0 0 1 1.5 0Zm5.75 11.75a.25.25 0 0 0 .25-.25v-8.5a.25.25 0 0 0-.25-.25h-8.5a.25.25 0 0 0-.25.25v8.5c0 .138.112.25.25.25ZM5.75 5h4.5a.75.75 0 0 1 .75.75v4.5a.75.75 0 0 1-.75.75h-4.5a.75.75 0 0 1-.75-.75v-4.5A.75.75 0 0 1 5.75 5Zm.75 4.5h3v-3h-3Z\"></path>","zap":"<path d=\"M9.504.43a1.516 1.516 0 0 1 2.437 1.713L10.415 5.5h2.123c1.57 0 2.346 1.909 1.22 3.004l-7.34 7.142a1.249 1.249 0 0 1-.871.354h-.302a1.25 1.25 0 0 1-1.157-1.723L5.633 10.5H3.462c-1.57 0-2.346-1.909-1.22-3.004L9.503.429Zm1.047 1.074L3.286 8.571A.25.25 0 0 0 3.462 9H6.75a.75.75 0 0 1 .694 1.034l-1.713 4.188 6.982-6.793A.25.25 0 0 0 12.538 7H9.25a.75.75 0 0 1-.683-1.06l2.008-4.418.003-.006a.036.036 0 0 0-.004-.009l-.006-.006-.008-.001c-.003 0-.006.002-.009.004Z\"></path>","shield-check":"<path d=\"m8.533.133 5.25 1.68A1.75 1.75 0 0 1 15 3.48V7c0 1.566-.32 3.182-1.303 4.682-.983 1.498-2.585 2.813-5.032 3.855a1.697 1.697 0 0 1-1.33 0c-2.447-1.042-4.049-2.357-5.032-3.855C1.32 10.182 1 8.566 1 7V3.48a1.75 1.75 0 0 1 1.217-1.667l5.25-1.68a1.748 1.748 0 0 1 1.066 0Zm-.61 1.429.001.001-5.25 1.68a.251.251 0 0 0-.174.237V7c0 1.36.275 2.666 1.057 3.859.784 1.194 2.121 2.342 4.366 3.298a.196.196 0 0 0 .154 0c2.245-.957 3.582-2.103 4.366-3.297C13.225 9.666 13.5 8.358 13.5 7V3.48a.25.25 0 0 0-.174-.238l-5.25-1.68a.25.25 0 0 0-.153 0ZM11.28 6.28l-3.5 3.5a.75.75 0 0 1-1.06 0l-1.5-1.5a.749.749 0 0 1 .326-1.275.749.749 0 0 1 .734.215l.97.97 2.97-2.97a.751.751 0 0 1 1.042.018.751.751 0 0 1 .018 1.042Z\"></path>","tasklist":"<path d=\"M2 2h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1Zm4.655 8.595a.75.75 0 0 1 0 1.06L4.03 14.28a.75.75 0 0 1-1.06 0l-1.5-1.5a.749.749 0 0 1 .326-1.275.749.749 0 0 1 .734.215l.97.97 2.095-2.095a.75.75 0 0 1 1.06 0ZM9.75 2.5h5.5a.75.75 0 0 1 0 1.5h-5.5a.75.75 0 0 1 0-1.5Zm0 5h5.5a.75.75 0 0 1 0 1.5h-5.5a.75.75 0 0 1 0-1.5Zm0 5h5.5a.75.75 0 0 1 0 1.5h-5.5a.75.75 0 0 1 0-1.5Zm-7.25-9v3h3v-3Z\"></path>","dot-fill":"<path d=\"M8 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8Z\"></path>","clock":"<path d=\"M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0ZM1.5 8a6.5 6.5 0 1 0 13 0 6.5 6.5 0 0 0-13 0Zm7-3.25v2.992l2.028.812a.75.75 0 0 1-.557 1.392l-2.5-1A.751.751 0 0 1 7 8.25v-3.5a.75.75 0 0 1 1.5 0Z\"></path>","stop":"<path d=\"M4.47.22A.749.749 0 0 1 5 0h6c.199 0 .389.079.53.22l4.25 4.25c.141.14.22.331.22.53v6a.749.749 0 0 1-.22.53l-4.25 4.25A.749.749 0 0 1 11 16H5a.749.749 0 0 1-.53-.22L.22 11.53A.749.749 0 0 1 0 11V5c0-.199.079-.389.22-.53Zm.84 1.28L1.5 5.31v5.38l3.81 3.81h5.38l3.81-3.81V5.31L10.69 1.5ZM8 4a.75.75 0 0 1 .75.75v3.5a.75.75 0 0 1-1.5 0v-3.5A.75.75 0 0 1 8 4Zm0 8a1 1 0 1 1 0-2 1 1 0 0 1 0 2Z\"></path>","repo":"<path d=\"M2 2.5A2.5 2.5 0 0 1 4.5 0h8.75a.75.75 0 0 1 .75.75v12.5a.75.75 0 0 1-.75.75h-2.5a.75.75 0 0 1 0-1.5h1.75v-2h-8a1 1 0 0 0-.714 1.7.75.75 0 1 1-1.072 1.05A2.495 2.495 0 0 1 2 11.5Zm10.5-1h-8a1 1 0 0 0-1 1v6.708A2.486 2.486 0 0 1 4.5 9h8ZM5 12.25a.25.25 0 0 1 .25-.25h3.5a.25.25 0 0 1 .25.25v3.25a.25.25 0 0 1-.4.2l-1.45-1.087a.249.249 0 0 0-.3 0L5.4 15.7a.25.25 0 0 1-.4-.2Z\"></path>","file-directory":"<path d=\"M0 2.75C0 1.784.784 1 1.75 1H5c.55 0 1.07.26 1.4.7l.9 1.2a.25.25 0 0 0 .2.1h6.75c.966 0 1.75.784 1.75 1.75v8.5A1.75 1.75 0 0 1 14.25 15H1.75A1.75 1.75 0 0 1 0 13.25Zm1.75-.25a.25.25 0 0 0-.25.25v10.5c0 .138.112.25.25.25h12.5a.25.25 0 0 0 .25-.25v-8.5a.25.25 0 0 0-.25-.25H7.5c-.55 0-1.07-.26-1.4-.7l-.9-1.2a.25.25 0 0 0-.2-.1Z\"></path>","tools":"<path d=\"M5.433 2.304A4.492 4.492 0 0 0 3.5 6c0 1.598.832 3.002 2.09 3.802.518.328.929.923.902 1.64v.008l-.164 3.337a.75.75 0 1 1-1.498-.073l.163-3.33c.002-.085-.05-.216-.207-.316A5.996 5.996 0 0 1 2 6a5.993 5.993 0 0 1 2.567-4.92 1.482 1.482 0 0 1 1.673-.04c.462.296.76.827.76 1.423v2.82c0 .082.041.16.11.206l.75.51a.25.25 0 0 0 .28 0l.75-.51A.249.249 0 0 0 9 5.282V2.463c0-.596.298-1.127.76-1.423a1.482 1.482 0 0 1 1.673.04A5.993 5.993 0 0 1 14 6a5.996 5.996 0 0 1-2.786 5.068c-.157.1-.209.23-.207.315l.163 3.33a.752.752 0 0 1-1.094.714.75.75 0 0 1-.404-.64l-.164-3.345c-.027-.717.384-1.312.902-1.64A4.495 4.495 0 0 0 12.5 6a4.492 4.492 0 0 0-1.933-3.696c-.024.017-.067.067-.067.16v2.818a1.75 1.75 0 0 1-.767 1.448l-.75.51a1.75 1.75 0 0 1-1.966 0l-.75-.51A1.75 1.75 0 0 1 5.5 5.282V2.463c0-.092-.043-.142-.067-.159Z\"></path>","pulse":"<path d=\"M6 2c.306 0 .582.187.696.471L10 10.731l1.304-3.26A.751.751 0 0 1 12 7h3.25a.75.75 0 0 1 0 1.5h-2.742l-1.812 4.528a.751.751 0 0 1-1.392 0L6 4.77 4.696 8.03A.75.75 0 0 1 4 8.5H.75a.75.75 0 0 1 0-1.5h2.742l1.812-4.529A.751.751 0 0 1 6 2Z\"></path>","hourglass":"<path d=\"M2.75 1h10.5a.75.75 0 0 1 0 1.5h-.75v1.25a4.75 4.75 0 0 1-1.9 3.8l-.333.25a.25.25 0 0 0 0 .4l.333.25a4.75 4.75 0 0 1 1.9 3.8v1.25h.75a.75.75 0 0 1 0 1.5H2.75a.75.75 0 0 1 0-1.5h.75v-1.25a4.75 4.75 0 0 1 1.9-3.8l.333-.25a.25.25 0 0 0 0-.4L5.4 7.55a4.75 4.75 0 0 1-1.9-3.8V2.5h-.75a.75.75 0 0 1 0-1.5ZM11 2.5H5v1.25c0 1.023.482 1.986 1.3 2.6l.333.25c.934.7.934 2.1 0 2.8l-.333.25a3.251 3.251 0 0 0-1.3 2.6v1.25h6v-1.25a3.251 3.251 0 0 0-1.3-2.6l-.333-.25a1.748 1.748 0 0 1 0-2.8l.333-.25a3.251 3.251 0 0 0 1.3-2.6Z\"></path>","skip":"<path d=\"M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0ZM1.5 8a6.5 6.5 0 1 0 13 0 6.5 6.5 0 0 0-13 0Zm9.78-2.22-5.5 5.5a.749.749 0 0 1-1.275-.326.749.749 0 0 1 .215-.734l5.5-5.5a.751.751 0 0 1 1.042.018.751.751 0 0 1 .018 1.042Z\"></path>","issue-opened":"<path d=\"M8 9.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z\"></path><path d=\"M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0ZM1.5 8a6.5 6.5 0 1 0 13 0 6.5 6.5 0 0 0-13 0Z\"></path>","play":"<path d=\"M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0ZM1.5 8a6.5 6.5 0 1 0 13 0 6.5 6.5 0 0 0-13 0Zm4.879-2.773 4.264 2.559a.25.25 0 0 1 0 .428l-4.264 2.559A.25.25 0 0 1 6 10.559V5.442a.25.25 0 0 1 .379-.215Z\"></path>","sparkle-fill":"<path d=\"M7.53 1.282a.5.5 0 0 1 .94 0l.478 1.306a7.492 7.492 0 0 0 4.464 4.464l1.305.478a.5.5 0 0 1 0 .94l-1.305.478a7.492 7.492 0 0 0-4.464 4.464l-.478 1.305a.5.5 0 0 1-.94 0l-.478-1.305a7.492 7.492 0 0 0-4.464-4.464L1.282 8.47a.5.5 0 0 1 0-.94l1.306-.478a7.492 7.492 0 0 0 4.464-4.464Z\"></path>","copy":"<path d=\"M0 6.75C0 5.784.784 5 1.75 5h1.5a.75.75 0 0 1 0 1.5h-1.5a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 0 0 .25-.25v-1.5a.75.75 0 0 1 1.5 0v1.5A1.75 1.75 0 0 1 9.25 16h-7.5A1.75 1.75 0 0 1 0 14.25Z\"></path><path d=\"M5 1.75C5 .784 5.784 0 6.75 0h7.5C15.216 0 16 .784 16 1.75v7.5A1.75 1.75 0 0 1 14.25 11h-7.5A1.75 1.75 0 0 1 5 9.25Zm1.75-.25a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 0 0 .25-.25v-7.5a.25.25 0 0 0-.25-.25Z\"></path>","link-external":"<path d=\"M3.75 2h3.5a.75.75 0 0 1 0 1.5h-3.5a.25.25 0 0 0-.25.25v8.5c0 .138.112.25.25.25h8.5a.25.25 0 0 0 .25-.25v-3.5a.75.75 0 0 1 1.5 0v3.5A1.75 1.75 0 0 1 12.25 14h-8.5A1.75 1.75 0 0 1 2 12.25v-8.5C2 2.784 2.784 2 3.75 2Zm6.854-1h4.146a.25.25 0 0 1 .25.25v4.146a.25.25 0 0 1-.427.177L13.03 4.03 9.28 7.78a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042l3.75-3.75-1.543-1.543A.25.25 0 0 1 10.604 1Z\"></path>","arrow-down":"<path d=\"M13.03 8.22a.75.75 0 0 1 0 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L3.47 9.28a.751.751 0 0 1 .018-1.042.751.751 0 0 1 1.042-.018l2.97 2.97V3.75a.75.75 0 0 1 1.5 0v7.44l2.97-2.97a.75.75 0 0 1 1.06 0Z\"></path>"};
+const OCTICONS = {"git-pull-request":"<path d=\"M1.5 3.25a2.25 2.25 0 1 1 3 2.122v5.256a2.251 2.251 0 1 1-1.5 0V5.372A2.25 2.25 0 0 1 1.5 3.25Zm5.677-.177L9.573.677A.25.25 0 0 1 10 .854V2.5h1A2.5 2.5 0 0 1 13.5 5v5.628a2.251 2.251 0 1 1-1.5 0V5a1 1 0 0 0-1-1h-1v1.646a.25.25 0 0 1-.427.177L7.177 3.427a.25.25 0 0 1 0-.354ZM3.75 2.5a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Zm0 9.5a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Zm8.25.75a.75.75 0 1 0 1.5 0 .75.75 0 0 0-1.5 0Z\"></path>","git-merge":"<path d=\"M5.45 5.154A4.25 4.25 0 0 0 9.25 7.5h1.378a2.251 2.251 0 1 1 0 1.5H9.25A5.734 5.734 0 0 1 5 7.123v3.505a2.25 2.25 0 1 1-1.5 0V5.372a2.25 2.25 0 1 1 1.95-.218ZM4.25 13.5a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5Zm8.5-4.5a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5ZM5 3.25a.75.75 0 1 0 0 .005V3.25Z\"></path>","panel-left":"<path d=\"M1.75 2h12.5c.966 0 1.75.784 1.75 1.75v8.5A1.75 1.75 0 0 1 14.25 14H1.75A1.75 1.75 0 0 1 0 12.25v-8.5C0 2.784.784 2 1.75 2ZM1.5 3.75v8.5c0 .138.112.25.25.25H5v-9H1.75a.25.25 0 0 0-.25.25Zm5 8.75h7.75a.25.25 0 0 0 .25-.25v-8.5a.25.25 0 0 0-.25-.25H6.5Z\"></path>","panel-right":"<path fill-rule=\"evenodd\" d=\"M14.25 2H1.75C.784 2 0 2.784 0 3.75v8.5C0 13.216.784 14 1.75 14h12.5A1.75 1.75 0 0 0 16 12.25v-8.5C16 2.784 15.216 2 14.25 2ZM9.5 3.5H1.75a.25.25 0 0 0-.25.25v8.5c0 .138.112.25.25.25H9.5Zm1.5 9h3.25a.25.25 0 0 0 .25-.25v-8.5a.25.25 0 0 0-.25-.25H11Z\"></path>","kebab-horizontal":"<path d=\"M8 9a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3ZM1.5 9a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Zm13 0a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z\"></path>","plus":"<path d=\"M7.75 2a.75.75 0 0 1 .75.75V7h4.25a.75.75 0 0 1 0 1.5H8.5v4.25a.75.75 0 0 1-1.5 0V8.5H2.75a.75.75 0 0 1 0-1.5H7V2.75A.75.75 0 0 1 7.75 2Z\"></path>","bell":"<path d=\"M8 16a2 2 0 0 0 1.985-1.75c.017-.137-.097-.25-.235-.25h-3.5c-.138 0-.252.113-.235.25A2 2 0 0 0 8 16ZM3 5a5 5 0 0 1 10 0v2.947c0 .05.015.098.042.139l1.703 2.555A1.519 1.519 0 0 1 13.482 13H2.518a1.516 1.516 0 0 1-1.263-2.36l1.703-2.554A.255.255 0 0 0 3 7.947Zm5-3.5A3.5 3.5 0 0 0 4.5 5v2.947c0 .346-.102.683-.294.97l-1.703 2.556a.017.017 0 0 0-.003.01l.001.006c0 .002.002.004.004.006l.006.004.007.001h10.964l.007-.001.006-.004.004-.006.001-.007a.017.017 0 0 0-.003-.01l-1.703-2.554a1.745 1.745 0 0 1-.294-.97V5A3.5 3.5 0 0 0 8 1.5Z\"></path>","git-branch":"<path d=\"M9.5 3.25a2.25 2.25 0 1 1 3 2.122V6A2.5 2.5 0 0 1 10 8.5H6a1 1 0 0 0-1 1v1.128a2.251 2.251 0 1 1-1.5 0V5.372a2.25 2.25 0 1 1 1.5 0v1.836A2.493 2.493 0 0 1 6 7h4a1 1 0 0 0 1-1v-.628A2.25 2.25 0 0 1 9.5 3.25Zm-6 0a.75.75 0 1 0 1.5 0 .75.75 0 0 0-1.5 0Zm8.25-.75a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5ZM4.25 12a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Z\"></path>","check-circle":"<path d=\"M0 8a8 8 0 1 1 16 0A8 8 0 0 1 0 8Zm1.5 0a6.5 6.5 0 1 0 13 0 6.5 6.5 0 0 0-13 0Zm10.28-1.72-4.5 4.5a.75.75 0 0 1-1.06 0l-2-2a.751.751 0 0 1 .018-1.042.751.751 0 0 1 1.042-.018l1.47 1.47 3.97-3.97a.751.751 0 0 1 1.042.018.751.751 0 0 1 .018 1.042Z\"></path>","check-circle-fill":"<path d=\"M8 16A8 8 0 1 1 8 0a8 8 0 0 1 0 16Zm3.78-9.72a.751.751 0 0 0-.018-1.042.751.751 0 0 0-1.042-.018L6.75 9.19 5.28 7.72a.751.751 0 0 0-1.042.018.751.751 0 0 0-.018 1.042l2 2a.75.75 0 0 0 1.06 0Z\"></path>","alert":"<path d=\"M6.457 1.047c.659-1.234 2.427-1.234 3.086 0l6.082 11.378A1.75 1.75 0 0 1 14.082 15H1.918a1.75 1.75 0 0 1-1.543-2.575Zm1.763.707a.25.25 0 0 0-.44 0L1.698 13.132a.25.25 0 0 0 .22.368h12.164a.25.25 0 0 0 .22-.368Zm.53 3.996v2.5a.75.75 0 0 1-1.5 0v-2.5a.75.75 0 0 1 1.5 0ZM9 11a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z\"></path>","alert-fill":"<path d=\"M6.457 1.047c.659-1.234 2.427-1.234 3.086 0l6.082 11.378A1.75 1.75 0 0 1 14.082 15H1.918a1.75 1.75 0 0 1-1.543-2.575ZM8 5a.75.75 0 0 0-.75.75v2.5a.75.75 0 0 0 1.5 0v-2.5A.75.75 0 0 0 8 5Zm1 6a1 1 0 1 0-2 0 1 1 0 0 0 2 0Z\"></path>","sync":"<path d=\"M1.705 8.005a.75.75 0 0 1 .834.656 5.5 5.5 0 0 0 9.592 2.97l-1.204-1.204a.25.25 0 0 1 .177-.427h3.646a.25.25 0 0 1 .25.25v3.646a.25.25 0 0 1-.427.177l-1.38-1.38A7.002 7.002 0 0 1 1.05 8.84a.75.75 0 0 1 .656-.834ZM8 2.5a5.487 5.487 0 0 0-4.131 1.869l1.204 1.204A.25.25 0 0 1 4.896 6H1.25A.25.25 0 0 1 1 5.75V2.104a.25.25 0 0 1 .427-.177l1.38 1.38A7.002 7.002 0 0 1 14.95 7.16a.75.75 0 0 1-1.49.178A5.5 5.5 0 0 0 8 2.5Z\"></path>","circle":"<path d=\"M0 8a8 8 0 1 1 16 0A8 8 0 0 1 0 8Zm8-6.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13Z\"></path>","square":"<path d=\"M4 5.75C4 4.784 4.784 4 5.75 4h4.5c.966 0 1.75.784 1.75 1.75v4.5A1.75 1.75 0 0 1 10.25 12h-4.5A1.75 1.75 0 0 1 4 10.25Zm1.75-.25a.25.25 0 0 0-.25.25v4.5c0 .138.112.25.25.25h4.5a.25.25 0 0 0 .25-.25v-4.5a.25.25 0 0 0-.25-.25Z\"></path>","terminal":"<path d=\"M0 2.75C0 1.784.784 1 1.75 1h12.5c.966 0 1.75.784 1.75 1.75v10.5A1.75 1.75 0 0 1 14.25 15H1.75A1.75 1.75 0 0 1 0 13.25Zm1.75-.25a.25.25 0 0 0-.25.25v10.5c0 .138.112.25.25.25h12.5a.25.25 0 0 0 .25-.25V2.75a.25.25 0 0 0-.25-.25ZM7.25 8a.749.749 0 0 1-.22.53l-2.25 2.25a.749.749 0 0 1-1.275-.326.749.749 0 0 1 .215-.734L5.44 8 3.72 6.28a.749.749 0 0 1 .326-1.275.749.749 0 0 1 .734.215l2.25 2.25c.141.14.22.331.22.53Zm1.5 1.5h3a.75.75 0 0 1 0 1.5h-3a.75.75 0 0 1 0-1.5Z\"></path>","archive":"<path d=\"M0 2.75C0 1.784.784 1 1.75 1h12.5c.966 0 1.75.784 1.75 1.75v1.5A1.75 1.75 0 0 1 14.25 6H1.75A1.75 1.75 0 0 1 0 4.25ZM1.75 7a.75.75 0 0 1 .75.75v5.5c0 .138.112.25.25.25h10.5a.25.25 0 0 0 .25-.25v-5.5a.75.75 0 0 1 1.5 0v5.5A1.75 1.75 0 0 1 13.25 15H2.75A1.75 1.75 0 0 1 1 13.25v-5.5A.75.75 0 0 1 1.75 7Zm0-4.5a.25.25 0 0 0-.25.25v1.5c0 .138.112.25.25.25h12.5a.25.25 0 0 0 .25-.25v-1.5a.25.25 0 0 0-.25-.25ZM6.25 8h3.5a.75.75 0 0 1 0 1.5h-3.5a.75.75 0 0 1 0-1.5Z\"></path>","history":"<path d=\"m.427 1.927 1.215 1.215a8.002 8.002 0 1 1-1.6 5.685.75.75 0 1 1 1.493-.154 6.5 6.5 0 1 0 1.18-4.458l1.358 1.358A.25.25 0 0 1 3.896 6H.25A.25.25 0 0 1 0 5.75V2.104a.25.25 0 0 1 .427-.177ZM7.75 4a.75.75 0 0 1 .75.75v2.992l2.028.812a.75.75 0 0 1-.557 1.392l-2.5-1A.751.751 0 0 1 7 8.25v-3.5A.75.75 0 0 1 7.75 4Z\"></path>","pencil":"<path d=\"M11.013 1.427a1.75 1.75 0 0 1 2.474 0l1.086 1.086a1.75 1.75 0 0 1 0 2.474l-8.61 8.61c-.21.21-.47.364-.756.445l-3.251.93a.75.75 0 0 1-.927-.928l.929-3.25c.081-.286.235-.547.445-.758l8.61-8.61Zm.176 4.823L9.75 4.81l-6.286 6.287a.253.253 0 0 0-.064.108l-.558 1.953 1.953-.558a.253.253 0 0 0 .108-.064Zm1.238-3.763a.25.25 0 0 0-.354 0L10.811 3.75l1.439 1.44 1.263-1.263a.25.25 0 0 0 0-.354Z\"></path>","file":"<path d=\"M2 1.75C2 .784 2.784 0 3.75 0h6.586c.464 0 .909.184 1.237.513l2.914 2.914c.329.328.513.773.513 1.237v9.586A1.75 1.75 0 0 1 13.25 16h-9.5A1.75 1.75 0 0 1 2 14.25Zm1.75-.25a.25.25 0 0 0-.25.25v12.5c0 .138.112.25.25.25h9.5a.25.25 0 0 0 .25-.25V6h-2.75A1.75 1.75 0 0 1 9 4.25V1.5Zm6.75.062V4.25c0 .138.112.25.25.25h2.688l-.011-.013-2.914-2.914-.013-.011Z\"></path>","file-diff":"<path d=\"M1 1.75C1 .784 1.784 0 2.75 0h7.586c.464 0 .909.184 1.237.513l2.914 2.914c.329.328.513.773.513 1.237v9.586A1.75 1.75 0 0 1 13.25 16H2.75A1.75 1.75 0 0 1 1 14.25Zm1.75-.25a.25.25 0 0 0-.25.25v12.5c0 .138.112.25.25.25h10.5a.25.25 0 0 0 .25-.25V4.664a.25.25 0 0 0-.073-.177l-2.914-2.914a.25.25 0 0 0-.177-.073ZM8 3.25a.75.75 0 0 1 .75.75v1.5h1.5a.75.75 0 0 1 0 1.5h-1.5v1.5a.75.75 0 0 1-1.5 0V7h-1.5a.75.75 0 0 1 0-1.5h1.5V4A.75.75 0 0 1 8 3.25Zm-3 8a.75.75 0 0 1 .75-.75h4.5a.75.75 0 0 1 0 1.5h-4.5a.75.75 0 0 1-.75-.75Z\"></path>","eye":"<path d=\"M8 2c1.981 0 3.671.992 4.933 2.078 1.27 1.091 2.187 2.345 2.637 3.023a1.62 1.62 0 0 1 0 1.798c-.45.678-1.367 1.932-2.637 3.023C11.67 13.008 9.981 14 8 14c-1.981 0-3.671-.992-4.933-2.078C1.797 10.83.88 9.576.43 8.898a1.62 1.62 0 0 1 0-1.798c.45-.677 1.367-1.931 2.637-3.022C4.33 2.992 6.019 2 8 2ZM1.679 7.932a.12.12 0 0 0 0 .136c.411.622 1.241 1.75 2.366 2.717C5.176 11.758 6.527 12.5 8 12.5c1.473 0 2.825-.742 3.955-1.715 1.124-.967 1.954-2.096 2.366-2.717a.12.12 0 0 0 0-.136c-.412-.621-1.242-1.75-2.366-2.717C10.824 4.242 9.473 3.5 8 3.5c-1.473 0-2.825.742-3.955 1.715-1.124.967-1.954 2.096-2.366 2.717ZM8 10a2 2 0 1 1-.001-3.999A2 2 0 0 1 8 10Z\"></path>","search":"<path d=\"M10.68 11.74a6 6 0 0 1-7.922-8.982 6 6 0 0 1 8.982 7.922l3.04 3.04a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215ZM11.5 7a4.499 4.499 0 1 0-8.997 0A4.499 4.499 0 0 0 11.5 7Z\"></path>","globe":"<path d=\"M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0ZM5.78 8.75a9.64 9.64 0 0 0 1.363 4.177c.255.426.542.832.857 1.215.245-.296.551-.705.857-1.215A9.64 9.64 0 0 0 10.22 8.75Zm4.44-1.5a9.64 9.64 0 0 0-1.363-4.177c-.307-.51-.612-.919-.857-1.215a9.927 9.927 0 0 0-.857 1.215A9.64 9.64 0 0 0 5.78 7.25Zm-5.944 1.5H1.543a6.507 6.507 0 0 0 4.666 5.5c-.123-.181-.24-.365-.352-.552-.715-1.192-1.437-2.874-1.581-4.948Zm-2.733-1.5h2.733c.144-2.074.866-3.756 1.58-4.948.12-.197.237-.381.353-.552a6.507 6.507 0 0 0-4.666 5.5Zm10.181 1.5c-.144 2.074-.866 3.756-1.58 4.948-.12.197-.237.381-.353.552a6.507 6.507 0 0 0 4.666-5.5Zm2.733-1.5a6.507 6.507 0 0 0-4.666-5.5c.123.181.24.365.353.552.714 1.192 1.436 2.874 1.58 4.948Z\"></path>","person":"<path d=\"M10.561 8.073a6.005 6.005 0 0 1 3.432 5.142.75.75 0 1 1-1.498.07 4.5 4.5 0 0 0-8.99 0 .75.75 0 0 1-1.498-.07 6.004 6.004 0 0 1 3.431-5.142 3.999 3.999 0 1 1 5.123 0ZM10.5 5a2.5 2.5 0 1 0-5 0 2.5 2.5 0 0 0 5 0Z\"></path>","checklist":"<path d=\"M2.5 1.75v11.5c0 .138.112.25.25.25h3.17a.75.75 0 0 1 0 1.5H2.75A1.75 1.75 0 0 1 1 13.25V1.75C1 .784 1.784 0 2.75 0h8.5C12.216 0 13 .784 13 1.75v7.736a.75.75 0 0 1-1.5 0V1.75a.25.25 0 0 0-.25-.25h-8.5a.25.25 0 0 0-.25.25Zm13.274 9.537v-.001l-4.557 4.45a.75.75 0 0 1-1.055-.008l-1.943-1.95a.75.75 0 0 1 1.062-1.058l1.419 1.425 4.026-3.932a.75.75 0 1 1 1.048 1.074ZM4.75 4h4.5a.75.75 0 0 1 0 1.5h-4.5a.75.75 0 0 1 0-1.5ZM4 7.75A.75.75 0 0 1 4.75 7h2a.75.75 0 0 1 0 1.5h-2A.75.75 0 0 1 4 7.75Z\"></path>","question":"<path d=\"M0 8a8 8 0 1 1 16 0A8 8 0 0 1 0 8Zm8-6.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13ZM6.92 6.085h.001a.749.749 0 1 1-1.342-.67c.169-.339.436-.701.849-.977C6.845 4.16 7.369 4 8 4a2.756 2.756 0 0 1 1.637.525c.503.377.863.965.863 1.725 0 .448-.115.83-.329 1.15-.205.307-.47.513-.692.662-.109.072-.22.138-.313.195l-.006.004a6.24 6.24 0 0 0-.26.16.952.952 0 0 0-.276.245.75.75 0 0 1-1.248-.832c.184-.264.42-.489.692-.661.103-.067.207-.132.313-.195l.007-.004c.1-.061.182-.11.258-.161a.969.969 0 0 0 .277-.245C8.96 6.514 9 6.427 9 6.25a.612.612 0 0 0-.262-.525A1.27 1.27 0 0 0 8 5.5c-.369 0-.595.09-.74.187a1.01 1.01 0 0 0-.34.398ZM9 11a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z\"></path>","lock":"<path d=\"M4 4a4 4 0 0 1 8 0v2h.25c.966 0 1.75.784 1.75 1.75v5.5A1.75 1.75 0 0 1 12.25 15h-8.5A1.75 1.75 0 0 1 2 13.25v-5.5C2 6.784 2.784 6 3.75 6H4Zm8.25 3.5h-8.5a.25.25 0 0 0-.25.25v5.5c0 .138.112.25.25.25h8.5a.25.25 0 0 0 .25-.25v-5.5a.25.25 0 0 0-.25-.25ZM10.5 6V4a2.5 2.5 0 1 0-5 0v2Z\"></path>","check":"<path d=\"M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.751.751 0 0 1 .018-1.042.751.751 0 0 1 1.042-.018L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0Z\"></path>","x":"<path d=\"M3.72 3.72a.75.75 0 0 1 1.06 0L8 6.94l3.22-3.22a.749.749 0 0 1 1.275.326.749.749 0 0 1-.215.734L9.06 8l3.22 3.22a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215L8 9.06l-3.22 3.22a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042L6.94 8 3.72 4.78a.75.75 0 0 1 0-1.06Z\"></path>","x-circle-fill":"<path d=\"M2.343 13.657A8 8 0 1 1 13.658 2.343 8 8 0 0 1 2.343 13.657ZM6.03 4.97a.751.751 0 0 0-1.042.018.751.751 0 0 0-.018 1.042L6.94 8 4.97 9.97a.749.749 0 0 0 .326 1.275.749.749 0 0 0 .734-.215L8 9.06l1.97 1.97a.749.749 0 0 0 1.275-.326.749.749 0 0 0-.215-.734L9.06 8l1.97-1.97a.749.749 0 0 0-.326-1.275.749.749 0 0 0-.734.215L8 6.94Z\"></path>","gear":"<path d=\"M8 0a8.2 8.2 0 0 1 .701.031C9.444.095 9.99.645 10.16 1.29l.288 1.107c.018.066.079.158.212.224.231.114.454.243.668.386.123.082.233.09.299.071l1.103-.303c.644-.176 1.392.021 1.82.63.27.385.506.792.704 1.218.315.675.111 1.422-.364 1.891l-.814.806c-.049.048-.098.147-.088.294.016.257.016.515 0 .772-.01.147.038.246.088.294l.814.806c.475.469.679 1.216.364 1.891a7.977 7.977 0 0 1-.704 1.217c-.428.61-1.176.807-1.82.63l-1.102-.302c-.067-.019-.177-.011-.3.071a5.909 5.909 0 0 1-.668.386c-.133.066-.194.158-.211.224l-.29 1.106c-.168.646-.715 1.196-1.458 1.26a8.006 8.006 0 0 1-1.402 0c-.743-.064-1.289-.614-1.458-1.26l-.289-1.106c-.018-.066-.079-.158-.212-.224a5.738 5.738 0 0 1-.668-.386c-.123-.082-.233-.09-.299-.071l-1.103.303c-.644.176-1.392-.021-1.82-.63a8.12 8.12 0 0 1-.704-1.218c-.315-.675-.111-1.422.363-1.891l.815-.806c.05-.048.098-.147.088-.294a6.214 6.214 0 0 1 0-.772c.01-.147-.038-.246-.088-.294l-.815-.806C.635 6.045.431 5.298.746 4.623a7.92 7.92 0 0 1 .704-1.217c.428-.61 1.176-.807 1.82-.63l1.102.302c.067.019.177.011.3-.071.214-.143.437-.272.668-.386.133-.066.194-.158.211-.224l.29-1.106C6.009.645 6.556.095 7.299.03 7.53.01 7.764 0 8 0Zm-.571 1.525c-.036.003-.108.036-.137.146l-.289 1.105c-.147.561-.549.967-.998 1.189-.173.086-.34.183-.5.29-.417.278-.97.423-1.529.27l-1.103-.303c-.109-.03-.175.016-.195.045-.22.312-.412.644-.573.99-.014.031-.021.11.059.19l.815.806c.411.406.562.957.53 1.456a4.709 4.709 0 0 0 0 .582c.032.499-.119 1.05-.53 1.456l-.815.806c-.081.08-.073.159-.059.19.162.346.353.677.573.989.02.03.085.076.195.046l1.102-.303c.56-.153 1.113-.008 1.53.27.161.107.328.204.501.29.447.222.85.629.997 1.189l.289 1.105c.029.109.101.143.137.146a6.6 6.6 0 0 0 1.142 0c.036-.003.108-.036.137-.146l.289-1.105c.147-.561.549-.967.998-1.189.173-.086.34-.183.5-.29.417-.278.97-.423 1.529-.27l1.103.303c.109.029.175-.016.195-.045.22-.313.411-.644.573-.99.014-.031.021-.11-.059-.19l-.815-.806c-.411-.406-.562-.957-.53-1.456a4.709 4.709 0 0 0 0-.582c-.032-.499.119-1.05.53-1.456l.815-.806c.081-.08.073-.159.059-.19a6.464 6.464 0 0 0-.573-.989c-.02-.03-.085-.076-.195-.046l-1.102.303c-.56.153-1.113.008-1.53-.27a4.44 4.44 0 0 0-.501-.29c-.447-.222-.85-.629-.997-1.189l-.289-1.105c-.029-.11-.101-.143-.137-.146a6.6 6.6 0 0 0-1.142 0ZM11 8a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM9.5 8a1.5 1.5 0 1 0-3.001.001A1.5 1.5 0 0 0 9.5 8Z\"></path>","plug":"<path d=\"M4 8H2.5a1 1 0 0 0-1 1v5.25a.75.75 0 0 1-1.5 0V9a2.5 2.5 0 0 1 2.5-2.5H4V5.133a1.75 1.75 0 0 1 1.533-1.737l2.831-.353.76-.913c.332-.4.825-.63 1.344-.63h.782c.966 0 1.75.784 1.75 1.75V4h2.25a.75.75 0 0 1 0 1.5H13v4h2.25a.75.75 0 0 1 0 1.5H13v.75a1.75 1.75 0 0 1-1.75 1.75h-.782c-.519 0-1.012-.23-1.344-.63l-.761-.912-2.83-.354A1.75 1.75 0 0 1 4 9.867Zm6.276-4.91-.95 1.14a.753.753 0 0 1-.483.265l-3.124.39a.25.25 0 0 0-.219.248v4.734c0 .126.094.233.219.249l3.124.39a.752.752 0 0 1 .483.264l.95 1.14a.25.25 0 0 0 .192.09h.782a.25.25 0 0 0 .25-.25v-8.5a.25.25 0 0 0-.25-.25h-.782a.25.25 0 0 0-.192.09Z\"></path>","comment":"<path d=\"M1 2.75C1 1.784 1.784 1 2.75 1h10.5c.966 0 1.75.784 1.75 1.75v7.5A1.75 1.75 0 0 1 13.25 12H9.06l-2.573 2.573A1.458 1.458 0 0 1 4 13.543V12H2.75A1.75 1.75 0 0 1 1 10.25Zm1.75-.25a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h2a.75.75 0 0 1 .75.75v2.19l2.72-2.72a.749.749 0 0 1 .53-.22h4.5a.25.25 0 0 0 .25-.25v-7.5a.25.25 0 0 0-.25-.25Z\"></path>","comment-discussion":"<path d=\"M1.75 1h8.5c.966 0 1.75.784 1.75 1.75v5.5A1.75 1.75 0 0 1 10.25 10H7.061l-2.574 2.573A1.458 1.458 0 0 1 2 11.543V10h-.25A1.75 1.75 0 0 1 0 8.25v-5.5C0 1.784.784 1 1.75 1ZM1.5 2.75v5.5c0 .138.112.25.25.25h1a.75.75 0 0 1 .75.75v2.19l2.72-2.72a.749.749 0 0 1 .53-.22h3.5a.25.25 0 0 0 .25-.25v-5.5a.25.25 0 0 0-.25-.25h-8.5a.25.25 0 0 0-.25.25Zm13 2a.25.25 0 0 0-.25-.25h-.5a.75.75 0 0 1 0-1.5h.5c.966 0 1.75.784 1.75 1.75v5.5A1.75 1.75 0 0 1 14.25 12H14v1.543a1.458 1.458 0 0 1-2.487 1.03L9.22 12.28a.749.749 0 0 1 .326-1.275.749.749 0 0 1 .734.215l2.22 2.22v-2.19a.75.75 0 0 1 .75-.75h1a.25.25 0 0 0 .25-.25Z\"></path>","info":"<path d=\"M0 8a8 8 0 1 1 16 0A8 8 0 0 1 0 8Zm8-6.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13ZM6.5 7.75A.75.75 0 0 1 7.25 7h1a.75.75 0 0 1 .75.75v2.75h.25a.75.75 0 0 1 0 1.5h-2a.75.75 0 0 1 0-1.5h.25v-2h-.25a.75.75 0 0 1-.75-.75ZM8 6a1 1 0 1 1 0-2 1 1 0 0 1 0 2Z\"></path>","chevron-right":"<path d=\"M6.22 3.22a.75.75 0 0 1 1.06 0l4.25 4.25a.75.75 0 0 1 0 1.06l-4.25 4.25a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042L9.94 8 6.22 4.28a.75.75 0 0 1 0-1.06Z\"></path>","chevron-down":"<path d=\"M12.78 5.22a.749.749 0 0 1 0 1.06l-4.25 4.25a.749.749 0 0 1-1.06 0L3.22 6.28a.749.749 0 1 1 1.06-1.06L8 8.939l3.72-3.719a.749.749 0 0 1 1.06 0Z\"></path>","cpu":"<path d=\"M6.5.75V2h3V.75a.75.75 0 0 1 1.5 0V2h1.25c.966 0 1.75.784 1.75 1.75V5h1.25a.75.75 0 0 1 0 1.5H14v3h1.25a.75.75 0 0 1 0 1.5H14v1.25A1.75 1.75 0 0 1 12.25 14H11v1.25a.75.75 0 0 1-1.5 0V14h-3v1.25a.75.75 0 0 1-1.5 0V14H3.75A1.75 1.75 0 0 1 2 12.25V11H.75a.75.75 0 0 1 0-1.5H2v-3H.75a.75.75 0 0 1 0-1.5H2V3.75C2 2.784 2.784 2 3.75 2H5V.75a.75.75 0 0 1 1.5 0Zm5.75 11.75a.25.25 0 0 0 .25-.25v-8.5a.25.25 0 0 0-.25-.25h-8.5a.25.25 0 0 0-.25.25v8.5c0 .138.112.25.25.25ZM5.75 5h4.5a.75.75 0 0 1 .75.75v4.5a.75.75 0 0 1-.75.75h-4.5a.75.75 0 0 1-.75-.75v-4.5A.75.75 0 0 1 5.75 5Zm.75 4.5h3v-3h-3Z\"></path>","zap":"<path d=\"M9.504.43a1.516 1.516 0 0 1 2.437 1.713L10.415 5.5h2.123c1.57 0 2.346 1.909 1.22 3.004l-7.34 7.142a1.249 1.249 0 0 1-.871.354h-.302a1.25 1.25 0 0 1-1.157-1.723L5.633 10.5H3.462c-1.57 0-2.346-1.909-1.22-3.004L9.503.429Zm1.047 1.074L3.286 8.571A.25.25 0 0 0 3.462 9H6.75a.75.75 0 0 1 .694 1.034l-1.713 4.188 6.982-6.793A.25.25 0 0 0 12.538 7H9.25a.75.75 0 0 1-.683-1.06l2.008-4.418.003-.006a.036.036 0 0 0-.004-.009l-.006-.006-.008-.001c-.003 0-.006.002-.009.004Z\"></path>","shield-check":"<path d=\"m8.533.133 5.25 1.68A1.75 1.75 0 0 1 15 3.48V7c0 1.566-.32 3.182-1.303 4.682-.983 1.498-2.585 2.813-5.032 3.855a1.697 1.697 0 0 1-1.33 0c-2.447-1.042-4.049-2.357-5.032-3.855C1.32 10.182 1 8.566 1 7V3.48a1.75 1.75 0 0 1 1.217-1.667l5.25-1.68a1.748 1.748 0 0 1 1.066 0Zm-.61 1.429.001.001-5.25 1.68a.251.251 0 0 0-.174.237V7c0 1.36.275 2.666 1.057 3.859.784 1.194 2.121 2.342 4.366 3.298a.196.196 0 0 0 .154 0c2.245-.957 3.582-2.103 4.366-3.297C13.225 9.666 13.5 8.358 13.5 7V3.48a.25.25 0 0 0-.174-.238l-5.25-1.68a.25.25 0 0 0-.153 0ZM11.28 6.28l-3.5 3.5a.75.75 0 0 1-1.06 0l-1.5-1.5a.749.749 0 0 1 .326-1.275.749.749 0 0 1 .734.215l.97.97 2.97-2.97a.751.751 0 0 1 1.042.018.751.751 0 0 1 .018 1.042Z\"></path>","tasklist":"<path d=\"M2 2h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1Zm4.655 8.595a.75.75 0 0 1 0 1.06L4.03 14.28a.75.75 0 0 1-1.06 0l-1.5-1.5a.749.749 0 0 1 .326-1.275.749.749 0 0 1 .734.215l.97.97 2.095-2.095a.75.75 0 0 1 1.06 0ZM9.75 2.5h5.5a.75.75 0 0 1 0 1.5h-5.5a.75.75 0 0 1 0-1.5Zm0 5h5.5a.75.75 0 0 1 0 1.5h-5.5a.75.75 0 0 1 0-1.5Zm0 5h5.5a.75.75 0 0 1 0 1.5h-5.5a.75.75 0 0 1 0-1.5Zm-7.25-9v3h3v-3Z\"></path>","dot-fill":"<path d=\"M8 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8Z\"></path>","clock":"<path d=\"M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0ZM1.5 8a6.5 6.5 0 1 0 13 0 6.5 6.5 0 0 0-13 0Zm7-3.25v2.992l2.028.812a.75.75 0 0 1-.557 1.392l-2.5-1A.751.751 0 0 1 7 8.25v-3.5a.75.75 0 0 1 1.5 0Z\"></path>","stop":"<path d=\"M4.47.22A.749.749 0 0 1 5 0h6c.199 0 .389.079.53.22l4.25 4.25c.141.14.22.331.22.53v6a.749.749 0 0 1-.22.53l-4.25 4.25A.749.749 0 0 1 11 16H5a.749.749 0 0 1-.53-.22L.22 11.53A.749.749 0 0 1 0 11V5c0-.199.079-.389.22-.53Zm.84 1.28L1.5 5.31v5.38l3.81 3.81h5.38l3.81-3.81V5.31L10.69 1.5ZM8 4a.75.75 0 0 1 .75.75v3.5a.75.75 0 0 1-1.5 0v-3.5A.75.75 0 0 1 8 4Zm0 8a1 1 0 1 1 0-2 1 1 0 0 1 0 2Z\"></path>","repo":"<path d=\"M2 2.5A2.5 2.5 0 0 1 4.5 0h8.75a.75.75 0 0 1 .75.75v12.5a.75.75 0 0 1-.75.75h-2.5a.75.75 0 0 1 0-1.5h1.75v-2h-8a1 1 0 0 0-.714 1.7.75.75 0 1 1-1.072 1.05A2.495 2.495 0 0 1 2 11.5Zm10.5-1h-8a1 1 0 0 0-1 1v6.708A2.486 2.486 0 0 1 4.5 9h8ZM5 12.25a.25.25 0 0 1 .25-.25h3.5a.25.25 0 0 1 .25.25v3.25a.25.25 0 0 1-.4.2l-1.45-1.087a.249.249 0 0 0-.3 0L5.4 15.7a.25.25 0 0 1-.4-.2Z\"></path>","file-directory":"<path d=\"M0 2.75C0 1.784.784 1 1.75 1H5c.55 0 1.07.26 1.4.7l.9 1.2a.25.25 0 0 0 .2.1h6.75c.966 0 1.75.784 1.75 1.75v8.5A1.75 1.75 0 0 1 14.25 15H1.75A1.75 1.75 0 0 1 0 13.25Zm1.75-.25a.25.25 0 0 0-.25.25v10.5c0 .138.112.25.25.25h12.5a.25.25 0 0 0 .25-.25v-8.5a.25.25 0 0 0-.25-.25H7.5c-.55 0-1.07-.26-1.4-.7l-.9-1.2a.25.25 0 0 0-.2-.1Z\"></path>","tools":"<path d=\"M5.433 2.304A4.492 4.492 0 0 0 3.5 6c0 1.598.832 3.002 2.09 3.802.518.328.929.923.902 1.64v.008l-.164 3.337a.75.75 0 1 1-1.498-.073l.163-3.33c.002-.085-.05-.216-.207-.316A5.996 5.996 0 0 1 2 6a5.993 5.993 0 0 1 2.567-4.92 1.482 1.482 0 0 1 1.673-.04c.462.296.76.827.76 1.423v2.82c0 .082.041.16.11.206l.75.51a.25.25 0 0 0 .28 0l.75-.51A.249.249 0 0 0 9 5.282V2.463c0-.596.298-1.127.76-1.423a1.482 1.482 0 0 1 1.673.04A5.993 5.993 0 0 1 14 6a5.996 5.996 0 0 1-2.786 5.068c-.157.1-.209.23-.207.315l.163 3.33a.752.752 0 0 1-1.094.714.75.75 0 0 1-.404-.64l-.164-3.345c-.027-.717.384-1.312.902-1.64A4.495 4.495 0 0 0 12.5 6a4.492 4.492 0 0 0-1.933-3.696c-.024.017-.067.067-.067.16v2.818a1.75 1.75 0 0 1-.767 1.448l-.75.51a1.75 1.75 0 0 1-1.966 0l-.75-.51A1.75 1.75 0 0 1 5.5 5.282V2.463c0-.092-.043-.142-.067-.159Z\"></path>","pulse":"<path d=\"M6 2c.306 0 .582.187.696.471L10 10.731l1.304-3.26A.751.751 0 0 1 12 7h3.25a.75.75 0 0 1 0 1.5h-2.742l-1.812 4.528a.751.751 0 0 1-1.392 0L6 4.77 4.696 8.03A.75.75 0 0 1 4 8.5H.75a.75.75 0 0 1 0-1.5h2.742l1.812-4.529A.751.751 0 0 1 6 2Z\"></path>","hourglass":"<path d=\"M2.75 1h10.5a.75.75 0 0 1 0 1.5h-.75v1.25a4.75 4.75 0 0 1-1.9 3.8l-.333.25a.25.25 0 0 0 0 .4l.333.25a4.75 4.75 0 0 1 1.9 3.8v1.25h.75a.75.75 0 0 1 0 1.5H2.75a.75.75 0 0 1 0-1.5h.75v-1.25a4.75 4.75 0 0 1 1.9-3.8l.333-.25a.25.25 0 0 0 0-.4L5.4 7.55a4.75 4.75 0 0 1-1.9-3.8V2.5h-.75a.75.75 0 0 1 0-1.5ZM11 2.5H5v1.25c0 1.023.482 1.986 1.3 2.6l.333.25c.934.7.934 2.1 0 2.8l-.333.25a3.251 3.251 0 0 0-1.3 2.6v1.25h6v-1.25a3.251 3.251 0 0 0-1.3-2.6l-.333-.25a1.748 1.748 0 0 1 0-2.8l.333-.25a3.251 3.251 0 0 0 1.3-2.6Z\"></path>","skip":"<path d=\"M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0ZM1.5 8a6.5 6.5 0 1 0 13 0 6.5 6.5 0 0 0-13 0Zm9.78-2.22-5.5 5.5a.749.749 0 0 1-1.275-.326.749.749 0 0 1 .215-.734l5.5-5.5a.751.751 0 0 1 1.042.018.751.751 0 0 1 .018 1.042Z\"></path>","issue-opened":"<path d=\"M8 9.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z\"></path><path d=\"M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0ZM1.5 8a6.5 6.5 0 1 0 13 0 6.5 6.5 0 0 0-13 0Z\"></path>","play":"<path d=\"M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0ZM1.5 8a6.5 6.5 0 1 0 13 0 6.5 6.5 0 0 0-13 0Zm4.879-2.773 4.264 2.559a.25.25 0 0 1 0 .428l-4.264 2.559A.25.25 0 0 1 6 10.559V5.442a.25.25 0 0 1 .379-.215Z\"></path>","sparkle-fill":"<path d=\"M7.53 1.282a.5.5 0 0 1 .94 0l.478 1.306a7.492 7.492 0 0 0 4.464 4.464l1.305.478a.5.5 0 0 1 0 .94l-1.305.478a7.492 7.492 0 0 0-4.464 4.464l-.478 1.305a.5.5 0 0 1-.94 0l-.478-1.305a7.492 7.492 0 0 0-4.464-4.464L1.282 8.47a.5.5 0 0 1 0-.94l1.306-.478a7.492 7.492 0 0 0 4.464-4.464Z\"></path>","copy":"<path d=\"M0 6.75C0 5.784.784 5 1.75 5h1.5a.75.75 0 0 1 0 1.5h-1.5a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 0 0 .25-.25v-1.5a.75.75 0 0 1 1.5 0v1.5A1.75 1.75 0 0 1 9.25 16h-7.5A1.75 1.75 0 0 1 0 14.25Z\"></path><path d=\"M5 1.75C5 .784 5.784 0 6.75 0h7.5C15.216 0 16 .784 16 1.75v7.5A1.75 1.75 0 0 1 14.25 11h-7.5A1.75 1.75 0 0 1 5 9.25Zm1.75-.25a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 0 0 .25-.25v-7.5a.25.25 0 0 0-.25-.25Z\"></path>","link-external":"<path d=\"M3.75 2h3.5a.75.75 0 0 1 0 1.5h-3.5a.25.25 0 0 0-.25.25v8.5c0 .138.112.25.25.25h8.5a.25.25 0 0 0 .25-.25v-3.5a.75.75 0 0 1 1.5 0v3.5A1.75 1.75 0 0 1 12.25 14h-8.5A1.75 1.75 0 0 1 2 12.25v-8.5C2 2.784 2.784 2 3.75 2Zm6.854-1h4.146a.25.25 0 0 1 .25.25v4.146a.25.25 0 0 1-.427.177L13.03 4.03 9.28 7.78a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042l3.75-3.75-1.543-1.543A.25.25 0 0 1 10.604 1Z\"></path>","arrow-down":"<path d=\"M13.03 8.22a.75.75 0 0 1 0 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L3.47 9.28a.751.751 0 0 1 .018-1.042.751.751 0 0 1 1.042-.018l2.97 2.97V3.75a.75.75 0 0 1 1.5 0v7.44l2.97-2.97a.75.75 0 0 1 1.06 0Z\"></path>"};
 const SVGNS = "http://www.w3.org/2000/svg";
 function oct(name, cls) {
   const s = document.createElementNS(SVGNS, "svg");
@@ -395,6 +691,10 @@ document.querySelectorAll("[data-oct]").forEach((n) => {
 });
 
 const $ = (s) => document.querySelector(s);
+const PREFS_DEFAULT = { mode: localStorage.getItem("panelMode") || "default", worktree: "busy", plus: "direct", merge: "squash" };
+let prefs = { ...PREFS_DEFAULT, ...JSON.parse(localStorage.getItem("panelPrefs") || "{}") };
+// Tasks that sent a notice and have not been opened since: they pulse in the left list.
+const attention = new Set();
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const hue = (s) => { let h = 0; for (const ch of s || "") h = (h * 31 + ch.charCodeAt(0)) % 360; return h; };
 const initial = (s) => (s || "?").replace(/^www\./, "")[0].toUpperCase();
@@ -409,6 +709,7 @@ let state = { chats: [], projects: [] };
 let current = null, selectedProject = null, lastStatus = {};
 let filter = localStorage.getItem("panelFilter") || "all";
 const expanded = new Set();
+const folded = new Set(JSON.parse(localStorage.getItem("panelFolded") || "[]"));
 
 function identicon(node, name) { node.textContent = initial(name); node.style.setProperty("--h", hue(name)); }
 function statusIcon(c) {
@@ -426,21 +727,82 @@ const hhmm = (ts) => new Date(ts).toLocaleTimeString("es", { hour: "2-digit", mi
 function timeEl(ts, text) { const t = el("time", null, text || ago(ts)); t.dateTime = new Date(ts).toISOString(); t.title = new Date(ts).toLocaleString("es", { dateStyle: "full", timeStyle: "short" }); return t; }
 
 // Small, safe markdown (text nodes only): code fences, headings, lists, inline code, bold.
+// Inline markdown: `code`, **bold**, [text](url) and bare URLs. Only http(s)/mailto links, opened outside the panel.
+const SAFE_URL = /^(https?:\/\/|mailto:)/i;
+function linkOrText(href, text) {
+  return SAFE_URL.test(href) ? extLink(href, text, "mdlink") : document.createTextNode(text);
+}
 function inline(p, text) {
-  for (const tok of text.split(/(`[^`]+`|\*\*[^*]+\*\*)/)) {
+  for (const tok of text.split(/(`[^`]+`|\*\*[^*]+\*\*|\[[^\]\n]+\]\([^)\s]+\)|https?:\/\/[^\s<>"'`]+)/)) {
+    if (!tok) continue;
+    let m;
     if (tok.length > 1 && tok.startsWith("`") && tok.endsWith("`")) p.append(el("code", null, tok.slice(1, -1)));
-    else if (tok.length > 3 && tok.startsWith("**") && tok.endsWith("**")) p.append(el("b", null, tok.slice(2, -2)));
-    else p.append(document.createTextNode(tok));
+    else if (tok.length > 3 && tok.startsWith("**") && tok.endsWith("**")) inline(p.appendChild(el("b")), tok.slice(2, -2));
+    else if ((m = tok.match(/^\[([^\]\n]+)\]\(([^)\s]+)\)$/))) p.append(linkOrText(m[2], m[1]));
+    else if (/^https?:\/\//i.test(tok)) {
+      // Punctuation right after a URL ("…/123)." or "…/pull/4,") belongs to the sentence.
+      let url = tok;
+      const count = (s, c) => s.split(c).length - 1;
+      while (/[.,;:!?\]]$/.test(url) || (url.endsWith(")") && count(url, ")") > count(url, "("))) url = url.slice(0, -1);
+      p.append(linkOrText(url, url));
+      if (url.length < tok.length) p.append(document.createTextNode(tok.slice(url.length)));
+    } else p.append(document.createTextNode(tok));
   }
   return p;
 }
+// Code blocks get Copy; shell ones also "A la consola": typed into this task's console, not run.
+const SHELL_LANGS = new Set(["sh", "bash", "zsh", "shell", "console", "shell-session"]);
+function codeBlock(code, lang) {
+  const box = el("div", "codeblk");
+  const pre = el("pre"); pre.append(el("code", null, code));
+  const bar = el("div", "codebar");
+  const copy = el("button", "btn sm", "Copiar"); copy.type = "button";
+  copy.onclick = () => navigator.clipboard.writeText(code).then(() => toast("Copiado"), () => toast("No pude copiar"));
+  // Untagged blocks are usually commands too: short, and not code (no line ending in { } ;).
+  const looksLikeCommand = !lang && code.trim() && code.trim().split("\n").length <= 6 && !/[{};]\s*$/m.test(code);
+  if (SHELL_LANGS.has(lang) || looksLikeCommand) {
+    // Drop prompt marks ("$ ") that some answers put before each command.
+    const cmd = code.split("\n").map((l) => l.replace(/^\s*\$\s+/, "")).join("\n").trim();
+    const go = el("button", "btn sm"); go.type = "button"; go.title = "Lo escribe en la consola de esta tarea, sin ejecutarlo: revisa y pulsa Enter";
+    go.append(oct("terminal"), document.createTextNode("A la consola"));
+    go.onclick = () => typeInConsole(cmd);
+    bar.append(go);
+  }
+  bar.append(copy);
+  box.append(bar, pre);
+  return box;
+}
+const TABLE_SEP = /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/;
+// "| a | b \| c |" -> ["a", "b | c"]
+const cells = (row) => row.trim().replace(/^\|/, "").replace(/\|$/, "").split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, "|"));
 function renderMarkdown(text) {
   const root = el("div", "md");
-  text.split(/```[^\n]*\n?/).forEach((chunk, i) => {
-    if (i % 2 === 1) { const pre = el("pre"); pre.append(el("code", null, chunk.replace(/\n$/, ""))); root.append(pre); return; }
+  const parts = text.split(/```([^\n]*)\n?/); // text, lang, code, text, lang, code, …
+  parts.forEach((chunk, i) => {
+    if (i % 3 === 1) return;
+    if (i % 3 === 2) { root.append(codeBlock(chunk.replace(/\n$/, ""), parts[i - 1].trim().toLowerCase())); return; }
     let list = null, para = [];
     const flushPara = () => { if (para.length) { root.append(inline(el("p"), para.join("\n"))); para = []; } };
-    for (const line of chunk.split("\n")) {
+    const lines = chunk.split("\n");
+    for (let n = 0; n < lines.length; n++) {
+      const line = lines[n];
+      // Table: a "| a | b |" row followed by a "|---|:---:|" row.
+      if (/^\s*\|.*\|\s*$/.test(line) && TABLE_SEP.test(lines[n + 1] || "")) {
+        flushPara(); list = null;
+        const aligns = cells(lines[n + 1]).map((c) => (/^:-+:$/.test(c) ? "center" : /-:$/.test(c) ? "right" : ""));
+        const wrap = el("div", "mdtable"), table = el("table"), thead = el("thead"), tbody = el("tbody");
+        const row = (text, tag) => {
+          const tr = el("tr");
+          cells(text).forEach((c, k) => { const td = inline(el(tag), c); if (aligns[k]) td.style.textAlign = aligns[k]; tr.append(td); });
+          return tr;
+        };
+        thead.append(row(line, "th"));
+        n += 2;
+        while (n < lines.length && /^\s*\|/.test(lines[n])) tbody.append(row(lines[n++], "td"));
+        n--;
+        table.append(thead, tbody); wrap.append(table); root.append(wrap);
+        continue;
+      }
       const li = line.match(/^\s*(?:[-*]|(\d+)\.)\s+(.*)$/);
       const h = line.match(/^#{1,6}\s+(.*)$/);
       if (li) { flushPara(); const tag = li[1] ? "ol" : "ul"; if (!list || list.tagName.toLowerCase() !== tag) { list = el(tag); root.append(list); } list.append(inline(el("li"), li[2])); continue; }
@@ -454,6 +816,16 @@ function renderMarkdown(text) {
   return root;
 }
 
+// Every external link (chat, GitHub, Jira…) opens in the default browser through the server;
+// if that fails, the normal new window.
+document.addEventListener("click", (e) => {
+  const a = e.target.closest?.("a[href]");
+  if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  if (!/^https?:/i.test(a.href) || new URL(a.href).origin === location.origin) return;
+  e.preventDefault();
+  e.stopPropagation();
+  api("/api/open", { url: a.href }).catch(() => window.open(a.href, "_blank", "noopener"));
+}, true); // capture: runs before any row/button handler can swallow the click
 async function api(url, body) {
   const r = await fetch(url, body === undefined ? { cache: "no-store" } : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
@@ -503,7 +875,7 @@ function renderSide() {
     fbox.append(b);
   }
   const order = { waiting: 0, working: 1, idle: 2 };
-  const list = state.chats.filter((c) => filter === "all" || c.status === filter).sort((a, b) => order[a.status] - order[b.status] || b.updated - a.updated);
+  const list = state.chats.filter((c) => filter === "all" || c.status === filter).sort((a, b) => (a.title || "").localeCompare(b.title || "", "es", { sensitivity: "base", numeric: true }) || a.created - b.created);
   const box = $("#tasks"); box.replaceChildren();
   if (!list.length) {
     const b = el("div", "blank"); b.append(oct(filter === "waiting" ? "check-circle" : "comment-discussion"));
@@ -511,26 +883,74 @@ function renderSide() {
     b.append(el("p", null, filter === "all" ? "Pulsa «Nueva tarea» para abrir una sesión de Claude Code en un proyecto." : "Cambia de pestaña para ver el resto."));
     box.append(b);
   }
-  for (const c of list) {
-    const row = el("button", "task" + (current?.id === c.id ? " active" : "")); row.type = "button"; row.title = STATUS[c.status];
-    const mid = el("div");
-    const who = el("div", "who"); const ic = el("span", "identicon"); identicon(ic, c.project); who.append(ic, el("span", null, c.project));
-    const meta = el("div", "meta"); meta.append(document.createTextNode(STATUS[c.status] + " · "), timeEl(c.updated));
-    if (c.context) meta.append(el("span", "mono", `ctx ${c.context.pct}%`));
-    mid.append(who, el("div", "what", c.title || "(sin nombre)"), meta);
-    row.append(statusIcon(c), mid);
-    row.onclick = () => openChat(c.id);
-    box.append(row);
+  // Group by project: the group with someone waiting first, then the most recently active.
+  const groups = new Map();
+  for (const c of list) { if (!groups.has(c.project)) groups.set(c.project, []); groups.get(c.project).push(c); }
+  // Fixed order, never by activity: projects and tasks alphabetically.
+  const sorted = [...groups.entries()].sort((a, b) => a[0].localeCompare(b[0], "es", { sensitivity: "base", numeric: true }));
+  for (const [project, cs] of sorted) {
+    const g = el("div", "pgroup");
+    const head = el("div", "phead" + (cs.some((c) => attention.has(c.id)) ? " notify" : ""));
+    const isFolded = folded.has(project);
+    const fold = el("button", "fold"); fold.type = "button"; fold.setAttribute("aria-expanded", String(!isFolded));
+    const ic = el("span", "identicon"); identicon(ic, project);
+    fold.append(oct(isFolded ? "chevron-right" : "chevron-down"), ic, el("span", "name", project), el("span", "counter num", String(cs.length)));
+    fold.onclick = () => { isFolded ? folded.delete(project) : folded.add(project); localStorage.setItem("panelFolded", JSON.stringify([...folded])); renderSide(); };
+    const add = el("button", "btn sm add"); add.type = "button"; add.title = prefs.plus === "dialog" ? `Nueva tarea en ${project}` : `Tarea nueva en ${project} ya (opciones en Preferencias)`; add.setAttribute("aria-label", add.title);
+    add.append(oct("plus"));
+    add.onclick = () => prefs.plus === "dialog" ? openNew(project) : quickNew(project, add);
+    const tl = el("button", "btn sm tools"); tl.type = "button"; tl.title = `MCP, plugins y skills de ${project}`; tl.setAttribute("aria-label", tl.title);
+    tl.append(oct("plug")); tl.onclick = () => openTools(project);
+    head.append(fold, tl, add);
+    g.append(head);
+    if (!isFolded) for (const c of cs) {
+      const row = el("button", "task" + (current?.id === c.id ? " active" : "") + (attention.has(c.id) ? " notify" : "")); row.type = "button"; row.title = STATUS[c.status];
+      const mid = el("div");
+      const meta = el("div", "meta"); meta.append(document.createTextNode(STATUS[c.status] + " · "), timeEl(c.updated));
+      if (c.repo) meta.append(el("span", "mono", c.repo));
+      if (c.worktree) meta.append(el("span", "wt", c.worktree.branch));
+      if (c.context) meta.append(el("span", "mono", `ctx ${c.context.pct}%`));
+      mid.append(el("div", "what", c.title || "(sin nombre)"), meta);
+      row.append(statusIcon(c), mid);
+      row.onclick = () => openChat(c.id);
+      const arch = el("button", "iconbtn sm arch"); arch.type = "button";
+      arch.title = "Archivar"; arch.setAttribute("aria-label", `Archivar ${c.title || "tarea"}`); arch.append(oct("archive"));
+      arch.onclick = (ev) => { ev.stopPropagation(); archiveChat(c.id); };
+      const wrap = el("div", "taskrow"); wrap.append(row, arch);
+      g.append(wrap);
+    }
+    box.append(g);
   }
   document.title = (counts.waiting ? `(${counts.waiting}) ` : "") + "Claude · Panel";
 }
 
 // ---------- task page ----------
+// Each task keeps its own unsent text.
+const draftKey = (id) => "panelDraft:" + id;
+function saveDraft() {
+  if (!current) return;
+  const v = $("#text").value;
+  if (v.trim()) localStorage.setItem(draftKey(current.id), v); else localStorage.removeItem(draftKey(current.id));
+}
+function loadDraft() { $("#text").value = (current && localStorage.getItem(draftKey(current.id))) || ""; autosize(); }
+
+function updToBottom() {
+  const sc = $("#scroller");
+  $("#toBottom").hidden = sc.scrollHeight - sc.scrollTop - sc.clientHeight < 120;
+}
+$("#scroller").addEventListener("scroll", updToBottom, { passive: true });
+// The right panel scrolls on its own, as tall as the conversation's visible area.
+new ResizeObserver(([e]) => $("#scroller").style.setProperty("--sc-h", e.contentRect.height + "px")).observe($("#scroller"));
+$("#toBottom").onclick = () => { const sc = $("#scroller"); sc.scrollTo({ top: sc.scrollHeight, behavior: "smooth" }); };
+
 async function openChat(id) {
+  if (attention.delete(id)) renderSide();
+  if (current?.id !== id) saveDraft();
   try { current = await api(`/api/chats/${id}`); } catch (e) { return toast(e.message); }
   location.hash = id;
   $("#welcome").hidden = true; $("#main").hidden = false;
-  setTab("conv"); renderChat(true); renderSide(); $("#text").focus();
+  setTab("conv"); renderChat(true); renderSide(); refreshJira(); refreshGh(); loadDraft(); updToBottom(); $("#text").focus();
+  if (termUI.open) { $("#termPane").hidden = false; $("#mainWrap").classList.add("withTerm"); $("#consoleBtn").setAttribute("aria-pressed", "true"); termEnsure(); termAttach(); }
 }
 function setTab(t) {
   $("#tabConv").setAttribute("aria-selected", String(t === "conv"));
@@ -544,16 +964,17 @@ $("#allAsks").onclick = () => setTab("asks");
 function renderHeader() {
   const c = current;
   identicon($("#heroAvatar"), c.project);
-  $("#heroProject").textContent = c.project;
+  $("#heroProject").textContent = c.repo ? `${c.project} / ${c.repo}` : c.project;
   const br = $("#heroBranch"); br.replaceChildren(); br.hidden = !c.branch;
   if (c.branch) br.append(oct("git-branch"), document.createTextNode(c.branch));
+  const gi = $("#gitInit"); gi.hidden = c.isRepo !== false || !c.canInit;
   if (document.activeElement !== $("#title")) $("#title").value = c.title || "";
   $("#stateLabel").className = "state " + c.status;
   $("#stateLabel").replaceChildren(oct(STATUS_ICON[c.status], c.status === "working" ? "spin" : ""), document.createTextNode(STATUS[c.status]));
   const act = $("#activity"); act.replaceChildren();
   if (c.status === "working") { act.append(oct(TOOL_ICON[c.activityIcon] || "sync"), document.createTextNode(noEmoji(c.activity))); }
   else act.append(document.createTextNode(c.status === "waiting" ? "Abajo te espera una respuesta" : c.turns ? `Esperando tu siguiente mensaje · ${ago(c.updated)}` : "Aún no ha empezado"));
-  $("#stopBtn").disabled = c.status === "idle";
+  $("#stopBtn").hidden = c.status === "idle";
   const m = c.mode || "default";
   if (document.activeElement !== $("#mode")) $("#mode").value = m;
   $("#mode").className = "input m-" + m;
@@ -571,6 +992,24 @@ function renderHeader() {
   dl.append(el("dt", null, "Modelo"), el("dd", null, c.model || "—"));
 }
 
+// Tool outputs folded by default, per kind (saved in this browser). Bash starts folded.
+const FOLD_KINDS = [
+  ["bash", "Comandos (Bash)", (n) => n === "Bash" || n === "BashOutput"],
+  ["edit", "Cambios en archivos (Edit, Write)", (n) => /^(Edit|MultiEdit|Write|NotebookEdit)$/.test(n)],
+  ["search", "Lecturas y búsquedas (Read, Grep, Glob)", (n) => /^(Read|Grep|Glob|LS)$/.test(n)],
+  ["web", "Web (Fetch, Search)", (n) => /^(WebFetch|WebSearch)$/.test(n)],
+  ["mcp", "Conectores (MCP)", (n) => n.startsWith("mcp__")],
+  ["agent", "Subagentes", (n) => n === "Agent" || n === "Task"],
+];
+const foldKinds = new Set(JSON.parse(localStorage.getItem("panelFoldKinds") || '["bash"]'));
+const foldedByDefault = (name) => !!name && FOLD_KINDS.some(([k, , m]) => foldKinds.has(k) && m(name));
+function renderFoldOpts() {
+  $("#foldOpts").replaceChildren(...FOLD_KINDS.map(([k, label]) => {
+    const l = el("label"); const cb = el("input"); cb.type = "checkbox"; cb.checked = foldKinds.has(k);
+    cb.onchange = () => { cb.checked ? foldKinds.add(k) : foldKinds.delete(k); localStorage.setItem("panelFoldKinds", JSON.stringify([...foldKinds])); if (current) renderLog(false); };
+    l.append(cb, document.createTextNode(label)); return l;
+  }));
+}
 const TOOL_LABEL = { Edit: "Edit", MultiEdit: "Edit", Write: "Write", Read: "Read", Bash: "Bash", Grep: "Grep", Glob: "Glob", WebFetch: "Fetch", WebSearch: "Search", Agent: "Agent", Task: "Agent", TodoWrite: "Todo" };
 function diffView(e) {
   const box = el("div", "diff");
@@ -606,7 +1045,7 @@ function toolRow(e) {
   const hasBody = body.childElementCount > 0;
   const bigDiff = e.diff && (e.diff.old + "\n" + e.diff.new).split("\n").length > 24;
   // Small diffs and outputs show by default; big diffs open on click.
-  body.hidden = !hasBody || (bigDiff && !isOpen);
+  body.hidden = !hasBody || ((bigDiff || foldedByDefault(e.name)) && !isOpen);
   head.setAttribute("aria-expanded", String(!body.hidden));
   head.onclick = () => {
     if (!hasBody) return;
@@ -650,6 +1089,7 @@ function renderLog(scroll) {
   if (!current.log.length) { const b = el("div", "blank"); b.append(el("p", null, "Escribe abajo qué quieres que haga Claude en este proyecto.")); box.append(b); }
   $("#cntConv").textContent = msgs;
   if (scroll || atBottom) scroller.scrollTop = scroller.scrollHeight;
+  updToBottom();
 }
 
 function renderAsks() {
@@ -726,11 +1166,13 @@ async function answer(body) {
 }
 async function sendText() {
   const t = $("#text"); const text = t.value.trim(); if (!text || !current) return;
-  t.value = ""; autosize();
-  try { await api(`/api/chats/${current.id}/send`, { text }); } catch (e) { toast(e.message); t.value = text; }
+  const id = current.id;
+  t.value = ""; autosize(); localStorage.removeItem(draftKey(id));
+  try { await api(`/api/chats/${id}/send`, { text }); }
+  catch (e) { toast(e.message); localStorage.setItem(draftKey(id), text); if (current?.id === id) { t.value = text; autosize(); } }
 }
 function autosize() { const t = $("#text"); t.style.height = "auto"; t.style.height = Math.min(260, t.scrollHeight + 2) + "px"; }
-$("#text").addEventListener("input", autosize);
+$("#text").addEventListener("input", () => { autosize(); saveDraft(); });
 $("#text").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendText(); } });
 $("#sendBtn").onclick = sendText;
 
@@ -751,12 +1193,112 @@ $("#title").addEventListener("change", () => api(`/api/chats/${current.id}/renam
 $("#title").addEventListener("keydown", (e) => { if (e.key === "Enter") e.target.blur(); });
 $("#stopBtn").onclick = () => api(`/api/chats/${current.id}/stop`, {}).catch((e) => toast(e.message));
 $("#termBtn").onclick = () => api(`/api/chats/${current.id}/terminal`, {}).then(() => toast("Abriendo terminal…")).catch((e) => toast(e.message, 5000));
-$("#archBtn").onclick = async () => {
-  try { await api(`/api/chats/${current.id}/archive`, {}); current = null; location.hash = ""; $("#main").hidden = true; $("#welcome").hidden = false; await refreshState(); }
-  catch (e) { toast(e.message, 5000); }
-};
+async function archiveChat(id) {
+  try {
+    await api(`/api/chats/${id}/archive`, {});
+    if (current?.id === id) { current = null; location.hash = ""; $("#main").hidden = true; $("#welcome").hidden = false; }
+    await refreshState(); toast("Tarea archivada");
+  } catch (e) { toast(e.message, 5000); }
+}
+$("#archBtn").onclick = () => current && archiveChat(current.id);
+
+// ---------- MCP, plugins and skills per project ----------
+let toolsFor = null, toolsData = null;
+const MCP_SOURCE = { claudeai: "claude.ai · remoto", user: "tuyo", local: "de este proyecto", project: ".mcp.json", plugin: "de un plugin", dynamic: "de un plugin" };
+async function openTools(project) {
+  toolsFor = project; toolsData = null;
+  $("#toolsTitle").textContent = `Herramientas · ${project}`;
+  $("#toolsSub").textContent = "";
+  $("#toolsFilter").value = "";
+  $("#toolsBody").replaceChildren(el("div", "jnote", "Leyendo lo que carga Claude Code en este proyecto…"));
+  $("#toolsDlg").showModal();
+  await loadTools(false);
+}
+async function loadTools(fresh) {
+  const project = toolsFor;
+  let d;
+  try { d = await api(`/api/tools?project=${encodeURIComponent(project)}${fresh ? "&fresh=1" : ""}`); } catch (e) { d = { error: e.message }; }
+  if (project !== toolsFor) return;
+  if (d.error) { $("#toolsBody").replaceChildren(el("div", "jnote", d.error)); return; }
+  toolsData = d;
+  $("#toolsSub").textContent = (d.workspace ? `Se aplica a la raíz y a sus ${d.folders - 1} repos. ` : "") +
+    "Todo viene activado de forma global; aquí apagas lo que este proyecto no necesita. Vale para tareas nuevas y para las abiertas al reanudarse.";
+  renderTools();
+}
+function renderTools() {
+  const d = toolsData; if (!d) return;
+  const f = $("#toolsFilter").value.trim().toLowerCase();
+  const match = (x) => !f || x.name.toLowerCase().includes(f) || (x.description || "").toLowerCase().includes(f);
+  const section = (title, note, items, row) => {
+    const box = el("section");
+    const h = el("h3"); h.append(document.createTextNode(title), el("small", null, note)); box.append(h);
+    const list = items.filter(match);
+    if (!list.length) box.append(el("div", "jnote", f ? "Nada coincide." : "Ninguno."));
+    for (const x of list) box.append(row(x));
+    return box;
+  };
+  const toggleRow = (kind, x, tags, desc) => {
+    const r = el("label", "trow" + (x.enabled ? "" : " off"));
+    const sw = el("input", "sw"); sw.type = "checkbox"; sw.checked = x.enabled; sw.setAttribute("role", "switch");
+    sw.setAttribute("aria-label", `${x.enabled ? "Desactivar" : "Activar"} ${x.name}`);
+    sw.onchange = async () => {
+      sw.disabled = true;
+      if (kind === "mcp" && d.workspace) toast(`Aplicándolo en ${d.folders} carpetas…`, 20_000);
+      try {
+        await api("/api/tools", { project: d.project, kind, name: x.name, enabled: sw.checked });
+        x.enabled = sw.checked; r.classList.toggle("off", !x.enabled);
+        toast(`${x.name} ${x.enabled ? "activado" : "desactivado"} en ${d.project}`);
+        if (kind === "plugin") loadTools(true); // its skills and MCP come and go with it
+      } catch (e) { sw.checked = !sw.checked; toast(e.message, 6000); }
+      finally { sw.disabled = false; }
+    };
+    const mid = el("div", "tmid"); mid.append(el("span", "tname", x.name)); if (desc) mid.append(el("span", "tdesc", desc));
+    r.append(sw, mid, ...tags.filter(Boolean));
+    return r;
+  };
+  const heavy = (t) => el("span", "tag heavy", t);
+  const tag = (t) => el("span", "tag", t);
+  $("#toolsBody").replaceChildren(
+    section("Servidores MCP", "apagado = no arranca", d.mcp, (m) => toggleRow("mcp", m, [
+      m.type === "stdio" ? heavy("proceso local") : tag(MCP_SOURCE[m.source] || m.source || m.type),
+      m.tools ? tag(`${m.tools} herramientas`) : null,
+      m.status === "needs-auth" ? tag("sin autorizar") : m.status === "failed" ? tag("falla") : null,
+    ])),
+    section("Plugins", "traen skills y a veces MCP", d.plugins, (p) => toggleRow("plugin", p, [p.global ? null : tag("apagado global")])),
+    section("Skills y comandos", "solo en las tareas del panel", d.skills, (x) => toggleRow("skill", x, [x.name.includes(":") ? tag("plugin") : null], x.description)),
+  );
+}
+$("#toolsFilter").addEventListener("input", renderTools);
+$("#toolsRefresh").onclick = () => { $("#toolsBody").replaceChildren(el("div", "jnote", "Leyendo…")); loadTools(true); };
+$("#toolsBtn").onclick = () => { $("#moreMenu").open = false; if (current) openTools(current.project); };
 $("#sumBtn").onclick = () => api(`/api/chats/${current.id}/send`, { text:
   "Resúmeme en español, en 4-6 líneas: qué me pediste hacer al principio, qué has hecho ya, en qué punto estamos ahora y qué falta. Sin tecnicismos innecesarios." }).catch((e) => toast(e.message));
+
+// ---------- preferences for new tasks ----------
+const wantWorktree = (busy) => prefs.worktree === "always" || (prefs.worktree === "busy" && busy);
+$("#prefsBtn").onclick = () => {
+  if (!$("#pMode").options.length) for (const [v, label, help] of MODES) { const o = el("option", null, label); o.value = v; o.title = help; $("#pMode").append(o); }
+  $("#pMode").value = prefs.mode; $("#pWorktree").value = prefs.worktree; $("#pPlus").value = prefs.plus; $("#pMerge").value = prefs.merge;
+  $("#prefsDlg").showModal();
+};
+$("#pSave").onclick = () => {
+  prefs = { mode: $("#pMode").value, worktree: $("#pWorktree").value, plus: $("#pPlus").value, merge: $("#pMerge").value };
+  localStorage.setItem("panelPrefs", JSON.stringify(prefs));
+  toast("Preferencias guardadas"); renderSide();
+};
+// "+" on a project: a new empty task right away, with the saved defaults.
+async function quickNew(project, btn) {
+  const p = state.projects.find((x) => x.name === project);
+  const busy = state.chats.some((c) => c.project === project);
+  const worktree = !!p?.branch && wantWorktree(busy);
+  if (btn) btn.disabled = true;
+  try {
+    const { id } = await api("/api/chats", { project, mode: prefs.mode, worktree });
+    await refreshState(); openChat(id); location.hash = id;
+    toast(worktree ? "Tarea nueva en su propia copia" : "Tarea nueva");
+  } catch (e) { toast(e.message, 6000); }
+  finally { if (btn) btn.disabled = false; }
+}
 
 // ---------- new task ----------
 function renderProjects() {
@@ -767,13 +1309,42 @@ function renderProjects() {
   for (const p of list) {
     const b = el("button", "proj"); b.type = "button"; b.setAttribute("aria-pressed", String(selectedProject === p.name));
     const ic = el("span", "identicon"); identicon(ic, p.name);
-    const br = el("span", "mono"); br.append(oct("git-branch"), document.createTextNode(p.branch));
+    const br = el("span", "mono");
+    if (p.workspace) br.append(oct("repo"), document.createTextNode(`${p.repos.filter((x) => !x.worktreeOf).length} repos`));
+    else br.append(oct("git-branch"), document.createTextNode(p.branch));
     b.append(ic, el("b", null, p.name), br);
     if (selectedProject === p.name) b.append(oct("check", "sel"));
-    b.onclick = () => { selectedProject = p.name; $("#newBranch").placeholder = "rama actual: " + p.branch; renderProjects(); $("#newText").focus(); };
+    b.onclick = () => { selectedProject = p.name; renderRepos(); updWorktree(); renderProjects(); $("#newText").focus(); };
     box.append(b);
   }
 }
+// Workspace (several repos in one ~/dev folder): pick a repo, or the root to work across all of them.
+function renderRepos(preset) {
+  const p = state.projects.find((x) => x.name === selectedProject);
+  const sel = $("#newRepo"); const keep = preset ?? sel.value;
+  $("#repoField").hidden = !p?.workspace;
+  sel.replaceChildren();
+  if (!p?.workspace) return;
+  sel.append(new Option("Todo el workspace (raíz, sin git)", ""));
+  for (const x of p.repos) sel.append(new Option(x.worktreeOf ? `${x.name} · worktree de ${x.worktreeOf} (${x.branch})` : `${x.name} (${x.branch})`, x.name));
+  sel.value = p.repos.some((x) => x.name === keep) ? keep : "";
+  updRepo();
+}
+function selectedTarget() {
+  const p = state.projects.find((x) => x.name === selectedProject);
+  if (!p?.workspace) return p;
+  return p.repos.find((x) => x.name === $("#newRepo").value) || null;
+}
+function updRepo() {
+  const root = !selectedTarget() && !!selectedProject;
+  $("#newBranch").disabled = root; $("#newWorktree").disabled = root;
+  if (root) { $("#newBranch").value = ""; $("#newWorktree").checked = false; }
+  $("#repoHint").textContent = root
+    ? "En la raíz Claude ve todos los repos: útil para cambios que cruzan frontend, backend y app. Sin ramas ni copias aparte."
+    : "Dónde trabaja Claude dentro del workspace.";
+  updBranchHint();
+}
+$("#newRepo").addEventListener("change", () => { updWorktree(); updRepo(); });
 function setDlgTab(t) {
   $("#dtNew").setAttribute("aria-selected", String(t === "new")); $("#dtImport").setAttribute("aria-selected", String(t === "import"));
   $("#newPane").hidden = t !== "new"; $("#importPane").hidden = t !== "import"; $("#createBtn").hidden = t !== "new";
@@ -791,7 +1362,7 @@ async function loadSessions() {
     const b = el("button", "sess"); b.type = "button";
     const ic = el("span", "identicon"); identicon(ic, x.project);
     const mid = el("div");
-    const top = el("div", "t"); top.append(el("b", null, x.project), document.createTextNode(" · " + x.title));
+    const top = el("div", "t"); top.append(el("b", null, x.repo ? `${x.project} / ${x.repo}` : x.project), document.createTextNode(" · " + x.title));
     const m = el("div", "m");
     if (x.branch) { const br = el("span", "mono"); br.append(oct("git-branch"), document.createTextNode(" " + x.branch)); m.append(br); }
     m.append(timeEl(x.lastModified));
@@ -806,11 +1377,31 @@ async function loadSessions() {
     box.append(b);
   }
 }
-function openNew() {
-  selectedProject = null; $("#projFilter").value = ""; $("#newBranch").value = ""; $("#newTitle").value = ""; $("#newText").value = "";
-  $("#newBranch").placeholder = "rama actual"; $("#newMode").value = localStorage.getItem("panelMode") || "default";
-  renderProjects(); setDlgTab("new"); $("#dlg").showModal(); $("#projFilter").focus();
+function openNew(preset) {
+  selectedProject = typeof preset === "string" ? preset : null; $("#projFilter").value = ""; $("#newBranch").value = ""; $("#newTitle").value = ""; $("#newText").value = "";
+  $("#newBranch").placeholder = "rama actual"; $("#newMode").value = prefs.mode;
+  renderRepos(typeof preset === "string" && current?.project === preset ? current.repo || "" : "");
+  updWorktree(true);
+  renderProjects(); setDlgTab("new"); $("#dlg").showModal();
+  if (selectedProject) $("#newText").focus();
+  else $("#projFilter").focus();
 }
+// Copy-aside is on by default when the project already has an agent.
+function updWorktree(reset) {
+  const t = selectedTarget();
+  const busy = !!t && state.chats.some((c) => c.project === selectedProject && (c.repo || "") === (t.path === state.projects.find((x) => x.name === selectedProject)?.path ? "" : t.name));
+  if (reset || busy !== updWorktree.busy) $("#newWorktree").checked = wantWorktree(busy) && !$("#newWorktree").disabled;
+  updWorktree.busy = busy;
+  $("#wtHint").textContent = busy
+    ? `${selectedProject} ya tiene agentes. Con esto, este trabaja en su propia carpeta y rama, sin tocar sus archivos.`
+    : "Su propia carpeta y su propia rama: no toca los archivos de los otros agentes de este proyecto.";
+  updBranchHint();
+}
+function updBranchHint() {
+  const p = selectedTarget();
+  $("#newBranch").placeholder = !p && selectedProject ? "sin git en la raíz" : $("#newWorktree").checked ? "automática: agent/…" : p ? "rama actual: " + p.branch : "rama actual";
+}
+$("#newWorktree").addEventListener("change", updBranchHint);
 $("#newBtn").onclick = openNew; $("#welcomeNew").onclick = openNew;
 $("#projFilter").addEventListener("input", renderProjects);
 $("#projFilter").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("#projList .proj")?.click(); } });
@@ -818,15 +1409,673 @@ $("#createBtn").onclick = async (e) => {
   e.preventDefault();
   if (!selectedProject) return toast("Elige un proyecto de la lista");
   try {
-    const { id } = await api("/api/chats", { project: selectedProject, branch: $("#newBranch").value.trim(), title: $("#newTitle").value.trim(), text: $("#newText").value.trim(), mode: $("#newMode").value });
-    localStorage.setItem("panelMode", $("#newMode").value);
+    const { id } = await api("/api/chats", { project: selectedProject, repo: $("#newRepo").value, branch: $("#newBranch").value.trim(), title: $("#newTitle").value.trim(), text: $("#newText").value.trim(), mode: $("#newMode").value, worktree: $("#newWorktree").checked });
     $("#dlg").close(); await refreshState(); openChat(id);
   } catch (err) { toast(err.message, 6000); }
 };
 
+// ---------- Jira (right sidebar, per project) ----------
+let jiraScope = localStorage.getItem("panelJiraScope") === "mine" ? "mine" : "open";
+let jiraFor = null; // project the box shows
+async function refreshJira(fresh) {
+  document.querySelectorAll("#jira .jscope").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.scope === jiraScope)));
+  const box = $("#jiraBody");
+  if (!current) { box.replaceChildren(el("div", "jnote", "Abre una tarea para ver su Jira.")); return; }
+  const project = current.project;
+  if (jiraFor !== project) box.replaceChildren(el("div", "jnote", "Cargando…"));
+  jiraFor = project;
+  let j;
+  try { j = await api(`/api/jira?project=${encodeURIComponent(project)}&scope=${jiraScope}${fresh ? "&fresh=1" : ""}`); }
+  catch (e) { box.replaceChildren(el("div", "jnote", e.message)); return; }
+  if (current?.project !== project) return; // switched task meanwhile
+  if (!j.configured) { setJiraStatus({ configured: false }); return; }
+  $("#cntJira").hidden = !j.linked || !!j.error; $("#cntJira").textContent = String(j.issues?.length ?? 0);
+  if (j.error && !j.linked) { box.replaceChildren(el("div", "jnote", j.error)); return; }
+  if (!j.linked) {
+    const sel = el("select", "input"); sel.setAttribute("aria-label", "Proyecto de Jira");
+    sel.append(new Option("Elige el proyecto de Jira…", ""), ...j.projects.map((p) => new Option(`${p.key} · ${p.name}`, p.key)));
+    const ok = el("button", "btn sm", "Vincular"); ok.type = "button";
+    ok.onclick = async () => {
+      if (!sel.value) return toast("Elige un proyecto");
+      try { await api("/api/jira/link", { project, key: sel.value }); toast(`${project} → ${sel.value}`); refreshJira(true); } catch (e) { toast(e.message); }
+    };
+    const row = el("div", "jrow"); row.append(sel, ok);
+    box.replaceChildren(el("div", "jnote", `${project} aún no tiene un proyecto de Jira.`), row); return;
+  }
+  const links = el("div", "jlinks");
+  const link = (href, icon, text) => { const a = el("a"); a.href = href; a.target = "_blank"; a.rel = "noopener noreferrer"; a.append(oct(icon), document.createTextNode(text)); return a; };
+  links.append(link(j.boardUrl, "link-external", `Tablero ${j.linked}`));
+  if (j.backlogUrl) links.append(link(j.backlogUrl, "checklist", "Backlog"));
+  const unlink = el("button", "linkbtn", "Cambiar"); unlink.type = "button"; unlink.style.marginTop = "0";
+  unlink.onclick = async () => { try { await api("/api/jira/link", { project, key: "" }); refreshJira(true); } catch (e) { toast(e.message); } };
+  links.append(unlink);
+
+  const list = el("div", "jlist");
+  if (j.error) list.append(el("div", "jnote", j.error));
+  else if (!j.issues.length) list.append(el("div", "jnote", jiraScope === "mine" ? "No tienes incidencias abiertas aquí." : "No hay incidencias abiertas."));
+  for (const i of j.issues) {
+    const row = el("div", "jissue");
+    const top = el("div", "jtop");
+    const key = el("a", "jkey", i.key); key.href = i.url; key.target = "_blank"; key.rel = "noopener noreferrer";
+    top.append(key, el("span", "jstat " + i.category, i.status), el("span", "jmeta", [i.type, i.assignee || "Sin asignar"].filter(Boolean).join(" · ")));
+    const btns = el("div", "jbtns");
+    const give = el("button", "btn sm"); give.type = "button"; give.append(oct("play"), document.createTextNode("Dar a Claude"));
+    give.title = "La marca en curso, te la asigna y se la pide a Claude en esta tarea";
+    give.onclick = () => giveToClaude(i, give);
+    btns.append(give);
+    if (i.category === "new") {
+      const start = el("button", "btn sm", "Empezar"); start.type = "button"; start.title = "Solo la marca en curso y te la asigna";
+      start.onclick = () => startIssue(i, start).then(() => refreshJira(true));
+      btns.append(start);
+    }
+    row.append(top, el("div", "jsum", i.summary), btns);
+    list.append(row);
+  }
+
+  const add = el("button", "linkbtn", "+ Nueva incidencia"); add.type = "button";
+  const form = el("div", "jnew"); form.hidden = true;
+  const sum = el("input", "input"); sum.placeholder = "Título"; sum.setAttribute("aria-label", "Título de la incidencia");
+  const desc = el("textarea", "input"); desc.rows = 3; desc.placeholder = "Descripción (opcional)"; desc.setAttribute("aria-label", "Descripción");
+  const create = el("button", "btn primary sm", "Crear en " + j.linked); create.type = "button";
+  const createGive = el("button", "btn sm", "Crear y dar a Claude"); createGive.type = "button";
+  const doCreate = async (thenGive) => {
+    if (!sum.value.trim()) return toast("Ponle un título");
+    try {
+      const made = await api("/api/jira/create", { project, summary: sum.value.trim(), description: desc.value.trim() });
+      toast(`${made.key} creada`);
+      if (thenGive) await giveToClaude({ key: made.key, summary: sum.value.trim(), status: "", url: made.url });
+      refreshJira(true);
+    } catch (e) { toast(e.message, 6000); }
+  };
+  create.onclick = () => doCreate(false); createGive.onclick = () => doCreate(true);
+  const fb = el("div", "jbtns"); fb.append(create, createGive);
+  form.append(sum, desc, fb);
+  add.onclick = () => { form.hidden = !form.hidden; add.hidden = !form.hidden; if (!form.hidden) sum.focus(); };
+
+  box.replaceChildren(links, list, add, form);
+}
+async function startIssue(i, btn) {
+  if (btn) btn.disabled = true;
+  try { const r = await api("/api/jira/start", { key: i.key }); toast(r.status ? `${i.key} → ${r.status}` : `${i.key} asignada a ti`); return r; }
+  catch (e) { toast(e.message, 6000); throw e; }
+  finally { if (btn) btn.disabled = false; }
+}
+function issueBranch(i) {
+  const slug = (i.summary || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40).replace(/-$/, "");
+  return slug ? `${i.key}-${slug}` : i.key;
+}
+// Jira -> its own agent on its own branch (git worktree) -> PR. The merge stays a human click in the GitHub tab.
+async function giveToClaude(i, btn) {
+  if (!current) return;
+  try { await startIssue(i, btn); } catch { return; }
+  const project = current.project;
+  const isRepo = current.isRepo !== false;
+  const text = `Trabaja en ${i.key}: "${i.summary}". ${i.url || ""}\n` +
+    `1. Lee la incidencia en Jira, resume qué pide y propón un plan antes de tocar código.\n` +
+    `2. Cuando esté hecho y probado: commit, push de esta rama y abre un PR con \`gh pr create\` ` +
+    `con el título "${i.key}: ${i.summary}" y en la descripción el enlace a la incidencia y cómo lo has probado.\n` +
+    `3. No hagas merge: lo hago yo desde el panel.`;
+  try {
+    const { id } = await api("/api/chats", { project, repo: current.repo || "", title: `${i.key} · ${i.summary}`.slice(0, 80), text, mode: prefs.mode, worktree: isRepo, branch: isRepo ? issueBranch(i) : "" });
+    toast(`${i.key}: agente nuevo${isRepo ? " en su rama " + issueBranch(i) : ""}`);
+    await refreshState(); openChat(id); location.hash = id;
+  } catch (e) { toast(e.message, 6000); }
+  refreshJira(true);
+}
+document.querySelectorAll("#jira .jscope").forEach((b) => b.onclick = () => {
+  jiraScope = b.dataset.scope; localStorage.setItem("panelJiraScope", jiraScope); refreshJira();
+});
+$("#jiraRefresh").onclick = () => refreshJira(true);
+
+// ---------- GitHub (right sidebar): PRs, Actions, Dependabot ----------
+let ghFor = null, ghSeq = 0;
+const ghOpen = new Set(); // PR numbers with the detail open
+const ghSecClosed = new Set(JSON.parse(localStorage.getItem("panelGhClosed") || "[]"));
+function ago(iso) {
+  const m = Math.round((Date.now() - new Date(iso)) / 60000);
+  return m < 1 ? "ahora" : m < 60 ? `hace ${m} min` : m < 1440 ? `hace ${Math.round(m / 60)} h` : `hace ${Math.round(m / 1440)} d`;
+}
+function extLink(href, text, cls) { const a = el("a", cls, text); a.href = href; a.target = "_blank"; a.rel = "noopener noreferrer"; return a; }
+function gst(kind, icon, text) { const s = el("span", "gst " + kind); s.append(oct(icon), document.createTextNode(text)); return s; }
+function gsec(k, title, count, children) {
+  const d = el("details", "gsec"); d.open = !ghSecClosed.has(k);
+  const sum = el("summary"); sum.append(oct("chevron-down"), document.createTextNode(title));
+  if (count != null) { const c = el("span", "counter num", String(count)); sum.append(c); }
+  d.append(sum, ...children);
+  d.addEventListener("toggle", () => { d.open ? ghSecClosed.delete(k) : ghSecClosed.add(k); localStorage.setItem("panelGhClosed", JSON.stringify([...ghSecClosed])); });
+  return d;
+}
+// In a workspace the same branch name can live in several repos: only match chats in the repo the GitHub box shows.
+// A workspace sub-folder that is a worktree of a sibling repo shares that repo's GitHub.
+function ghRepoOf(c) {
+  const x = state.projects.find((p) => p.name === c.project)?.repos?.find((r) => r.name === c.repo);
+  return x ? x.worktreeOf || x.name : "";
+}
+function chatForBranch(branch) {
+  return state.chats.find((c) => c.project === current?.project && (!ghRepoName || ghRepoOf(c) === ghRepoName) && (c.worktree?.branch === branch || c.branch === branch));
+}
+async function sendToAgent(branch, text) {
+  const target = chatForBranch(branch) || current;
+  try { await api(`/api/chats/${target.id}/send`, { text }); toast(`Enviado a ${target.title || "la tarea"}`); if (target.id !== current.id) { openChat(target.id); location.hash = target.id; } }
+  catch (e) { toast(e.message, 6000); }
+}
+const MERGE_LABEL = { squash: "Squash and merge", merge: "Merge commit", rebase: "Rebase and merge" };
+const STATE_NOTE = { DIRTY: "Tiene conflictos", BEHIND: "Va por detrás de la rama base", BLOCKED: "Bloqueado por reglas del repo", UNSTABLE: "Algún check falla", DRAFT: "Borrador", UNKNOWN: "GitHub aún lo está calculando" };
+
+// ---------- several PRs at once: direct actions (gh) or a task for Claude ----------
+const prSel = new Set(); let prSelFor = null, bulkCtx = null, bulkBusy = false;
+const bulkBox = el("div", "gbulk"); bulkBox.setAttribute("role", "region"); bulkBox.setAttribute("aria-label", "Acciones con los PR seleccionados");
+function bulkButton(label, icon, fn, { danger, confirm } = {}) {
+  const b = el("button", "btn sm" + (danger ? " danger" : "")); b.type = "button";
+  if (icon) b.append(oct(icon));
+  b.append(document.createTextNode(label));
+  b.disabled = bulkBusy;
+  let armed = false, t;
+  b.onclick = () => {
+    // Hard to undo (merge, close): first click arms, second runs.
+    if (confirm && !armed) {
+      armed = true; b.lastChild.textContent = confirm; clearTimeout(t);
+      t = setTimeout(() => { armed = false; b.lastChild.textContent = label; }, 5000);
+      return;
+    }
+    clearTimeout(t); fn();
+  };
+  return b;
+}
+function renderBulk() {
+  if (!bulkCtx) return;
+  const { g } = bulkCtx;
+  const sel = g.prs.filter((p) => prSel.has(p.number));
+  bulkBox.replaceChildren();
+  const head = el("div", "gbtns");
+  const all = el("input"); all.type = "checkbox"; all.checked = sel.length === g.prs.length; all.indeterminate = sel.length > 0 && sel.length < g.prs.length;
+  all.setAttribute("aria-label", "Seleccionar todos");
+  all.onchange = () => { all.checked ? g.prs.forEach((p) => prSel.add(p.number)) : prSel.clear(); refreshGh(); };
+  head.append(all, el("b", null, sel.length ? `${sel.length} seleccionado${sel.length === 1 ? "" : "s"}` : "Selecciona PR para actuar sobre varios"));
+  bulkBox.append(head);
+  if (!sel.length) return;
+  const n = sel.length, list = sel.map((p) => "#" + p.number).join(" ");
+  const method = g.methods.includes(prefs.merge) ? prefs.merge : g.methods[0];
+  const direct = el("div", "gbtns");
+  if (method) direct.append(bulkButton("Mergear", "git-merge", () => bulkDirect("merge", sel), { confirm: `¿Mergear ${n}? (${MERGE_LABEL[method].toLowerCase()})` }));
+  direct.append(
+    bulkButton("Actualizar rama", "sync", () => bulkDirect("update-branch", sel)),
+    bulkButton("Cerrar", "x", () => bulkDirect("close", sel), { danger: true, confirm: `¿Cerrar ${n} sin mergear?` }),
+  );
+  const claude = el("div", "gbtns");
+  claude.append(el("span", "muted", "Con Claude:"),
+    bulkButton("Revisar", "eye", () => bulkClaude("review", sel)),
+    bulkButton("Mergear en cadena", "sparkle-fill", () => bulkClaude("merge", sel)),
+    bulkButton("Arreglar", "tools", () => bulkClaude("fix", sel)));
+  bulkBox.append(direct, claude, el("div", "jnote", `${list}. Lo directo lo hace el panel ahora; lo de Claude abre una tarea nueva.`));
+}
+// One after another, in list order, so a merge can't race the next one.
+async function bulkDirect(action, sel) {
+  const { g, project, repo } = bulkCtx;
+  const method = g.methods.includes(prefs.merge) ? prefs.merge : g.methods[0];
+  bulkBusy = true; renderBulk();
+  const ok = [], bad = [];
+  for (const p of sel) {
+    toast(`#${p.number}…`, 60_000);
+    try {
+      const body = { project, repo, number: p.number };
+      if (action === "merge") {
+        if (p.draft) throw new Error("es borrador");
+        if (p.state === "DIRTY") throw new Error("tiene conflictos");
+        const r = await api("/api/gh/merge", { ...body, method, deleteBranch: true, jiraKey: p.jiraKey || "" });
+        ok.push(`#${p.number}${r.jiraStatus ? ` (${r.jiraKey} → ${r.jiraStatus})` : ""}`);
+      } else {
+        await api(`/api/gh/${action}`, body);
+        ok.push("#" + p.number);
+      }
+      prSel.delete(p.number);
+    } catch (e) { bad.push(`#${p.number}: ${e.message}`); }
+  }
+  bulkBusy = false;
+  const verb = { merge: "Mergeados", close: "Cerrados", "update-branch": "Actualizados" }[action];
+  toast([ok.length && `${verb}: ${ok.join(", ")}`, bad.length && `Fallan: ${bad.join(" · ")}`].filter(Boolean).join(" — "), bad.length ? 12_000 : 6000);
+  refreshGh(true); if (action === "merge") refreshJira(true);
+}
+// A new task that works through the selected PRs; you follow it in its own chat.
+async function bulkClaude(kind, sel) {
+  const { g, project, repo } = bulkCtx;
+  const method = g.methods.includes(prefs.merge) ? prefs.merge : g.methods[0] || "squash";
+  const lines = sel.map((p) => `- #${p.number} "${p.title}" (${p.branch} → ${p.base})${p.draft ? " [borrador]" : ""}` +
+    `${p.checks.fail ? ` [fallan: ${p.checks.failed.join(", ")}]` : ""}${STATE_NOTE[p.state] && p.state !== "DRAFT" ? ` [${STATE_NOTE[p.state]}]` : ""}` +
+    `${p.jiraKey ? ` [Jira ${p.jiraKey}]` : ""} ${p.url}`).join("\n");
+  const nums = sel.map((p) => "#" + p.number).join(", ");
+  const T = {
+    review: {
+      title: `Revisar ${nums}`, worktree: false, mode: "default",
+      text: `Revisa estos PR de ${g.repo}:\n${lines}\n\n` +
+        `Para cada uno: \`gh pr view N\` y \`gh pr diff N\`, y lee el código de alrededor que haga falta para entenderlo. ` +
+        `Busca errores, casos que se rompen, seguridad y tests que falten; no comentes estilo. ` +
+        `Deja la revisión en GitHub con \`gh pr review N --comment\` (o \`--request-changes\` si hay algo que bloquea), concreta y con archivo:línea. ` +
+        `No apruebes, no hagas push ni merge. Al final, un resumen por PR: veredicto en una línea y los riesgos.`,
+    },
+    merge: {
+      title: `Mergear ${nums}`, worktree: true, mode: "default",
+      text: `Mergea en cadena estos PR de ${g.repo} (método: ${method}, borrando la rama):\n${lines}\n\n` +
+        `1. Primero mira el estado de cada uno (checks, conflictos, si dependen entre sí) y propónme el orden y el plan. Espera a que te diga que sí.\n` +
+        `2. Después, uno a uno: si va por detrás de la base, \`gh pr update-branch N\`; espera los checks con \`gh pr checks N --watch\`; ` +
+        `si fallan o hay conflictos, arréglalo en su rama (en esta carpeta, que es una copia aparte) y haz push; cuando esté en verde, \`gh pr merge N --${method} --delete-branch\`.\n` +
+        `3. Si uno no se puede arreglar con seguridad, sáltalo, sigue con el resto y dímelo.\n` +
+        `Al final: qué se ha mergeado, qué no y por qué, y las claves de Jira de los mergeados.`,
+    },
+    fix: {
+      title: `Arreglar ${nums}`, worktree: true, mode: prefs.mode,
+      text: `Estos PR de ${g.repo} no se pueden mergear todavía:\n${lines}\n\n` +
+        `Uno a uno, en su rama (esta carpeta es una copia aparte: \`gh pr checkout N\`): mira por qué (\`gh pr checks N\`, \`gh run view --log-failed\`, \`gh pr view N --comments\`), ` +
+        `arregla checks en rojo, conflictos con la base y cambios pedidos en la revisión, prueba y haz push. No hagas merge. Al final, un resumen por PR.`,
+    },
+  }[kind];
+  try {
+    const { id } = await api("/api/chats", { project, repo: state.projects.find((x) => x.name === project)?.workspace ? repo : "", title: T.title.slice(0, 80), text: T.text, mode: T.mode, worktree: T.worktree });
+    toast(kind === "merge" ? "Tarea creada: primero te propondrá el plan, y cada merge te pedirá permiso" : "Tarea creada", 6000);
+    prSel.clear();
+    await refreshState(); openChat(id); location.hash = id;
+  } catch (e) { toast(e.message, 6000); }
+}
+// Workspace: which repo the box shows. Follows the task's repo unless picked by hand; at the root, the last one picked.
+let ghRepoName = "", ghPick = {};
+async function refreshGh(fresh) {
+  if (!current) return;
+  const project = current.project, seq = ++ghSeq;
+  const want = ghPick[current.id] || ghRepoOf(current) || localStorage.getItem("panelGhRepo:" + project) || "";
+  const key = project + "\n" + want;
+  const box = $("#ghBody");
+  if (ghFor !== key) { box.replaceChildren(el("div", "jnote", "Cargando…")); $("#ghRepo").replaceChildren(); }
+  ghFor = key;
+  let g;
+  try { g = await api(`/api/gh?project=${encodeURIComponent(project)}&repo=${encodeURIComponent(want)}${fresh ? "&fresh=1" : ""}`); }
+  catch (e) { g = { error: e.message }; }
+  if (seq !== ghSeq) return;
+  ghRepoName = g.repoName || "";
+  const repo = ghRepoName;
+  // Workspace: one pill per repo; the dot marks the repo this task works in.
+  const tabs = $("#ghRepos"); tabs.replaceChildren(); tabs.hidden = !(g.repos?.length > 1);
+  for (const n of g.repos || []) {
+    const b = el("button"); b.type = "button"; b.setAttribute("aria-pressed", String(n === ghRepoName));
+    if (n === ghRepoOf(current)) { b.append(el("span", "here")); b.title = "El repo de esta tarea"; }
+    b.append(document.createTextNode(n));
+    b.onclick = () => { if (n === ghRepoName) return; ghPick[current.id] = n; localStorage.setItem("panelGhRepo:" + project, n); refreshGh(); };
+    tabs.append(b);
+  }
+  const has = !!g.repo;
+  $("#sbtGh").hidden = !has && !g.error;
+  if (!has && !g.error) { if (sbTab === "gh") setSbTab("det", false); return; }
+  if (has && localStorage.getItem("panelSbTab") === "gh" && sbTab !== "gh") setSbTab("gh");
+  if (g.error) { box.replaceChildren(el("div", "jnote", g.error)); return; }
+  $("#ghRepo").replaceChildren(extLink(g.url, g.repo));
+  const alerts = g.security?.alerts || [];
+  const failing = g.prs.filter((p) => p.checks.fail).length;
+  $("#cntGh").hidden = false; $("#cntGh").textContent = String(g.prs.length);
+  $("#cntGh").title = `${g.prs.length} PR abiertos${failing ? `, ${failing} con checks en rojo` : ""}${alerts.length ? `, ${alerts.length} alertas de seguridad` : ""}`;
+
+  // Pull requests
+  if (prSelFor !== ghFor) { prSel.clear(); prSelFor = ghFor; }
+  for (const n of [...prSel]) if (!g.prs.some((p) => p.number === n)) prSel.delete(n);
+  bulkCtx = { g, project, repo };
+  const prBox = [];
+  if (!g.prs.length) prBox.push(el("div", "jnote", "No hay PR abiertos."));
+  const myBranch = current.worktree?.branch || current.branch;
+  for (const p of g.prs) {
+    const row = el("div", "gpr");
+    const top = el("div", "gtop");
+    const pick = el("input", "prsel"); pick.type = "checkbox"; pick.checked = prSel.has(p.number);
+    pick.setAttribute("aria-label", `Seleccionar #${p.number}`);
+    pick.onchange = () => { pick.checked ? prSel.add(p.number) : prSel.delete(p.number); renderBulk(); };
+    top.append(pick, oct("git-pull-request"), extLink(p.url, "#" + p.number));
+    if (p.jiraKey) top.append(p.jiraUrl ? extLink(p.jiraUrl, p.jiraKey) : el("span", null, p.jiraKey));
+    top.append(el("span", null, `${p.author || ""} · ${ago(p.updated)}`));
+    const title = el("div", "gtitle" + (p.branch === myBranch ? " mine" : ""), p.title);
+    const meta = el("div", "gmeta");
+    const br = el("code", null, `${p.branch} → ${p.base}`); meta.append(br);
+    const diff = el("span"); diff.append(el("span", "add", `+${p.additions}`), document.createTextNode(" "), el("span", "del", `−${p.deletions}`), document.createTextNode(` · ${p.files} arch.`)); meta.append(diff);
+    const c = p.checks;
+    if (!c.total) meta.append(gst("muted", "circle", "sin checks"));
+    else if (c.fail) meta.append(gst("fail", "x-circle-fill", `${c.fail}/${c.total} fallan`));
+    else if (c.pending) meta.append(gst("pend", "clock", `${c.pending} en curso`));
+    else meta.append(gst("ok", "check-circle-fill", `${c.ok}/${c.total} ok`));
+    if (p.review === "APPROVED") meta.append(gst("ok", "check", "aprobado"));
+    else if (p.review === "CHANGES_REQUESTED") meta.append(gst("fail", "comment", "piden cambios"));
+    if (p.draft) meta.append(gst("muted", "pencil", "borrador"));
+    const note = STATE_NOTE[p.state] && p.state !== "DRAFT" ? el("div", "jnote", STATE_NOTE[p.state]) : null;
+
+    const btns = el("div", "gbtns");
+    if (p.draft) {
+      const ready = el("button", "btn sm", "Listo para revisar"); ready.type = "button";
+      ready.onclick = async () => { ready.disabled = true; try { await api("/api/gh/ready", { project, repo, number: p.number }); toast(`#${p.number} listo para revisar`); refreshGh(true); } catch (e) { toast(e.message, 6000); ready.disabled = false; } };
+      btns.append(ready);
+    } else if (g.methods.length) {
+      const sel = el("select", "input"); sel.setAttribute("aria-label", "Tipo de merge");
+      for (const m of g.methods) sel.append(new Option(MERGE_LABEL[m], m));
+      sel.value = g.methods.includes(prefs.merge) ? prefs.merge : g.methods[0];
+      const merge = el("button", "btn sm primary"); merge.type = "button"; merge.append(oct("git-merge"), document.createTextNode("Merge"));
+      const blocked = p.state === "DIRTY";
+      merge.disabled = blocked; if (blocked) merge.title = "Tiene conflictos: resuélvelos primero";
+      let armed = false, armT;
+      merge.onclick = async () => {
+        // Two clicks: merging is hard to undo.
+        if (!armed) {
+          armed = true; merge.lastChild.textContent = c.fail ? "¿Seguro? Hay checks en rojo" : `Confirmar ${MERGE_LABEL[sel.value].toLowerCase()}`;
+          merge.classList.replace("primary", "danger"); clearTimeout(armT);
+          armT = setTimeout(() => { armed = false; merge.lastChild.textContent = "Merge"; merge.classList.replace("danger", "primary"); }, 5000);
+          return;
+        }
+        clearTimeout(armT); merge.disabled = true; sel.disabled = true; merge.lastChild.textContent = "Haciendo merge…";
+        try {
+          const r = await api("/api/gh/merge", { project, repo, number: p.number, method: sel.value, deleteBranch: true, jiraKey: p.jiraKey || "" });
+          toast(`#${p.number} mergeado` + (r.jiraStatus ? ` · ${r.jiraKey} → ${r.jiraStatus}` : r.jiraError ? ` · Jira: ${r.jiraError}` : ""), 5000);
+          refreshGh(true); refreshJira(true);
+        } catch (e) { toast(e.message, 8000); merge.disabled = false; sel.disabled = false; merge.lastChild.textContent = "Merge"; armed = false; merge.classList.replace("danger", "primary"); }
+      };
+      btns.append(sel, merge);
+    }
+    if (c.fail || p.state === "DIRTY" || p.state === "BEHIND" || p.review === "CHANGES_REQUESTED") {
+      const fix = el("button", "btn sm"); fix.type = "button"; fix.append(oct("sparkle-fill"), document.createTextNode("Que lo arregle Claude"));
+      fix.title = "Se lo pide al agente de esa rama (o a esta tarea)";
+      const why = [c.fail && `fallan los checks ${c.failed.join(", ")} (mira \`gh pr checks ${p.number}\` y \`gh run view --log-failed\`)`,
+        p.state === "DIRTY" && `tiene conflictos con ${p.base}`, p.state === "BEHIND" && `va por detrás de ${p.base}`,
+        p.review === "CHANGES_REQUESTED" && `han pedido cambios en la revisión (mira \`gh pr view ${p.number} --comments\`)`].filter(Boolean).join("; ");
+      fix.onclick = () => sendToAgent(p.branch, `El PR #${p.number} (${p.branch}) no se puede mergear: ${why}. Arréglalo en esa rama y haz push. No hagas merge.`);
+      btns.append(fix);
+    }
+    const more = el("button", "linkbtn", ghOpen.has(p.number) ? "Ocultar" : "Ver cambios"); more.type = "button"; more.style.marginTop = "0";
+    btns.append(more);
+    const detail = el("div", "gdetail"); detail.hidden = !ghOpen.has(p.number);
+    const loadDetail = async () => {
+      detail.replaceChildren(el("div", "jnote", "Cargando…"));
+      try {
+        const d = await api(`/api/gh/pr?project=${encodeURIComponent(project)}&repo=${encodeURIComponent(repo)}&number=${p.number}`);
+        const parts = [];
+        if (d.checks.length) {
+          const ul = el("ul");
+          for (const k of d.checks) {
+            const kind = ["SUCCESS", "NEUTRAL", "SKIPPED"].includes(k.state) ? "ok" : ["FAILURE", "ERROR", "TIMED_OUT", "CANCELLED", "ACTION_REQUIRED", "STARTUP_FAILURE"].includes(k.state) ? "fail" : "pend";
+            const li = el("li"); li.append(gst(kind, kind === "ok" ? "check-circle-fill" : kind === "fail" ? "x-circle-fill" : "clock", ""));
+            li.append(k.url ? extLink(k.url, k.name, "p") : el("span", "p", k.name)); ul.append(li);
+          }
+          parts.push(el("b", null, "Checks"), ul);
+        }
+        const fl = el("ul");
+        for (const f of d.files) { const li = el("li"); li.append(el("span", "p", f.path), el("span", "add", `+${f.additions}`), el("span", "del", `−${f.deletions}`)); fl.append(li); }
+        parts.push(el("b", null, `Archivos (${d.files.length}) · ${d.commits} commit${d.commits === 1 ? "" : "s"}`), fl);
+        if (d.body) { parts.push(el("b", null, "Descripción"), el("pre", null, d.body)); }
+        if (d.reviews.length) parts.push(el("div", "jnote", "Revisiones: " + d.reviews.map((r) => `${r.author} (${r.state.toLowerCase()})`).join(", ")));
+        detail.replaceChildren(...parts);
+      } catch (e) { detail.replaceChildren(el("div", "jnote", e.message)); }
+    };
+    if (!detail.hidden) loadDetail();
+    more.onclick = () => {
+      detail.hidden = !detail.hidden; more.textContent = detail.hidden ? "Ver cambios" : "Ocultar";
+      detail.hidden ? ghOpen.delete(p.number) : (ghOpen.add(p.number), loadDetail());
+    };
+    row.append(top, title, meta, ...(note ? [note] : []), btns, detail);
+    prBox.push(row);
+  }
+  // A branch with work but no PR yet: one click asks its agent to open it.
+  if (myBranch && myBranch !== g.defaultBranch && !g.prs.some((p) => p.branch === myBranch) && current.isRepo !== false && (!ghRepoName || ghRepoOf(current) === ghRepoName)) {
+    const mk = el("button", "btn sm"); mk.type = "button"; mk.append(oct("git-pull-request"), document.createTextNode(`Crear PR de ${myBranch}`));
+    mk.onclick = () => sendToAgent(myBranch, `Abre un PR de esta rama (${myBranch}) contra ${g.defaultBranch}: commit de lo pendiente, push y \`gh pr create\`. ` +
+      `Si la tarea viene de Jira, pon la clave al principio del título (p. ej. "ABC-12: …") y el enlace en la descripción. Explica cómo lo has probado. No hagas merge.`);
+    const wrap = el("div", "gbtns"); wrap.style.margin = "6px 0"; wrap.append(mk); prBox.unshift(wrap);
+  }
+  if (g.prs.length) prBox.unshift(bulkBox);
+  renderBulk();
+
+  // Actions
+  const runBox = [];
+  if (!g.runs.length) runBox.push(el("div", "jnote", "Sin ejecuciones de GitHub Actions."));
+  for (const r of g.runs) {
+    const row = el("div", "gpr");
+    const top = el("div", "gtop");
+    const done = r.status === "completed";
+    const kind = !done ? "pend" : r.conclusion === "success" ? "ok" : ["skipped", "neutral"].includes(r.conclusion) ? "muted" : "fail";
+    top.append(gst(kind, kind === "ok" ? "check-circle-fill" : kind === "fail" ? "x-circle-fill" : kind === "pend" ? "clock" : "skip", ""), extLink(r.url, r.workflow), el("span", null, `${r.event} · ${ago(r.created)}`));
+    const meta = el("div", "gmeta"); meta.append(el("code", null, r.branch), el("span", null, done ? r.conclusion : r.status));
+    row.append(top, el("div", "gtitle", r.title), meta);
+    if (done && kind === "fail") {
+      const b = el("div", "gbtns");
+      const again = el("button", "btn sm", "Reintentar fallidos"); again.type = "button";
+      again.onclick = async () => { again.disabled = true; try { await api("/api/gh/rerun", { project, repo, runId: r.id, failedOnly: true }); toast("Relanzado"); refreshGh(true); } catch (e) { toast(e.message, 6000); again.disabled = false; } };
+      const fix = el("button", "btn sm"); fix.type = "button"; fix.append(oct("sparkle-fill"), document.createTextNode("Que lo mire Claude"));
+      fix.onclick = () => sendToAgent(r.branch, `Ha fallado el workflow "${r.workflow}" en la rama ${r.branch} (${r.url}). Mira \`gh run view ${r.id} --log-failed\`, explica la causa y arréglalo en esa rama si es del código. No hagas merge.`);
+      b.append(again, fix); row.append(b);
+    }
+    runBox.push(row);
+  }
+
+  // Security (Dependabot)
+  const sec = g.security || {};
+  const secBox = [];
+  if (!sec.enabled) secBox.push(el("div", "jnote", sec.error || "Dependabot no está disponible."));
+  else {
+    const auto = el("label", "jnote"); auto.style.display = "flex"; auto.style.gap = "6px"; auto.style.alignItems = "center";
+    const cb = el("input"); cb.type = "checkbox"; cb.checked = !!sec.autoFix;
+    cb.onchange = async () => {
+      cb.disabled = true;
+      try { await api("/api/gh/autofix", { project, repo, enable: cb.checked }); toast(cb.checked ? "Dependabot abrirá PR con los parches" : "Parches automáticos desactivados"); refreshGh(true); }
+      catch (e) { toast(e.message, 6000); cb.checked = !cb.checked; } finally { cb.disabled = false; }
+    };
+    auto.append(cb, document.createTextNode("Que Dependabot abra PR con los parches (security updates)"));
+    secBox.push(auto);
+    if (!alerts.length) secBox.push(el("div", "jnote", "Sin vulnerabilidades conocidas en las dependencias."));
+    for (const a of alerts) {
+      const row = el("div", "gpr");
+      const top = el("div", "gtop"); top.append(el("span", "sev " + a.severity, a.severity), extLink(a.url, a.package), el("span", null, a.cve || a.ghsa || ""));
+      const meta = el("div", "gmeta"); meta.append(el("code", null, a.manifest || ""), el("span", null, a.fixedIn ? `arreglado en ${a.fixedIn}` : "sin parche aún"));
+      const b = el("div", "gbtns");
+      const fix = el("button", "btn sm"); fix.type = "button"; fix.append(oct("sparkle-fill"), document.createTextNode("Que lo arregle Claude"));
+      fix.onclick = () => sendToAgent(null, `Dependabot avisa (${a.severity}) de ${a.package}${a.cve ? " " + a.cve : ""} en ${a.manifest}: "${a.summary}". ${a.url}\n` +
+        `Actualiza la dependencia${a.fixedIn ? " a " + a.fixedIn + " o superior" : ""} (si es transitiva, con override/resolution), comprueba que compila y pasan los tests, y abre un PR. No hagas merge.`);
+      b.append(fix);
+      row.append(top, el("div", "gtitle", a.summary || ""), meta, b);
+      secBox.push(row);
+    }
+  }
+
+  const runsFailing = g.runs.filter((x) => x.status === "completed" && !["success", "skipped", "neutral"].includes(x.conclusion)).length;
+  box.replaceChildren(ghTabs([
+    { k: "prs", title: "PRs", count: g.prs.length, alert: failing, children: prBox },
+    { k: "runs", title: "Actions", count: runsFailing || null, alert: runsFailing, children: runBox },
+    { k: "sec", title: "Security", count: alerts.length || null, alert: alerts.length, children: secBox },
+  ]));
+}
+// PRs | Actions | Security as tabs; the last one picked stays picked.
+let ghTab = localStorage.getItem("panelGhTab") || "prs";
+function ghTabs(tabs) {
+  const wrap = el("div", "gtabs-wrap");
+  const bar = el("div", "gtabs"); bar.setAttribute("role", "tablist"); bar.setAttribute("aria-label", "GitHub");
+  if (!tabs.some((t) => t.k === ghTab)) ghTab = tabs[0].k;
+  const panels = [];
+  for (const t of tabs) {
+    const b = el("button"); b.type = "button"; b.setAttribute("role", "tab"); b.id = "ghtab-" + t.k;
+    b.setAttribute("aria-controls", "ghpanel-" + t.k); b.setAttribute("aria-selected", String(t.k === ghTab));
+    b.append(document.createTextNode(t.title));
+    if (t.count != null) b.append(el("span", "counter num" + (t.alert ? " alert" : ""), String(t.count)));
+    const p = el("div", "gpanel"); p.id = "ghpanel-" + t.k; p.setAttribute("role", "tabpanel"); p.setAttribute("aria-labelledby", b.id);
+    p.hidden = t.k !== ghTab; p.append(...t.children);
+    b.onclick = () => {
+      ghTab = t.k; localStorage.setItem("panelGhTab", ghTab);
+      bar.querySelectorAll("[role=tab]").forEach((x) => x.setAttribute("aria-selected", String(x === b)));
+      panels.forEach((x) => (x.hidden = x !== p));
+    };
+    bar.append(b); panels.push(p);
+  }
+  wrap.append(bar, ...panels);
+  return wrap;
+}
+$("#ghRefresh").onclick = () => refreshGh(true);
+
+// ---------- consola (shell real en la carpeta de la tarea; no pasa por Claude) ----------
+const termUI = { term: null, fit: null, es: null, chatId: null, open: localStorage.getItem("panelConsole") === "1" };
+function termEnsure() {
+  if (termUI.term) return;
+  termUI.term = new Terminal({ fontFamily: getComputedStyle(document.body).getPropertyValue("--mono") || "monospace", fontSize: 13, cursorBlink: true, scrollback: 10000,
+    theme: { background: "#0d1117" } });
+  termUI.fit = new FitAddon.FitAddon();
+  termUI.term.loadAddon(termUI.fit);
+  termUI.term.open($("#termBox"));
+  termUI.term.onData((d) => termUI.chatId && api(`/api/chats/${termUI.chatId}/term/input`, { data: d }).catch(() => {}));
+  termUI.term.onResize(({ rows, cols }) => termUI.chatId && api(`/api/chats/${termUI.chatId}/term/resize`, { rows, cols }).catch(() => {}));
+  new ResizeObserver(() => { if (!$("#termPane").hidden) termUI.fit.fit(); }).observe($("#termBox"));
+}
+function termAttach() {
+  if (!termUI.open || !current) return;
+  if (termUI.chatId === current.id && termUI.es) return;
+  termUI.es?.close();
+  termUI.chatId = current.id;
+  $("#termPath").textContent = current.cwd || current.project;
+  termUI.term.reset();
+  const es = new EventSource(`/api/chats/${current.id}/term`);
+  termUI.es = es;
+  es.onmessage = (m) => {
+    const j = JSON.parse(m.data);
+    if (j.d) termUI.term.write(j.d);
+    if (j.exit) { termUI.term.write("\r\n\x1b[2m[consola cerrada · pulsa Reiniciar]\x1b[0m\r\n"); es.close(); if (termUI.es === es) termUI.es = null; }
+  };
+  setTimeout(() => { termUI.fit.fit(); const { rows, cols } = termUI.term; api(`/api/chats/${current.id}/term/resize`, { rows, cols }).catch(() => {}); }, 50);
+}
+function setConsole(open) {
+  if (open && !current) return toast("Abre una tarea primero");
+  termUI.open = open; localStorage.setItem("panelConsole", open ? "1" : "0");
+  $("#consoleBtn").setAttribute("aria-pressed", String(open));
+  $("#termPane").hidden = !open; $("#mainWrap").classList.toggle("withTerm", open);
+  if (!open) return;
+  termEnsure(); termAttach(); termUI.term.focus();
+}
+// Type text into this task's console without pressing Enter. Bracketed paste keeps multi-line text from running line by line.
+async function typeInConsole(text) {
+  if (!current || !text) return;
+  setConsole(true);
+  const id = current.id, data = "\x1b[200~" + text + "\x1b[201~";
+  for (let i = 0; i < 15; i++) {
+    try { await api(`/api/chats/${id}/term/input`, { data }); termUI.term?.focus(); toast("En la consola. Revisa y pulsa Enter."); return; }
+    catch { await new Promise((r) => setTimeout(r, 200)); } // the shell is still starting
+  }
+  toast("La consola no responde");
+}
+$("#consoleBtn").onclick = () => setConsole(!termUI.open || termUI.chatId !== current?.id);
+$("#termClose").onclick = () => setConsole(false);
+$("#termRestart").onclick = async () => {
+  if (!termUI.chatId) return;
+  termUI.es?.close(); termUI.es = null;
+  await api(`/api/chats/${termUI.chatId}/term/close`, {}).catch(() => {});
+  termUI.chatId = null; setTimeout(termAttach, 200);
+};
+document.addEventListener("keydown", (e) => { if (e.ctrlKey && e.key === "`") { e.preventDefault(); setConsole(!termUI.open); } });
+
+$("#gitInit").onclick = async () => {
+  if (!current) return;
+  try { const r = await api(`/api/chats/${current.id}/git-init`, {}); Object.assign(current, r); renderHeader(); toast("Repositorio git creado"); refreshState(); }
+  catch (e) { toast(e.message, 6000); }
+};
+
+renderFoldOpts();
+
+// ---------- layout: what can be hidden or folded (remembered in this browser) ----------
+const pref = (k, d) => (localStorage.getItem(k) ?? d) === "1";
+function setSide(open) {
+  localStorage.setItem("panelSide", open ? "1" : "0");
+  $(".layout").classList.toggle("noside", !open);
+  $("#sideToggle").setAttribute("aria-pressed", String(open));
+}
+const narrow = matchMedia("(max-width: 1180px)");
+function setRight(open) {
+  if (narrow.matches) {
+    $("#scroller").classList.toggle("drawer", open);
+    $("#scroller").style.setProperty("--sc-top", $("#scroller").getBoundingClientRect().top + "px");
+    $("#panelBtn").setAttribute("aria-pressed", String(open));
+    return;
+  }
+  localStorage.setItem("panelRight", open ? "1" : "0");
+  $("#scroller").classList.toggle("noside", !open);
+  $("#panelBtn").setAttribute("aria-pressed", String(open));
+}
+$("#sideToggle").onclick = () => setSide(!pref("panelSide", "1"));
+$("#panelBtn").onclick = () => setRight(narrow.matches ? !$("#scroller").classList.contains("drawer") : !pref("panelRight", "1"));
+narrow.addEventListener("change", () => { $("#scroller").classList.remove("drawer"); setRight(narrow.matches ? false : pref("panelRight", "1")); });
+$("#sbClose").onclick = () => setRight(false);
+document.addEventListener("keydown", (e) => {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+  if (e.key === "b") { e.preventDefault(); setSide(!pref("panelSide", "1")); }
+  if (e.key === ".") { e.preventDefault(); $("#panelBtn").click(); }
+});
+setSide(pref("panelSide", "1")); setRight(narrow.matches ? false : pref("panelRight", "1"));
+
+const sbClosed = new Set(JSON.parse(localStorage.getItem("panelSbClosed") || "[]"));
+document.querySelectorAll("details.sb[data-k]").forEach((d) => {
+  d.open = !sbClosed.has(d.dataset.k);
+  d.addEventListener("toggle", () => { d.open ? sbClosed.delete(d.dataset.k) : sbClosed.add(d.dataset.k); localStorage.setItem("panelSbClosed", JSON.stringify([...sbClosed])); });
+});
+
+let sbTab = "det";
+function setSbTab(t, remember = true) {
+  if (t === "jira" && $("#sbtJira").hidden) t = "det";
+  if (t === "gh" && $("#sbtGh").hidden) t = "det";
+  sbTab = t;
+  if (remember) localStorage.setItem("panelSbTab", t);
+  $("#sbtDet").setAttribute("aria-selected", String(t === "det")); $("#sbtJira").setAttribute("aria-selected", String(t === "jira")); $("#sbtGh").setAttribute("aria-selected", String(t === "gh"));
+  $("#sbDetails").hidden = t !== "det"; $("#jira").hidden = t !== "jira"; $("#ghPane").hidden = t !== "gh";
+  if (t === "jira") refreshJira();
+  if (t === "gh") refreshGh();
+}
+$("#sbtDet").onclick = () => setSbTab("det");
+$("#sbtJira").onclick = () => setSbTab("jira");
+$("#sbtGh").onclick = () => setSbTab("gh");
+
+// More-actions menu: close after a pick or a click elsewhere.
+$("#moreMenu .pop").addEventListener("click", () => { $("#moreMenu").open = false; });
+document.addEventListener("click", (ev) => { const m = $("#moreMenu"); if (m.open && !m.contains(ev.target)) m.open = false; });
+
+// ---------- Jira connection (top bar) ----------
+let jiraStatus = { configured: false };
+function setJiraStatus(st) {
+  jiraStatus = st;
+  $("#jiraDot").classList.toggle("on", !!st.configured);
+  $("#jiraBtnLabel").textContent = st.configured ? "Jira" : "Conectar Jira";
+  $("#jiraBtn").title = st.configured ? `Jira conectado · ${st.site}` : "Conectar Jira";
+  $("#sbtJira").hidden = !st.configured;
+  setSbTab(localStorage.getItem("panelSbTab") || "det", false);
+}
+async function loadJiraStatus() { try { setJiraStatus(await api("/api/jira/status")); } catch {} }
+$("#jiraBtn").onclick = () => {
+  const on = jiraStatus.configured;
+  $("#jiraConnect").hidden = on; $("#jiraConnected").hidden = !on;
+  $("#jDisconnect").hidden = !on; $("#jSave").hidden = on;
+  $("#jiraWho").textContent = on ? `Conectado a ${jiraStatus.site} como ${jiraStatus.email}.` : "";
+  for (const i of ["#jSite", "#jEmail", "#jToken"]) $(i).required = !on;
+  if (!on) { $("#jSite").value = jiraStatus.site || ""; $("#jToken").value = ""; }
+  $("#jiraDlg").showModal();
+  if (!on) ($("#jSite").value ? $("#jEmail") : $("#jSite")).focus();
+};
+$("#jSave").onclick = async (e) => {
+  e.preventDefault();
+  if (!$("#jiraForm").reportValidity()) return;
+  $("#jSave").disabled = true;
+  try {
+    const r = await api("/api/jira/config", { site: $("#jSite").value, email: $("#jEmail").value, token: $("#jToken").value });
+    $("#jToken").value = "";
+    $("#jiraDlg").close();
+    toast(`Jira conectado como ${r.name}`);
+    await loadJiraStatus(); setSbTab("jira");
+  } catch (err) { toast(err.message, 6000); }
+  finally { $("#jSave").disabled = false; }
+};
+$("#jDisconnect").onclick = async () => {
+  try { await api("/api/jira/disconnect", {}); $("#jiraDlg").close(); toast("Jira desconectado"); await loadJiraStatus(); } catch (err) { toast(err.message); }
+};
+$("#jiraDlg").addEventListener("close", () => { $("#jToken").value = ""; });
+loadJiraStatus();
+document.addEventListener("click", (ev) => { const d = $("#foldMenu"); if (d.open && !d.contains(ev.target)) d.open = false; });
+
 // ---------- live updates & alerts ----------
 function beep() { try { const c = new AudioContext(), o = c.createOscillator(), g = c.createGain(); o.frequency.value = 880; g.gain.value = .07; o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime + .18); } catch {} }
+// Page in front: a toast only. Page hidden or another window focused: system notification with sound.
 function alertUser(title, body, id) {
+  if (id && current?.id !== id) { attention.add(id); renderSide(); }
+  if (document.visibilityState === "visible" && document.hasFocus()) { toast(`${title}${body ? " · " + body : ""}`, 5000); return; }
   if ("Notification" in window && Notification.permission === "granted") { const n = new Notification(title, { body, tag: id }); n.onclick = () => { window.focus(); openChat(id); }; }
   beep();
 }
@@ -834,7 +2083,14 @@ async function refreshState() { state = await api("/api/state"); renderSide(); }
 
 const es = new EventSource("/api/events");
 es.onmessage = (ev) => {
-  const { chat, entry, update } = JSON.parse(ev.data);
+  const msg = JSON.parse(ev.data);
+  if (msg.security) {
+    const s = msg.security;
+    alertUser(`${s.project}: ${s.count} vulnerabilidad${s.count > 1 ? "es" : ""} nueva${s.count > 1 ? "s" : ""}`, `${s.top.severity} · ${s.top.package}: ${s.top.summary || ""}`, null);
+    if (current?.project === s.project) refreshGh(true);
+    return;
+  }
+  const { chat, entry, update } = msg;
   const i = state.chats.findIndex((c) => c.id === chat.id);
   if (chat.archived) { if (i >= 0) state.chats.splice(i, 1); }
   else if (i >= 0) state.chats[i] = { ...state.chats[i], ...chat }; else state.chats.push(chat);
@@ -860,6 +2116,8 @@ function updNotif() { $("#notifBtn").hidden = !("Notification" in window) || Not
 updNotif();
 refreshUsage();
 setInterval(refreshUsage, 120_000);
+setInterval(() => current && refreshJira(), 2 * 60_000);
+setInterval(() => current && !document.hidden && refreshGh(), 60_000);
 setInterval(() => { renderSide(); if (current) renderHeader(); }, 30_000);
 
 window.addEventListener("hashchange", () => {
