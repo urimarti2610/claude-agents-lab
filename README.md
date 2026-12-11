@@ -10,6 +10,14 @@ Config lives only in `.claude/settings.json` (project scope):
 ## Panel (`panel/`)
 Local web page (127.0.0.1 only) to run and talk to Claude Code tasks per project in `~/dev`: live status, permission/question cards, permission mode per task, spend, resume in a terminal. See `PRODUCT.md`.
 
+![A task: Claude's work, a diff, test output and a summary table, with context and token use on the right](docs/screenshots/chat.png)
+
+| New task | Dark theme | Focus mode |
+|---|---|---|
+| ![New task dialog: project, worktree, branch, permission mode](docs/screenshots/new-task.png) | ![The same task in dark mode](docs/screenshots/chat-dark.png) | ![Both side panels closed](docs/screenshots/focus.png) |
+
+<sub>Screenshots use a demo folder with made-up projects.</sub>
+
 Requirements: Node 18+, pnpm, `claude` in `PATH`, `python3` (terminal view), optional `gh`.
 
 ```sh
