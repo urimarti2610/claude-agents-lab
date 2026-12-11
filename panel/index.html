@@ -522,8 +522,8 @@
   #text { display: block; width: 100%; font: 13px/1.5 var(--mono); color: var(--fg); background: transparent; border: 0; resize: none; padding: 8px 12px; min-height: 60px; max-height: 260px; outline: none; }
   #text::placeholder { color: var(--fg-muted); }
   .editor footer { display: flex; align-items: center; gap: 8px; padding: 8px; border-top: 1px solid var(--border-muted); background: var(--canvas-subtle); border-radius: 0 0 var(--radius) var(--radius); }
-  #hint { color: var(--fg-muted); font-size: 12px; margin-right: auto; }
-  #mode { font-size: 12px; padding: 0 8px; line-height: 18px; height: 26px; }
+  #hint { color: var(--fg-muted); font-size: 12px; margin-right: auto; flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #mode, #model, #effort { font-size: 12px; padding: 0 8px; line-height: 18px; height: 26px; width: auto; flex: none; max-width: 190px; }
   #mode.m-auto { color: var(--accent); } #mode.m-acceptEdits { color: var(--success); } #mode.m-plan { color: var(--done); }
 
   /* new task dialog */
@@ -717,6 +717,8 @@
             <textarea id="text" rows="2" placeholder="Escríbele a Claude…" aria-label="Mensaje para Claude"></textarea>
             <footer>
               <span id="hint">Enter envía · Shift+Enter nueva línea</span>
+              <select id="model" class="input" aria-label="Modelo"></select>
+              <select id="effort" class="input" aria-label="Esfuerzo" title="Cuánto piensa Claude antes de responder: más esfuerzo, mejores respuestas en lo difícil, pero más lento y más tokens"></select>
               <select id="mode" class="input" aria-label="Modo de permisos" title="Cuánto te pregunta Claude antes de actuar"></select>
               <button id="sendBtn" class="btn primary sm" type="button">Enviar</button>
             </footer>
@@ -794,6 +796,8 @@
           <option value="es">Español</option>
           <option value="en">English</option>
         </select></label>
+      <label class="field">Modelo por defecto <small>Para las tareas nuevas. Cada tarea puede cambiarlo abajo.</small><select id="pModel" class="input"></select></label>
+      <label class="field">Esfuerzo por defecto <small>Cuánto piensa antes de responder.</small><select id="pEffort" class="input"></select></label>
       <label class="field">Modo por defecto <small>Cuánto te pregunta antes de actuar.</small><select id="pMode" class="input"></select></label>
       <label class="field">Copia aparte (git worktree) <small>Carpeta y rama propias para el agente.</small>
         <select id="pWorktree" class="input">
@@ -889,6 +893,23 @@ const EN = {
   "{n} pasos": "{n} steps",
   "Empezando…": "Starting…",
   "Lo que se le pidió": "What it was asked",
+  "Modelo: ": "Model: ",
+  "Esfuerzo": "Effort",
+  "Esfuerzo: ": "Effort: ",
+  "por defecto": "default",
+  "normal": "normal",
+  "bajo": "low",
+  "medio": "medium",
+  "alto": "high",
+  "muy alto": "very high",
+  "máximo": "max",
+  "Modelo por defecto": "Default model",
+  "Para las tareas nuevas. Cada tarea puede cambiarlo abajo.": "For new tasks. Each task can change it at the bottom.",
+  "Esfuerzo por defecto": "Default effort",
+  "Cuánto piensa antes de responder.": "How much it thinks before answering.",
+  "Cuánto piensa Claude antes de responder: más esfuerzo, mejores respuestas en lo difícil, pero más lento y más tokens": "How much Claude thinks before answering: more effort, better answers on hard problems, but slower and more tokens",
+  "Cambiar de modelo": "Change model",
+  "Cambiar de esfuerzo": "Change effort",
   "Densidad": "Density",
   "Compacto": "Compact",
   "Cómodo": "Comfortable",
@@ -1409,7 +1430,7 @@ if (LANG !== "es") {
   for (let n; (n = w.nextNode());) { const k = n.nodeValue.trim(); if (EN[k]) n.nodeValue = n.nodeValue.replace(k, EN[k]); }
   for (const a of ["title", "placeholder", "aria-label"]) document.querySelectorAll(`[${a}]`).forEach((e) => { const k = e.getAttribute(a); if (EN[k]) e.setAttribute(a, EN[k]); });
 }
-const PREFS_DEFAULT = { mode: localStorage.getItem("panelMode") || "default", worktree: "busy", plus: "direct", merge: "squash" };
+const PREFS_DEFAULT = { model: "", effort: "", mode: localStorage.getItem("panelMode") || "default", worktree: "busy", plus: "direct", merge: "squash" };
 let prefs = { ...PREFS_DEFAULT, ...JSON.parse(localStorage.getItem("panelPrefs") || "{}") };
 // Tasks that sent a notice and have not been opened since: they pulse in the left list.
 const attention = new Set();
@@ -1776,6 +1797,7 @@ function openProject(p) {
   // An empty task: just the box to write in. The task is created with the first message.
   $("#text").value = ""; autosize(); $("#pending").replaceChildren(); $("#toBottom").hidden = true;
   $("#mode").value = prefs.mode; $("#mode").className = "input m-" + prefs.mode;
+  fillModels($("#model"), prefs.model); fillEfforts($("#effort"), prefs.model, prefs.effort);
   if (sbTab === "det") setSbTab(!$("#sbtGh").hidden ? "gh" : !$("#sbtJira").hidden ? "jira" : "det", false);
   if (!narrow.matches && $("#scroller").classList.contains("noside")) setRight(true);
   renderSide(); refreshJira(); refreshGh(); $("#text").focus();
@@ -1910,6 +1932,7 @@ function renderHeader() {
   renderAgentsSide();
   const m = c.mode || "default";
   if (document.activeElement !== $("#mode")) $("#mode").value = m;
+  syncModelUI();
   $("#mode").className = "input m-" + m;
   $("#hint").textContent = L(c.status === "idle" ? "Enter envía · Shift+Enter nueva línea" : "Puedes escribirle mientras trabaja; lo leerá en cuanto pueda");
   // sidebar
@@ -2265,7 +2288,7 @@ async function startFromFolder(project, text) {
   const worktree = !!p?.branch && wantWorktree(state.chats.some((c) => c.project === project));
   t.value = ""; autosize(); btn.disabled = true;
   try {
-    const { id } = await api("/api/chats", { project, text, mode: $("#mode").value, worktree });
+    const { id } = await api("/api/chats", { project, text, mode: $("#mode").value, model: $("#model").value, effort: $("#effort").value, worktree });
     await refreshState(); openChat(id);
   } catch (e) { toast(e.message, 6000, "error"); if (projView === project && !current) { t.value = text; autosize(); } }
   finally { btn.disabled = false; }
@@ -2448,17 +2471,77 @@ $("#pTextReset").onclick = () => { chatTextControls(CHAT_TEXT_DEFAULT); applyCha
 // Closing without Guardar goes back to what was saved.
 $("#prefsDlg").addEventListener("close", () => applyChatText(chatText));
 
+// ---------- model and effort (per task, below; defaults in Preferences) ----------
+// The list comes from Claude Code itself (as in /model). "" = the one Claude Code uses by default.
+let MODELS = [], MODEL_DEFAULT = null;
+const EFFORT_LABEL = { low: "bajo", medium: "medio", high: "alto", xhigh: "muy alto", max: "máximo" };
+const newModel = () => ({ model: prefs.model || "", effort: prefs.effort || "" });
+const modelInfo = (v) => (v ? MODELS.find((m) => m.value === v) : MODEL_DEFAULT) || MODEL_DEFAULT;
+function fillModels(sel, value) {
+  sel.replaceChildren();
+  const def = MODEL_DEFAULT && MODELS.find((m) => m.resolvedModel === MODEL_DEFAULT.resolvedModel);
+  const o0 = el("option", null, L("Modelo: ") + L("por defecto") + (def ? ` (${def.displayName})` : "")); o0.value = ""; sel.append(o0);
+  for (const m of MODELS) { const o = el("option", null, L("Modelo: ") + m.displayName); o.value = m.value; o.title = m.description || ""; sel.append(o); }
+  if (value && !MODELS.some((m) => m.value === value)) { const o = el("option", null, L("Modelo: ") + value); o.value = value; sel.append(o); }
+  sel.value = value || "";
+}
+function fillEfforts(sel, model, value) {
+  const info = modelInfo(model), levels = info?.supportsEffort ? info.supportedEffortLevels || [] : [];
+  sel.replaceChildren();
+  const o0 = el("option", null, L("Esfuerzo: ") + L("normal")); o0.value = ""; sel.append(o0);
+  for (const v of levels) { const o = el("option", null, L("Esfuerzo: ") + L(EFFORT_LABEL[v] || v)); o.value = v; sel.append(o); }
+  sel.value = levels.includes(value) ? value : "";
+  sel.hidden = !levels.length && sel.id === "effort";
+}
+function syncModelUI() {
+  const model = current ? current.modelPref || "" : $("#model").value, effort = current ? current.effort || "" : $("#effort").value;
+  if (document.activeElement !== $("#model")) fillModels($("#model"), model);
+  if (document.activeElement !== $("#effort")) fillEfforts($("#effort"), model, effort);
+  const info = modelInfo(model);
+  $("#model").title = info ? `${info.displayName}${info.description ? " · " + info.description : ""}` : L("Modelo");
+}
+async function loadModels() {
+  try { const all = (await api("/api/models")).models || []; MODEL_DEFAULT = all.find((m) => m.value === "default") || null; MODELS = all.filter((m) => m.value !== "default"); }
+  catch { MODELS = []; MODEL_DEFAULT = null; }
+  if (!current) { fillModels($("#model"), prefs.model); fillEfforts($("#effort"), prefs.model, prefs.effort); } else syncModelUI();
+}
+loadModels();
+$("#model").addEventListener("change", async (e) => {
+  const v = e.target.value;
+  fillEfforts($("#effort"), v, $("#effort").value);
+  if (!current) return e.target.blur(); // empty task: used when it's created
+  try { const r = await api(`/api/chats/${current.id}/model`, { model: v }); current.modelPref = r.model; toast(L("Modelo: ") + (modelInfo(r.model)?.displayName || L("por defecto")), 3000, "info"); }
+  catch (err) { toast(err.message, 6000, "error"); }
+  e.target.blur(); syncModelUI();
+});
+$("#effort").addEventListener("change", async (e) => {
+  if (!current) return e.target.blur();
+  try { const r = await api(`/api/chats/${current.id}/effort`, { effort: e.target.value }); current.effort = r.effort; toast(L("Esfuerzo: ") + L(EFFORT_LABEL[r.effort] || "normal"), 3000, "info"); }
+  catch (err) { toast(err.message, 6000, "error"); }
+  e.target.blur(); syncModelUI();
+});
+$("#pModel").addEventListener("change", () => fillEfforts($("#pEffort"), $("#pModel").value, $("#pEffort").value));
+// Next option of a select, as Shift+Tab does with the mode.
+function cycleSelect(sel) {
+  const opts = [...sel.options].filter((o) => !o.disabled);
+  const i = opts.findIndex((o) => o.value === sel.value);
+  sel.value = opts[(i + 1) % opts.length].value;
+  sel.dispatchEvent(new Event("change"));
+  $("#text").focus();
+}
+
 // ---------- preferences for new tasks ----------
 const wantWorktree = (busy) => prefs.worktree === "always" || (prefs.worktree === "busy" && busy);
 $("#prefsBtn").onclick = () => {
   if (!$("#pMode").options.length) for (const [v, label, help] of MODES) { const o = el("option", null, label); o.value = v; o.title = help; $("#pMode").append(o); }
+  fillModels($("#pModel"), prefs.model); fillEfforts($("#pEffort"), prefs.model, prefs.effort);
   $("#pLang").value = LANG; $("#pMode").value = prefs.mode; $("#pWorktree").value = prefs.worktree; $("#pPlus").value = prefs.plus; $("#pMerge").value = prefs.merge;
   keysDraft = JSON.parse(JSON.stringify(keys)); recording = null; renderKeys();
   chatTextControls(chatText);
   $("#prefsDlg").showModal();
 };
 $("#pSave").onclick = () => {
-  prefs = { mode: $("#pMode").value, worktree: $("#pWorktree").value, plus: $("#pPlus").value, merge: $("#pMerge").value };
+  prefs = { model: $("#pModel").value, effort: $("#pEffort").value, mode: $("#pMode").value, worktree: $("#pWorktree").value, plus: $("#pPlus").value, merge: $("#pMerge").value };
   localStorage.setItem("panelPrefs", JSON.stringify(prefs));
   chatText = readChatText(); localStorage.setItem("panelChatText", JSON.stringify(chatText));
   if (keysDraft) { keys = keysDraft; localStorage.setItem("panelKeys", JSON.stringify(keys)); keyHints(); }
@@ -2472,7 +2555,7 @@ async function quickNew(project, btn) {
   const worktree = !!p?.branch && wantWorktree(busy);
   if (btn) btn.disabled = true;
   try {
-    const { id } = await api("/api/chats", { project, mode: prefs.mode, worktree });
+    const { id } = await api("/api/chats", { project, mode: prefs.mode, ...newModel(), worktree });
     await refreshState(); openChat(id); location.hash = id;
     toast(L(worktree ? "Tarea nueva en su propia copia" : "Tarea nueva"));
   } catch (e) { toast(e.message, 6000, "error"); }
@@ -2614,7 +2697,7 @@ $("#createBtn").onclick = async (e) => {
   e.preventDefault();
   if (!selectedProject) return toast(L("Elige un proyecto de la lista"), "warning");
   try {
-    const { id } = await api("/api/chats", { project: selectedProject, repo: $("#newRepo").value, branch: $("#newBranch").value.trim(), title: $("#newTitle").value.trim(), text: $("#newText").value.trim(), mode: $("#newMode").value, chrome: $("#newChrome").checked, worktree: $("#newWorktree").checked });
+    const { id } = await api("/api/chats", { project: selectedProject, repo: $("#newRepo").value, branch: $("#newBranch").value.trim(), title: $("#newTitle").value.trim(), text: $("#newText").value.trim(), mode: $("#newMode").value, ...newModel(), chrome: $("#newChrome").checked, worktree: $("#newWorktree").checked });
     $("#dlg").close(); await refreshState(); openChat(id);
   } catch (err) { toast(err.message, 6000, "error"); }
 };
@@ -2795,7 +2878,7 @@ async function giveToClaude(i, btn) {
     "con el título \"{key}: {sum}\" y en la descripción el enlace a la incidencia y cómo lo has probado.\n" +
     "3. No hagas merge: lo hago yo desde el panel.", { key: i.key, sum: i.summary, url: i.url || "" });
   try {
-    const { id } = await api("/api/chats", { project, repo, title: `${i.key} · ${i.summary}`.slice(0, 80), jiraKey: i.key, text, mode: prefs.mode, worktree: isRepo, branch: isRepo ? issueBranch(i) : "" });
+    const { id } = await api("/api/chats", { project, repo, title: `${i.key} · ${i.summary}`.slice(0, 80), jiraKey: i.key, text, mode: prefs.mode, ...newModel(), worktree: isRepo, branch: isRepo ? issueBranch(i) : "" });
     toast(isRepo ? L("{x}: agente nuevo en su rama {b}", { x: i.key, b: issueBranch(i) }) : L("{x}: agente nuevo", { x: i.key }));
     await refreshState(); openChat(id); location.hash = id;
   } catch (e) { toast(e.message, 6000, "error"); }
@@ -2840,7 +2923,7 @@ function chatForBranch(branch) {
 async function ghFixTask(project, repo, btn, title, text) {
   btn.disabled = true;
   try {
-    const { id } = await api("/api/chats", { project, repo: state.projects.find((x) => x.name === project)?.workspace ? repo : "", title: title.slice(0, 80), text, mode: prefs.mode, worktree: true });
+    const { id } = await api("/api/chats", { project, repo: state.projects.find((x) => x.name === project)?.workspace ? repo : "", title: title.slice(0, 80), text, mode: prefs.mode, ...newModel(), worktree: true });
     toast(L("Tarea creada"));
     await refreshState(); openChat(id); location.hash = id;
   } catch (e) { toast(e.message, 6000, "error"); btn.disabled = false; }
@@ -2956,7 +3039,7 @@ async function bulkClaude(kind, sel) {
         "Al final: qué se ha mergeado, qué no y por qué, y las claves de Jira de los mergeados.", { repo: g.repo, method, lines }),
     },
     fix: {
-      title: L("Arreglar {nums}", { nums }), worktree: true, mode: prefs.mode,
+      title: L("Arreglar {nums}", { nums }), worktree: true, mode: prefs.mode, ...newModel(),
       text: L("Estos PR de {repo} no se pueden mergear todavía:\n{lines}\n\n" +
         "Uno a uno, en su rama (esta carpeta es una copia aparte: `gh pr checkout N`): mira por qué (`gh pr checks N`, `gh run view --log-failed`, `gh pr view N --comments`), " +
         "arregla checks en rojo, conflictos con la base y cambios pedidos en la revisión, prueba y haz push. No hagas merge. Al final, un resumen por PR.", { repo: g.repo, lines }),
@@ -3373,6 +3456,8 @@ const KEY_ACTIONS = [
   ["nextTask", "Siguiente tarea de la lista", ["Ctrl+Tab", "Alt+ArrowDown"], () => stepTask(1)],
   ["prevTask", "Tarea anterior", ["Ctrl+Shift+Tab", "Alt+ArrowUp"], () => stepTask(-1)],
   ["mode", "Cambiar de modo", ["Shift+Tab"], () => cycleMode()],
+  ["model", "Cambiar de modelo", [], () => cycleSelect($("#model"))],
+  ["effort", "Cambiar de esfuerzo", [], () => !$("#effort").hidden && cycleSelect($("#effort"))],
   ["side", "Mostrar u ocultar la lista de tareas", ["Ctrl+B"], () => setSide(!pref("panelSide", "1"))],
   ["details", "Mostrar u ocultar el panel de detalles", ["Ctrl+."], () => $("#panelBtn").click()],
   ["console", "Consola", ["Ctrl+`"], () => setConsole(!termUI.open)],

@@ -43,6 +43,20 @@ const EN = {
   "Solo planificar": "Plan only",
   "Auto": "Auto",
   "Modo: {m}": "Mode: {m}",
+  "Modelo: {m}": "Model: {m}",
+  "Esfuerzo: {e}": "Effort: {e}",
+  "el de siempre": "the default",
+  "el del modelo": "the model's default",
+  "bajo": "low",
+  "medio": "medium",
+  "alto": "high",
+  "muy alto": "very high",
+  "máximo": "max",
+  "Modelo no válido": "Invalid model",
+  "Nivel no válido": "Invalid level",
+  "Claude no acepta ese modelo: ": "Claude does not accept that model: ",
+  "Claude no acepta ese nivel: ": "Claude does not accept that level: ",
+  "No se pudo leer la lista de modelos: ": "Could not read the list of models: ",
   "Proyecto desconocido": "Unknown project",
   "{r} no es un repo de {p}": "{r} is not a repo of {p}",
   "Nombre no válido": "Invalid name",
@@ -541,6 +555,8 @@ function startRuntime(chat) {
       // Subagents: their text too (not only their tool calls), and a one-line summary of what each is doing every ~30 s.
       forwardSubagentText: true,
       agentProgressSummaries: true,
+      model: chat.modelPref || undefined,
+      effort: EFFORTS.has(chat.effort) ? chat.effort : undefined,
       // Claude in Chrome: SDK sessions only get it with the CLI's --chrome flag.
       extraArgs: chromeOn(chat) ? { chrome: null } : undefined,
       // Skills switched off for this project in the panel (panel chats only; the terminal has no per-project switch).
@@ -912,6 +928,20 @@ let chromeDefault = { t: 0, on: false };
 
 // The Jira issue a task works on ("Dar a Claude"): shown in the list, the header and the Jira tab.
 const jiraOf = (body) => (JIRA_ISSUE_RE.test(String(body.jiraKey || "")) ? { jiraKey: String(body.jiraKey) } : {});
+// Model and effort chosen for a task: kept on the chat, used when its session starts, changed live while it runs.
+const EFFORTS = new Set(["low", "medium", "high", "xhigh", "max"]);
+const MODEL_RE = /^[\w.\-\[\]]{1,80}$/;
+const modelOf = (body) => ({ ...(MODEL_RE.test(body.model || "") && { modelPref: body.model }), ...(EFFORTS.has(body.effort) && { effort: body.effort }) });
+// The models this Claude Code offers (as in /model), read once an hour from an idle process: no model call.
+const modelsCache = { t: 0, data: null, inflight: null };
+async function listModels() {
+  if (modelsCache.data && Date.now() - modelsCache.t < 3600_000) return modelsCache.data;
+  modelsCache.inflight ||= withProbe(DEV, (q) => q.supportedModels())
+    .then((m) => { modelsCache.data = m.map(({ value, resolvedModel, displayName, description, supportsEffort, supportedEffortLevels }) => ({ value, resolvedModel, displayName, description, supportsEffort, supportedEffortLevels })); modelsCache.t = Date.now(); return modelsCache.data; })
+    .finally(() => { modelsCache.inflight = null; });
+  return modelsCache.inflight;
+}
+
 function createChat(project, title, mode, extra = {}) {
   const id = crypto.randomUUID();
   const chat = {
@@ -1563,6 +1593,10 @@ const server = http.createServer(async (req, res) => {
       });
       return res.end(fs.readFileSync(path.join(HERE, "index.html")));
     }
+    if (url.pathname === "/api/models") {
+      try { return sendJSON(res, 200, { models: await listModels() }); }
+      catch (e) { return sendJSON(res, 502, { error: L("No se pudo leer la lista de modelos: ") + short(e.message, 200) }); }
+    }
     if (url.pathname === "/api/state") {
       const projs = await projectsNow();
       const list = await Promise.all([...chats.values()].filter((c) => !c.archived).map(async (c) => ({ ...summary(c), ...(await chatGit(c)) })));
@@ -1720,7 +1754,7 @@ const server = http.createServer(async (req, res) => {
     // Workspace root: Claude sees every repo, but there is no git there to branch or copy.
     if (!proj) {
       if (body.worktree || branch) return sendJSON(res, 400, { error: L("En la raíz de {p} no hay git: elige un repo para trabajar en una rama o copia aparte.", { p: ws.name }) });
-      const chat = createChat(ws, short(body.title, 80), body.mode, { ...jiraOf(body), ...(typeof body.chrome === "boolean" && { chrome: body.chrome }) });
+      const chat = createChat(ws, short(body.title, 80), body.mode, { ...jiraOf(body), ...modelOf(body), ...(typeof body.chrome === "boolean" && { chrome: body.chrome }) });
       if (String(body.text || "").trim()) send(chat, String(body.text).trim());
       else touch(chat);
       return sendJSON(res, 200, { id: chat.id });
@@ -1750,7 +1784,7 @@ const server = http.createServer(async (req, res) => {
           fs.appendFileSync(abs, (cur && !cur.endsWith("\n") ? "\n" : "") + "/.claude/worktrees/\n");
         }
       } catch {}
-      const chat = createChat(where, short(body.title, 80), body.mode, { cwd: dir, worktree: { path: dir, branch }, ...jiraOf(body), ...(typeof body.chrome === "boolean" && { chrome: body.chrome }) });
+      const chat = createChat(where, short(body.title, 80), body.mode, { cwd: dir, worktree: { path: dir, branch }, ...jiraOf(body), ...modelOf(body), ...(typeof body.chrome === "boolean" && { chrome: body.chrome }) });
       if (String(body.text || "").trim()) send(chat, String(body.text).trim());
       else touch(chat);
       return sendJSON(res, 200, { id: chat.id });
@@ -1764,7 +1798,7 @@ const server = http.createServer(async (req, res) => {
       if (!r.ok) return sendJSON(res, 409, { error: "git: " + r.out });
       invalidateGit();
     }
-    const chat = createChat(where, short(body.title, 80), body.mode, { ...jiraOf(body), ...(typeof body.chrome === "boolean" && { chrome: body.chrome }) });
+    const chat = createChat(where, short(body.title, 80), body.mode, { ...jiraOf(body), ...modelOf(body), ...(typeof body.chrome === "boolean" && { chrome: body.chrome }) });
     if (String(body.text || "").trim()) send(chat, String(body.text).trim());
     else touch(chat);
     return sendJSON(res, 200, { id: chat.id });
@@ -1990,6 +2024,32 @@ const server = http.createServer(async (req, res) => {
     return sendJSON(res, 200, { ok: true, chrome: chat.chrome });
   }
 
+  if (action === "model") {
+    const model = String(body.model || "");
+    if (model && !MODEL_RE.test(model)) return sendJSON(res, 400, { error: L("Modelo no válido") });
+    const rt = runtime.get(chat.id);
+    if (rt) {
+      try { await rt.q.setModel(model || undefined); }
+      catch (e) { return sendJSON(res, 409, { error: L("Claude no acepta ese modelo: ") + short(e.message, 200) }); }
+    }
+    chat.modelPref = model || null;
+    const name = modelsCache.data?.find((m) => m.value === model)?.displayName || model || L("el de siempre");
+    touch(chat, { t: "system", text: L("Modelo: {m}", { m: name }) });
+    return sendJSON(res, 200, { ok: true, model: chat.modelPref });
+  }
+  if (action === "effort") {
+    const effort = String(body.effort || "");
+    if (effort && !EFFORTS.has(effort)) return sendJSON(res, 400, { error: L("Nivel no válido") });
+    const rt = runtime.get(chat.id);
+    if (rt) {
+      try { await rt.q.applyFlagSettings({ effortLevel: effort || null }); }
+      catch (e) { return sendJSON(res, 409, { error: L("Claude no acepta ese nivel: ") + short(e.message, 200) }); }
+    }
+    chat.effort = effort || null;
+    const EFFORT_ES = { low: "bajo", medium: "medio", high: "alto", xhigh: "muy alto", max: "máximo" };
+    touch(chat, { t: "system", text: L("Esfuerzo: {e}", { e: effort ? L(EFFORT_ES[effort]) : L("el del modelo") }) });
+    return sendJSON(res, 200, { ok: true, effort: chat.effort });
+  }
   if (action === "mode") {
     const mode = String(body.mode || "");
     if (!MODES.has(mode)) return sendJSON(res, 400, { error: L("Modo no válido") });
