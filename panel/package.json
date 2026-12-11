@@ -1,12 +1,13 @@
 {
   "name": "panel",
   "version": "1.0.0",
-  "description": "",
+  "description": "Local web panel to run and talk to Claude Code tasks per project",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "check": "node --check server.mjs && node -e \"const s = require('fs').readFileSync('index.html', 'utf8'); new (require('vm').Script)(s.match(/<script>([\\s\\S]*?)<\\/script>/g).pop().slice(8, -9))\""
   },
   "keywords": [],
+  "license": "MIT",
   "type": "module",
   "private": "true",
   "dependencies": {
