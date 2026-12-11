@@ -293,6 +293,8 @@ function addSpend(usd) {
   writeJSON(SPEND_FILE, spend);
 }
 
+// Cut to n characters keeping line breaks (for text that is shown as written).
+const clip = (s, n) => (s = String(s ?? "").trim()).length > n ? s.slice(0, n - 1) + "…" : s;
 const short = (s, n) => (s = String(s ?? "").replace(/\s+/g, " ").trim()).length > n ? s.slice(0, n - 1) + "…" : s;
 
 // Text and icon for what a tool call is doing. Icons are drawn by the page.
@@ -426,8 +428,36 @@ function restartSelf() {
 }
 
 function summary(c) {
-  const { log, ...rest } = c;
-  return { ...rest, running: runtime.has(c.id), chromeOn: chromeOn(c), extIdle: extIdle(c) };
+  const { log, agents, ...rest } = c;
+  return { ...rest, agents: agentsLite(agents), running: runtime.has(c.id), chromeOn: chromeOn(c), extIdle: extIdle(c) };
+}
+
+// ---------- subagents ----------
+// One entry per Agent/Task call, keyed by its tool_use id: what it was asked, how it goes, and its last steps.
+// The steps travel apart ("agentStep" events and GET /api/chats/:id) so every chat update stays small.
+const MAX_AGENTS = 15, MAX_STEPS = 80;
+function agentsLite(agents) {
+  if (!agents) return undefined;
+  return Object.fromEntries(Object.entries(agents).map(([k, a]) => { const { steps, ...r } = a; return [k, { ...r, nSteps: steps?.length || 0 }]; }));
+}
+function agentOf(chat, id) {
+  const all = (chat.agents ||= {});
+  if (!all[id]) {
+    all[id] = { id, desc: "", type: "", status: "running", started: Date.now(), tools: 0, tokens: 0, steps: [] };
+    const ids = Object.keys(all);
+    for (const old of ids.slice(0, Math.max(0, ids.length - MAX_AGENTS))) delete all[old];
+  }
+  return all[id];
+}
+function agentStep(chat, a, step) {
+  step.ts = Date.now();
+  a.steps.push(step);
+  if (a.steps.length > MAX_STEPS) a.steps.splice(0, a.steps.length - MAX_STEPS);
+  broadcast({ type: "agentStep", chatId: chat.id, agentId: a.id, step });
+}
+function agentEnd(a, status) {
+  if (a.status !== "running") return;
+  a.status = status; a.ended = Date.now();
 }
 
 // Server-sent events
@@ -522,6 +552,9 @@ function startRuntime(chat) {
       systemPrompt: { type: "preset", preset: "claude_code" },
       pathToClaudeCodeExecutable: CLAUDE,
       permissionMode: MODES.has(chat.mode) ? chat.mode : undefined,
+      // Subagents: their text too (not only their tool calls), and a one-line summary of what each is doing every ~30 s.
+      forwardSubagentText: true,
+      agentProgressSummaries: true,
       model: chat.modelPref || undefined,
       effort: EFFORTS.has(chat.effort) ? chat.effort : undefined,
       // Claude in Chrome: SDK sessions only get it with the CLI's --chrome flag.
@@ -542,6 +575,7 @@ function startRuntime(chat) {
       clearTimeout(rt.idleTimer);
       for (const p of rt.pending.values()) p.resolve({ behavior: "deny", message: "Sesión cerrada" });
       runtime.delete(chat.id);
+      for (const a of Object.values(chat.agents || {})) agentEnd(a, "stopped");
       chat.status = "idle";
       chat.activity = "";
       chat.pending = null;
@@ -558,16 +592,37 @@ function handleMessage(chat, msg) {
     touch(chat);
     return;
   }
+  if (msg.type === "system" && /^task_(started|progress|notification)$/.test(msg.subtype) && msg.tool_use_id && (!msg.task_type || msg.task_type === "local_agent")) {
+    const a = agentOf(chat, msg.tool_use_id);
+    if (msg.description && !a.desc) a.desc = msg.description;
+    if (msg.subagent_type) a.type = msg.subagent_type;
+    if (msg.is_backgrounded) a.bg = true;
+    if (msg.usage) { a.tokens = msg.usage.total_tokens || a.tokens; a.tools = msg.usage.tool_uses ?? a.tools; a.ms = msg.usage.duration_ms; }
+    if (msg.summary) a.summary = short(msg.summary, 300);
+    if (msg.subtype === "task_notification") agentEnd(a, msg.status === "completed" ? "done" : msg.status === "failed" ? "failed" : "stopped");
+    touch(chat);
+    return;
+  }
   if (msg.type === "assistant") {
     if (msg.parent_tool_use_id) {
-      // Subagent work: show as activity only, keep the conversation readable.
-      const tu = (msg.message?.content || []).find((b) => b.type === "tool_use");
-      if (tu) {
-        noteExt(chat, tu.name, tu.input, tu.id, true);
-        chat.activity = L("Ayudante · ") + describeTool(tu.name, tu.input).text;
-        chat.activityIcon = "agent";
-        touch(chat);
+      // Subagent work: kept on its Agent row (and the task list), not in the conversation.
+      const a = agentOf(chat, msg.parent_tool_use_id);
+      let changed = false;
+      for (const b of msg.message?.content || []) {
+        if (b.type === "tool_use") {
+          noteExt(chat, b.name, b.input, b.id, true);
+          const d = describeTool(b.name, b.input);
+          a.last = d.text; a.seen = (a.seen || 0) + 1; a.tools = Math.max(a.tools, a.seen);
+          agentStep(chat, a, { k: "tool", icon: d.icon, text: d.text });
+          chat.activity = L("Ayudante · ") + d.text;
+          chat.activityIcon = "agent";
+          changed = true;
+        } else if (b.type === "text" && b.text.trim()) {
+          agentStep(chat, a, { k: "text", text: clip(b.text, 1200) });
+          changed = true;
+        }
       }
+      if (changed) touch(chat);
       return;
     }
     for (const b of msg.message?.content || []) {
@@ -582,6 +637,13 @@ function handleMessage(chat, msg) {
         chat.activity = d.text;
         chat.activityIcon = d.icon;
         const entry = { t: "tool", id: b.id, name: b.name, icon: d.icon, text: d.text, ...toolDetail(b.name, b.input) };
+        if (b.name === "Agent" || b.name === "Task") {
+          const a = agentOf(chat, b.id);
+          a.desc = b.input?.description || short(b.input?.prompt, 80) || "";
+          a.type = b.input?.subagent_type || "general-purpose";
+          a.prompt = clip(b.input?.prompt, 2000);
+          if (b.input?.model) a.model = b.input.model;
+        }
         runtime.get(chat.id)?.tools.set(b.id, entry);
         touch(chat, entry);
       }
@@ -599,6 +661,8 @@ function handleMessage(chat, msg) {
       entry.outLines = out ? out.split("\n").length : 0;
       entry.isError = !!b.is_error;
       tools.delete(b.tool_use_id);
+      const a = chat.agents?.[b.tool_use_id];
+      if (a && !a.bg) agentEnd(a, b.is_error ? "failed" : "done");
       save(chat);
       broadcast({ type: "chat", chat: summary(chat), update: { id: entry.id, output: entry.output, outLines: entry.outLines, isError: entry.isError } });
     }
@@ -1548,7 +1612,7 @@ const server = http.createServer(async (req, res) => {
       const tail = Number(url.searchParams.get("tail")) || 0;
       const log = tail > 0 ? c.log.slice(-tail) : c.log;
       const msgCount = c.log.reduce((n, e) => n + (e.t === "user" || e.t === "claude" ? 1 : 0), 0);
-      return sendJSON(res, 200, { ...summary(c), ...(await chatGit(c)), log, logTotal: c.log.length, msgCount });
+      return sendJSON(res, 200, { ...summary(c), agents: c.agents, ...(await chatGit(c)), log, logTotal: c.log.length, msgCount });
     }
     if (url.pathname === "/api/sessions") {
       try {
