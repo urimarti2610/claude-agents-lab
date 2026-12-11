@@ -183,6 +183,29 @@
   .task .meta .mono { margin-left: auto; }
   .st-working { color: var(--accent); } .st-waiting { color: var(--attention); } .st-idle { color: var(--success); } .st-new { color: var(--fg-muted); }
   .spin { animation: spin 1.2s linear infinite; }
+  /* subagents: under their task in the list, on their Agent row, and in Detalles */
+  .salist { display: grid; padding: 0 12px 8px 40px; gap: 2px; border-bottom: 1px solid var(--border-muted); margin-top: -1px; }
+  .sa { display: grid; grid-template-columns: 14px minmax(0, 1fr); gap: 6px; align-items: center; font: 12px/18px inherit; color: var(--fg-muted); background: none; border: 0;
+    padding: 2px 4px; border-radius: var(--radius); text-align: left; cursor: pointer; min-width: 0; }
+  .sa:hover { background: var(--row-hover); color: var(--fg); }
+  .sa .oct { color: var(--accent); width: 12px; height: 12px; }
+  .sa span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sa b { color: var(--fg); font-weight: 600; }
+  .tool.agent { box-shadow: inset 3px 0 0 var(--accent); }
+  .tool.agent.done { box-shadow: inset 3px 0 0 var(--success); } .tool.agent.failed, .tool.agent.stopped { box-shadow: inset 3px 0 0 var(--fg-muted); }
+  .agbox { padding: 8px 12px 10px 36px; border-top: 1px solid var(--border-muted); display: grid; gap: 8px; font-size: 13px; }
+  .agbox .agmeta { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--fg-muted); font-size: 12px; align-items: center; }
+  .agbox .agstate { font-weight: 600; } .agbox .agstate.running { color: var(--accent); } .agbox .agstate.done { color: var(--success); } .agbox .agstate.failed { color: var(--danger); }
+  .agbox .agsum { font-style: italic; }
+  .agsteps { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }
+  .agsteps li { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; gap: 6px; align-items: start; font: 12px/18px var(--mono); }
+  .agsteps li .oct { width: 12px; height: 12px; margin-top: 3px; color: var(--fg-muted); }
+  .agsteps li.txt { font-family: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .agsteps li time { color: var(--fg-muted); font-size: 11px; }
+  .agbox details summary { cursor: pointer; color: var(--fg-muted); font-size: 12px; }
+  .agbox details pre { white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.45 var(--mono); margin: 6px 0 0; max-height: 240px; overflow: auto; }
+  #sbAgents { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+  #sbAgents .sa { width: 100%; }
   @keyframes spin { to { transform: rotate(360deg); } }
   .iconbtn.busy svg { animation: spin 1.2s linear infinite; }
   [aria-busy="true"] { opacity: .55; transition: opacity .15s; }
@@ -664,6 +687,7 @@
           <div id="sbDetails">
             <details class="sb" data-k="ctx" open><summary><span data-oct="chevron-down"></span><h2>Contexto</h2></summary><div id="sbContext"></div></details>
             <details class="sb" data-k="tok" open><summary><span data-oct="chevron-down"></span><h2>Tokens de esta sesión</h2></summary><dl id="sbTokens"></dl></details>
+            <details class="sb" data-k="agents" open id="sbAgentsBox" hidden><summary><span data-oct="chevron-down"></span><h2>Subagentes</h2></summary><ul id="sbAgents"></ul></details>
             <details class="sb" data-k="ext" open><summary><span data-oct="chevron-down"></span><h2>MCP y skills</h2><button class="linkbtn" type="button" id="extManage" title="Activar o apagar MCP, plugins y skills en este proyecto"><span data-oct="plug"></span>Gestionar</button></summary><ul class="ext" id="sbExt"></ul></details>
           </div>
           <div id="jira" hidden>
@@ -877,6 +901,15 @@ const EN = {
   "Cuánto piensa Claude antes de responder: más esfuerzo, mejores respuestas en lo difícil, pero más lento y más tokens": "How much Claude thinks before answering: more effort, better answers on hard problems, but slower and more tokens",
   "Cambiar de modelo": "Change model",
   "Cambiar de esfuerzo": "Change effort",
+  "Terminado": "Done",
+  "Falló": "Failed",
+  "Parado": "Stopped",
+  "{n} herramientas": "{n} tools",
+  "en segundo plano": "in the background",
+  "Ver los {n} pasos": "See all {n} steps",
+  "{n} pasos": "{n} steps",
+  "Empezando…": "Starting…",
+  "Lo que se le pidió": "What it was asked",
   "Densidad": "Density",
   "Compacto": "Compact",
   "Cómodo": "Comfortable",
@@ -1685,6 +1718,12 @@ function renderSide() {
       arch.onclick = (ev) => { ev.stopPropagation(); archiveChat(c.id); };
       const wrap = el("div", "taskrow"); wrap.append(row, arch);
       g.append(wrap);
+      const busy = Object.values(c.agents || {}).filter((a) => a.status === "running");
+      if (busy.length) {
+        const sl = el("div", "salist");
+        for (const a of busy) { const b = agentLine(a); b.onclick = () => showAgent(c.id, a.id); sl.append(b); }
+        g.append(sl);
+      }
     }
     box.append(g);
   }
@@ -1890,6 +1929,7 @@ function renderHeader() {
   if (c.status === "working") { act.append(oct(TOOL_ICON[c.activityIcon] || "sync"), document.createTextNode(noEmoji(c.activity))); }
   else act.append(document.createTextNode(c.status === "waiting" ? L("Abajo te espera una respuesta") : c.turns ? L("Esperando tu siguiente mensaje · {ago}", { ago: ago(c.updated) }) : L("Aún no ha empezado")));
   $("#stopBtn").hidden = c.status === "idle";
+  renderAgentsSide();
   const m = c.mode || "default";
   if (document.activeElement !== $("#mode")) $("#mode").value = m;
   syncModelUI();
@@ -1990,17 +2030,77 @@ function diffView(e) {
   for (const l of newL) { const r = el("div", "ln a"); r.append(el("span", null, "+"), el("span", null, l)); box.append(r); }
   return box;
 }
+// ---------- subagents ----------
+const agentState = (a) => ({ running: L("Trabajando"), done: L("Terminado"), failed: L("Falló"), stopped: L("Parado") })[a.status] || a.status;
+const dur = (ms) => (ms >= 60_000 ? `${Math.floor(ms / 60_000)} min ${Math.round((ms % 60_000) / 1000)} s` : `${Math.round(ms / 1000)} s`);
+function agentLine(a) {
+  const b = el("button", "sa"); b.type = "button";
+  b.append(oct(a.status === "running" ? "sync" : a.status === "done" ? "check" : "x", a.status === "running" ? "spin" : ""));
+  const t = el("span"); t.append(el("b", null, a.type || "Agent"), document.createTextNode(" " + (a.desc || "") + (a.status === "running" && (a.summary || a.last) ? " · " + noEmoji(a.summary || a.last) : "")));
+  b.append(t); b.title = `${a.type || "Agent"} · ${a.desc || ""}\n${agentState(a)}${a.summary ? "\n" + a.summary : a.last ? "\n" + a.last : ""}`;
+  return b;
+}
+// Opens the task (if needed), unfolds the Agent row and brings it into view.
+async function showAgent(chatId, agentId) {
+  if (current?.id !== chatId) { await openChat(chatId); location.hash = chatId; }
+  if ($("#tabConv").getAttribute("aria-selected") !== "true") $("#tabConv").click();
+  expanded.add(agentId); renderLog(false);
+  const row = document.querySelector(`#log [data-tid="${CSS.escape(agentId)}"]`);
+  if (row) { follow = false; row.scrollIntoView({ block: "center", behavior: "smooth" }); row.classList.add("flash"); setTimeout(() => row.classList.remove("flash"), 1500); }
+}
+function renderAgentsSide() {
+  const list = Object.values(current?.agents || {}).reverse();
+  $("#sbAgentsBox").hidden = !list.length;
+  $("#sbAgents").replaceChildren(...list.map((a) => {
+    const li = el("li"), b = agentLine(a);
+    const meta = [agentState(a), a.tokens ? ktok(a.tokens) + " tokens" : "", a.tools ? L("{n} herramientas", { n: a.tools }) : ""].filter(Boolean).join(" · ");
+    b.lastChild.append(document.createTextNode(" — " + meta));
+    b.onclick = () => showAgent(current.id, a.id); li.append(b); return li;
+  }));
+}
+function agentBox(e, a) {
+  const box = el("div", "agbox");
+  const meta = el("div", "agmeta");
+  meta.append(el("span", "agstate " + a.status, agentState(a)), el("span", "mono", a.type || "Agent"));
+  if (a.model) meta.append(el("span", "mono", a.model));
+  if (a.tokens) meta.append(el("span", null, ktok(a.tokens) + " tokens"));
+  if (a.tools) meta.append(el("span", null, L("{n} herramientas", { n: a.tools })));
+  const ms = a.ms || ((a.ended || Date.now()) - a.started);
+  if (ms > 0) meta.append(el("span", null, dur(ms)));
+  if (a.bg) meta.append(el("span", null, L("en segundo plano")));
+  box.append(meta);
+  if (a.summary) box.append(el("div", "agsum", noEmoji(a.summary)));
+  const steps = a.steps || [];
+  if (steps.length) {
+    const all = expanded.has(e.id + ":steps"), shown = all ? steps : steps.slice(-8);
+    const ol = el("ol", "agsteps");
+    for (const st of shown) {
+      const li = el("li", st.k === "text" ? "txt" : "");
+      li.append(oct(st.k === "text" ? "comment" : TOOL_ICON[st.icon] || "gear"), el("span", null, noEmoji(st.text)), timeEl(st.ts, hhmm(st.ts)));
+      ol.append(li);
+    }
+    if (!all && steps.length > shown.length) { const more = el("button", "more", L("Ver los {n} pasos", { n: steps.length })); more.type = "button"; more.onclick = (ev) => { ev.stopPropagation(); expanded.add(e.id + ":steps"); renderLog(false); }; box.append(more); }
+    box.append(ol);
+  } else if (a.nSteps) box.append(el("div", "agsum", L("{n} pasos", { n: a.nSteps })));
+  else if (a.status === "running") box.append(el("div", "agsum", L("Empezando…")));
+  if (a.prompt) { const d = el("details"); d.append(el("summary", null, L("Lo que se le pidió")), el("pre", null, a.prompt)); box.append(d); }
+  return box;
+}
+
 function toolRow(e) {
   const t = el("div", "tool"); if (e.id) t.dataset.tid = e.id;
+  const ag = (e.name === "Agent" || e.name === "Task") && current?.agents?.[e.id];
+  if (ag) t.classList.add("agent", ag.status);
   const head = el("button", "head"); head.type = "button";
   const pending = e.output === undefined && !e.isError;
   const dot = e.name ? (e.isError ? oct("x-circle-fill", "err") : pending ? oct("dot-fill", "run") : oct("dot-fill", "ok")) : oct(TOOL_ICON[e.icon] || "gear", "muted");
   const label = e.name ? (TOOL_LABEL[e.name] || e.name.replace(/^mcp__/, "").split("__").pop()) : "";
   const arg = e.name ? (e.arg || noEmoji(e.text)) : noEmoji(e.text);
-  head.append(dot, el("b", null, label), el("span", "arg", (arg || "").replace(/^\/home\/[^/]+/, "~").split("\n")[0]), timeEl(e.ts, hhmm(e.ts)));
+  head.append(dot, el("b", null, ag?.type ? `${label} · ${ag.type}` : label), el("span", "arg", (arg || "").replace(/^\/home\/[^/]+/, "~").split("\n")[0]), timeEl(e.ts, hhmm(e.ts)));
   t.append(head);
   const isOpen = expanded.has(e.id);
   const body = el("div");
+  if (ag) body.append(agentBox(e, ag));
   if (e.diff) body.append(diffView(e));
   if (e.output) {
     const lines = e.output.split("\n");
@@ -2014,7 +2114,8 @@ function toolRow(e) {
   const hasBody = body.childElementCount > 0;
   const bigDiff = e.diff && (e.diff.old + "\n" + e.diff.new).split("\n").length > 24;
   // Small diffs and outputs show by default; big diffs open on click.
-  body.hidden = !hasBody || ((bigDiff || foldedByDefault(e.name)) && !isOpen);
+  // A subagent at work stays open so you can follow it.
+  body.hidden = !hasBody || ((bigDiff || foldedByDefault(e.name)) && !isOpen && ag?.status !== "running");
   head.setAttribute("aria-expanded", String(!body.hidden));
   head.onclick = () => {
     if (!hasBody) return;
@@ -3609,6 +3710,11 @@ es.onmessage = (ev) => {
     if (sideChat()?.project === s.project) refreshGh(true);
     return;
   }
+  if (msg.type === "agentStep") {
+    const a = current?.id === msg.chatId && current.agents?.[msg.agentId];
+    if (a) { (a.steps ||= []).push(msg.step); changedRows.add(msg.agentId); queueChatPaint(); }
+    return;
+  }
   const { chat, entry, update } = msg;
   const i = state.chats.findIndex((c) => c.id === chat.id);
   if (chat.archived) { if (i >= 0) state.chats.splice(i, 1); }
@@ -3621,7 +3727,10 @@ es.onmessage = (ev) => {
   }
   if (prev === "working" && chat.status === "idle") refreshUsage();
   if (current?.id === chat.id) {
-    Object.assign(current, chat);
+    // Chat updates carry the subagents without their steps: keep the ones already here.
+    const agents = chat.agents && Object.fromEntries(Object.entries(chat.agents).map(([k, a]) => [k, { ...a, steps: current.agents?.[k]?.steps || [] }]));
+    for (const [k, a] of Object.entries(agents || {})) { const o = current.agents?.[k]; if (!o || o.status !== a.status || o.tokens !== a.tokens || o.summary !== a.summary || o.tools !== a.tools) changedRows.add(k); }
+    Object.assign(current, chat, agents ? { agents } : {});
     if (entry) current.log.push(entry);
     if (update) { const t = current.log.find((x) => x.id === update.id); if (t) { Object.assign(t, update); changedRows.add(update.id); } }
     queueChatPaint();
