@@ -388,6 +388,13 @@
   .daysep::before, .daysep::after { content: ""; flex: 1; height: 1px; background: var(--border-muted); }
   .who-line { display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--fg-muted); margin-bottom: 4px; }
   .who-line b { color: var(--fg); font-weight: 600; }
+  .msgacts { margin-left: auto; display: inline-flex; gap: 12px; opacity: 0; transition: opacity .12s; }
+  .mine:hover .msgacts, .msgacts:focus-within { opacity: 1; }
+  @media (hover: none) { .msgacts { opacity: 1; } }
+  .msgacts .linkbtn { margin: 0; display: inline-flex; gap: 4px; align-items: center; color: var(--fg-muted); }
+  .msgacts .linkbtn:hover { color: var(--accent); }
+  .msgacts .oct { width: 12px; height: 12px; }
+  #undoFiles { margin: 0; padding: 0 0 0 18px; font: 12px/1.6 var(--mono); max-height: 240px; overflow: auto; }
   .prompt { border: 1px solid var(--border); border-radius: var(--radius); background: var(--canvas-subtle); padding: 8px 12px;
     font: calc(var(--chat-size, 14px) - 1px)/var(--chat-lh, 1.5) var(--mine-font, var(--mono)); white-space: pre-wrap; overflow-wrap: anywhere; display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 8px; }
   .prompt .oct { color: var(--accent); margin-top: 2px; }
@@ -655,6 +662,7 @@
               <button id="sumBtn" type="button" role="menuitem"><span data-oct="history"></span>¿Dónde estábamos?</button>
               <button id="termBtn" type="button" role="menuitem"><span data-oct="link-external"></span>Abrir la sesión en una terminal</button>
               <button id="chromeBtn" type="button" role="menuitemcheckbox" aria-checked="false"><span data-oct="globe"></span><span id="chromeLbl">Claude in Chrome</span></button>
+              <button id="forkBtn" type="button" role="menuitem"><span data-oct="git-branch"></span>Bifurcar la tarea</button>
               <button id="toolsBtn" type="button" role="menuitem"><span data-oct="plug"></span>MCP, plugins y skills del proyecto</button>
               <hr>
               <button id="archBtn" type="button" role="menuitem"><span data-oct="archive"></span>Archivar</button>
@@ -865,6 +873,20 @@
     </footer>
   </form>
 </dialog>
+<dialog id="undoDlg" aria-labelledby="undoTitle">
+  <form class="dlg" method="dialog">
+    <header><h2 id="undoTitle">Deshacer desde aquí</h2></header>
+    <div class="main">
+      <p id="undoWhat" style="margin:0"></p>
+      <ul id="undoFiles"></ul>
+      <p class="muted" style="margin:0;font-size:13px">La conversación no se borra: Claude seguirá recordando lo que hizo. Si quieres que lo intente de otra forma, díselo o usa «Bifurcar desde aquí».</p>
+    </div>
+    <footer>
+      <button class="btn" value="cancel" formnovalidate>Cancelar</button>
+      <button class="btn danger" id="undoGo" value="ok"><span data-oct="history"></span>Deshacer</button>
+    </footer>
+  </form>
+</dialog>
 <div class="toasts" id="toasts"></div>
 
 <script>
@@ -887,6 +909,17 @@ const LANG = localStorage.getItem("panelLang") || (/^es\b/i.test(navigator.langu
 if (LANG === "en") document.documentElement.style.setProperty("--mine-label", '"this task · "');
 document.documentElement.lang = LANG;
 const EN = {
+  "Deshacer desde aquí": "Undo from here",
+  "Bifurcar desde aquí": "Fork from here",
+  "Devuelve los archivos a como estaban antes de este mensaje. La conversación se queda como está.": "Puts the files back as they were before this message. The conversation stays as it is.",
+  "Tarea nueva con la conversación hasta justo antes de este mensaje, para probar otro camino. Esta se queda igual.": "A new task with the conversation up to just before this message, to try another way. This one stays as it is.",
+  "Bifurcar la tarea": "Fork the task",
+  "La conversación no se borra: Claude seguirá recordando lo que hizo. Si quieres que lo intente de otra forma, díselo o usa «Bifurcar desde aquí».": "The conversation is not erased: Claude will still remember what it did. If you want it to try another way, tell it or use “Fork from here”.",
+  "Deshacer": "Undo",
+  "Desde ese mensaje no ha cambiado ningún archivo": "No file has changed since that message",
+  "Volverán a como estaban antes de «{m}» ({n} archivos, +{a} −{d}):": "These go back to how they were before “{m}” ({n} files, +{a} −{d}):",
+  "Deshecho: {n} archivos como estaban": "Undone: {n} files restored",
+  "Tarea bifurcada. La original sigue igual.": "Task forked. The original is unchanged.",
   "Terminado": "Done",
   "Falló": "Failed",
   "Parado": "Stopped",
@@ -1445,7 +1478,7 @@ const ktok = (n) => n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1000 ? (n / 100
 const STATUS = { working: L("Trabajando"), waiting: L("Te necesita"), idle: L("Lista") };
 const STATUS_ICON = { working: "sync", waiting: "alert-fill", idle: "check-circle-fill" };
 const TOOL_ICON = { pencil: "pencil", file: "file", terminal: "terminal", search: "search", globe: "globe", agent: "person", checklist: "checklist",
-  question: "question", plug: "plug", gear: "gear", lock: "lock", check: "check", x: "x", stop: "stop", comment: "comment", sync: "sync" };
+  question: "question", plug: "plug", gear: "gear", lock: "lock", check: "check", x: "x", stop: "stop", comment: "comment", sync: "sync", history: "history", "git-branch": "git-branch" };
 
 let state = { chats: [], projects: [] };
 let current = null, selectedProject = null, lastStatus = {};
@@ -2156,7 +2189,16 @@ function addLogEntry(box, e) {
   c.tools = null;
   if (e.t === "user") {
     c.msgs++;
-    const w = el("div"); const who = el("div", "who-line"); who.append(el("b", null, L("Tú")), timeEl(e.ts)); w.append(who);
+    const w = el("div", "mine"); const who = el("div", "who-line"); who.append(el("b", null, L("Tú")), timeEl(e.ts)); w.append(who);
+    if (e.uuid) {
+      // Undo the file changes made from this message on, or start a new task from just before it.
+      const acts = el("span", "msgacts");
+      const u = el("button", "linkbtn"); u.type = "button"; u.append(oct("history"), document.createTextNode(L("Deshacer desde aquí"))); u.title = L("Devuelve los archivos a como estaban antes de este mensaje. La conversación se queda como está.");
+      u.onclick = () => undoFrom(e);
+      const f = el("button", "linkbtn"); f.type = "button"; f.append(oct("git-branch"), document.createTextNode(L("Bifurcar desde aquí"))); f.title = L("Tarea nueva con la conversación hasta justo antes de este mensaje, para probar otro camino. Esta se queda igual.");
+      f.onclick = () => forkFrom(e);
+      acts.append(u, f); who.append(acts);
+    }
     const p = el("div", "prompt"); p.append(oct("chevron-right"), el("span", null, e.text)); w.append(p); box.append(w);
   } else if (e.t === "claude") {
     c.msgs++;
@@ -2532,6 +2574,35 @@ function cycleSelect(sel) {
   sel.dispatchEvent(new Event("change"));
   $("#text").focus();
 }
+
+// ---------- undo and fork ----------
+async function undoFrom(e) {
+  const id = current.id;
+  let r;
+  try { r = await api(`/api/chats/${id}/rewind`, { uuid: e.uuid, dryRun: true }); } catch (err) { return toast(err.message, 6000, "error"); }
+  if (!r.files.length) return toast(L("Desde ese mensaje no ha cambiado ningún archivo"), 4000, "info");
+  $("#undoWhat").textContent = L("Volverán a como estaban antes de «{m}» ({n} archivos, +{a} −{d}):", { m: e.text.slice(0, 80), n: r.files.length, a: r.insertions, d: r.deletions });
+  $("#undoFiles").replaceChildren(...r.files.map((f) => el("li", null, f)));
+  $("#undoGo").onclick = async (ev) => {
+    ev.preventDefault(); $("#undoGo").disabled = true;
+    try { const x = await api(`/api/chats/${id}/rewind`, { uuid: e.uuid }); toast(L("Deshecho: {n} archivos como estaban", { n: x.files.length }), 4000, "success"); $("#undoDlg").close(); }
+    catch (err) { toast(err.message, 6000, "error"); }
+    $("#undoGo").disabled = false;
+  };
+  $("#undoDlg").showModal();
+}
+async function forkTask(body, text) {
+  const from = current.id;
+  try {
+    const r = await api(`/api/chats/${from}/fork`, body);
+    await refreshState(); await openChat(r.id); location.hash = r.id;
+    // From a message: it waits in the box, to send as is or change it.
+    if (text) { $("#text").value = text; autosize(); $("#text").focus(); }
+    toast(L("Tarea bifurcada. La original sigue igual."), 4000, "success");
+  } catch (err) { toast(err.message, 6000, "error"); }
+}
+const forkFrom = (e) => forkTask({ uuid: e.uuid }, e.text);
+$("#forkBtn").onclick = () => { $("#moreMenu").open = false; if (current) forkTask({}); };
 
 // ---------- preferences for new tasks ----------
 const wantWorktree = (busy) => prefs.worktree === "always" || (prefs.worktree === "busy" && busy);
