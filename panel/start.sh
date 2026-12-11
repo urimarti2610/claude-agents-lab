@@ -1,9 +1,14 @@
 #!/usr/bin/env bash
-# Start the panel server (if not running) and open it in the browser.
+# Start the panel server (if not running) and open it in the browser. Linux and macOS.
 DIR="$(cd "$(dirname "$0")" && pwd)"
 PORT="${CLAUDE_PANEL_PORT:-4777}"
-if ! curl -fs "http://127.0.0.1:$PORT/api/state" -o /dev/null; then
-  (cd "$DIR" && setsid nohup node server.mjs >"/tmp/claude-panel-$USER.log" 2>&1 &)
-  for _ in 1 2 3 4 5 6 7 8 9 10; do curl -fs "http://127.0.0.1:$PORT/api/state" -o /dev/null && break; sleep 0.3; done
+URL="http://127.0.0.1:$PORT"
+TMPD="${TMPDIR:-/tmp}"; LOG="${TMPD%/}/claude-panel-$USER.log"
+if ! curl -fs "$URL/api/state" -o /dev/null; then
+  [ -d "$DIR/node_modules" ] || (cd "$DIR" && pnpm install --frozen-lockfile --silent) || exit 1
+  (cd "$DIR" && nohup node server.mjs >"$LOG" 2>&1 &)
+  for _ in $(seq 1 20); do curl -fs "$URL/api/state" -o /dev/null && break; sleep 0.3; done
+  curl -fs "$URL/api/state" -o /dev/null || { echo "Panel did not start, see $LOG"; exit 1; }
 fi
-xdg-open "http://127.0.0.1:$PORT" >/dev/null 2>&1 &
+echo "Panel at $URL (log: $LOG)"
+if command -v open >/dev/null; then open "$URL"; else xdg-open "$URL" >/dev/null 2>&1 & fi
