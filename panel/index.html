@@ -758,6 +758,7 @@
         </select></label>
     </div>
     <footer>
+      <button class="btn danger" type="button" id="pRestart" style="margin-right:auto" title="Para el servidor del panel y lo vuelve a arrancar (kill + start). Las tareas que estén trabajando se cortan; las conversaciones no se pierden."><span data-oct="sync"></span>Reiniciar servidor</button>
       <button class="btn" value="cancel" formnovalidate>Cancelar</button>
       <button class="btn primary" id="pSave" value="ok">Guardar</button>
     </footer>
@@ -1082,6 +1083,13 @@ const EN = {
   "Leyendo…": "Reading…",
   "Resúmeme en español, en 4-6 líneas: qué me pediste hacer al principio, qué has hecho ya, en qué punto estamos ahora y qué falta. Sin tecnicismos innecesarios.": "Summarize for me in English, in 4-6 lines: what I asked you to do at the start, what you have done so far, where we are now and what is left. No unnecessary jargon.",
   "Preferencias guardadas": "Preferences saved",
+  "Reiniciar servidor": "Restart server",
+  "¿Reiniciar? Pulsa otra vez": "Restart? Click again",
+  "¿Igualmente?": "Go ahead?",
+  "Reiniciando…": "Restarting…",
+  "Reiniciando el servidor…": "Restarting the server…",
+  "El servidor no ha vuelto en 30 s. Ábrelo de nuevo desde el icono del panel.": "The server didn't come back in 30 s. Open it again from the panel's icon.",
+  "Para el servidor del panel y lo vuelve a arrancar (kill + start). Las tareas que estén trabajando se cortan; las conversaciones no se pierden.": "Stops the panel's server and starts it again (kill + start). Working tasks are cut off; conversations are kept.",
   "Tarea nueva en su propia copia": "New task in its own copy",
   "Tarea nueva": "New task",
   "Ningún repo de ~/dev coincide.": "No repo in ~/dev matches.",
@@ -3115,6 +3123,33 @@ function alertUser(title, body, id) {
   if ("Notification" in window && Notification.permission === "granted") { const n = new Notification(title, { body, tag: id }); n.onclick = () => { window.focus(); openChat(id); }; }
   beep();
 }
+// Restart the server from Preferences: two clicks; if tasks are working, a third one that says so.
+$("#pRestart").onclick = async (e) => {
+  const b = e.currentTarget, lbl = b.lastChild;
+  if (b.dataset.step !== "armed" && b.dataset.step !== "force") {
+    b.dataset.step = "armed"; lbl.textContent = L("¿Reiniciar? Pulsa otra vez");
+    clearTimeout(b._t); b._t = setTimeout(() => { b.dataset.step = ""; lbl.textContent = L("Reiniciar servidor"); }, 6000);
+    return;
+  }
+  clearTimeout(b._t); b.disabled = true;
+  let r;
+  try { r = await api("/api/restart", { force: b.dataset.step === "force" }); }
+  catch (err) {
+    b.disabled = false;
+    if (/trabajando|working/.test(err.message)) { b.dataset.step = "force"; lbl.textContent = err.message + ". " + L("¿Igualmente?"); b._t = setTimeout(() => { b.dataset.step = ""; lbl.textContent = L("Reiniciar servidor"); }, 8000); }
+    else { b.dataset.step = ""; lbl.textContent = L("Reiniciar servidor"); toast(err.message, "error"); }
+    return;
+  }
+  lbl.textContent = L("Reiniciando…"); toast(L("Reiniciando el servidor…"), 20_000, "info");
+  // Wait for a new server (different start time), then reload the page.
+  const t0 = Date.now();
+  while (Date.now() - t0 < 30_000) {
+    await new Promise((ok) => setTimeout(ok, 700));
+    try { const s = await fetch("/api/state", { cache: "no-store" }).then((x) => x.json()); if (s.started && s.started !== r.started) return location.reload(); } catch {}
+  }
+  b.disabled = false; b.dataset.step = ""; lbl.textContent = L("Reiniciar servidor");
+  toast(L("El servidor no ha vuelto en 30 s. Ábrelo de nuevo desde el icono del panel."), "error");
+};
 async function refreshState() { state = await api("/api/state"); renderSide(); }
 
 const es = new EventSource("/api/events");
