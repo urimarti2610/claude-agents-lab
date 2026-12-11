@@ -115,6 +115,11 @@ const EN = {
   "Esta tarea aún no ha empezado": "This task has not started yet",
   "Está trabajando. Espera a que termine o párala.": "It is working. Wait for it to finish or stop it.",
   "No pude abrir la terminal: ": "Could not open the terminal: ",
+  "No puedo leer las plantillas de {p}": "Can't read the templates in {p}",
+  "Solo se activa en repos de tu cuenta de GitHub": "Only for repos of your GitHub account",
+  "{r} no tiene pnpm-lock.yaml en {b}: pásalo a pnpm primero": "{r} has no pnpm-lock.yaml on {b}: move it to pnpm first",
+  "Falta el secreto PACKAGES_READ_TOKEN: gh secret set PACKAGES_READ_TOKEN --app dependabot -R {r}": "The PACKAGES_READ_TOKEN secret is missing: gh secret set PACKAGES_READ_TOKEN --app dependabot -R {r}",
+  "Los checks van en una sola línea": "Checks must be a single line",
   "El tablero de {k} no tiene sprints": "The {k} board has no sprints",
   "Abierta en una terminal. Si escribes allí, vuelve aquí después y sigue: el panel retoma la conversación.": "Opened in a terminal. If you write there, come back here afterwards and carry on: the panel picks up the conversation."
 };
@@ -972,6 +977,97 @@ async function securityFixesOn(repo) {
   try { return !!(await ghJSON(["api", `repos/${repo}/automated-security-fixes`])).enabled; } catch { return false; }
 }
 
+// ---------- Dependabot setup from urimarti2610/platform (templates/dependabot) ----------
+// Same result as `pnpm dependabot-sync --apply` there, for one repo: settings now, the two files in a PR.
+// Only for repos of the signed-in GitHub account (its auto-merge workflow is not for other people's repos), and only when
+// the templates repo can be read: CLAUDE_PANEL_DEPENDABOT_TEMPLATES=owner/repo, holding templates/dependabot.
+const PLATFORM = process.env.CLAUDE_PANEL_DEPENDABOT_TEMPLATES || "urimarti2610/platform";
+const DEPENDABOT_BRANCH = "chore/dependabot-platform";
+const DEFAULT_CHECKS = "pnpm run --if-present build && pnpm run --if-present test";
+const ghLogin = () => ghCached("login", 3_600_000, async () => (await gh(["api", "user", "-q", ".login"])).trim());
+// A text file of a GitHub repo, or null if it is not there.
+async function ghFile(repo, file, ref) {
+  try {
+    const j = await ghJSON(["api", `repos/${repo}/contents/${file}` + (ref ? `?ref=${encodeURIComponent(ref)}` : "")]);
+    return Buffer.from(j.content, "base64").toString("utf8");
+  } catch { return null; }
+}
+async function dependabotSetup(r) {
+  return ghCached("dbs:" + r.repo, 600_000, async () => {
+    if (r.repo.split("/")[0].toLowerCase() !== (await ghLogin()).toLowerCase()) return { mine: false };
+    const templates = await ghCached("dbt", 3_600_000, () => ghFile(PLATFORM, "templates/dependabot/dependabot.yml"));
+    if (!templates) return { mine: false };
+    const names = async (dir) => {
+      try { return (await ghJSON(["api", `repos/${r.repo}/contents${dir ? "/" + dir : ""}?ref=${encodeURIComponent(r.defaultBranch)}`])).map((x) => x.name); } catch { return []; }
+    };
+    const [root, workflows, cfg, prUrl] = await Promise.all([
+      names(""), names(".github/workflows"), ghFile(r.repo, ".github/dependabot.yml", r.defaultBranch),
+      gh(["pr", "list", "-R", r.repo, "--head", DEPENDABOT_BRANCH, "--state", "open", "--json", "url", "-q", ".[0].url"]).then((x) => x.trim(), () => ""),
+    ]);
+    return {
+      mine: true, installed: !!cfg?.includes(`Managed by ${PLATFORM}`), prUrl: prUrl || null,
+      pnpm: root.includes("pnpm-lock.yaml"), deploy: workflows.includes("deploy.yml"), defaultChecks: DEFAULT_CHECKS,
+    };
+  });
+}
+// The two files, rendered like platform's scripts/dependabot-sync.mjs does with no per-repo additions.
+async function dependabotFiles({ checks, deploy }) {
+  const [cfg, caller] = await Promise.all(["dependabot.yml", "dependabot-automerge.yml"].map((f) => ghFile(PLATFORM, `templates/dependabot/${f}`)));
+  if (!cfg || !caller) throw new Error(L("No puedo leer las plantillas de {p}", { p: PLATFORM }));
+  const withLines = [`      checks: ${JSON.stringify(checks)}`, deploy && `      deploy-workflow: "deploy.yml"`].filter(Boolean);
+  return {
+    ".github/dependabot.yml": cfg.replace("{{NPM_GROUPS}}", "").replace("{{ACTIONS_DIRECTORIES}}", "    directory: /").replace("{{EXTRA_UPDATES}}", ""),
+    ".github/workflows/dependabot.yml": caller.replace("{{WITH}}", `    with:\n${withLines.join("\n")}\n`),
+  };
+}
+const gitLong = (cwd, ...args) => execFileSync("git", ["-C", cwd, ...args], { encoding: "utf8", timeout: 120_000, stdio: ["ignore", "pipe", "pipe"] }).trim();
+async function dependabotApply(project, repoName, r, { checks, deploy }) {
+  const st = await dependabotSetup(r);
+  if (!st.mine) throw new Error(L("Solo se activa en repos de tu cuenta de GitHub"));
+  if (!st.pnpm) throw new Error(L("{r} no tiene pnpm-lock.yaml en {b}: pásalo a pnpm primero", { r: r.repo, b: r.defaultBranch }));
+  const files = await dependabotFiles({ checks, deploy: deploy && st.deploy });
+  // Repo settings, as the sync script sets them. One that fails (an org policy, say) does not stop the rest.
+  const notes = [];
+  for (const [what, args] of [
+    ["Dependabot alerts", ["api", "-X", "PUT", `repos/${r.repo}/vulnerability-alerts`]],
+    ["Dependabot security updates", ["api", "-X", "PUT", `repos/${r.repo}/automated-security-fixes`]],
+    ["Actions may approve PRs", ["api", "-X", "PUT", `repos/${r.repo}/actions/permissions/workflow`, "-f", "default_workflow_permissions=read", "-F", "can_approve_pull_request_reviews=true"]],
+    ["label needs-review", ["label", "create", "needs-review", "-R", r.repo, "--color", "D93F0B", "--description", "Dependabot: a human must review", "--force"]],
+  ]) {
+    try { await gh(args); } catch (e) { notes.push(`${what}: ${e.message}`); }
+  }
+  const secrets = await gh(["secret", "list", "--app", "dependabot", "-R", r.repo]).catch(() => "");
+  if (!secrets.split("\n").some((l) => l.startsWith("PACKAGES_READ_TOKEN"))) {
+    notes.push(L("Falta el secreto PACKAGES_READ_TOKEN: gh secret set PACKAGES_READ_TOKEN --app dependabot -R {r}", { r: r.repo }));
+  }
+  // The files go in a PR made from a temporary worktree of the default branch: the project's folder is not touched.
+  const { target } = projectTarget(project, repoName);
+  const base = r.defaultBranch;
+  gitLong(target.path, "fetch", "origin", base);
+  const wt = fs.mkdtempSync(path.join(os.tmpdir(), "claude-panel-dependabot-"));
+  try {
+    gitLong(target.path, "worktree", "add", "-B", DEPENDABOT_BRANCH, wt, `origin/${base}`);
+    for (const [file, content] of Object.entries(files)) {
+      fs.mkdirSync(path.dirname(path.join(wt, file)), { recursive: true });
+      fs.writeFileSync(path.join(wt, file), content);
+    }
+    gitLong(wt, "add", ...Object.keys(files));
+    if (!gitLong(wt, "status", "--porcelain")) return { prUrl: st.prUrl, notes, upToDate: true };
+    gitLong(wt, "commit", "-m", "ci: Dependabot setup from platform");
+    gitLong(wt, "push", "-f", "-u", "origin", DEPENDABOT_BRANCH);
+  } finally {
+    try { gitLong(target.path, "worktree", "remove", "--force", wt); } catch {}
+    fs.rmSync(wt, { recursive: true, force: true });
+  }
+  const body = [
+    `Dependabot setup from \`${PLATFORM}\` (\`templates/dependabot\`), opened from the Claude panel:`,
+    "",
+    `Checks: \`${checks}\`${deploy && st.deploy ? ". After a merge: dispatches `deploy.yml`." : "."}`,
+  ].join("\n");
+  const prUrl = st.prUrl || (await gh(["pr", "create", "-R", r.repo, "--base", base, "--head", DEPENDABOT_BRANCH, "--title", "ci: Dependabot setup from platform", "--body", body])).trim();
+  return { prUrl, notes };
+}
+
 async function githubForProject(projectName, repoName, fresh) {
   if (fresh) ghCache.clear();
   const proj = projects().find((p) => p.name === projectName);
@@ -983,13 +1079,14 @@ async function githubForProject(projectName, repoName, fresh) {
   }
   const r = await projectRepo(projectName, repoName);
   if (!r) return { repo: null, ...(choices && { repos: choices, repoName }) };
-  const [prs, runs, sec, autoFix] = await Promise.all([
+  const [prs, runs, sec, autoFix, dependabot] = await Promise.all([
     ghCached("prs:" + r.repo, 20_000, () => ghJSON(["pr", "list", "-R", r.repo, "--state", "open", "--limit", "30", "--json",
       "number,title,headRefName,baseRefName,author,isDraft,url,reviewDecision,mergeStateStatus,statusCheckRollup,additions,deletions,changedFiles,updatedAt"])),
     ghCached("runs:" + r.repo, 20_000, () => ghJSON(["run", "list", "-R", r.repo, "--limit", "12", "--json",
       "databaseId,workflowName,displayTitle,status,conclusion,headBranch,event,url,createdAt"])),
     ghCached("sec:" + r.repo, 300_000, () => dependabotAlerts(r.repo)),
     ghCached("fix:" + r.repo, 600_000, () => securityFixesOn(r.repo)),
+    dependabotSetup(r).catch(() => ({ mine: false })),
   ]);
   const site = jiraConfig()?.site;
   return {
@@ -1006,6 +1103,7 @@ async function githubForProject(projectName, repoName, fresh) {
     }),
     runs: runs.map((x) => ({ id: x.databaseId, workflow: x.workflowName, title: x.displayTitle, status: x.status, conclusion: x.conclusion, branch: x.headBranch, event: x.event, url: x.url, created: x.createdAt })),
     security: { ...sec, autoFix },
+    dependabot,
   };
 }
 
@@ -1471,6 +1569,13 @@ const server = http.createServer(async (req, res) => {
         await gh(["pr", "update-branch", String(number), "-R", r.repo], { timeout: 60_000 });
         ghCache.clear();
         return sendJSON(res, 200, { ok: true });
+      }
+      if (parts[2] === "dependabot") {
+        const checks = String(body.checks || "").trim() || DEFAULT_CHECKS;
+        if (checks.length > 500 || /[\r\n]/.test(checks)) return sendJSON(res, 400, { error: L("Los checks van en una sola línea") });
+        const out = await dependabotApply(project, String(body.repo || ""), r, { checks, deploy: !!body.deploy });
+        ghCache.clear();
+        return sendJSON(res, 200, { ok: true, ...out });
       }
       if (parts[2] === "autofix") {
         // Dependabot security updates: GitHub opens the fix PRs itself.
