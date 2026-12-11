@@ -828,8 +828,10 @@ async function jiraForProject(projectName, scope, sprint, fresh) {
     const list = await jiraCached(cfg, "/rest/api/3/project/search?maxResults=100&orderBy=name", 300_000);
     return { configured: true, site: cfg.site, linked: null, projects: (list.values || []).map((p) => ({ key: p.key, name: p.name })) };
   }
-  const boards = await jiraCached(cfg, `/rest/agile/1.0/board?projectKeyOrId=${encodeURIComponent(key)}&maxResults=1`, 600_000).catch(() => ({}));
-  const board = boards.values?.[0];
+  // A project can show up in several boards (other projects' boards may pull it in through their filter):
+  // prefer the one that belongs to this project.
+  const boards = await jiraCached(cfg, `/rest/agile/1.0/board?projectKeyOrId=${encodeURIComponent(key)}&maxResults=50`, 600_000).catch(() => ({}));
+  const board = boards.values?.find((b) => b.location?.projectKey === key) || boards.values?.[0];
   // Current sprint = the board's active one. openSprints() would also bring the future ones.
   // Scrum and team-managed ("simple") boards can both have sprints; kanban ones answer with an error.
   let active = [];
@@ -849,7 +851,8 @@ async function jiraForProject(projectName, scope, sprint, fresh) {
     configured: true, site: cfg.site, linked: key,
     boardUrl: board ? `${base}/boards/${board.id}` : `https://${cfg.site}/browse/${key}`,
     backlogUrl: board && board.type === "scrum" ? `${base}/boards/${board.id}/backlog` : null,
-    issues: (found.issues || []).map((i) => issueRow(cfg, i)),
+    // Epics (and anything above them) are containers, not work to pick up: leave them out of the list.
+    issues: (found.issues || []).filter((i) => !(i.fields?.issuetype?.hierarchyLevel > 0)).map((i) => issueRow(cfg, i)),
     sprints: active.map((x) => ({ name: x.name, end: x.endDate || null })),
   };
 }
