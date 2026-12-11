@@ -553,6 +553,7 @@
             <div class="pop" role="menu">
               <button id="sumBtn" type="button" role="menuitem"><span data-oct="history"></span>¿Dónde estábamos?</button>
               <button id="termBtn" type="button" role="menuitem"><span data-oct="link-external"></span>Abrir la sesión en una terminal</button>
+              <button id="chromeBtn" type="button" role="menuitemcheckbox" aria-checked="false"><span data-oct="globe"></span><span id="chromeLbl">Claude in Chrome</span></button>
               <button id="toolsBtn" type="button" role="menuitem"><span data-oct="plug"></span>MCP, plugins y skills del proyecto</button>
               <hr>
               <button id="archBtn" type="button" role="menuitem"><span data-oct="archive"></span>Archivar</button>
@@ -648,6 +649,7 @@
       </label>
       <div id="projList" role="listbox" aria-label="Proyectos"></div>
       <label class="field" id="repoField" hidden>Repo <small id="repoHint">Dónde trabaja Claude dentro del workspace.</small><select id="newRepo" class="input"></select></label>
+      <label class="wtopt"><input type="checkbox" id="newChrome"><span>Claude in Chrome<small>Puede usar tu Chrome (con la extensión de Claude) para navegar, rellenar formularios y probar webs.</small></span></label>
       <label class="wtopt"><input type="checkbox" id="newWorktree"><span>Copia aparte (git worktree)<small id="wtHint">Su propia carpeta y su propia rama: no toca los archivos de los otros agentes de este proyecto.</small></span></label>
       <div class="grid2">
         <label class="field">Rama <small>Opcional. Se crea si no existe.</small><input id="newBranch" class="input mono" placeholder="rama actual" autocomplete="off"></label>
@@ -806,7 +808,12 @@ const EN = {
   "Reabrir": "Reopen",
   "Tarea reabierta": "Task reopened",
   "No hay tareas archivadas.": "No archived tasks.",
-  "Sin título": "Untitled",
+  "Ponle nombre a esta tarea": "Name this task",
+  "Claude in Chrome: activado": "Claude in Chrome: on",
+  "Claude in Chrome: desactivado": "Claude in Chrome: off",
+  "Claude in Chrome activado: se aplica desde tu próximo mensaje": "Claude in Chrome on: applies from your next message",
+  "Claude in Chrome desactivado: se aplica desde tu próximo mensaje": "Claude in Chrome off: applies from your next message",
+  "Puede usar tu Chrome (con la extensión de Claude) para navegar, rellenar formularios y probar webs.": "It can use your Chrome (with the Claude extension) to browse, fill in forms and test websites.",
   "Tareas que archivaste, de la más reciente a la más antigua. Al reabrirla vuelve a la lista con todo su historial.": "Tasks you archived, newest first. Reopening one brings it back to the list with all its history.",
   "Cambiar el estado en Jira": "Change the status in Jira",
   "Mover {x} a": "Move {x} to",
@@ -1807,6 +1814,19 @@ function renderTools() {
 }
 $("#toolsFilter").addEventListener("input", renderTools);
 $("#toolsRefresh").onclick = () => { $("#toolsBody").replaceChildren(loading(L("Leyendo…"))); loadTools(true); };
+// Claude in Chrome for this task: the label says what it is now; clicking flips it (applies from the next message).
+$("#moreMenu").addEventListener("toggle", () => {
+  if (!$("#moreMenu").open || !current) return;
+  const on = !!current.chromeOn;
+  $("#chromeBtn").setAttribute("aria-checked", String(on));
+  $("#chromeLbl").textContent = L(on ? "Claude in Chrome: activado" : "Claude in Chrome: desactivado");
+});
+$("#chromeBtn").onclick = async () => {
+  $("#moreMenu").open = false;
+  if (!current) return;
+  try { const r = await api(`/api/chats/${current.id}/chrome`, { on: !current.chromeOn }); current.chromeOn = r.chrome; toast(L(r.chrome ? "Claude in Chrome activado: se aplica desde tu próximo mensaje" : "Claude in Chrome desactivado: se aplica desde tu próximo mensaje")); }
+  catch (e) { toast(e.message, 6000); }
+};
 $("#toolsBtn").onclick = () => { $("#moreMenu").open = false; if (current) openTools(current.project); };
 $("#sumBtn").onclick = () => api(`/api/chats/${current.id}/send`, { text:
   L("Resúmeme en español, en 4-6 líneas: qué me pediste hacer al principio, qué has hecho ya, en qué punto estamos ahora y qué falta. Sin tecnicismos innecesarios.") }).catch((e) => toast(e.message));
@@ -1945,6 +1965,7 @@ function openNew(preset) {
   $("#newBranch").placeholder = L("rama actual"); $("#newMode").value = prefs.mode;
   renderRepos(typeof preset === "string" && current?.project === preset ? current.repo || "" : "");
   updWorktree(true);
+  $("#newChrome").checked = !!state.chromeDefault;
   renderProjects(); setDlgTab("new"); $("#dlg").showModal();
   if (selectedProject) $("#newText").focus();
   else $("#projFilter").focus();
@@ -1972,7 +1993,7 @@ $("#createBtn").onclick = async (e) => {
   e.preventDefault();
   if (!selectedProject) return toast(L("Elige un proyecto de la lista"));
   try {
-    const { id } = await api("/api/chats", { project: selectedProject, repo: $("#newRepo").value, branch: $("#newBranch").value.trim(), title: $("#newTitle").value.trim(), text: $("#newText").value.trim(), mode: $("#newMode").value, worktree: $("#newWorktree").checked });
+    const { id } = await api("/api/chats", { project: selectedProject, repo: $("#newRepo").value, branch: $("#newBranch").value.trim(), title: $("#newTitle").value.trim(), text: $("#newText").value.trim(), mode: $("#newMode").value, chrome: $("#newChrome").checked, worktree: $("#newWorktree").checked });
     $("#dlg").close(); await refreshState(); openChat(id);
   } catch (err) { toast(err.message, 6000); }
 };
