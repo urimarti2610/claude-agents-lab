@@ -1140,12 +1140,18 @@ const EN = {
   "Haciendo merge…": "Merging…",
   "#{n} mergeado": "#{n} merged",
   "Que lo arregle Claude": "Let Claude fix it",
-  "Se lo pide al agente de esa rama (o a esta tarea)": "Asks that branch's agent (or this task)",
+  "Abre una tarea nueva, en una copia aparte, que lo arregla en la rama del PR": "Opens a new task, in a separate copy, that fixes it on the PR's branch",
+  "Abre una tarea nueva, en una copia aparte, que actualiza la dependencia y abre un PR": "Opens a new task, in a separate copy, that updates the dependency and opens a PR",
+  "Arreglar PR #{n}: {t}": "Fix PR #{n}: {t}",
+  "Arreglar {pkg} ({sev})": "Fix {pkg} ({sev})",
+  "Abre una tarea nueva, en una copia aparte, que mira por qué ha fallado": "Opens a new task, in a separate copy, that looks into why it failed",
+  "Workflow «{w}» falla en {b}": "Workflow “{w}” fails on {b}",
+  "Ha fallado el workflow \"{w}\" en la rama {b} de {repo} ({url}). Mira `gh run view {id} --log-failed` y explica la causa.\nSi es del código, arréglalo en esta carpeta (es una copia aparte) partiendo de `origin/{b}`: si {b} es la rama de un PR, súbelo con `git push origin HEAD:{b}`; si es la rama principal, abre un PR nuevo. No hagas merge.": "The \"{w}\" workflow failed on branch {b} of {repo} ({url}). Check `gh run view {id} --log-failed` and explain the cause.\nIf it is in the code, fix it in this folder (a separate copy) starting from `origin/{b}`: if {b} is a PR's branch, push with `git push origin HEAD:{b}`; if it is the main branch, open a new PR. Don't merge.",
+  "El PR #{n} ({b}) de {repo} no se puede mergear: {why}.\nEsta carpeta es una copia aparte: ponte en la rama del PR con `gh pr checkout {n}` (si dice que ya está en otra carpeta, parte de `origin/{b}` y sube con `git push origin HEAD:{b}`), arréglalo, pruébalo y haz push. No hagas merge.": "PR #{n} ({b}) in {repo} can't be merged: {why}.\nThis folder is a separate copy: switch to the PR's branch with `gh pr checkout {n}` (if it says it is checked out in another folder, start from `origin/{b}` and push with `git push origin HEAD:{b}`), fix it, test it and push. Don't merge.",
   "fallan los checks {x} (mira `gh pr checks {n}` y `gh run view --log-failed`)": "checks {x} are failing (see `gh pr checks {n}` and `gh run view --log-failed`)",
   "tiene conflictos con {b}": "it has conflicts with {b}",
   "va por detrás de {b}": "it is behind {b}",
   "han pedido cambios en la revisión (mira `gh pr view {n} --comments`)": "changes were requested in review (see `gh pr view {n} --comments`)",
-  "El PR #{n} ({b}) no se puede mergear: {why}. Arréglalo en esa rama y haz push. No hagas merge.": "PR #{n} ({b}) cannot be merged: {why}. Fix it on that branch and push. Don't merge.",
   "Ocultar": "Hide",
   "Ver cambios": "Show changes",
   "Archivos ({n})": "Files ({n})",
@@ -1156,7 +1162,6 @@ const EN = {
   "Reintentar fallidos": "Re-run failed",
   "Relanzado": "Re-run started",
   "Que lo mire Claude": "Let Claude look at it",
-  "Ha fallado el workflow \"{w}\" en la rama {b} ({url}). Mira `gh run view {id} --log-failed`, explica la causa y arréglalo en esa rama si es del código. No hagas merge.": "The \"{w}\" workflow failed on branch {b} ({url}). Check `gh run view {id} --log-failed`, explain the cause and fix it on that branch if it is in the code. Don't merge.",
   "Dependabot no está disponible.": "Dependabot is not available.",
   "Dependabot abrirá PR con los parches": "Dependabot will open PRs with the patches",
   "Parches automáticos desactivados": "Automatic patches turned off",
@@ -2289,6 +2294,15 @@ function ghRepoOf(c) {
 function chatForBranch(branch) {
   return state.chats.find((c) => c.project === current?.project && (!ghRepoName || ghRepoOf(c) === ghRepoName) && (c.worktree?.branch === branch || c.branch === branch));
 }
+// "Que lo arregle Claude" from GitHub: like a Jira issue, always its own new task in its own git worktree.
+async function ghFixTask(project, repo, btn, title, text) {
+  btn.disabled = true;
+  try {
+    const { id } = await api("/api/chats", { project, repo: state.projects.find((x) => x.name === project)?.workspace ? repo : "", title: title.slice(0, 80), text, mode: prefs.mode, worktree: true });
+    toast(L("Tarea creada"));
+    await refreshState(); openChat(id); location.hash = id;
+  } catch (e) { toast(e.message, 6000); btn.disabled = false; }
+}
 async function sendToAgent(branch, text) {
   const target = chatForBranch(branch) || current;
   try { await api(`/api/chats/${target.id}/send`, { text }); toast(L("Enviado a {x}", { x: target.title || L("la tarea") })); if (target.id !== current.id) { openChat(target.id); location.hash = target.id; } }
@@ -2516,11 +2530,13 @@ async function refreshGh(fresh) {
     }
     if (c.fail || p.state === "DIRTY" || p.state === "BEHIND" || p.review === "CHANGES_REQUESTED") {
       const fix = el("button", "btn sm"); fix.type = "button"; fix.append(oct("sparkle-fill"), document.createTextNode(L("Que lo arregle Claude")));
-      fix.title = L("Se lo pide al agente de esa rama (o a esta tarea)");
+      fix.title = L("Abre una tarea nueva, en una copia aparte, que lo arregla en la rama del PR");
       const why = [c.fail && L("fallan los checks {x} (mira `gh pr checks {n}` y `gh run view --log-failed`)", { x: c.failed.join(", "), n: p.number }),
         p.state === "DIRTY" && L("tiene conflictos con {b}", { b: p.base }), p.state === "BEHIND" && L("va por detrás de {b}", { b: p.base }),
         p.review === "CHANGES_REQUESTED" && L("han pedido cambios en la revisión (mira `gh pr view {n} --comments`)", { n: p.number })].filter(Boolean).join("; ");
-      fix.onclick = () => sendToAgent(p.branch, L("El PR #{n} ({b}) no se puede mergear: {why}. Arréglalo en esa rama y haz push. No hagas merge.", { n: p.number, b: p.branch, why }));
+      fix.onclick = () => ghFixTask(project, repo, fix, L("Arreglar PR #{n}: {t}", { n: p.number, t: p.title }),
+        L("El PR #{n} ({b}) de {repo} no se puede mergear: {why}.\n" +
+          "Esta carpeta es una copia aparte: ponte en la rama del PR con `gh pr checkout {n}` (si dice que ya está en otra carpeta, parte de `origin/{b}` y sube con `git push origin HEAD:{b}`), arréglalo, pruébalo y haz push. No hagas merge.", { n: p.number, b: p.branch, repo: g.repo, why }));
       btns.append(fix);
     }
     const more = el("button", "linkbtn", L(ghOpen.has(p.number) ? "Ocultar" : "Ver cambios")); more.type = "button"; more.style.marginTop = "0";
@@ -2582,7 +2598,10 @@ async function refreshGh(fresh) {
       const again = el("button", "btn sm", L("Reintentar fallidos")); again.type = "button";
       again.onclick = async () => { again.disabled = true; try { await api("/api/gh/rerun", { project, repo, runId: r.id, failedOnly: true }); toast(L("Relanzado")); refreshGh(true); } catch (e) { toast(e.message, 6000); again.disabled = false; } };
       const fix = el("button", "btn sm"); fix.type = "button"; fix.append(oct("sparkle-fill"), document.createTextNode(L("Que lo mire Claude")));
-      fix.onclick = () => sendToAgent(r.branch, L("Ha fallado el workflow \"{w}\" en la rama {b} ({url}). Mira `gh run view {id} --log-failed`, explica la causa y arréglalo en esa rama si es del código. No hagas merge.", { w: r.workflow, b: r.branch, url: r.url, id: r.id }));
+      fix.title = L("Abre una tarea nueva, en una copia aparte, que mira por qué ha fallado");
+      fix.onclick = () => ghFixTask(project, repo, fix, L("Workflow «{w}» falla en {b}", { w: r.workflow, b: r.branch }),
+        L("Ha fallado el workflow \"{w}\" en la rama {b} de {repo} ({url}). Mira `gh run view {id} --log-failed` y explica la causa.\n" +
+          "Si es del código, arréglalo en esta carpeta (es una copia aparte) partiendo de `origin/{b}`: si {b} es la rama de un PR, súbelo con `git push origin HEAD:{b}`; si es la rama principal, abre un PR nuevo. No hagas merge.", { w: r.workflow, b: r.branch, url: r.url, id: r.id, repo: g.repo }));
       b.append(again, fix); row.append(b);
     }
     runBox.push(row);
@@ -2638,7 +2657,8 @@ async function refreshGh(fresh) {
       const meta = el("div", "gmeta"); meta.append(el("code", null, a.manifest || ""), el("span", null, a.fixedIn ? L("arreglado en {v}", { v: a.fixedIn }) : L("sin parche aún")));
       const b = el("div", "gbtns");
       const fix = el("button", "btn sm"); fix.type = "button"; fix.append(oct("sparkle-fill"), document.createTextNode(L("Que lo arregle Claude")));
-      fix.onclick = () => sendToAgent(null, L("Dependabot avisa ({sev}) de {pkg} en {man}: \"{sum}\". {url}\n", { sev: a.severity, pkg: a.package + (a.cve ? " " + a.cve : ""), man: a.manifest, sum: a.summary, url: a.url }) +
+      fix.title = L("Abre una tarea nueva, en una copia aparte, que actualiza la dependencia y abre un PR");
+      fix.onclick = () => ghFixTask(project, repo, fix, L("Arreglar {pkg} ({sev})", { pkg: a.package, sev: a.severity }), L("Dependabot avisa ({sev}) de {pkg} en {man}: \"{sum}\". {url}\n", { sev: a.severity, pkg: a.package + (a.cve ? " " + a.cve : ""), man: a.manifest, sum: a.summary, url: a.url }) +
         (a.fixedIn ? L("Actualiza la dependencia a {v} o superior", { v: a.fixedIn }) : L("Actualiza la dependencia")) +
         L(" (si es transitiva, con override/resolution), comprueba que compila y pasan los tests, y abre un PR. No hagas merge."));
       b.append(fix);
