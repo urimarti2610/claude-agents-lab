@@ -1615,14 +1615,26 @@ function saveDraft() {
 }
 function loadDraft() { $("#text").value = (current && localStorage.getItem(draftKey(current.id))) || ""; autosize(); }
 
+// The conversation follows its end while new text arrives, until the user scrolls up;
+// scrolling back to the end (or "Ir al final") follows again.
+let follow = true, userScrollAt = 0;
+function toEnd() { const sc = $("#scroller"); sc.scrollTop = sc.scrollHeight; }
 function updToBottom() {
-  const sc = $("#scroller");
-  $("#toBottom").hidden = sc.scrollHeight - sc.scrollTop - sc.clientHeight < 120;
+  const sc = $("#scroller"), gap = sc.scrollHeight - sc.scrollTop - sc.clientHeight;
+  if (gap < 40) follow = true;
+  // Only a scroll the user made stops following: the page growing or shrinking does not.
+  else if (performance.now() - userScrollAt < 1000) follow = false;
+  $("#toBottom").hidden = gap < 120;
 }
 $("#scroller").addEventListener("scroll", updToBottom, { passive: true });
+for (const ev of ["wheel", "touchmove", "pointerdown", "keydown"])
+  $("#scroller").addEventListener(ev, () => { userScrollAt = performance.now(); }, { passive: true });
+// Text, images and folded rows can grow after they are painted, and the composer can take room.
+new ResizeObserver(() => { if (follow) toEnd(); }).observe($("#log"));
+new ResizeObserver(() => { if (follow) toEnd(); }).observe($("#scroller"));
 // The right panel scrolls on its own, as tall as the conversation's visible area.
 new ResizeObserver(([e]) => $("#scroller").style.setProperty("--sc-h", e.contentRect.height + "px")).observe($("#scroller"));
-$("#toBottom").onclick = () => { const sc = $("#scroller"); sc.scrollTo({ top: sc.scrollHeight, behavior: "smooth" }); };
+$("#toBottom").onclick = () => { follow = true; userScrollAt = 0; const sc = $("#scroller"); sc.scrollTo({ top: sc.scrollHeight, behavior: "smooth" }); };
 
 // Opening another task: right away, drop what the side panel shows of the previous one (another project's Jira,
 // another repo's GitHub, its context and tokens) instead of leaving it there until the new data arrives.
@@ -1968,8 +1980,6 @@ async function loadOlder() {
   scroller.scrollTop = scroller.scrollHeight - fromBottom;
 }
 function renderLog(scroll, changed) {
-  const scroller = $("#scroller");
-  const atBottom = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 120;
   const box = $("#log");
   const c = logCtx;
   if (changed && c && c.log === current.log && c.n > 0 && c.n <= current.log.length) {
@@ -1995,7 +2005,8 @@ function renderLog(scroll, changed) {
     if (!current.log.length) { const b = el("div", "blank"); b.append(el("p", null, L("Escribe abajo qué quieres que haga Claude en este proyecto."))); box.append(b); }
   }
   $("#cntConv").textContent = logCtx.msgs + logCtx.hiddenMsgs;
-  if (scroll || atBottom) scroller.scrollTop = scroller.scrollHeight;
+  if (scroll) follow = true;
+  if (follow) toEnd();
   updToBottom();
 }
 // Streamed events for the open task are painted at most once per frame.
