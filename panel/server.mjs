@@ -1063,7 +1063,8 @@ async function dependabotAlerts(repo) {
       })).sort((x, y) => (SEVERITY_RANK[y.severity] || 0) - (SEVERITY_RANK[x.severity] || 0)),
     };
   } catch (e) {
-    return { enabled: false, alerts: [], error: /disabled|not enabled/i.test(e.message) ? L("Dependabot alerts está desactivado en este repo") : e.message };
+    const off = /disabled|not enabled/i.test(e.message);
+    return { enabled: false, disabled: off, alerts: [], error: off ? L("Dependabot alerts está desactivado en este repo") : e.message };
   }
 }
 async function securityFixesOn(repo) {
@@ -1688,6 +1689,12 @@ const server = http.createServer(async (req, res) => {
         const out = await dependabotApply(project, String(body.repo || ""), r, { checks, deploy: !!body.deploy });
         ghCache.clear();
         return sendJSON(res, 200, { ok: true, ...out });
+      }
+      if (parts[2] === "alerts") {
+        // Turns Dependabot alerts on (needs admin on the repo). Turning them off stays on GitHub.
+        await gh(["api", "-X", "PUT", `repos/${r.repo}/vulnerability-alerts`]);
+        ghCache.clear();
+        return sendJSON(res, 200, { ok: true });
       }
       if (parts[2] === "autofix") {
         // Dependabot security updates: GitHub opens the fix PRs itself.
