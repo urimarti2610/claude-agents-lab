@@ -258,12 +258,26 @@
   #jira .jseg .jscope + .jscope, #pDensity .jscope + .jscope { border-left: 1px solid var(--border); }
   #jira .jseg .jscope[aria-pressed="true"], #pDensity .jscope[aria-pressed="true"] { background: var(--accent-subtle); color: var(--accent); }
   #jira .jcats { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
-  .dbsetup { display: grid; gap: 8px; justify-items: start; padding: 8px 0; border-bottom: 1px solid var(--border-muted); }
-  .dbsetup > svg { display: inline; }
+  /* Right panel: section titles, a bordered card for settings, and empty states that look intended. */
+  .ghsec { display: flex; align-items: center; gap: 6px; margin: 14px 0 6px; font-size: 12px; font-weight: 600; color: var(--fg-muted); }
+  .gpanel > .ghsec:first-child { margin-top: 10px; }
+  .gcard { border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; display: grid; gap: 10px; font-size: 13px; }
+  .gcard > * + * { border-top: 1px solid var(--border-muted); padding-top: 10px; }
+  .gcard .jnote { font-size: 13px; color: var(--fg); }
+  .gempty { display: grid; justify-items: center; gap: 6px; padding: 28px 12px; text-align: center; font-size: 13px; color: var(--fg-muted); }
+  .gempty .oct { width: 22px; height: 22px; opacity: .7; }
+  .gset { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; align-items: start; cursor: pointer; }
+  .gset input { margin: 3px 0 0; }
+  .gset b { font-weight: 600; }
+  .gset small { grid-column: 2; color: var(--fg-muted); font-size: 12px; }
+  .dbsetup { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .dbsetup > .oct { flex: none; }
+  .dbsetup .dbform { flex-basis: 100%; }
   .dbsetup .oct.ok { color: var(--success); }
   .dbform { display: grid; gap: 8px; width: 100%; }
   .dbform input.input { width: 100%; }
   .dbdeploy { display: flex; gap: 6px; align-items: center; }
+  #jira.unlinked .jseg { display: none; }
   #jira .jscope[aria-pressed="true"] { color: var(--fg); font-weight: 600; background: var(--canvas-subtle); }
   #jira .jnote { font-size: 12px; color: var(--fg-muted); }
   #jira .jnote code { font: 11px var(--mono); background: var(--canvas-subtle); padding: 1px 4px; border-radius: 4px; word-break: break-all; }
@@ -284,19 +298,23 @@
   .gtabs button { font: inherit; font-size: 13px; background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; padding: 6px 10px; color: var(--fg-muted); cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
   .gtabs button:hover { color: var(--fg); }
   .gtabs button[aria-selected="true"] { color: var(--fg); font-weight: 600; border-bottom-color: var(--accent); }
-  .gtabs .counter.alert { background: var(--danger-subtle, #ffebe9); color: var(--danger-fg, #d1242f); }
-  .gpanel > .gpr:first-child, .gpanel > .gbulk + .gpr { border-top: 0; }
+  .gpr > .jnote { font-size: 12px; color: var(--attention); }
+  .ghsec .counter.alert, .gtabs .counter.alert { background: var(--danger-subtle, #ffebe9); color: var(--danger-fg, #d1242f); }
+  .gpanel > .gpr:first-child, .gpanel > .gbulk + .gpr, .gpanel > .ghsec + .gpr { border-top: 0; }
   #ghBody details.gsec { border-bottom: 1px solid var(--border); padding: 4px 0 8px; }
   #ghBody details.gsec > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; padding: 6px 0; }
   #ghBody details.gsec > summary::-webkit-details-marker { display: none; }
   #ghBody details.gsec > summary .octicon:first-child { transition: transform .12s; }
   #ghBody details.gsec:not([open]) > summary .octicon:first-child { transform: rotate(-90deg); }
-  .gpr { padding: 8px 0; border-top: 1px solid var(--border-muted); display: grid; gap: 4px; }
+  .gpr { padding: 10px 0; border-top: 1px solid var(--border-muted); display: grid; gap: 5px; }
+  /* PRs: the checkbox in its own column, so number, title, details and buttons share one left edge. */
+  .gpr.pick { position: relative; padding-left: 26px; }
+  .gpr.pick > .gtop input.prsel { position: absolute; left: 2px; top: 12px; }
   .gpr:first-of-type { border-top: 0; }
   .gpr .gtop { display: flex; align-items: center; gap: 6px; font-size: 12px; min-width: 0; color: var(--fg-muted); }
   .gpr .gtop a { color: var(--accent); text-decoration: none; font-family: var(--mono); }
   .gpr .gtop a:hover { text-decoration: underline; }
-  .gpr .gtitle { font-size: 13px; overflow-wrap: anywhere; }
+  .gpr .gtitle { font-size: 13px; font-weight: 600; overflow-wrap: anywhere; line-height: 1.35; }
   .gpr .gtitle.mine::before { content: var(--mine-label, "esta tarea · "); color: var(--accent); font-size: 11px; }
   .gpr .gmeta { font-size: 12px; color: var(--fg-muted); display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   .gpr .gmeta code { font: 11px var(--mono); background: var(--canvas-subtle); padding: 0 4px; border-radius: 4px; overflow-wrap: anywhere; }
@@ -304,7 +322,11 @@
   .gpr .gtop input.prsel { margin: 0; }
   .gbulk { position: sticky; top: calc(var(--sbtabs-h, 0px) + var(--gtabs-h, 0px) + 4px); z-index: 2; background: linear-gradient(var(--accent-subtle), var(--accent-subtle)), var(--canvas); border: 1px solid var(--border-muted); border-radius: 6px; padding: 6px 8px; margin: 6px 0; display: grid; gap: 6px; font-size: 12px; }
   .gbulk .gbtns { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
-  .gpr .gbtns { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  /* Nothing picked yet: a quiet "select all" line, not a coloured box. */
+  .gbulk.idle { position: static; background: none; border: 0; padding: 4px 0 2px; margin: 6px 0 0; color: var(--fg-muted); }
+  .gbulk.idle b { font-weight: 400; }
+  .gbulk.idle input { margin: 0 8px 0 2px; }
+  .gpr .gbtns { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 3px; }
   .gpr select.input { width: auto; font-size: 12px; padding: 2px 6px; height: 28px; }
   .gpr .gdetail { font-size: 12px; display: grid; gap: 6px; background: var(--canvas-subtle); border-radius: var(--radius); padding: 8px; }
   .gpr .gdetail ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; }
@@ -1535,7 +1557,7 @@ const EN = {
   "Seleccionar todos": "Select all",
   "{n} seleccionado": "{n} selected",
   "{n} seleccionados": "{n} selected",
-  "Selecciona PR para actuar sobre varios": "Select PRs to act on several",
+  "Seleccionar varios": "Select several",
   "Mergear": "Merge",
   "¿Mergear {n}? ({m})": "Merge {n}? ({m})",
   "Actualizar rama": "Update branch",
@@ -1602,6 +1624,9 @@ const EN = {
   "Crear PR de {b}": "Create PR for {b}",
   "Abre un PR de esta rama ({b}) contra {base}: commit de lo pendiente, push y `gh pr create`. Si la tarea viene de Jira, pon la clave al principio del título (p. ej. \"ABC-12: …\") y el enlace en la descripción. Explica cómo lo has probado. No hagas merge.": "Open a PR from this branch ({b}) against {base}: commit what is pending, push and `gh pr create`. If the task comes from Jira, put the key at the start of the title (e.g. \"ABC-12: …\") and the link in the description. Explain how you tested it. Don't merge.",
   "Sin ejecuciones de GitHub Actions.": "No GitHub Actions runs.",
+  "Parches de seguridad automáticos": "Automatic security patches",
+  "Dependabot abre un PR con la versión arreglada en cuanto hay una alerta.": "Dependabot opens a PR with the fixed version as soon as there is an alert.",
+  "Alertas": "Alerts",
   "Reintentar fallidos": "Re-run failed",
   "Relanzado": "Re-run started",
   "Que lo mire Claude": "Let Claude look at it",
@@ -1615,7 +1640,6 @@ const EN = {
   "Dependabot alerts activado": "Dependabot alerts turned on",
   "Dependabot abrirá PR con los parches": "Dependabot will open PRs with the patches",
   "Parches automáticos desactivados": "Automatic patches turned off",
-  "Que Dependabot abra PR con los parches (security updates)": "Let Dependabot open PRs with the patches (security updates)",
   "Sin vulnerabilidades conocidas en las dependencias.": "No known vulnerabilities in the dependencies.",
   "arreglado en {v}": "fixed in {v}",
   "sin parche aún": "no patch yet",
@@ -3276,6 +3300,7 @@ async function refreshJira(fresh) {
   catch (e) { box.replaceChildren(el("div", "jnote", e.message)); return; }
   if (sideChat()?.project !== project || seq !== jiraSeq) return; // switched task meanwhile
   if (!j.configured) { setJiraStatus({ configured: false }); return; }
+  $("#jira").classList.toggle("unlinked", !j.linked);
   $("#cntJira").hidden = !j.linked || !!j.error; $("#cntJira").textContent = String(j.issues?.length ?? 0);
   if (j.error && !j.linked) { box.replaceChildren(el("div", "jnote", j.error)); return; }
   if (!j.linked) {
@@ -3512,16 +3537,19 @@ function bulkButton(label, icon, fn, { danger, confirm } = {}) {
   };
   return b;
 }
+// A tab with nothing to show: icon and one line, centered.
+function gempty(icon, text) { const d = el("div", "gempty"); d.append(oct(icon), el("span", null, text)); return d; }
 function renderBulk() {
   if (!bulkCtx) return;
   const { g } = bulkCtx;
   const sel = g.prs.filter((p) => prSel.has(p.number));
   bulkBox.replaceChildren();
+  bulkBox.classList.toggle("idle", !sel.length);
   const head = el("div", "gbtns");
   const all = el("input"); all.type = "checkbox"; all.checked = sel.length === g.prs.length; all.indeterminate = sel.length > 0 && sel.length < g.prs.length;
   all.setAttribute("aria-label", L("Seleccionar todos"));
   all.onchange = () => { all.checked ? g.prs.forEach((p) => prSel.add(p.number)) : prSel.clear(); refreshGh(); };
-  head.append(all, el("b", null, sel.length ? L(sel.length === 1 ? "{n} seleccionado" : "{n} seleccionados", { n: sel.length }) : L("Selecciona PR para actuar sobre varios")));
+  head.append(all, el("b", null, sel.length ? L(sel.length === 1 ? "{n} seleccionado" : "{n} seleccionados", { n: sel.length }) : L("Seleccionar varios")));
   bulkBox.append(head);
   if (!sel.length) return;
   const n = sel.length, list = sel.map((p) => "#" + p.number).join(" ");
@@ -3650,12 +3678,13 @@ async function refreshGh(fresh) {
   for (const n of [...prSel]) if (!g.prs.some((p) => p.number === n)) prSel.delete(n);
   bulkCtx = { g, project, repo };
   const prBox = [];
-  if (!g.prs.length) prBox.push(el("div", "jnote", L("No hay PR abiertos.")));
+  if (!g.prs.length) prBox.push(gempty("git-pull-request", L("No hay PR abiertos.")));
+  const multi = g.prs.length > 1; // selecting only makes sense with two or more
   const myBranch = cur.worktree?.branch || cur.branch;
   for (const p of g.prs) {
-    const row = el("div", "gpr");
+    const row = el("div", "gpr" + (multi ? " pick" : ""));
     const top = el("div", "gtop");
-    const pick = el("input", "prsel"); pick.type = "checkbox"; pick.checked = prSel.has(p.number);
+    const pick = el("input", "prsel"); pick.hidden = !multi; pick.type = "checkbox"; pick.checked = prSel.has(p.number);
     pick.setAttribute("aria-label", L("Seleccionar #{n}", { n: p.number }));
     pick.onchange = () => { pick.checked ? prSel.add(p.number) : prSel.delete(p.number); renderBulk(); };
     top.append(pick, oct("git-pull-request"), extLink(p.url, "#" + p.number));
@@ -3772,12 +3801,12 @@ async function refreshGh(fresh) {
     };
     const wrap = el("div", "gbtns"); wrap.style.margin = "6px 0"; wrap.append(comb); prBox.unshift(wrap);
   }
-  if (g.prs.length) prBox.unshift(bulkBox);
+  if (multi) prBox.unshift(bulkBox);
   renderBulk();
 
   // Actions
   const runBox = [];
-  if (!g.runs.length) runBox.push(el("div", "jnote", L("Sin ejecuciones de GitHub Actions.")));
+  if (!g.runs.length) runBox.push(gempty("play", L("Sin ejecuciones de GitHub Actions.")));
   for (const r of g.runs) {
     const row = el("div", "gpr");
     const top = el("div", "gtop");
@@ -3805,6 +3834,7 @@ async function refreshGh(fresh) {
   const secBox = [];
   // Your own repos: install the Dependabot setup of urimarti2610/platform (settings now, files in a PR).
   const db = g.dependabot || {};
+  const card = el("div", "gcard"); // Dependabot: setup and settings together, alerts below
   if (db.mine) {
     const box = el("div", "jnote dbsetup");
     if (db.installed) box.append(oct("check-circle-fill", "ok"), document.createTextNode(L("Dependabot configurado con la plantilla de platform.")));
@@ -3830,7 +3860,7 @@ async function refreshGh(fresh) {
       open.onclick = () => { form.hidden = !form.hidden; };
       box.append(open, form);
     }
-    secBox.push(box);
+    card.append(box);
   }
   if (!sec.enabled) {
     const note = el("div", "jnote", sec.error || L("Dependabot no está disponible."));
@@ -3845,19 +3875,21 @@ async function refreshGh(fresh) {
       };
       note.append(on);
     }
-    secBox.push(note);
+    card.append(note);
   }
   else {
-    const auto = el("label", "jnote"); auto.style.display = "flex"; auto.style.gap = "6px"; auto.style.alignItems = "center";
+    const auto = el("label", "gset");
     const cb = el("input"); cb.type = "checkbox"; cb.checked = !!sec.autoFix;
     cb.onchange = async () => {
       cb.disabled = true;
       try { await api("/api/gh/autofix", { project, repo, enable: cb.checked }); toast(L(cb.checked ? "Dependabot abrirá PR con los parches" : "Parches automáticos desactivados")); refreshGh(true); }
       catch (e) { toast(e.message, 6000, "error"); cb.checked = !cb.checked; } finally { cb.disabled = false; }
     };
-    auto.append(cb, document.createTextNode(L("Que Dependabot abra PR con los parches (security updates)")));
-    secBox.push(auto);
-    if (!alerts.length) secBox.push(el("div", "jnote", L("Sin vulnerabilidades conocidas en las dependencias.")));
+    auto.append(cb, el("b", null, L("Parches de seguridad automáticos")), el("small", null, L("Dependabot abre un PR con la versión arreglada en cuanto hay una alerta.")));
+    card.append(auto);
+    const h = el("h3", "ghsec", L("Alertas")); if (alerts.length) h.append(el("span", "counter num alert", String(alerts.length)));
+    secBox.push(h);
+    if (!alerts.length) secBox.push(gempty("shield-check", L("Sin vulnerabilidades conocidas en las dependencias.")));
     for (const a of alerts) {
       const row = el("div", "gpr");
       const top = el("div", "gtop"); top.append(el("span", "sev " + a.severity, a.severity), extLink(a.url, a.package), el("span", null, a.cve || a.ghsa || ""));
@@ -3874,6 +3906,7 @@ async function refreshGh(fresh) {
     }
   }
 
+  if (card.childNodes.length) secBox.unshift(el("h3", "ghsec", "Dependabot"), card);
   const runsFailing = g.runs.filter((x) => x.status === "completed" && !["success", "skipped", "neutral"].includes(x.conclusion)).length;
   box.replaceChildren(ghTabs([
     { k: "prs", title: "PRs", count: g.prs.length, alert: failing, children: prBox },
