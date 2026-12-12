@@ -44,6 +44,21 @@ const EN = {
   "Auto": "Auto",
   "Modo: {m}": "Mode: {m}",
   "Modelo: {m}": "Model: {m}",
+  "Claude no acepta el modo rápido: ": "Claude does not accept fast mode: ",
+  "Claude no acepta ese estilo: ": "Claude does not accept that style: ",
+  "modo rápido activado": "fast mode on",
+  "modo rápido desactivado": "fast mode off",
+  "estilo: {s}": "style: {s}",
+  "límite de gasto: {b} $ por sesión": "spend cap: ${b} per session",
+  "sin límite de gasto": "no spend cap",
+  "modelo de reserva: {m}": "backup model: {m}",
+  "sin modelo de reserva": "no backup model",
+  "se aplica cuando termine lo que está haciendo": "applies once it finishes what it is doing",
+  "Ajustes: ": "Settings: ",
+  "Ese subagente ya no está trabajando": "That subagent is no longer working",
+  "Aún no se puede parar: espera unos segundos": "It can't be stopped yet: wait a few seconds",
+  "No se pudo parar: ": "Could not stop it: ",
+  "No encuentro ese proyecto": "I can't find that project",
   "Ese mensaje no se puede deshacer (es de antes de esta función)": "That message can't be undone (it predates this feature)",
   "Espera a que Claude termine (o páralo) antes de deshacer": "Wait for Claude to finish (or stop it) before undoing",
   "Esta tarea aún no ha empezado": "This task hasn't started yet",
@@ -585,8 +600,14 @@ function startRuntime(chat) {
       forwardSubagentText: true,
       // Backups of the files Claude changes, so a message's changes can be undone (rewindFiles).
       enableFileCheckpointing: true,
+      // After each turn, a guess of what you'll ask next (rides on the prompt cache, so nearly free).
+      promptSuggestions: true,
       agentProgressSummaries: true,
       model: chat.modelPref || undefined,
+      // Task settings (… → Ajustes de la tarea): spend cap and backup model only take effect when a session starts.
+      fallbackModel: chat.fallbackModel || undefined,
+      maxBudgetUsd: chat.budgetUsd > 0 ? chat.budgetUsd : undefined,
+      settings: typeof chat.fast === "boolean" || chat.outputStyle ? { ...(typeof chat.fast === "boolean" && { fastMode: chat.fast }), ...(chat.outputStyle && { outputStyle: chat.outputStyle }) } : undefined,
       effort: EFFORTS.has(chat.effort) ? chat.effort : undefined,
       // Claude in Chrome: SDK sessions only get it with the CLI's --chrome flag.
       extraArgs: chromeOn(chat) ? { chrome: null } : undefined,
@@ -628,6 +649,7 @@ function handleMessage(chat, msg) {
     const a = agentOf(chat, msg.tool_use_id);
     if (msg.description && !a.desc) a.desc = msg.description;
     if (msg.subagent_type) a.type = msg.subagent_type;
+    if (msg.task_id) a.taskId = msg.task_id;
     if (msg.is_backgrounded) a.bg = true;
     if (msg.usage) { a.tokens = msg.usage.total_tokens || a.tokens; a.tools = msg.usage.tool_uses ?? a.tools; a.ms = msg.usage.duration_ms; }
     if (msg.summary) a.summary = short(msg.summary, 300);
@@ -698,6 +720,11 @@ function handleMessage(chat, msg) {
       save(chat);
       broadcast({ type: "chat", chat: summary(chat), update: { id: entry.id, output: entry.output, outLines: entry.outLines, isError: entry.isError } });
     }
+    return;
+  }
+  if (msg.type === "prompt_suggestion") {
+    chat.suggestion = short(msg.suggestion, 500) || null;
+    touch(chat);
     return;
   }
   if (msg.type === "result") {
@@ -947,6 +974,7 @@ function send(chat, text) {
   chat.status = chat.pending ? "waiting" : "working";
   if (!chat.activity) { chat.activity = L("Pensando"); chat.activityIcon = "sync"; }
   // uuid: what "Deshacer desde aquí" rewinds to; prev: the last message before it, where "Bifurcar desde aquí" cuts.
+  chat.suggestion = null;
   const uuid = crypto.randomUUID();
   rt.input.push(text, uuid);
   touch(chat, { t: "user", text, uuid, prev: chat.lastUuid || null });
@@ -968,10 +996,35 @@ const MODEL_RE = /^[\w.\-\[\]]{1,80}$/;
 const modelOf = (body) => ({ ...(MODEL_RE.test(body.model || "") && { modelPref: body.model }), ...(EFFORTS.has(body.effort) && { effort: body.effort }) });
 // The models this Claude Code offers (as in /model), read once an hour from an idle process: no model call.
 const modelsCache = { t: 0, data: null, inflight: null };
+// Output styles of a folder (as /output-style lists them), from the running session or an idle probe (cached 10 min).
+const stylesCache = new Map(); // cwd -> { t, data, inflight }
+async function listStyles(cwd) {
+  const rt = [...runtime.entries()].find(([id]) => chats.get(id)?.cwd === cwd)?.[1];
+  let c = stylesCache.get(cwd);
+  if (!c) stylesCache.set(cwd, (c = { t: 0, data: null, inflight: null }));
+  if (c.data && Date.now() - c.t < 600_000) return c.data;
+  c.inflight ||= (rt ? rt.q.initializationResult() : withProbe(cwd, (q) => q.initializationResult()))
+    .then((r) => { c.data = { styles: r.available_output_styles || [], current: r.output_style || "" }; c.t = Date.now(); return c.data; })
+    .finally(() => { c.inflight = null; });
+  return c.inflight;
+}
+
+// /commands and skills of a folder, for the autocomplete in the box: from the running session, or an idle probe (cached 10 min).
+const commandsCache = new Map(); // cwd -> { t, data, inflight }
+async function listCommands(cwd) {
+  const rt = [...runtime.entries()].find(([id]) => chats.get(id)?.cwd === cwd)?.[1];
+  let c = commandsCache.get(cwd);
+  if (!c) commandsCache.set(cwd, (c = { t: 0, data: null, inflight: null }));
+  if (c.data && Date.now() - c.t < 600_000) return c.data;
+  c.inflight ||= (rt ? rt.q.supportedCommands() : withProbe(cwd, (q) => q.supportedCommands()))
+    .then((list) => { c.data = list.map(({ name, description, argumentHint, aliases }) => ({ name, description, argumentHint, aliases })); c.t = Date.now(); return c.data; })
+    .finally(() => { c.inflight = null; });
+  return c.inflight;
+}
 async function listModels() {
   if (modelsCache.data && Date.now() - modelsCache.t < 3600_000) return modelsCache.data;
   modelsCache.inflight ||= withProbe(DEV, (q) => q.supportedModels())
-    .then((m) => { modelsCache.data = m.map(({ value, resolvedModel, displayName, description, supportsEffort, supportedEffortLevels }) => ({ value, resolvedModel, displayName, description, supportsEffort, supportedEffortLevels })); modelsCache.t = Date.now(); return modelsCache.data; })
+    .then((m) => { modelsCache.data = m.map(({ value, resolvedModel, displayName, description, supportsEffort, supportedEffortLevels, supportsFastMode }) => ({ value, resolvedModel, displayName, description, supportsEffort, supportedEffortLevels, supportsFastMode })); modelsCache.t = Date.now(); return modelsCache.data; })
     .finally(() => { modelsCache.inflight = null; });
   return modelsCache.inflight;
 }
@@ -1631,6 +1684,14 @@ const server = http.createServer(async (req, res) => {
       });
       return res.end(fs.readFileSync(path.join(HERE, "index.html")));
     }
+    if (url.pathname === "/api/commands") {
+      const chat = chats.get(url.searchParams.get("chat") || "");
+      const proj = !chat && projects().find((p) => p.name === url.searchParams.get("project"));
+      const cwd = chat?.cwd || proj?.path;
+      if (!cwd) return sendJSON(res, 404, { error: L("No encuentro ese proyecto") });
+      try { return sendJSON(res, 200, { commands: await listCommands(cwd) }); }
+      catch (e) { return sendJSON(res, 502, { error: short(e.message, 200) }); }
+    }
     if (url.pathname === "/api/models") {
       try { return sendJSON(res, 200, { models: await listModels() }); }
       catch (e) { return sendJSON(res, 502, { error: L("No se pudo leer la lista de modelos: ") + short(e.message, 200) }); }
@@ -2126,6 +2187,51 @@ const server = http.createServer(async (req, res) => {
     copy.titleManual = true;
     touch(copy, { t: "system", icon: "git-branch", text: L("Bifurcada de «{t}»", { t: short(base, 60) }) + (at >= 0 ? L(", justo antes de «{m}»", { m: short(chat.log[at].text, 60) }) : "") + L(". Comparte carpeta con la original: los cambios de archivos de una se ven en la otra.") });
     return sendJSON(res, 200, { ok: true, id: copy.id, text: at >= 0 ? chat.log[at].text : "" });
+  }
+  if (action === "styles") {
+    try { return sendJSON(res, 200, await listStyles(chat.cwd)); }
+    catch (e) { return sendJSON(res, 502, { error: short(e.message, 200) }); }
+  }
+  // … → Ajustes de la tarea. Fast mode and style change live; spend cap and backup model, from the next session.
+  if (action === "settings") {
+    const rt = runtime.get(chat.id), notes = [];
+    if ("fast" in body) {
+      const fast = !!body.fast;
+      if (rt) { try { await rt.q.applyFlagSettings({ fastMode: fast }); } catch (e) { return sendJSON(res, 409, { error: L("Claude no acepta el modo rápido: ") + short(e.message, 200) }); } }
+      if (fast !== !!chat.fast) notes.push(L(fast ? "modo rápido activado" : "modo rápido desactivado"));
+      chat.fast = fast;
+    }
+    if ("outputStyle" in body) {
+      const st = String(body.outputStyle || "").slice(0, 80);
+      if (rt) { try { await rt.q.applyFlagSettings({ outputStyle: st || null }); } catch (e) { return sendJSON(res, 409, { error: L("Claude no acepta ese estilo: ") + short(e.message, 200) }); } }
+      if (st !== (chat.outputStyle || "")) notes.push(L("estilo: {s}", { s: st || L("el de siempre") }));
+      chat.outputStyle = st || null;
+    }
+    let restart = false;
+    if ("budgetUsd" in body) {
+      const b = Math.max(0, Math.min(1000, Number(body.budgetUsd) || 0));
+      if (b !== (chat.budgetUsd || 0)) { notes.push(b ? L("límite de gasto: {b} $ por sesión", { b }) : L("sin límite de gasto")); restart = true; }
+      chat.budgetUsd = b || null;
+    }
+    if ("fallbackModel" in body) {
+      const fm = String(body.fallbackModel || "");
+      if (fm && !MODEL_RE.test(fm)) return sendJSON(res, 400, { error: L("Modelo no válido") });
+      if (fm !== (chat.fallbackModel || "")) { notes.push(fm ? L("modelo de reserva: {m}", { m: modelsCache.data?.find((m) => m.value === fm)?.displayName || fm }) : L("sin modelo de reserva")); restart = true; }
+      chat.fallbackModel = fm || null;
+    }
+    // Spend cap and backup model are session options: an idle session closes so the next message starts with them.
+    if (restart && rt && chat.status === "idle") rt.input.close();
+    else if (restart && rt) notes.push(L("se aplica cuando termine lo que está haciendo"));
+    if (notes.length) touch(chat, { t: "system", icon: "gear", text: L("Ajustes: ") + notes.join(" · ") });
+    return sendJSON(res, 200, { ok: true, fast: !!chat.fast, outputStyle: chat.outputStyle || "", budgetUsd: chat.budgetUsd || 0, fallbackModel: chat.fallbackModel || "" });
+  }
+  if (action === "agent-stop") {
+    const a = chat.agents?.[String(body.id || "")];
+    const rt = runtime.get(chat.id);
+    if (!a || a.status !== "running" || !rt) return sendJSON(res, 409, { error: L("Ese subagente ya no está trabajando") });
+    if (!a.taskId) return sendJSON(res, 409, { error: L("Aún no se puede parar: espera unos segundos") });
+    try { await rt.q.stopTask(a.taskId); } catch (e) { return sendJSON(res, 409, { error: L("No se pudo parar: ") + short(e.message, 200) }); }
+    return sendJSON(res, 200, { ok: true });
   }
   if (action === "model") {
     const model = String(body.model || "");
