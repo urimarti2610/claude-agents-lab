@@ -14,9 +14,16 @@ WMCLASS := $(if $(NATIVE),dev.claudeagentslab.Panel,ClaudePanel)
 # macOS: (re)create ~/Applications/Claude Panel.app.
 start-mac:
 	@osacompile -o "$(APP)" -e 'do shell script "/bin/zsh -lc \"$(CURDIR)/panel/app.sh\" >/dev/null 2>&1 &"'
+	@# The art fills 824/1024 of each size with a transparent margin (Apple's icon grid); a full-bleed
+	@# icon gets drawn inside a grey frame on macOS 26.
 	@ICONSET="$$(mktemp -d)/icon.iconset" && mkdir "$$ICONSET" && \
-	  for s in 16 32 128 256 512; do sips -z $$s $$s panel/icon-512.png --out "$$ICONSET/icon_$${s}x$${s}.png" >/dev/null; done && \
-	  iconutil -c icns "$$ICONSET" -o "$(APP)/Contents/Resources/applet.icns" && touch "$(APP)"
+	  for s in 16 32 128 256 512; do f="$$ICONSET/icon_$${s}x$${s}.png"; \
+	    sips -z $$((s*824/1024)) $$((s*824/1024)) panel/icon-512.png --out "$$f" >/dev/null && sips -p $$s $$s "$$f" >/dev/null; done && \
+	  iconutil -c icns "$$ICONSET" -o "$(APP)/Contents/Resources/applet.icns"
+	@# osacompile also writes the default script icon to Assets.car (CFBundleIconName), which macOS
+	@# prefers over applet.icns: drop it so our icon shows, then re-sign the edited bundle.
+	@rm -f "$(APP)/Contents/Resources/Assets.car" && plutil -remove CFBundleIconName "$(APP)/Contents/Info.plist" 2>/dev/null; \
+	  codesign --force --sign - "$(APP)" 2>/dev/null; touch "$(APP)"
 	@echo "Created $(APP)"
 	@open "$(APP)"
 
