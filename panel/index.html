@@ -922,7 +922,7 @@
               <label class="chip" id="modelChip"><span data-oct="cpu"></span><select id="model" aria-label="Modelo"></select><span data-oct="chevron-down"></span></label>
               <label class="chip" id="effortChip" title="Cuánto piensa Claude antes de responder: más esfuerzo, mejores respuestas en lo difícil, pero más lento y más tokens"><span data-oct="pulse"></span><select id="effort" aria-label="Esfuerzo"></select><span data-oct="chevron-down"></span></label>
               <label class="chip" id="modeChip" title="Cuánto te pregunta Claude antes de actuar"><span data-oct="shield-check"></span><select id="mode" aria-label="Modo de permisos"></select><span data-oct="chevron-down"></span></label>
-              <span id="hint">Enter envía · Shift+Enter nueva línea</span>
+              <span id="hint">Enter o Ctrl+Enter envía · Shift+Enter nueva línea</span>
               <button id="sendBtn" class="btn primary sm" type="button">Enviar</button>
             </footer>
           </div>
@@ -1017,6 +1017,7 @@
           <option value="en">English</option>
         </select></label>
       <label class="field">Modelo por defecto <small>Para las tareas nuevas. Cada tarea puede cambiarlo abajo.</small><select id="pModel" class="input"></select></label>
+      <label class="field">Modelo automático <small>Antes de empezar, Claude Haiku lee el primer mensaje de cada tarea nueva; si es trabajo rutinario (renombrar, tests, documentación, cambios pequeños), la tarea va con este modelo. Si eliges un modelo en la tarea antes de escribir, manda el tuyo.</small><select id="pAuto" class="input"></select></label>
       <label class="field">Esfuerzo por defecto <small>Cuánto piensa antes de responder.</small><select id="pEffort" class="input"></select></label>
       <label class="field">Modo por defecto <small>Cuánto te pregunta antes de actuar.</small><select id="pMode" class="input"></select></label>
       <label class="field">Copia aparte (git worktree) <small>Carpeta y rama propias para el agente.</small>
@@ -1151,7 +1152,7 @@ const EN = {
   "Casi todo en «general-purpose», que usa tu mismo modelo: para buscar en el código basta «Explore», que es más barato. Lanzar varios agentes en paralelo multiplica el gasto.": "Mostly “general-purpose”, which uses your same model: to search the code “Explore” is enough and cheaper. Launching several agents in parallel multiplies the spend.",
   "Tienes {n} skills instaladas y en este periodo se usaron {u}. Su lista viaja en cada petición (~{x} en el periodo). Desinstala los plugins que no uses (/plugin).": "You have {n} skills installed and {u} were used in this period. Their list travels with every request (~{x} in the period). Uninstall the plugins you don't use (/plugin).",
   "Solo por tener conectores MCP has pagado ~{x}: su lista de herramientas e instrucciones va en cada petición, aunque no se usen.": "Just having MCP connectors cost you ~{x}: their tool list and instructions go with every request, even when unused.",
-  "El {p} va con Opus. Para trabajo rutinario (renombrar, tests, documentación, cambios pequeños) Sonnet 5.5 cuesta la mitad y suele bastar. Puedes elegirlo por tarea en el selector de modelo.": "{p} runs on Opus. For routine work (renames, tests, docs, small changes) Sonnet 5.5 costs half and is usually enough. You can pick it per task in the model selector.",
+  "El {p} va con Opus. Para trabajo rutinario (renombrar, tests, documentación, cambios pequeños) Sonnet 5.5 cuesta la mitad y suele bastar. Puedes elegirlo por tarea en el selector de modelo, o que se elija solo: Preferencias → Modelo automático.": "{p} runs on Opus. For routine work (renames, tests, docs, small changes) Sonnet 5.5 costs half and is usually enough. You can pick it per task in the model selector, or let it be picked for you: Preferences → Automatic model.",
   "Hubo {n} compactaciones automáticas: saltan cuando el contexto ya es enorme y todo lo anterior se pagó grande. Mejor /compact a mano antes, o tarea nueva.": "There were {n} automatic compactions: they kick in when the context is already huge and everything before was paid at full size. Better /compact by hand earlier, or a new task.",
   "Baja el esfuerzo (el selector junto al modelo) en preguntas sencillas: piensa menos, usa menos herramientas y responde más corto.": "Lower the effort (the selector next to the model) for simple questions: it thinks less, uses fewer tools and answers shorter.",
   "Lo que pones en CLAUDE.md, los MCP y las skills se envía en cada petición: cuanto más corto, más barato todo lo demás.": "What you put in CLAUDE.md, MCPs and skills is sent with every request: the shorter, the cheaper everything else.",
@@ -1441,7 +1442,7 @@ const EN = {
   "Ir al final": "Go to end",
   "Escríbele a Claude…": "Write to Claude…",
   "Mensaje para Claude": "Message for Claude",
-  "Enter envía · Shift+Enter nueva línea": "Enter sends · Shift+Enter new line",
+  "Enter o Ctrl+Enter envía · Shift+Enter nueva línea": "Enter or Ctrl+Enter sends · Shift+Enter new line",
   "Adjuntar archivos o imágenes (también puedes pegarlos con Ctrl+V o arrastrarlos aquí)": "Attach files or images (you can also paste them with Ctrl+V or drop them here)",
   "Adjuntar archivos": "Attach files",
   "Espera a que acaben de subirse los archivos": "Wait for the files to finish uploading",
@@ -1625,6 +1626,10 @@ const EN = {
   "Leyendo…": "Reading…",
   "Resúmeme en español, en 4-6 líneas: qué me pediste hacer al principio, qué has hecho ya, en qué punto estamos ahora y qué falta. Sin tecnicismos innecesarios.": "Summarize for me in English, in 4-6 lines: what I asked you to do at the start, what you have done so far, where we are now and what is left. No unnecessary jargon.",
   "Preferencias guardadas": "Preferences saved",
+  "Modelo automático": "Automatic model",
+  "Antes de empezar, Claude Haiku lee el primer mensaje de cada tarea nueva; si es trabajo rutinario (renombrar, tests, documentación, cambios pequeños), la tarea va con este modelo. Si eliges un modelo en la tarea antes de escribir, manda el tuyo.": "Before starting, Claude Haiku reads the first message of each new task; if it is routine work (renames, tests, docs, small changes), the task runs on this model. If you pick a model in the task before writing, yours wins.",
+  "Desactivado: siempre el modelo de la tarea": "Off: always the task's model",
+  "{m} en las tareas rutinarias": "{m} for routine tasks",
   "Reiniciar servidor": "Restart server",
   "Actualizando Claude Panel…": "Updating Claude Panel…",
   "Descargando {n} cambios nuevos de main": "Downloading {n} new changes from main",
@@ -1833,7 +1838,7 @@ if (LANG !== "es") {
   for (let n; (n = w.nextNode());) { const k = n.nodeValue.trim(); if (EN[k]) n.nodeValue = n.nodeValue.replace(k, EN[k]); }
   for (const a of ["title", "placeholder", "aria-label"]) document.querySelectorAll(`[${a}]`).forEach((e) => { const k = e.getAttribute(a); if (EN[k]) e.setAttribute(a, EN[k]); });
 }
-const PREFS_DEFAULT = { model: "", effort: "", mode: localStorage.getItem("panelMode") || "default", worktree: "busy", plus: "direct", merge: "squash" };
+const PREFS_DEFAULT = { model: "", autoModel: "", effort: "", mode: localStorage.getItem("panelMode") || "default", worktree: "busy", plus: "direct", merge: "squash" };
 let prefs = { ...PREFS_DEFAULT, ...JSON.parse(localStorage.getItem("panelPrefs") || "{}") };
 // Tasks that sent a notice and have not been opened since: they pulse in the left list.
 const attention = new Set();
@@ -1845,7 +1850,7 @@ const ktok = (n) => n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1000 ? (n / 100
 const STATUS = { working: L("Trabajando"), waiting: L("Te necesita"), idle: L("Lista") };
 const STATUS_ICON = { working: "sync", waiting: "alert-fill", idle: "check-circle-fill" };
 const TOOL_ICON = { pencil: "pencil", file: "file", terminal: "terminal", search: "search", globe: "globe", agent: "person", checklist: "checklist",
-  question: "question", plug: "plug", gear: "gear", lock: "lock", check: "check", x: "x", stop: "stop", comment: "comment", sync: "sync", history: "history", "git-branch": "git-branch" };
+  question: "question", plug: "plug", gear: "gear", lock: "lock", check: "check", x: "x", stop: "stop", comment: "comment", sync: "sync", history: "history", "git-branch": "git-branch", zap: "zap" };
 
 let state = { chats: [], projects: [] };
 let current = null, selectedProject = null, lastStatus = {};
@@ -2388,7 +2393,7 @@ function renderHeader() {
   if (document.activeElement !== $("#mode")) $("#mode").value = m;
   syncModelUI();
   $("#mode").className = "m-" + m;
-  $("#hint").textContent = L(c.status === "idle" ? "Enter envía · Shift+Enter nueva línea" : "Puedes escribirle mientras trabaja; lo leerá en cuanto pueda");
+  $("#hint").textContent = L(c.status === "idle" ? "Enter o Ctrl+Enter envía · Shift+Enter nueva línea" : "Puedes escribirle mientras trabaja; lo leerá en cuanto pueda");
   // sidebar
   const ctx = $("#sbContext"); ctx.replaceChildren();
   if (c.context) {
@@ -2787,6 +2792,8 @@ function acceptCmd(i) { const c = cmdItems[i]; if (!c) return; $("#text").value 
 $("#text").addEventListener("keydown", (e) => {
   if (e.isComposing) return;
   const stop = () => { e.preventDefault(); e.stopImmediatePropagation(); };
+  // Ctrl+Enter (Cmd+Enter on a Mac) always sends, whatever is open: the / list, a suggestion, Shift held.
+  if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { stop(); hideCmdPop(); sendText(); return; }
   if (!$("#cmdPop").hidden && cmdItems.length) {
     if (e.key === "ArrowDown" || e.key === "ArrowUp") { stop(); cmdSel = (cmdSel + (e.key === "ArrowDown" ? 1 : -1) + cmdItems.length) % cmdItems.length; renderCmdPop(); return; }
     if ((e.key === "Enter" && !e.shiftKey) || (e.key === "Tab" && !e.shiftKey)) { stop(); acceptCmd(cmdSel); return; }
@@ -2940,6 +2947,7 @@ function autosize() { const t = $("#text"); t.style.height = "auto"; t.style.hei
 $("#text").addEventListener("input", () => { autosize(); saveDraft(); });
 $("#text").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendText(); } });
 $("#sendBtn").onclick = sendText;
+$("#newText").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.isComposing) { e.preventDefault(); $("#createBtn").click(); } });
 
 // Permission modes (same as Shift+Tab in the terminal).
 const MODES = [
@@ -3109,7 +3117,7 @@ $("#prefsDlg").addEventListener("close", () => applyChatText(chatText));
 // The list comes from Claude Code itself (as in /model). "" = the one Claude Code uses by default.
 let MODELS = [], MODEL_DEFAULT = null;
 const EFFORT_LABEL = { low: "bajo", medium: "medio", high: "alto", xhigh: "muy alto", max: "máximo" };
-const newModel = () => ({ model: prefs.model || "", effort: prefs.effort || "" });
+const newModel = () => ({ model: prefs.model || "", effort: prefs.effort || "", autoModel: prefs.autoModel || "" });
 const modelInfo = (v) => (v ? MODELS.find((m) => m.value === v) : MODEL_DEFAULT) || MODEL_DEFAULT;
 function fillModels(sel, value) {
   sel.replaceChildren();
@@ -3118,6 +3126,14 @@ function fillModels(sel, value) {
   const o0 = el("option", null, pre ? pre + L("por defecto") + (def ? ` (${def.displayName})` : "") : def ? def.displayName + " · " + L("por defecto") : L("Modelo por defecto")); o0.value = ""; sel.append(o0);
   for (const m of MODELS) { const o = el("option", null, pre + m.displayName); o.value = m.value; o.title = m.description || ""; sel.append(o); }
   if (value && !MODELS.some((m) => m.value === value)) { const o = el("option", null, pre + value); o.value = value; sel.append(o); }
+  sel.value = value || "";
+}
+// Preferences → Modelo automático: off, or the model routine tasks switch to.
+function fillAuto(sel, value) {
+  sel.replaceChildren();
+  const off = el("option", null, L("Desactivado: siempre el modelo de la tarea")); off.value = ""; sel.append(off);
+  for (const m of MODELS) { const o = el("option", null, L("{m} en las tareas rutinarias", { m: m.displayName })); o.value = m.value; o.title = m.description || ""; sel.append(o); }
+  if (value && !MODELS.some((m) => m.value === value)) { const o = el("option", null, L("{m} en las tareas rutinarias", { m: value })); o.value = value; sel.append(o); }
   sel.value = value || "";
 }
 function fillEfforts(sel, model, value) {
@@ -3292,7 +3308,7 @@ function spendTips(d) {
   if (d.skillsListed > 40 && d.fixed.skills > tot * 0.01) add(L("Tienes {n} skills instaladas y en este periodo se usaron {u}. Su lista viaja en cada petición (~{x} en el periodo). Desinstala los plugins que no uses (/plugin).", { n: d.skillsListed, u: used, x: usd(d.fixed.skills) }));
   if (mcpFixed > tot * 0.01) add(L("Solo por tener conectores MCP has pagado ~{x}: su lista de herramientas e instrucciones va en cada petición, aunque no se usen.", { x: usd(mcpFixed) }));
   const opus = d.byModel.filter((m) => /opus|fable|mythos/.test(m.name)).reduce((a, m) => a + m.cost, 0);
-  if (opus / tot > 0.8) add(L("El {p} va con Opus. Para trabajo rutinario (renombrar, tests, documentación, cambios pequeños) Sonnet 5.5 cuesta la mitad y suele bastar. Puedes elegirlo por tarea en el selector de modelo.", { p: pct(opus, tot) }), true);
+  if (opus / tot > 0.8) add(L("El {p} va con Opus. Para trabajo rutinario (renombrar, tests, documentación, cambios pequeños) Sonnet 5.5 cuesta la mitad y suele bastar. Puedes elegirlo por tarea en el selector de modelo, o que se elija solo: Preferencias → Modelo automático.", { p: pct(opus, tot) }), true);
   if (T.compactions > 3) add(L("Hubo {n} compactaciones automáticas: saltan cuando el contexto ya es enorme y todo lo anterior se pagó grande. Mejor /compact a mano antes, o tarea nueva.", { n: T.compactions }), true);
   add(L("Baja el esfuerzo (el selector junto al modelo) en preguntas sencillas: piensa menos, usa menos herramientas y responde más corto."), true);
   add(L("Lo que pones en CLAUDE.md, los MCP y las skills se envía en cada petición: cuanto más corto, más barato todo lo demás."), true);
@@ -3412,14 +3428,14 @@ $("#spendBtn").onclick = () => { $("#spendDlg").showModal(); loadSpend(); };
 $("#spendDays").onchange = loadSpend;
 $("#prefsBtn").onclick = () => {
   if (!$("#pMode").options.length) for (const [v, label, help] of MODES) { const o = el("option", null, label); o.value = v; o.title = help; $("#pMode").append(o); }
-  fillModels($("#pModel"), prefs.model); fillEfforts($("#pEffort"), prefs.model, prefs.effort);
+  fillModels($("#pModel"), prefs.model); fillEfforts($("#pEffort"), prefs.model, prefs.effort); fillAuto($("#pAuto"), prefs.autoModel);
   $("#pLang").value = LANG; $("#pMode").value = prefs.mode; $("#pWorktree").value = prefs.worktree; $("#pPlus").value = prefs.plus; $("#pMerge").value = prefs.merge;
   keysDraft = JSON.parse(JSON.stringify(keys)); recording = null; renderKeys();
   chatTextControls(chatText);
   $("#prefsDlg").showModal();
 };
 $("#pSave").onclick = () => {
-  prefs = { model: $("#pModel").value, effort: $("#pEffort").value, mode: $("#pMode").value, worktree: $("#pWorktree").value, plus: $("#pPlus").value, merge: $("#pMerge").value };
+  prefs = { model: $("#pModel").value, autoModel: $("#pAuto").value, effort: $("#pEffort").value, mode: $("#pMode").value, worktree: $("#pWorktree").value, plus: $("#pPlus").value, merge: $("#pMerge").value };
   localStorage.setItem("panelPrefs", JSON.stringify(prefs));
   chatText = readChatText(); localStorage.setItem("panelChatText", JSON.stringify(chatText));
   if (keysDraft) { keys = keysDraft; localStorage.setItem("panelKeys", JSON.stringify(keys)); keyHints(); }
@@ -4486,7 +4502,7 @@ function renderKeys() {
   go.value = keysDraft.goTask; go.onchange = () => { keysDraft.goTask = go.value; };
   const ddGo = el("dd"); ddGo.append(go);
   dl.append(el("dt", null, L("Ir a la tarea 1 a 9 de la lista")), ddGo);
-  const ddFix = el("dd", "fixed"); ddFix.append(el("kbd", null, "Enter"), " · ", el("kbd", null, "Shift+Enter"));
+  const ddFix = el("dd", "fixed"); ddFix.append(el("kbd", null, "Enter"), " / ", el("kbd", null, "Ctrl+Enter"), " · ", el("kbd", null, "Shift+Enter"));
   dl.append(el("dt", "fixed", L("Enviar · nueva línea")), ddFix);
 }
 window.addEventListener("keydown", (e) => {

@@ -111,6 +111,8 @@ const EN = {
   "muy alto": "very high",
   "máximo": "max",
   "Modelo no válido": "Invalid model",
+  "Modelo: {m} (automático: parece trabajo rutinario; cámbialo abajo si hace falta)": "Model: {m} (automatic: looks like routine work; change it below if needed)",
+  "Eligiendo modelo": "Choosing the model",
   "Nivel no válido": "Invalid level",
   "Claude no acepta ese modelo: ": "Claude does not accept that model: ",
   "Claude no acepta ese nivel: ": "Claude does not accept that level: ",
@@ -1131,9 +1133,63 @@ async function retitle(chat) {
   touch(chat);
 }
 
-function send(chat, text, files = []) {
+// ---------- automatic model ----------
+// Preferences → "Modelo automático": a task's first message goes through a small one-shot call (Haiku, no tools,
+// nothing saved) that says whether it is routine work; if so, the task runs on the cheaper model chosen there.
+// Decided once, before the session starts (switching models mid-task would drop the prompt cache). Picking a model
+// in the task's selector before that turns it off for the task. On any failure the task keeps its model.
+const autoPicks = new Map(); // chat id -> promise that settles once the model is decided
+async function pickModel(chat, text, files) {
+  const target = chat.autoModel;
+  chat.autoModel = null;
+  const prompt =
+    `Primer mensaje de una tarea para un asistente de programación (Claude Code) en el proyecto ${chat.project}:\n\n` +
+    `${short(text, 3000) || "(sin texto)"}${files.length ? `\n\n(Adjunta ${files.length} archivo(s): ${files.map((f) => f.name).join(", ")})` : ""}\n\n` +
+    `¿Es trabajo rutinario? Rutinario: renombrar, tests sencillos, documentación, comentarios, traducciones, erratas, ` +
+    `cambios pequeños y bien acotados, preguntas rápidas sobre el código, comandos de git. ` +
+    `No rutinario: diseñar o planificar, depurar un fallo de causa desconocida, refactorizar varias partes, ` +
+    `funcionalidades nuevas, seguridad, rendimiento, revisiones de código, o si no está claro. Responde solo RUTINA o COMPLEJA.`;
+  let out = "";
+  try {
+    const ac = new AbortController();
+    const timer = setTimeout(() => ac.abort(), 15_000);
+    const q = query({
+      prompt,
+      options: {
+        cwd: os.tmpdir(), model: TITLE_MODEL, tools: [], maxTurns: 1, settingSources: [], persistSession: false,
+        systemPrompt: "Clasificas tareas de programación. Respondes solo RUTINA o COMPLEJA.",
+        pathToClaudeCodeExecutable: CLAUDE, abortController: ac,
+      },
+    });
+    for await (const m of q) {
+      if (m.type === "result") {
+        if (m.subtype === "success") out = String(m.result || "");
+        const cost = Number(m.total_cost_usd) || 0;
+        if (cost) addSpend(cost);
+      }
+    }
+    clearTimeout(timer);
+  } catch {
+    // Not worth an error: the task just keeps its model.
+  }
+  if (!chats.has(chat.id) || !/^\W*rutina/i.test(out.trim())) return;
+  chat.modelPref = target;
+  const name = modelsCache.data?.find((m) => m.value === target)?.displayName || target;
+  touch(chat, { t: "system", icon: "zap", text: L("Modelo: {m} (automático: parece trabajo rutinario; cámbialo abajo si hace falta)", { m: name }) });
+}
+
+// The message reaches Claude: its session starts (or wakes) here.
+function deliver(chat, content, uuid) {
+  if (!chats.has(chat.id)) return;
   const rt = runtime.get(chat.id) || startRuntime(chat);
   clearTimeout(rt.idleTimer);
+  rt.input.push(content, uuid);
+}
+
+function send(chat, text, files = []) {
+  if (chat.autoModel && !chat.sdkSessionId && !runtime.has(chat.id) && !autoPicks.has(chat.id)) {
+    autoPicks.set(chat.id, pickModel(chat, text, files).finally(() => autoPicks.delete(chat.id)));
+  }
   chat.asks.push({ ts: Date.now(), text });
   if (!chat.title) chat.title = short(text || files.map((f) => f.name).join(", "), 70);
   chat.status = chat.pending ? "waiting" : "working";
@@ -1150,7 +1206,10 @@ function send(chat, text, files = []) {
       { type: "text", text: (text ? text + "\n\n" : "") + L("Archivos adjuntos:") + "\n" + list },
     ];
   }
-  rt.input.push(content, uuid);
+  // While the model is being chosen, later messages wait behind it, in order.
+  const pick = autoPicks.get(chat.id);
+  if (pick) { chat.activity = L("Eligiendo modelo"); chat.activityIcon = "sync"; pick.then(() => { if (chat.activity === L("Eligiendo modelo")) chat.activity = L("Pensando"); deliver(chat, content, uuid); }); }
+  else deliver(chat, content, uuid);
   touch(chat, { t: "user", text, uuid, prev: chat.lastUuid || null, ...(files.length && { files: files.map(({ path: p, name, image }) => ({ path: p, name, image })) }) });
 }
 
@@ -1174,7 +1233,8 @@ const jiraOf = (body) => (JIRA_ISSUE_RE.test(String(body.jiraKey || "")) ? { jir
 // Model and effort chosen for a task: kept on the chat, used when its session starts, changed live while it runs.
 const EFFORTS = new Set(["low", "medium", "high", "xhigh", "max"]);
 const MODEL_RE = /^[\w.\-\[\]]{1,80}$/;
-const modelOf = (body) => ({ ...(MODEL_RE.test(body.model || "") && { modelPref: body.model }), ...(EFFORTS.has(body.effort) && { effort: body.effort }) });
+const modelOf = (body) => ({ ...(MODEL_RE.test(body.model || "") && { modelPref: body.model }), ...(EFFORTS.has(body.effort) && { effort: body.effort }),
+  ...(MODEL_RE.test(body.autoModel || "") && body.autoModel !== body.model && { autoModel: body.autoModel }) });
 // The models this Claude Code offers (as in /model), read once an hour from an idle process: no model call.
 const modelsCache = { t: 0, data: null, inflight: null };
 // Output styles of a folder (as /output-style lists them), from the running session or an idle probe (cached 10 min).
@@ -2498,6 +2558,7 @@ const server = http.createServer(async (req, res) => {
       catch (e) { return sendJSON(res, 409, { error: L("Claude no acepta ese modelo: ") + short(e.message, 200) }); }
     }
     chat.modelPref = model || null;
+    chat.autoModel = null; // chosen by hand: the automatic model no longer applies
     const name = modelsCache.data?.find((m) => m.value === model)?.displayName || model || L("el de siempre");
     touch(chat, { t: "system", text: L("Modelo: {m}", { m: name }) });
     return sendJSON(res, 200, { ok: true, model: chat.modelPref });
