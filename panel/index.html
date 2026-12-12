@@ -584,13 +584,22 @@
   .editor:focus-within { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: -1px; }
   #text { display: block; width: 100%; font: 13px/1.5 var(--mono); color: var(--fg); background: transparent; border: 0; resize: none; padding: 8px 12px; min-height: 60px; max-height: 260px; outline: none; }
   #text::placeholder { color: var(--fg-muted); }
-  .editor footer { display: flex; align-items: center; gap: 8px; padding: 8px; border-top: 1px solid var(--border-muted); background: var(--canvas-subtle); border-radius: 0 0 var(--radius) var(--radius); }
-  #hint { color: var(--fg-muted); font-size: 12px; margin-right: auto; flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .editor footer { display: flex; align-items: center; gap: 2px; padding: 4px 6px 6px; border-radius: 0 0 var(--radius) var(--radius); }
+  #hint { color: var(--fg-muted); font-size: 11px; margin-left: auto; padding: 0 8px; flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
+  /* model, effort and mode: quiet pills (icon, value, small arrow) over real selects, so keyboard and shortcuts keep working */
+  .chip { position: relative; display: inline-flex; align-items: center; height: 28px; border-radius: 999px; color: var(--fg-muted); flex: none; min-width: 0; transition: background .12s, color .12s; }
+  .chip:hover { background: var(--btn-hover); color: var(--fg); }
+  .chip:focus-within { background: var(--btn-hover); color: var(--fg); box-shadow: inset 0 0 0 2px var(--accent); }
+  .chip:has(select[hidden]) { display: none; }
+  .chip > svg { position: absolute; pointer-events: none; width: 14px; height: 14px; left: 9px; }
+  .chip > svg:last-child { left: auto; right: 8px; width: 12px; height: 12px; opacity: .7; }
+  .chip select { appearance: none; -webkit-appearance: none; border: 0; background: transparent; color: inherit; font: 500 12px/28px inherit; font-family: inherit; height: 28px;
+    padding: 0 24px 0 28px; cursor: pointer; max-width: 210px; text-overflow: ellipsis; outline: none; field-sizing: content; }
+  .chip select option { color: var(--fg); background: var(--canvas); }
+  #modeChip:has(.m-auto) { color: var(--accent); } #modeChip:has(.m-acceptEdits) { color: var(--success); } #modeChip:has(.m-plan) { color: var(--done); }
   /* The selects never push the box past its column: the hint gives way first, then they wrap. */
   .composer-inner > * { min-width: 0; }
-  .editor footer { flex-wrap: wrap; justify-content: flex-end; }
-  #mode, #model, #effort { font-size: 12px; padding: 0 8px; line-height: 18px; height: 26px; width: auto; flex: none; max-width: 190px; }
-  #mode.m-auto { color: var(--accent); } #mode.m-acceptEdits { color: var(--success); } #mode.m-plan { color: var(--done); }
+  .editor footer { flex-wrap: wrap; }
 
   /* new task dialog */
   dialog { border: 0; border-radius: 12px; padding: 0; width: min(680px, 94vw); background: var(--canvas); color: var(--fg); box-shadow: var(--shadow-overlay); }
@@ -791,10 +800,10 @@
             <ul id="cmdPop" role="listbox" aria-label="Comandos" hidden></ul>
             <textarea id="text" rows="2" placeholder="Escríbele a Claude…" aria-label="Mensaje para Claude"></textarea>
             <footer>
+              <label class="chip" id="modelChip"><span data-oct="cpu"></span><select id="model" aria-label="Modelo"></select><span data-oct="chevron-down"></span></label>
+              <label class="chip" id="effortChip" title="Cuánto piensa Claude antes de responder: más esfuerzo, mejores respuestas en lo difícil, pero más lento y más tokens"><span data-oct="pulse"></span><select id="effort" aria-label="Esfuerzo"></select><span data-oct="chevron-down"></span></label>
+              <label class="chip" id="modeChip" title="Cuánto te pregunta Claude antes de actuar"><span data-oct="shield-check"></span><select id="mode" aria-label="Modo de permisos"></select><span data-oct="chevron-down"></span></label>
               <span id="hint">Enter envía · Shift+Enter nueva línea</span>
-              <select id="model" class="input" aria-label="Modelo"></select>
-              <select id="effort" class="input" aria-label="Esfuerzo" title="Cuánto piensa Claude antes de responder: más esfuerzo, mejores respuestas en lo difícil, pero más lento y más tokens"></select>
-              <select id="mode" class="input" aria-label="Modo de permisos" title="Cuánto te pregunta Claude antes de actuar"></select>
               <button id="sendBtn" class="btn primary sm" type="button">Enviar</button>
             </footer>
           </div>
@@ -2002,7 +2011,7 @@ function openProject(p) {
   identicon($("#heroAvatar"), p); $("#heroProject").textContent = p;
   // An empty task: just the box to write in. The task is created with the first message.
   $("#text").value = ""; autosize(); $("#pending").replaceChildren(); $("#toBottom").hidden = true; $("#suggest").hidden = true; hideCmdPop();
-  $("#mode").value = prefs.mode; $("#mode").className = "input m-" + prefs.mode;
+  $("#mode").value = prefs.mode; $("#mode").className = "m-" + prefs.mode;
   fillModels($("#model"), prefs.model); fillEfforts($("#effort"), prefs.model, prefs.effort);
   if (sbTab === "det") setSbTab(!$("#sbtGh").hidden ? "gh" : !$("#sbtJira").hidden ? "jira" : "det", false);
   if (!narrow.matches && $("#scroller").classList.contains("noside")) setRight(true);
@@ -2139,7 +2148,7 @@ function renderHeader() {
   const m = c.mode || "default";
   if (document.activeElement !== $("#mode")) $("#mode").value = m;
   syncModelUI();
-  $("#mode").className = "input m-" + m;
+  $("#mode").className = "m-" + m;
   $("#hint").textContent = L(c.status === "idle" ? "Enter envía · Shift+Enter nueva línea" : "Puedes escribirle mientras trabaja; lo leerá en cuanto pueda");
   // sidebar
   const ctx = $("#sbContext"); ctx.replaceChildren();
@@ -2637,9 +2646,9 @@ const MODES = [
   ["auto", "Auto", L("Decide solo lo que es seguro; te pregunta solo lo arriesgado")],
   ["plan", L("Solo planificar"), L("Investiga y te propone un plan; no toca nada hasta que lo apruebes")],
 ];
-for (const sel of [$("#mode"), $("#newMode")]) for (const [v, label, help] of MODES) { const o = el("option", null, L("Modo: ") + label); o.value = v; o.title = help; sel.append(o); }
+for (const sel of [$("#mode"), $("#newMode")]) for (const [v, label, help] of MODES) { const o = el("option", null, (sel.id === "mode" ? "" : L("Modo: ")) + label); o.value = v; o.title = help; sel.append(o); }
 $("#mode").addEventListener("change", async (e) => {
-  if (!current) { e.target.className = "input m-" + e.target.value; e.target.blur(); return; } // empty task: used when it's created
+  if (!current) { e.target.className = "m-" + e.target.value; e.target.blur(); return; } // empty task: used when it's created
   try { const r = await api(`/api/chats/${current.id}/mode`, { mode: e.target.value }); current.mode = r.mode; toast(MODES.find((m) => m[0] === r.mode)?.[2] || L("Modo cambiado"), 4000, "info"); }
   catch (err) { toast(err.message, 6000, "error"); }
   renderHeader(); e.target.blur();
@@ -2799,17 +2808,19 @@ const newModel = () => ({ model: prefs.model || "", effort: prefs.effort || "" }
 const modelInfo = (v) => (v ? MODELS.find((m) => m.value === v) : MODEL_DEFAULT) || MODEL_DEFAULT;
 function fillModels(sel, value) {
   sel.replaceChildren();
+  const pre = sel.closest(".chip") ? "" : L("Modelo: ");
   const def = MODEL_DEFAULT && MODELS.find((m) => m.resolvedModel === MODEL_DEFAULT.resolvedModel);
-  const o0 = el("option", null, L("Modelo: ") + L("por defecto") + (def ? ` (${def.displayName})` : "")); o0.value = ""; sel.append(o0);
-  for (const m of MODELS) { const o = el("option", null, L("Modelo: ") + m.displayName); o.value = m.value; o.title = m.description || ""; sel.append(o); }
-  if (value && !MODELS.some((m) => m.value === value)) { const o = el("option", null, L("Modelo: ") + value); o.value = value; sel.append(o); }
+  const o0 = el("option", null, pre ? pre + L("por defecto") + (def ? ` (${def.displayName})` : "") : def ? def.displayName + " · " + L("por defecto") : L("Modelo por defecto")); o0.value = ""; sel.append(o0);
+  for (const m of MODELS) { const o = el("option", null, pre + m.displayName); o.value = m.value; o.title = m.description || ""; sel.append(o); }
+  if (value && !MODELS.some((m) => m.value === value)) { const o = el("option", null, pre + value); o.value = value; sel.append(o); }
   sel.value = value || "";
 }
 function fillEfforts(sel, model, value) {
   const info = modelInfo(model), levels = info?.supportsEffort ? info.supportedEffortLevels || [] : [];
   sel.replaceChildren();
-  const o0 = el("option", null, L("Esfuerzo: ") + L("normal")); o0.value = ""; sel.append(o0);
-  for (const v of levels) { const o = el("option", null, L("Esfuerzo: ") + L(EFFORT_LABEL[v] || v)); o.value = v; sel.append(o); }
+  const pre = sel.closest(".chip") ? "" : L("Esfuerzo: "), cap = (t) => (pre ? t : t.charAt(0).toUpperCase() + t.slice(1));
+  const o0 = el("option", null, pre + cap(L("normal"))); o0.value = ""; sel.append(o0);
+  for (const v of levels) { const o = el("option", null, pre + cap(L(EFFORT_LABEL[v] || v))); o.value = v; sel.append(o); }
   sel.value = levels.includes(value) ? value : "";
   sel.hidden = !levels.length && sel.id === "effort";
 }
