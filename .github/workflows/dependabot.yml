@@ -1,0 +1,21 @@
+# Managed by urimarti2610/platform (templates/dependabot): edit there and run `pnpm dependabot-sync`, not here.
+# The logic lives in the reusable workflow; moving its v1 tag updates every repo at once.
+name: Dependabot
+
+on: pull_request
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+  actions: write
+
+jobs:
+  automerge:
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    uses: urimarti2610/ci-workflows/.github/workflows/dependabot-automerge.yml@v1
+    secrets:
+      packages-read-token: ${{ secrets.PACKAGES_READ_TOKEN }} # explicit: `secrets: inherit` does not cross owners
+    with:
+      checks: "pnpm run --if-present build && pnpm run --if-present test"
+      working-directory: panel
