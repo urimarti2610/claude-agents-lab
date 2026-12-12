@@ -544,6 +544,13 @@
   .sbtabs { display: flex; align-items: center; gap: 4px; margin-bottom: 12px; border-bottom: 1px solid var(--border); position: sticky; top: 0; background: var(--canvas); z-index: 4; padding-top: 12px; }
   .sbtabs [role="tab"] { font: inherit; font-size: 13px; background: none; border: 0; padding: 6px 6px 8px; color: var(--fg-muted); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; display: inline-flex; gap: 6px; align-items: center; }
   .sbtabs [role="tab"]:hover { color: var(--fg); }
+  /* GitHub tab: always there; greyed out while it loads (with a spinner) or when the project has no GitHub repo. */
+  .sbtabs [role="tab"]:disabled { cursor: default; color: var(--fg-muted); opacity: .5; }
+  .sbtabs [role="tab"]:disabled:hover { color: var(--fg-muted); }
+  .sbtabs [role="tab"].loading { opacity: .75; }
+  .sbtabs [role="tab"].loading > .tablbl { animation: pulse 1.4s ease-in-out infinite; }
+  .sbtabs [role="tab"].loading::after { content: ""; width: 10px; height: 10px; box-sizing: border-box; border: 1.5px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin .8s linear infinite; }
+  @media (prefers-reduced-motion: reduce) { .sbtabs [role="tab"].loading > .tablbl, .sbtabs [role="tab"].loading::after { animation: none; } }
   .sbtabs [role="tab"][aria-selected="true"] { color: var(--fg); font-weight: 600; border-bottom-color: #fd8c73; }
   .sbtabs .iconbtn { margin-left: auto; }
   .sbtabs .iconbtn + .iconbtn { margin-left: 0; }
@@ -878,7 +885,7 @@
           <div class="sbtabs" role="tablist">
             <button type="button" role="tab" id="sbtDet" aria-selected="true">Detalles</button>
             <button type="button" role="tab" id="sbtJira" aria-selected="false" hidden>Jira <span class="counter num" id="cntJira" hidden></span></button>
-            <button type="button" role="tab" id="sbtGh" aria-selected="false" hidden>GitHub <span class="counter num" id="cntGh" hidden></span></button>
+            <button type="button" role="tab" id="sbtGh" aria-selected="false" disabled title="Abre una tarea para ver su repo de GitHub"><span class="tablbl">GitHub</span> <span class="counter num" id="cntGh" hidden></span></button>
             <a class="sbext" id="ghExt" target="_blank" rel="noopener noreferrer" hidden><span data-oct="link-external"></span></a>
             
             <button type="button" class="iconbtn sm" id="sbClose" aria-label="Ocultar panel" title="Ocultar panel"><span data-oct="x"></span></button>
@@ -1630,6 +1637,9 @@ const EN = {
   "Antes de empezar, Claude Haiku lee el primer mensaje de cada tarea nueva; si es trabajo rutinario (renombrar, tests, documentación, cambios pequeños), la tarea va con este modelo. Si eliges un modelo en la tarea antes de escribir, manda el tuyo.": "Before starting, Claude Haiku reads the first message of each new task; if it is routine work (renames, tests, docs, small changes), the task runs on this model. If you pick a model in the task before writing, yours wins.",
   "Desactivado: siempre el modelo de la tarea": "Off: always the task's model",
   "{m} en las tareas rutinarias": "{m} for routine tasks",
+  "Este proyecto no tiene repo en GitHub": "This project has no GitHub repo",
+  "Cargando GitHub…": "Loading GitHub…",
+  "Abre una tarea para ver su repo de GitHub": "Open a task to see its GitHub repo",
   "Reiniciar servidor": "Restart server",
   "Actualizando Claude Panel…": "Updating Claude Panel…",
   "Descargando {n} cambios nuevos de main": "Downloading {n} new changes from main",
@@ -2238,7 +2248,7 @@ function sideSwitching(next) {
   const want = ghPick[next.id] || ghRepoOf(next) || localStorage.getItem("panelGhRepo:" + next.project) || "";
   if (ghFor !== next.project + "\n" + want) {
     ghSeq++; ghFor = null;
-    $("#ghBody").replaceChildren(loading(L("Cargando…"))); ghLink(); $("#ghRepos").hidden = true; $("#cntGh").hidden = true;
+    $("#ghBody").replaceChildren(loading(L("Cargando…"))); ghLink(); $("#ghRepos").hidden = true; ghTabState("loading");
   } else setBusy(ghRefresh, $("#ghBody"), true); // same repo: dimmed until it's redrawn for this task
 }
 // An open folder with no task selected: the right panel shows that project's GitHub and Jira.
@@ -2257,7 +2267,7 @@ function openProject(p) {
   $("#text").value = ""; autosize(); $("#pending").replaceChildren(); $("#toBottom").hidden = true; $("#suggest").hidden = true; hideCmdPop();
   $("#mode").value = prefs.mode; $("#mode").className = "m-" + prefs.mode;
   fillModels($("#model"), prefs.model); fillEfforts($("#effort"), prefs.model, prefs.effort);
-  if (sbTab === "det") setSbTab(!$("#sbtGh").hidden ? "gh" : !$("#sbtJira").hidden ? "jira" : "det", false);
+  if (sbTab === "det") setSbTab(!$("#sbtGh").disabled ? "gh" : !$("#sbtJira").hidden ? "jira" : "det", false);
   if (!narrow.matches && $("#scroller").classList.contains("noside")) setRight(true);
   renderSide(); refreshJira(); refreshGh(); $("#text").focus();
 }
@@ -3990,6 +4000,16 @@ async function bulkClaude(kind, sel) {
 }
 // Workspace: which repo the box shows. Follows the task's repo unless picked by hand; at the root, the last one picked.
 let ghRepoName = "", ghPick = {};
+// The GitHub tab is always shown: "loading" (greyed, spinner) on a first load, "off" (greyed, why in its tooltip)
+// with no repo or an error, "ready" otherwise. Background refreshes of the same repo leave it as it is.
+function ghTabState(st, why) {
+  const t = $("#sbtGh");
+  t.disabled = st !== "ready";
+  t.classList.toggle("loading", st === "loading");
+  t.setAttribute("aria-busy", String(st === "loading"));
+  t.title = st === "loading" ? L("Cargando GitHub…") : st === "off" ? why : "";
+  if (st !== "ready") $("#cntGh").hidden = true;
+}
 async function refreshGh(fresh) {
   const cur = sideChat();
   if (!cur) return;
@@ -3997,7 +4017,7 @@ async function refreshGh(fresh) {
   const want = ghPick[cur.id] || ghRepoOf(cur) || localStorage.getItem("panelGhRepo:" + project) || "";
   const key = project + "\n" + want;
   const box = $("#ghBody");
-  if (ghFor !== key) { box.replaceChildren(loading(L("Cargando…"))); ghLink(); }
+  if (ghFor !== key) { box.replaceChildren(loading(L("Cargando…"))); ghLink(); ghTabState("loading"); }
   ghFor = key;
   setBusy(ghRefresh, box, true);
   let g;
@@ -4017,7 +4037,7 @@ async function refreshGh(fresh) {
     tabs.append(b);
   }
   const has = !!g.repo;
-  $("#sbtGh").hidden = !has && !g.error;
+  ghTabState(has ? "ready" : "off", g.error || L("Este proyecto no tiene repo en GitHub"));
   if (!has && !g.error) { if (sbTab === "gh") setSbTab("det", false); return; }
   if (has && localStorage.getItem("panelSbTab") === "gh" && sbTab !== "gh") setSbTab("gh");
   if (g.error) { const n = el("div", "jnote", g.error); box.replaceChildren(n); n.style.display = "flex"; n.style.alignItems = "center"; n.append(ghRefresh); return; }
@@ -4533,7 +4553,7 @@ document.querySelectorAll("details.sb[data-k]").forEach((d) => {
 let sbTab = "det";
 function setSbTab(t, remember = true) {
   if (t === "jira" && $("#sbtJira").hidden) t = "det";
-  if (t === "gh" && $("#sbtGh").hidden) t = "det";
+  if (t === "gh" && $("#sbtGh").disabled && sbTab !== "gh") t = "det"; // still loading, or no repo: stay where you are
   sbTab = t;
   if (remember) localStorage.setItem("panelSbTab", t);
   $("#sbtDet").setAttribute("aria-selected", String(t === "det")); $("#sbtJira").setAttribute("aria-selected", String(t === "jira")); $("#sbtGh").setAttribute("aria-selected", String(t === "gh"));
