@@ -207,6 +207,13 @@
   #sbAgents { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
   #sbAgents .sa { width: 100%; }
   @keyframes spin { to { transform: rotate(360deg); } }
+  /* self-update when the app opens: covers the window until the new server is up */
+  .updating { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; background: var(--canvas); }
+  .updating[hidden] { display: none; }
+  .updating > div { display: grid; justify-items: center; gap: 10px; text-align: center; }
+  .updating svg { width: 28px; height: 28px; color: var(--accent); }
+  .updating b { font-size: 16px; font-weight: 600; }
+  .updating span { color: var(--fg-muted); font-size: 13px; }
   .iconbtn.busy svg { animation: spin 1.2s linear infinite; }
   [aria-busy="true"] { opacity: .55; transition: opacity .15s; }
   .jnote.loading { display: flex; gap: 6px; align-items: center; }
@@ -896,6 +903,7 @@
   </form>
 </dialog>
 <div class="toasts" id="toasts"></div>
+<div class="updating" id="updating" hidden role="status" aria-live="polite"><div><span id="updatingIcon"></span><b>Actualizando Claude Panel…</b><span id="updatingMsg"></span></div></div>
 
 <script>
 // Icons: Octicons by GitHub (https://primer.style/octicons), MIT License. 16px paths, inlined.
@@ -1295,6 +1303,12 @@ const EN = {
   "Resúmeme en español, en 4-6 líneas: qué me pediste hacer al principio, qué has hecho ya, en qué punto estamos ahora y qué falta. Sin tecnicismos innecesarios.": "Summarize for me in English, in 4-6 lines: what I asked you to do at the start, what you have done so far, where we are now and what is left. No unnecessary jargon.",
   "Preferencias guardadas": "Preferences saved",
   "Reiniciar servidor": "Restart server",
+  "Actualizando Claude Panel…": "Updating Claude Panel…",
+  "Descargando {n} cambios nuevos de main": "Downloading {n} new changes from main",
+  "Descargando los cambios nuevos de main": "Downloading the new changes from main",
+  "Reiniciando con la versión nueva…": "Restarting with the new version…",
+  "Hay una versión nueva ({n} cambios). Se instalará la próxima vez que abras el panel sin tareas trabajando.": "There is a new version ({n} changes). It will be installed the next time you open the panel with no tasks working.",
+  "No se ha actualizado: {r}": "Not updated: {r}",
   "Parar y cerrar": "Stop and close",
   "¿Parar y cerrar? Pulsa otra vez": "Stop and close? Click again",
   "Servidor parado": "Server stopped",
@@ -3873,6 +3887,32 @@ window.addEventListener("hashchange", () => {
   const id = location.hash.slice(1);
   if (id && id !== current?.id && state.chats.some((c) => c.id === id)) openChat(id);
 });
+
+// Self-update when the app opens: if main has something new, pull it and restart the server, with the window covered meanwhile.
+async function selfUpdate() {
+  let c;
+  try { c = await api("/api/update", { apply: false }); } catch { return; }
+  if (c.status === "skipped") return toast(L("No se ha actualizado: {r}", { r: c.reason }), 6000, "info");
+  if (c.status !== "available") return;
+  const box = $("#updating"), msg = $("#updatingMsg");
+  msg.textContent = c.commits ? L("Descargando {n} cambios nuevos de main", { n: c.commits }) : L("Descargando los cambios nuevos de main");
+  $("#updatingIcon").replaceChildren(oct("sync", "spin"));
+  box.hidden = false;
+  let r;
+  try { r = await api("/api/update", { apply: true }); }
+  catch (e) { box.hidden = true; return toast(e.message, "error"); }
+  if (r.status === "busy") { box.hidden = true; return toast(L("Hay una versión nueva ({n} cambios). Se instalará la próxima vez que abras el panel sin tareas trabajando.", { n: r.commits }), 9000, "info"); }
+  if (r.status !== "updated") { box.hidden = true; return; }
+  msg.textContent = L("Reiniciando con la versión nueva…");
+  const t0 = Date.now();
+  while (Date.now() - t0 < 30_000) {
+    await new Promise((ok) => setTimeout(ok, 700));
+    try { const s = await fetch("/api/state", { cache: "no-store" }).then((x) => x.json()); if (s.started && s.started !== r.started) return location.reload(); } catch {}
+  }
+  box.hidden = true;
+  toast(L("El servidor no ha vuelto en 30 s. Ábrelo de nuevo desde el icono del panel."), "error");
+}
+selfUpdate();
 
 refreshState().then(() => {
   for (const c of state.chats) lastStatus[c.id] = c.status;

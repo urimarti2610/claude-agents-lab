@@ -38,6 +38,7 @@ panel/start.sh   # installs deps if missing, starts the server if not running, o
 - URL: http://127.0.0.1:4777 (change with `CLAUDE_PANEL_PORT`).
 - Projects folder: `~/dev` (change with `CLAUDE_PANEL_DEV`).
 - Language: Spanish or English, in Preferences (gear icon). Defaults to the browser language.
+- Updates itself: when the page opens, if this folder is on `main`, with no local changes or commits, and `origin/main` has something new, it pulls it (fast-forward only), reinstalls dependencies if the lockfile changed and restarts the server, showing "Actualizando Claude Panel…" meanwhile. If tasks are working it waits for the next time. On another branch it only says why it did not update. Turn it off with `CLAUDE_PANEL_NO_UPDATE=1`.
 - Data: `~/.local/share/claude-panel/`. Log: `$TMPDIR/claude-panel-$USER.log`.
 - Stop: `kill $(lsof -ti tcp:4777 -sTCP:LISTEN)`.
 - Dependabot (GitHub → Security, only in repos of your GitHub account with a root `pnpm-lock.yaml`): installs the setup kept in a templates repo (`templates/dependabot`; `urimarti2610/platform` by default, change it with `CLAUDE_PANEL_DEPENDABOT_TEMPLATES=owner/repo`): repo settings now, the two files in a PR on `chore/dependabot-platform`. Hidden when the templates repo can't be read.
