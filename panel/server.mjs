@@ -18,6 +18,7 @@ import crypto from "node:crypto";
 import { execFile, execFileSync, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { query, listSessions, getSessionMessages, forkSession } from "@anthropic-ai/claude-agent-sdk";
+import { createUsage } from "./usage.mjs";
 
 const PORT = Number(process.env.CLAUDE_PANEL_PORT || 4777);
 const DEV = process.env.CLAUDE_PANEL_DEV || path.join(os.homedir(), "dev");
@@ -226,6 +227,8 @@ function L(es, vars) {
 }
 
 fs.mkdirSync(CHATS, { recursive: true });
+// Where the credits went, read from Claude Code's own history (usage.mjs).
+const history = createUsage({ projectsDir: path.join(os.homedir(), ".claude/projects"), cacheFile: path.join(DATA, "usage-cache.json"), dev: DEV });
 // A stopped Claude process must never take the panel down with it.
 process.on("unhandledRejection", (e) => console.error("unhandled:", e?.message || e));
 
@@ -1956,6 +1959,14 @@ const server = http.createServer(async (req, res) => {
         return sendJSON(res, 200, await jiraForProject(project, scope, url.searchParams.get("sprint") === "1", url.searchParams.has("fresh")));
       } catch (e) {
         return sendJSON(res, 200, { configured: true, linked: jiraLinks[project] || null, error: short(e.message, 300), issues: [] });
+      }
+    }
+    if (url.pathname === "/api/spend") {
+      const days = [7, 30, 90].includes(Number(url.searchParams.get("days"))) ? Number(url.searchParams.get("days")) : 30;
+      try {
+        return sendJSON(res, 200, await history.report(days));
+      } catch (e) {
+        return sendJSON(res, 500, { error: short(e.message, 300) });
       }
     }
     if (url.pathname === "/api/archived") {
