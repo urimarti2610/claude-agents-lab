@@ -442,11 +442,16 @@
   .md a:hover { text-decoration: underline; }
   .md code { font: 85% var(--mono); background: color-mix(in srgb, var(--fg-muted) 15%, transparent); padding: .2em .4em; border-radius: 6px; }
   .md pre code { background: none; padding: 0; font-size: 100%; }
-  .codeblk { position: relative; margin: 0 0 8px; }
-  .codeblk pre { margin: 0; }
-  .codebar { position: absolute; top: 6px; right: 6px; display: flex; gap: 4px; opacity: 0; transition: opacity .12s ease-out; }
-  .codeblk:hover .codebar, .codeblk:focus-within .codebar { opacity: 1; }
-  @media (hover: none) { .codebar { opacity: 1; } }
+  /* a code block: a slim header (language, buttons) that never covers the code, then the code */
+  .codeblk { margin: 0 0 8px; border: 1px solid var(--border-muted); border-radius: var(--radius); background: var(--canvas-subtle); overflow: hidden; }
+  .codeblk:last-child { margin-bottom: 0; }
+  .md .codeblk pre { margin: 0; border: 0; border-radius: 0; background: none; padding: 10px 14px; }
+  /* No language: usually a prompt, a URL or a short note, so it wraps instead of scrolling sideways. */
+  .md .codeblk.plain pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .codebar { display: flex; align-items: center; gap: 2px; min-height: 30px; padding: 2px 4px 2px 12px; border-bottom: 1px solid var(--border-muted); font-size: 12px; color: var(--fg-muted); }
+  .codebar .lang { margin-right: auto; font: 11px var(--mono); text-transform: lowercase; }
+  .codebar .btn { background: none; border-color: transparent; color: var(--fg-muted); padding: 2px 8px; font-size: 12px; }
+  .codebar .btn:hover { background: var(--btn-hover); color: var(--fg); border-color: var(--btn-border); }
   .mdtable { overflow-x: auto; margin: 0 0 8px; }
   .md table { border-collapse: collapse; font-size: 13px; }
   .md th, .md td { border: 1px solid var(--border-muted); padding: 4px 10px; text-align: left; vertical-align: top; }
@@ -1030,6 +1035,8 @@ const EN = {
   "Para solo este subagente; Claude sigue con el resto.": "Stops only this subagent; Claude carries on with the rest.",
   "Parando el subagente…": "Stopping the subagent…",
   "Comandos": "Commands",
+  "comando": "command",
+  "ruta": "path",
   "Claude cree que esto es lo siguiente que le pedirás. Pulsa para escribirlo (o Tab con el cuadro vacío).": "Claude thinks this is what you'll ask next. Click to write it (or Tab with the box empty).",
   "Deshacer desde aquí": "Undo from here",
   "Bifurcar desde aquí": "Fork from here",
@@ -1687,7 +1694,7 @@ function fileLink(text, ref, asCode) {
 }
 function inline(p, text) {
   // Bare paths need a folder ("src/a.js"); a lone "Node.js" in a sentence is not a file.
-  for (const tok of text.split(/(`[^`]+`|\*\*[^*]+\*\*|\[[^\]\n]+\]\([^)\s]+\)|https?:\/\/[^\s<>"'`]+|(?<![\w\/.~-])(?:~|\.{1,2})?\/?(?:[\w.@+-]+\/)+[\w.@+-]+\.[A-Za-z]\w{0,11}(?::\d+(?:-\d+)?(?::\d+)?|#L\d+(?:-L?\d+)?)?)/)) {
+  for (const tok of text.split(/(`[^`]+`|\*\*[^*]+\*\*|(?<![\w*])\*(?![\s*])[^*\n]+?(?<!\s)\*(?![\w*])|\[[^\]\n]+\]\([^)\s]+\)|https?:\/\/[^\s<>"'`]+|(?<![\w\/.~-])(?:~|\.{1,2})?\/?(?:[\w.@+-]+\/)+[\w.@+-]+\.[A-Za-z]\w{0,11}(?::\d+(?:-\d+)?(?::\d+)?|#L\d+(?:-L?\d+)?)?)/)) {
     if (!tok) continue;
     let m, ref;
     if (tok.length > 1 && tok.startsWith("`") && tok.endsWith("`")) {
@@ -1696,6 +1703,7 @@ function inline(p, text) {
     }
     else if (!/^(`|\*\*|\[|https?:)/i.test(tok) && (ref = fileRef(tok))) p.append(fileLink(tok, ref, false));
     else if (tok.length > 3 && tok.startsWith("**") && tok.endsWith("**")) inline(p.appendChild(el("b")), tok.slice(2, -2));
+    else if (tok.length > 2 && /^\*[^*]/.test(tok) && /[^*]\*$/.test(tok)) inline(p.appendChild(el("i")), tok.slice(1, -1));
     else if ((m = tok.match(/^\[([^\]\n]+)\]\(([^)\s]+)\)$/))) p.append(linkOrText(m[2], m[1]));
     else if (/^https?:\/\//i.test(tok)) {
       // Punctuation right after a URL ("…/123)." or "…/pull/4,") belongs to the sentence.
@@ -1711,13 +1719,15 @@ function inline(p, text) {
 // Code blocks get Copy; shell ones also "A la consola": typed into this task's console, not run.
 const SHELL_LANGS = new Set(["sh", "bash", "zsh", "shell", "console", "shell-session"]);
 function codeBlock(code, lang) {
-  const box = el("div", "codeblk");
+  const box = el("div", "codeblk" + (lang ? "" : " plain"));
   const pre = el("pre"); pre.append(el("code", null, code));
   const bar = el("div", "codebar");
   const copy = el("button", "btn sm", L("Copiar")); copy.type = "button";
   copy.onclick = () => navigator.clipboard.writeText(code).then(() => toast(L("Copiado")), () => toast(L("No pude copiar"), "error"));
   // Untagged blocks are usually commands too: short, and not code (no line ending in { } ;).
-  const looksLikeCommand = !lang && code.trim() && code.trim().split("\n").length <= 6 && !/[{};]\s*$/m.test(code);
+  // A lone URL or path (file:///…, https://…, ~/a/b.png) is something to open or copy, not to run.
+  const lonePath = /^(?:[a-z][\w+.-]*:\/\/|~?\/)\S*$/i.test(code.trim());
+  const looksLikeCommand = !lang && !lonePath && code.trim() && code.trim().split("\n").length <= 6 && !/[{};]\s*$/m.test(code);
   if (SHELL_LANGS.has(lang) || looksLikeCommand) {
     // Drop prompt marks ("$ ") that some answers put before each command.
     const cmd = code.split("\n").map((l) => l.replace(/^\s*\$\s+/, "")).join("\n").trim();
@@ -1726,6 +1736,7 @@ function codeBlock(code, lang) {
     go.onclick = () => typeInConsole(cmd);
     bar.append(go);
   }
+  bar.prepend(el("span", "lang", lang || (SHELL_LANGS.has(lang) || looksLikeCommand ? L("comando") : lonePath ? (/^[a-z]+:\/\//i.test(code.trim()) ? "url" : L("ruta")) : "")));
   bar.append(copy);
   box.append(bar, pre);
   return box;
@@ -1733,55 +1744,66 @@ function codeBlock(code, lang) {
 const TABLE_SEP = /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/;
 // "| a | b \| c |" -> ["a", "b | c"]
 const cells = (row) => row.trim().replace(/^\|/, "").replace(/\|$/, "").split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, "|"));
+// Fenced code blocks first, line by line (a ``` line opens, the next ``` line of the same length or longer closes),
+// so text after a block is never taken for code; the rest goes through the block parser below.
 function renderMarkdown(text) {
-  const root = el("div", "md");
-  const parts = text.split(/```([^\n]*)\n?/); // text, lang, code, text, lang, code, …
-  parts.forEach((chunk, i) => {
-    if (i % 3 === 1) return;
-    if (i % 3 === 2) { root.append(codeBlock(chunk.replace(/\n$/, ""), parts[i - 1].trim().toLowerCase())); return; }
-    let list = null, para = [];
-    const flushPara = () => { if (para.length) { root.append(inline(el("p"), para.join("\n"))); para = []; } };
-    const lines = chunk.split("\n");
-    for (let n = 0; n < lines.length; n++) {
-      const line = lines[n];
-      // Table: a "| a | b |" row followed by a "|---|:---:|" row.
-      if (/^\s*\|.*\|\s*$/.test(line) && TABLE_SEP.test(lines[n + 1] || "")) {
-        flushPara(); list = null;
-        const aligns = cells(lines[n + 1]).map((c) => (/^:-+:$/.test(c) ? "center" : /-:$/.test(c) ? "right" : ""));
-        const wrap = el("div", "mdtable"), table = el("table"), thead = el("thead"), tbody = el("tbody");
-        const row = (text, tag) => {
-          const tr = el("tr");
-          cells(text).forEach((c, k) => { const td = inline(el(tag), c); if (aligns[k]) td.style.textAlign = aligns[k]; tr.append(td); });
-          return tr;
-        };
-        thead.append(row(line, "th"));
-        n += 2;
-        while (n < lines.length && /^\s*\|/.test(lines[n])) tbody.append(row(lines[n++], "td"));
-        n--;
-        table.append(thead, tbody); wrap.append(table); root.append(wrap);
-        continue;
-      }
-      // Quote: consecutive "> " lines, whose inside is Markdown again (paragraphs, lists, even nested quotes).
-      if (/^\s*>/.test(line)) {
-        flushPara(); list = null;
-        const inner = [];
-        while (n < lines.length && /^\s*>/.test(lines[n])) inner.push(lines[n++].replace(/^\s*> ?/, ""));
-        n--;
-        const bq = el("blockquote"); bq.append(...renderMarkdown(inner.join("\n")).childNodes); root.append(bq);
-        continue;
-      }
-      const li = line.match(/^\s*(?:[-*]|(\d+)\.)\s+(.*)$/);
-      const h = line.match(/^#{1,6}\s+(.*)$/);
-      if (li) { flushPara(); const tag = li[1] ? "ol" : "ul"; if (!list || list.tagName.toLowerCase() !== tag) { list = el(tag); if (li[1] && li[1] !== "1") list.start = Number(li[1]); root.append(list); } list.append(inline(el("li"), li[2])); continue; }
-      list = null;
-      if (h) { flushPara(); root.append(inline(el("h3"), h[1])); continue; }
-      if (!line.trim()) { flushPara(); continue; }
-      para.push(line);
-    }
-    flushPara();
-  });
+  const root = el("div", "md"), lines = text.split("\n");
+  let buf = [];
+  const flush = () => { if (buf.length) mdBlocks(root, buf.join("\n")); buf = []; };
+  for (let n = 0; n < lines.length; n++) {
+    const m = lines[n].match(/^(\s*)(`{3,}|~{3,})\s*([^\s`]*)[^`]*$/);
+    if (!m) { buf.push(lines[n]); continue; }
+    flush();
+    const ind = m[1].length, close = new RegExp(`^\\s*${m[2][0] === "`" ? "`" : "~"}{${m[2].length},}\\s*$`), code = [];
+    for (n++; n < lines.length && !close.test(lines[n]); n++) code.push(lines[n].slice(Math.min(ind, lines[n].search(/\S|$/))));
+    root.append(codeBlock(code.join("\n"), m[3].toLowerCase()));
+  }
+  flush();
   return root;
 }
+function mdBlocks(root, chunk) {
+  let list = null, para = [];
+  const flushPara = () => { if (para.length) { root.append(inline(el("p"), para.join("\n"))); para = []; } };
+  const lines = chunk.split("\n");
+  for (let n = 0; n < lines.length; n++) {
+    const line = lines[n];
+    // Table: a "| a | b |" row followed by a "|---|:---:|" row.
+    if (/^\s*\|.*\|\s*$/.test(line) && TABLE_SEP.test(lines[n + 1] || "")) {
+      flushPara(); list = null;
+      const aligns = cells(lines[n + 1]).map((c) => (/^:-+:$/.test(c) ? "center" : /-:$/.test(c) ? "right" : ""));
+      const wrap = el("div", "mdtable"), table = el("table"), thead = el("thead"), tbody = el("tbody");
+      const row = (text, tag) => {
+        const tr = el("tr");
+        cells(text).forEach((c, k) => { const td = inline(el(tag), c); if (aligns[k]) td.style.textAlign = aligns[k]; tr.append(td); });
+        return tr;
+      };
+      thead.append(row(line, "th"));
+      n += 2;
+      while (n < lines.length && /^\s*\|/.test(lines[n])) tbody.append(row(lines[n++], "td"));
+      n--;
+      table.append(thead, tbody); wrap.append(table); root.append(wrap);
+      continue;
+    }
+    // Quote: consecutive "> " lines, whose inside is Markdown again (paragraphs, lists, even nested quotes).
+    if (/^\s*>/.test(line)) {
+      flushPara(); list = null;
+      const inner = [];
+      while (n < lines.length && /^\s*>/.test(lines[n])) inner.push(lines[n++].replace(/^\s*> ?/, ""));
+      n--;
+      const bq = el("blockquote"); bq.append(...renderMarkdown(inner.join("\n")).childNodes); root.append(bq);
+      continue;
+    }
+    const li = line.match(/^\s*(?:[-*]|(\d+)\.)\s+(.*)$/);
+    const h = line.match(/^#{1,6}\s+(.*)$/);
+    if (li) { flushPara(); const tag = li[1] ? "ol" : "ul"; if (!list || list.tagName.toLowerCase() !== tag) { list = el(tag); if (li[1] && li[1] !== "1") list.start = Number(li[1]); root.append(list); } list.append(inline(el("li"), li[2])); continue; }
+    list = null;
+    if (h) { flushPara(); root.append(inline(el("h3"), h[1])); continue; }
+    if (!line.trim()) { flushPara(); continue; }
+    para.push(line);
+  }
+  flushPara();
+}
+
 
 // Every external link (chat, GitHub, Jira…) opens in the default browser through the server;
 // if that fails, the normal new window.
@@ -2255,8 +2277,9 @@ const agentTime = (a) => { const t = el("time", null, dur((a.ended || Date.now()
 function agentLine(a, extra) {
   const b = el("button", "sa " + a.status); b.type = "button";
   b.append(oct(a.status === "running" ? "cpu" : a.status === "done" ? "check" : "x", a.status === "running" ? "pulse" : ""));
-  b.append(el("span", "agtag", a.type || "Agent"), el("span", "sadesc", a.desc || ""));
-  if (a.started) b.append(agentTime(a));
+  // Background tasks (Bash in the background, Monitor…) come with no type or description, only a summary.
+  b.append(el("span", "agtag", a.type || (a.taskId ? L("en segundo plano") : "Agent")), el("span", "sadesc", a.desc || noEmoji(a.summary || "")));
+  if (a.started && (a.status === "running" || (a.ended || 0) - a.started >= 1000)) b.append(agentTime(a));
   const last = extra || (a.status === "running" && noEmoji(a.summary || a.last || ""));
   if (last) b.append(el("span", "salast", last));
   b.title = `${a.type || "Agent"} · ${a.desc || ""}\n${agentState(a)}${a.summary ? "\n" + a.summary : a.last ? "\n" + a.last : ""}`;
