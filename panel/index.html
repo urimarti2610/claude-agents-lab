@@ -539,7 +539,20 @@
   .opt small { color: var(--fg-muted); font-size: 12px; }
   .opt[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-subtle); }
   .q .other { margin-top: 8px; width: 100%; }
-  .editor { border: 1px solid var(--border); border-radius: var(--radius); background: var(--canvas); }
+  .editor { border: 1px solid var(--border); border-radius: var(--radius); background: var(--canvas); position: relative; }
+  #suggest { display: flex; gap: 4px; align-items: center; min-width: 0; }
+  #suggest .sgbtn { display: inline-flex; gap: 6px; align-items: center; min-width: 0; max-width: 100%; font: inherit; font-size: 13px; color: var(--fg-muted);
+    background: var(--canvas-subtle); border: 1px dashed var(--border); border-radius: 2em; padding: 3px 12px; cursor: pointer; text-align: left; }
+  #suggest .sgbtn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #suggest .sgbtn:hover { color: var(--fg); border-color: var(--accent); }
+  #suggest .sgbtn .oct { color: var(--accent); flex: none; }
+  #suggest kbd { font: 11px var(--mono); color: var(--fg-muted); border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; }
+  #cmdPop { position: absolute; left: 0; right: 0; bottom: calc(100% + 6px); z-index: 5; list-style: none; margin: 0; padding: 4px; background: var(--canvas);
+    border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-overlay); max-height: 320px; overflow: auto; }
+  #cmdPop li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 10px; padding: 5px 8px; border-radius: var(--radius); cursor: pointer; }
+  #cmdPop li[aria-selected="true"] { background: var(--accent-subtle); }
+  #cmdPop b { font: 600 13px var(--mono); } #cmdPop .hint { font: 12px var(--mono); color: var(--fg-muted); }
+  #cmdPop small { grid-column: 1 / -1; color: var(--fg-muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .editor:focus-within { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: -1px; }
   #text { display: block; width: 100%; font: 13px/1.5 var(--mono); color: var(--fg); background: transparent; border: 0; resize: none; padding: 8px 12px; min-height: 60px; max-height: 260px; outline: none; }
   #text::placeholder { color: var(--fg-muted); }
@@ -677,6 +690,7 @@
               <button id="sumBtn" type="button" role="menuitem"><span data-oct="history"></span>¿Dónde estábamos?</button>
               <button id="termBtn" type="button" role="menuitem"><span data-oct="link-external"></span>Abrir la sesión en una terminal</button>
               <button id="chromeBtn" type="button" role="menuitemcheckbox" aria-checked="false"><span data-oct="globe"></span><span id="chromeLbl">Claude in Chrome</span></button>
+              <button id="setBtn" type="button" role="menuitem"><span data-oct="gear"></span>Ajustes de la tarea…</button>
               <button id="forkBtn" type="button" role="menuitem"><span data-oct="git-branch"></span>Bifurcar la tarea</button>
               <button id="toolsBtn" type="button" role="menuitem"><span data-oct="plug"></span>MCP, plugins y skills del proyecto</button>
               <hr>
@@ -739,7 +753,9 @@
         <button id="toBottom" class="btn sm" type="button" hidden title="Ir al final de la conversación"><span data-oct="arrow-down"></span>Ir al final</button>
         <div class="composer-inner">
           <div id="pending"></div>
+          <div id="suggest" hidden></div>
           <div class="editor">
+            <ul id="cmdPop" role="listbox" aria-label="Comandos" hidden></ul>
             <textarea id="text" rows="2" placeholder="Escríbele a Claude…" aria-label="Mensaje para Claude"></textarea>
             <footer>
               <span id="hint">Enter envía · Shift+Enter nueva línea</span>
@@ -875,6 +891,22 @@
     </footer>
   </form>
 </dialog>
+<dialog id="taskSetDlg" aria-labelledby="tsTitle">
+  <form class="dlg" method="dialog">
+    <header><h2 id="tsTitle">Ajustes de la tarea</h2></header>
+    <div class="main">
+      <label class="field"><span><input type="checkbox" id="tsFast"> Modo rápido</span> <small id="tsFastNote">Respuestas más rápidas con el mismo modelo, a un precio mayor por token. Se aplica al momento.</small></label>
+      <label class="field">Estilo de respuesta <small>Cómo te explica las cosas (como /output-style). Se aplica al momento.</small><select id="tsStyle" class="input"></select></label>
+      <label class="field">Límite de gasto por sesión <small id="tsBudgetNote">Si una sesión gasta más, Claude se para. Vacío = sin límite.</small><input id="tsBudget" class="input" type="number" min="0" max="1000" step="0.5" placeholder="Sin límite"></label>
+      <label class="field">Modelo de reserva <small>Si el modelo elegido está saturado o no responde, usa este.</small><select id="tsFallback" class="input"></select></label>
+      <p class="muted" style="margin:0;font-size:12px">El límite y el modelo de reserva valen desde la próxima sesión: si Claude está parado, al enviar el siguiente mensaje.</p>
+    </div>
+    <footer>
+      <button class="btn" value="cancel" formnovalidate>Cancelar</button>
+      <button class="btn primary" id="tsSave" value="ok">Guardar</button>
+    </footer>
+  </form>
+</dialog>
 <dialog id="toolsDlg" aria-labelledby="toolsTitle">
   <form class="dlg" method="dialog">
     <header><h2 id="toolsTitle">Herramientas</h2><p class="muted" id="toolsSub"></p></header>
@@ -929,6 +961,30 @@ const EN = {
   "Abrir {f} en VS Code": "Open {f} in VS Code",
   "Abriendo en VS Code…": "Opening in VS Code…",
   "línea {n}": "line {n}",
+  "Ajustes de la tarea…": "Task settings…",
+  "Ajustes de la tarea": "Task settings",
+  "Modo rápido": "Fast mode",
+  "Respuestas más rápidas con el mismo modelo, a un precio mayor por token. Se aplica al momento.": "Faster answers with the same model, at a higher price per token. Applies right away.",
+  "{m} no tiene modo rápido.": "{m} has no fast mode.",
+  "Este modelo": "This model",
+  "Estilo de respuesta": "Response style",
+  "Cómo te explica las cosas (como /output-style). Se aplica al momento.": "How it explains things to you (like /output-style). Applies right away.",
+  "Límite de gasto por sesión": "Spend cap per session",
+  "Si una sesión gasta más, Claude se para. Vacío = sin límite.": "If a session spends more, Claude stops. Empty = no cap.",
+  "Sin límite": "No cap",
+  "Esta tarea lleva {x} $.": "This task has spent ${x}.",
+  "Modelo de reserva": "Backup model",
+  "Si el modelo elegido está saturado o no responde, usa este.": "If the chosen model is overloaded or doesn't answer, it uses this one.",
+  "El límite y el modelo de reserva valen desde la próxima sesión: si Claude está parado, al enviar el siguiente mensaje.": "The cap and the backup model apply from the next session: if Claude is idle, from your next message.",
+  "Ninguno": "None",
+  "El de siempre": "The usual",
+  "Ajustes guardados": "Settings saved",
+  "rápido": "fast",
+  "Parar este subagente": "Stop this subagent",
+  "Para solo este subagente; Claude sigue con el resto.": "Stops only this subagent; Claude carries on with the rest.",
+  "Parando el subagente…": "Stopping the subagent…",
+  "Comandos": "Commands",
+  "Claude cree que esto es lo siguiente que le pedirás. Pulsa para escribirlo (o Tab con el cuadro vacío).": "Claude thinks this is what you'll ask next. Click to write it (or Tab with the box empty).",
   "Deshacer desde aquí": "Undo from here",
   "Bifurcar desde aquí": "Fork from here",
   "Devuelve los archivos a como estaban antes de este mensaje. La conversación se queda como está.": "Puts the files back as they were before this message. The conversation stays as it is.",
@@ -1884,7 +1940,7 @@ function openProject(p) {
   $("#welcome").hidden = true; $("#main").hidden = false; $("#main").classList.add("projmode");
   identicon($("#heroAvatar"), p); $("#heroProject").textContent = p;
   // An empty task: just the box to write in. The task is created with the first message.
-  $("#text").value = ""; autosize(); $("#pending").replaceChildren(); $("#toBottom").hidden = true;
+  $("#text").value = ""; autosize(); $("#pending").replaceChildren(); $("#toBottom").hidden = true; $("#suggest").hidden = true; hideCmdPop();
   $("#mode").value = prefs.mode; $("#mode").className = "input m-" + prefs.mode;
   fillModels($("#model"), prefs.model); fillEfforts($("#effort"), prefs.model, prefs.effort);
   if (sbTab === "det") setSbTab(!$("#sbtGh").hidden ? "gh" : !$("#sbtJira").hidden ? "jira" : "det", false);
@@ -2174,6 +2230,12 @@ function agentBox(e, a) {
   } else if (a.nSteps) box.append(el("div", "agsum", L("{n} pasos", { n: a.nSteps })));
   else if (a.status === "running") box.append(el("div", "agsum", L("Empezando…")));
   if (a.prompt) { const d = el("details"); d.append(el("summary", null, L("Lo que se le pidió")), el("pre", null, a.prompt)); box.append(d); }
+  if (a.status === "running" && current?.running) {
+    const stop = el("button", "btn sm danger"); stop.type = "button"; stop.style.justifySelf = "start";
+    stop.append(oct("stop"), document.createTextNode(L("Parar este subagente"))); stop.title = L("Para solo este subagente; Claude sigue con el resto.");
+    stop.onclick = async (ev) => { ev.stopPropagation(); stop.disabled = true; try { await api(`/api/chats/${current.id}/agent-stop`, { id: a.id }); toast(L("Parando el subagente…"), 3000, "info"); } catch (err) { stop.disabled = false; toast(err.message, 6000, "error"); } };
+    box.append(stop);
+  }
   return box;
 }
 
@@ -2333,7 +2395,69 @@ function renderAsks() {
   });
 }
 
+// ---------- suggested next message and /commands ----------
+function renderSuggest() {
+  const box = $("#suggest"), sg = current?.status === "idle" && current.suggestion;
+  box.hidden = !sg || !!$("#text").value;
+  if (box.hidden) return;
+  const b = el("button", "sgbtn"); b.type = "button"; b.title = L("Claude cree que esto es lo siguiente que le pedirás. Pulsa para escribirlo (o Tab con el cuadro vacío).");
+  b.append(oct("sparkle-fill"), el("span", null, sg), el("kbd", null, "Tab"));
+  b.onclick = useSuggestion;
+  box.replaceChildren(b);
+}
+function useSuggestion() { $("#text").value = current.suggestion; autosize(); $("#text").focus(); renderSuggest(); }
+
+let cmdCache = { key: "", list: null }, cmdSel = 0, cmdItems = [];
+async function commandsFor() {
+  const key = current ? "chat:" + current.id : projView ? "project:" + projView : "";
+  if (!key) return [];
+  if (cmdCache.key === key && cmdCache.list) return cmdCache.list;
+  if (cmdCache.key !== key) cmdCache = { key, list: null, p: api(`/api/commands?${current ? "chat=" + encodeURIComponent(current.id) : "project=" + encodeURIComponent(projView)}`).then((r) => r.commands, () => []) };
+  const list = await cmdCache.p;
+  // A failed read is not kept: the next key tries again.
+  if (cmdCache.key === key) { if (list.length) cmdCache.list = list; else cmdCache = { key: "", list: null }; }
+  return list;
+}
+const hideCmdPop = () => { $("#cmdPop").hidden = true; cmdItems = []; };
+async function updateCmdPop() {
+  const v = $("#text").value, m = /^\/([^\s]*)$/.exec(v);
+  if (!m) return hideCmdPop();
+  const all = await commandsFor();
+  if ($("#text").value !== v) return;
+  const q = m[1].toLowerCase(), starts = (c) => c.name.toLowerCase().startsWith(q) || (c.aliases || []).some((a) => a.toLowerCase().startsWith(q));
+  cmdItems = [...all.filter(starts), ...all.filter((c) => q && !starts(c) && c.name.toLowerCase().includes(q))].slice(0, 30);
+  if (!cmdItems.length) return hideCmdPop();
+  cmdSel = Math.min(cmdSel, cmdItems.length - 1);
+  renderCmdPop();
+}
+function renderCmdPop() {
+  const ul = $("#cmdPop");
+  ul.replaceChildren(...cmdItems.map((c, i) => {
+    const li = el("li"); li.setAttribute("role", "option"); li.setAttribute("aria-selected", String(i === cmdSel));
+    li.append(el("b", null, "/" + c.name), el("span", "hint", c.argumentHint || ""), el("small", null, c.description || ""));
+    li.title = c.description || "";
+    li.onmousedown = (ev) => { ev.preventDefault(); acceptCmd(i); };
+    return li;
+  }));
+  ul.hidden = false;
+  ul.children[cmdSel]?.scrollIntoView({ block: "nearest" });
+}
+function acceptCmd(i) { const c = cmdItems[i]; if (!c) return; $("#text").value = "/" + c.name + " "; hideCmdPop(); autosize(); $("#text").focus(); }
+$("#text").addEventListener("keydown", (e) => {
+  if (e.isComposing) return;
+  const stop = () => { e.preventDefault(); e.stopImmediatePropagation(); };
+  if (!$("#cmdPop").hidden && cmdItems.length) {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") { stop(); cmdSel = (cmdSel + (e.key === "ArrowDown" ? 1 : -1) + cmdItems.length) % cmdItems.length; renderCmdPop(); return; }
+    if ((e.key === "Enter" && !e.shiftKey) || (e.key === "Tab" && !e.shiftKey)) { stop(); acceptCmd(cmdSel); return; }
+    if (e.key === "Escape") { stop(); hideCmdPop(); return; }
+  }
+  if (e.key === "Tab" && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey && !$("#text").value && !$("#suggest").hidden) { stop(); useSuggestion(); }
+}, true);
+$("#text").addEventListener("input", () => { cmdSel = 0; updateCmdPop(); renderSuggest(); });
+document.addEventListener("mousedown", (e) => { if (!$("#cmdPop").hidden && !e.target.closest("#cmdPop, #text")) hideCmdPop(); });
+
 function renderPending() {
+  renderSuggest();
   const box = $("#pending"); box.replaceChildren();
   const p = current.pending; if (!p) return;
   const isQ = p.kind !== "permission";
@@ -2605,6 +2729,7 @@ function syncModelUI() {
   if (document.activeElement !== $("#effort")) fillEfforts($("#effort"), model, effort);
   const info = modelInfo(model);
   $("#model").title = info ? `${info.displayName}${info.description ? " · " + info.description : ""}` : L("Modelo");
+  if (current?.fast) { const o = $("#model").selectedOptions[0]; if (o) o.textContent += " · " + L("rápido"); }
 }
 async function loadModels() {
   try { const all = (await api("/api/models")).models || []; MODEL_DEFAULT = all.find((m) => m.value === "default") || null; MODELS = all.filter((m) => m.value !== "default"); }
@@ -2635,6 +2760,41 @@ function cycleSelect(sel) {
   sel.dispatchEvent(new Event("change"));
   $("#text").focus();
 }
+
+// ---------- task settings: fast mode, response style, spend cap, backup model ----------
+$("#setBtn").onclick = async () => {
+  $("#moreMenu").open = false;
+  if (!current) return;
+  const c = current, info = modelInfo(c.modelPref || "");
+  $("#tsFast").checked = !!c.fast;
+  const fastOk = info?.supportsFastMode !== false;
+  $("#tsFast").disabled = !fastOk && !c.fast;
+  $("#tsFastNote").textContent = fastOk ? L("Respuestas más rápidas con el mismo modelo, a un precio mayor por token. Se aplica al momento.") : L("{m} no tiene modo rápido.", { m: info?.displayName || L("Este modelo") });
+  $("#tsBudget").value = c.budgetUsd || "";
+  $("#tsBudgetNote").textContent = L("Si una sesión gasta más, Claude se para. Vacío = sin límite.") + (c.costUsd ? " " + L("Esta tarea lleva {x} $.", { x: c.costUsd.toFixed(2) }) : "");
+  const fb = $("#tsFallback"); fb.replaceChildren();
+  const none = el("option", null, L("Ninguno")); none.value = ""; fb.append(none);
+  for (const m of MODELS) { const o = el("option", null, m.displayName); o.value = m.value; fb.append(o); }
+  fb.value = c.fallbackModel || "";
+  const st = $("#tsStyle"); st.replaceChildren(el("option", null, L("Cargando…")));
+  $("#taskSetDlg").showModal();
+  try {
+    const r = await api(`/api/chats/${c.id}/styles`, {});
+    st.replaceChildren();
+    const d = el("option", null, L("El de siempre") + (r.current ? ` (${r.current})` : "")); d.value = ""; st.append(d);
+    for (const name of r.styles.filter((x) => x !== "default")) { const o = el("option", null, name); o.value = name; st.append(o); }
+    st.value = c.outputStyle || "";
+  } catch { st.replaceChildren(); const d = el("option", null, L("El de siempre")); d.value = ""; st.append(d); }
+};
+$("#tsSave").onclick = async (ev) => {
+  ev.preventDefault();
+  const c = current; if (!c) return;
+  try {
+    const r = await api(`/api/chats/${c.id}/settings`, { fast: $("#tsFast").checked, outputStyle: $("#tsStyle").value, budgetUsd: Number($("#tsBudget").value) || 0, fallbackModel: $("#tsFallback").value });
+    Object.assign(c, { fast: r.fast, outputStyle: r.outputStyle || null, budgetUsd: r.budgetUsd || null, fallbackModel: r.fallbackModel || null });
+    $("#taskSetDlg").close(); toast(L("Ajustes guardados"), 3000, "success"); syncModelUI();
+  } catch (err) { toast(err.message, 6000, "error"); }
+};
 
 // ---------- undo and fork ----------
 async function undoFrom(e) {
