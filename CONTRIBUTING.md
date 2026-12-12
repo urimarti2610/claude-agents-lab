@@ -26,6 +26,7 @@ cd panel && pnpm install && node server.mjs
 | File | What it does |
 | --- | --- |
 | `panel/server.mjs` | HTTP server on 127.0.0.1: tasks (Claude Agent SDK), git, GitHub (`gh`), Jira, console, sessions. |
+| `panel/usage.mjs` | Reads Claude Code's history (`~/.claude/projects`) and splits the estimated cost by folder, MCP, skill, question and context (`/api/spend`). |
 | `panel/index.html` | The whole page: markup, CSS and JS in one file, no build step. |
 | `panel/ptybridge.py` | Pseudo-terminal for the console (Python's `pty`, so no native Node module). |
 | `panel/start.sh`, `panel/app.sh` | Start the server and open the page; `app.sh` is Linux only. |
