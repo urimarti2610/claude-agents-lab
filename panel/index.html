@@ -304,9 +304,9 @@
   .ghrepos button[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); background: var(--accent-subtle); font-weight: 600; }
   .ghrepos button .here { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
   .gtabs { display: flex; gap: 2px; border-bottom: 1px solid var(--border); margin-bottom: 4px; position: sticky; top: var(--sbtabs-h, 0px); background: var(--canvas); z-index: 3; }
-  .gtabs button { font: inherit; font-size: 13px; background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; padding: 6px 10px; color: var(--fg-muted); cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
-  .gtabs button:hover { color: var(--fg); }
-  .gtabs button[aria-selected="true"] { color: var(--fg); font-weight: 600; border-bottom-color: var(--accent); }
+  .gtabs [role="tab"] { font: inherit; font-size: 13px; background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; padding: 6px 10px; color: var(--fg-muted); cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
+  .gtabs [role="tab"]:hover { color: var(--fg); }
+  .gtabs [role="tab"][aria-selected="true"] { color: var(--fg); font-weight: 600; border-bottom-color: var(--accent); }
   .gpr > .jnote { font-size: 12px; color: var(--attention); }
   .ghsec .counter.alert, .gtabs .counter.alert { background: var(--danger-subtle, #ffebe9); color: var(--danger-fg, #d1242f); }
   .gpanel > .gpr:first-child, .gpanel > .gbulk + .gpr, .gpanel > .ghsec + .gpr { border-top: 0; }
