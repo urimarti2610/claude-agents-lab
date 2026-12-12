@@ -1,4 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#0969da"/>
-  <g transform="translate(96 96) scale(20)" fill="#ffffff"><path d="M1.75 1h8.5c.966 0 1.75.784 1.75 1.75v5.5A1.75 1.75 0 0 1 10.25 10H7.061l-2.574 2.573A1.458 1.458 0 0 1 2 11.543V10h-.25A1.75 1.75 0 0 1 0 8.25v-5.5C0 1.784.784 1 1.75 1ZM1.5 2.75v5.5c0 .138.112.25.25.25h1a.75.75 0 0 1 .75.75v2.19l2.72-2.72a.749.749 0 0 1 .53-.22h3.5a.25.25 0 0 0 .25-.25v-5.5a.25.25 0 0 0-.25-.25h-8.5a.25.25 0 0 0-.25.25Zm13 2a.25.25 0 0 0-.25-.25h-.5a.75.75 0 0 1 0-1.5h.5c.966 0 1.75.784 1.75 1.75v5.5A1.75 1.75 0 0 1 14.25 12H14v1.543a1.458 1.458 0 0 1-2.487 1.03L9.22 12.28a.749.749 0 0 1 .326-1.275.749.749 0 0 1 .734.215l2.22 2.22v-2.19a.75.75 0 0 1 .75-.75h1a.25.25 0 0 0 .25-.25Z"/></g>
+  <!-- Claude Panel: a panel window (sidebar + main area) with Claude Code's prompt, and a spark. Original mark in Claude's terracotta. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E0876A"/><stop offset="1" stop-color="#C96442"/></linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <rect x="84" y="132" width="344" height="268" rx="36" fill="#FBF7F2"/>
+  <path d="M120 132h76v268h-76a36 36 0 0 1-36-36V168a36 36 0 0 1 36-36Z" fill="#F1E2D5"/>
+  <g fill="#D97757" opacity=".6"><rect x="108" y="178" width="64" height="16" rx="8"/><rect x="108" y="212" width="48" height="16" rx="8"/><rect x="108" y="246" width="56" height="16" rx="8"/></g>
+  <path d="M236 222l44 38-44 38" fill="none" stroke="#C96442" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="296" y="286" width="72" height="24" rx="12" fill="#C96442"/>
+  <path transform="translate(408 128)" d="M0-70C9-20 20-9 70 0 20 9 9 20 0 70-9 20-20 9-70 0-20-9-9-20 0-70Z" fill="#FBF7F2" stroke="#C96442" stroke-width="14" stroke-linejoin="round"/>
 </svg>
