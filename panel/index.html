@@ -271,11 +271,10 @@
   #jira .jrow .input { flex: 1; min-width: 0; }
   #jira .jnew { display: grid; gap: 6px; margin-top: 8px; }
   #jira .jlist { max-height: 50vh; overflow: auto; }
-  #ghPane .jhead { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
-  #ghPane .jhead .iconbtn { margin-left: auto; }
-  .ghrepo a { font: 12px var(--mono); color: var(--accent); text-decoration: none; }
-  .ghrepo a:hover { text-decoration: underline; }
-  .ghrepo { display: inline-flex; gap: 6px; align-items: center; }
+  .sbext { display: inline-grid; place-items: center; width: 22px; height: 22px; margin-left: -4px; border-radius: var(--radius); color: var(--fg-muted); }
+  .sbext:hover { background: var(--btn-hover); color: var(--accent); }
+  .sbext .oct { width: 14px; height: 14px; }
+  .gtabs .iconbtn { margin: 0 0 2px auto; align-self: center; }
   .ghrepos { display: flex; flex-wrap: wrap; gap: 4px; margin: -2px 0 10px; }
   .ghrepos button { font: 12px var(--mono); display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border: 1px solid var(--border-muted); border-radius: 999px; background: none; color: var(--fg-muted); cursor: pointer; }
   .ghrepos button:hover { color: var(--fg); border-color: var(--fg-muted); }
@@ -789,6 +788,7 @@
             <button type="button" role="tab" id="sbtDet" aria-selected="true">Detalles</button>
             <button type="button" role="tab" id="sbtJira" aria-selected="false" hidden>Jira <span class="counter num" id="cntJira" hidden></span></button>
             <button type="button" role="tab" id="sbtGh" aria-selected="false" hidden>GitHub <span class="counter num" id="cntGh" hidden></span></button>
+            <a class="sbext" id="ghExt" target="_blank" rel="noopener noreferrer" hidden><span data-oct="link-external"></span></a>
             
             <button type="button" class="iconbtn sm" id="sbClose" aria-label="Ocultar panel" title="Ocultar panel"><span data-oct="x"></span></button>
           </div>
@@ -810,8 +810,6 @@
             <div id="jiraBody"><div class="jnote">Abre una tarea para ver su Jira.</div></div>
           </div>
           <div id="ghPane" hidden>
-            <div class="jhead"><span class="ghrepo" id="ghRepo"></span>
-              <button type="button" class="iconbtn sm" id="ghRefresh" title="Volver a leer GitHub" aria-label="Refrescar GitHub"><span data-oct="sync"></span></button></div>
             <div id="ghRepos" class="ghrepos" role="group" aria-label="Repo del workspace" hidden></div>
             <div id="ghBody"><div class="jnote">Abre una tarea para ver su repo.</div></div>
           </div>
@@ -1252,6 +1250,7 @@ const EN = {
   "Refrescar Jira": "Refresh Jira",
   "Abre una tarea para ver su Jira.": "Open a task to see its Jira.",
   "Volver a leer GitHub": "Reload GitHub",
+  "Abrir {r} en GitHub": "Open {r} on GitHub",
   "Refrescar GitHub": "Refresh GitHub",
   "Repo del workspace": "Workspace repo",
   "Abre una tarea para ver su repo.": "Open a task to see its repo.",
@@ -2048,8 +2047,8 @@ function sideSwitching(next) {
   const want = ghPick[next.id] || ghRepoOf(next) || localStorage.getItem("panelGhRepo:" + next.project) || "";
   if (ghFor !== next.project + "\n" + want) {
     ghSeq++; ghFor = null;
-    $("#ghBody").replaceChildren(loading(L("Cargando…"))); $("#ghRepo").replaceChildren(); $("#ghRepos").hidden = true; $("#cntGh").hidden = true;
-  } else setBusy($("#ghRefresh"), $("#ghBody"), true); // same repo: dimmed until it's redrawn for this task
+    $("#ghBody").replaceChildren(loading(L("Cargando…"))); ghLink(); $("#ghRepos").hidden = true; $("#cntGh").hidden = true;
+  } else setBusy(ghRefresh, $("#ghBody"), true); // same repo: dimmed until it's redrawn for this task
 }
 // An open folder with no task selected: the right panel shows that project's GitHub and Jira.
 let projView = null;
@@ -3612,14 +3611,14 @@ async function refreshGh(fresh) {
   const want = ghPick[cur.id] || ghRepoOf(cur) || localStorage.getItem("panelGhRepo:" + project) || "";
   const key = project + "\n" + want;
   const box = $("#ghBody");
-  if (ghFor !== key) { box.replaceChildren(loading(L("Cargando…"))); $("#ghRepo").replaceChildren(); }
+  if (ghFor !== key) { box.replaceChildren(loading(L("Cargando…"))); ghLink(); }
   ghFor = key;
-  setBusy($("#ghRefresh"), box, true);
+  setBusy(ghRefresh, box, true);
   let g;
   try { g = await api(`/api/gh?project=${encodeURIComponent(project)}&repo=${encodeURIComponent(want)}${fresh ? "&fresh=1" : ""}`); }
   catch (e) { g = { error: e.message }; }
   if (seq !== ghSeq) return;
-  setBusy($("#ghRefresh"), box, false);
+  setBusy(ghRefresh, box, false);
   ghRepoName = g.repoName || "";
   const repo = ghRepoName;
   // Workspace: one pill per repo; the dot marks the repo this task works in.
@@ -3635,8 +3634,8 @@ async function refreshGh(fresh) {
   $("#sbtGh").hidden = !has && !g.error;
   if (!has && !g.error) { if (sbTab === "gh") setSbTab("det", false); return; }
   if (has && localStorage.getItem("panelSbTab") === "gh" && sbTab !== "gh") setSbTab("gh");
-  if (g.error) { box.replaceChildren(el("div", "jnote", g.error)); return; }
-  $("#ghRepo").replaceChildren(extLink(g.url, g.repo));
+  if (g.error) { const n = el("div", "jnote", g.error); box.replaceChildren(n); n.style.display = "flex"; n.style.alignItems = "center"; n.append(ghRefresh); return; }
+  ghLink(g.url, g.repo);
   const alerts = g.security?.alerts || [];
   const failing = g.prs.filter((p) => p.checks.fail).length;
   $("#cntGh").hidden = false; $("#cntGh").textContent = String(g.prs.length);
@@ -3904,11 +3903,20 @@ function ghTabs(tabs) {
     };
     bar.append(b); panels.push(p);
   }
+  bar.append(ghRefresh);
   wrap.append(bar, ...panels);
   stickyBars.observe(bar);
   return wrap;
 }
-$("#ghRefresh").onclick = () => refreshGh(true);
+// Reload sits at the end of the PRs | Actions | Security bar (built again on every redraw, so the button lives here).
+const ghRefresh = el("button", "iconbtn sm"); ghRefresh.type = "button"; ghRefresh.id = "ghRefresh";
+ghRefresh.title = L("Volver a leer GitHub"); ghRefresh.setAttribute("aria-label", L("Refrescar GitHub")); ghRefresh.append(oct("sync"));
+ghRefresh.onclick = () => refreshGh(true);
+// The repo on github.com, as an icon next to the GitHub tab; none while loading.
+function ghLink(url, repo) {
+  const a = $("#ghExt"); a.hidden = !url;
+  if (url) { a.href = url; a.title = a.ariaLabel = L("Abrir {r} en GitHub", { r: repo }); } else a.removeAttribute("href");
+}
 
 // ---------- consola (shell real en la carpeta de la tarea; no pasa por Claude) ----------
 const termUI = { term: null, fit: null, es: null, chatId: null, open: localStorage.getItem("panelConsole") === "1" };
