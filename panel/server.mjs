@@ -64,6 +64,9 @@ const EN = {
   "hay cambios sin guardar en la carpeta del panel": "there are unsaved changes in the panel folder",
   "No se pudieron instalar las dependencias: ": "Could not install the dependencies: ",
   "Ya se está actualizando": "Already updating",
+  "no es una copia de git": "it isn't a git worktree",
+  "tiene cambios sin guardar": "it has unsaved changes",
+  "No se pudo volver a crear su copia aparte: ": "Could not make its separate copy again: ",
   "No se pudo actualizar: ": "Could not update: ",
   "Ese mensaje no se puede deshacer (es de antes de esta función)": "That message can't be undone (it predates this feature)",
   "Espera a que Claude termine (o páralo) antes de deshacer": "Wait for Claude to finish (or stop it) before undoing",
@@ -486,6 +489,9 @@ function restartSelf() {
 const REPO = path.resolve(HERE, "..");
 const UPDATE_BRANCH = process.env.CLAUDE_PANEL_UPDATE_BRANCH || "main";
 const update = { busy: false };
+// The commit this server started from: if the folder moved since (a pull by hand), a restart alone brings the new code.
+let bootHead = null;
+git(REPO, "rev-parse", "HEAD").then((r) => { if (r.ok) bootHead = r.out; });
 async function updateCheck() {
   if (process.env.CLAUDE_PANEL_NO_UPDATE) return { status: "off" };
   const br = await git(REPO, "rev-parse", "--abbrev-ref", "HEAD");
@@ -494,7 +500,8 @@ async function updateCheck() {
   try { await gitLong(REPO, "fetch", "--quiet", "origin", UPDATE_BRANCH); }
   catch (e) { return { status: "offline", reason: short(e.message, 200) }; }
   const [head, remote] = await Promise.all([git(REPO, "rev-parse", "HEAD"), git(REPO, "rev-parse", "FETCH_HEAD")]);
-  if (!head.ok || !remote.ok || head.out === remote.out) return { status: "current" };
+  if (!head.ok || !remote.ok) return { status: "current" };
+  if (head.out === remote.out) return bootHead && bootHead !== head.out ? { status: "available", from: bootHead, to: head.out, commits: 0, restartOnly: true } : { status: "current" };
   if (!(await git(REPO, "merge-base", "--is-ancestor", "HEAD", remote.out)).ok) return { status: "skipped", reason: L("hay commits locales en {m} que no están en origin", { m: UPDATE_BRANCH }) };
   const dirty = await git(REPO, "status", "--porcelain", "--untracked-files=no");
   if (!dirty.ok || dirty.out) return { status: "skipped", reason: L("hay cambios sin guardar en la carpeta del panel") };
@@ -508,16 +515,50 @@ const pnpmRun = (args) => new Promise((resolve, reject) => {
   });
 });
 async function updateApply(c) {
-  await gitLong(REPO, "merge", "--ff-only", "--quiet", c.to);
-  const changed = (await git(REPO, "diff", "--name-only", c.from, c.to)).out.split("\n");
+  if (!c.restartOnly) await gitLong(REPO, "merge", "--ff-only", "--quiet", c.to);
+  const changed = (await git(REPO, "diff", "--name-only", bootHead || c.from, c.to)).out.split("\n");
   if (changed.some((f) => f === "panel/package.json" || f === "panel/pnpm-lock.yaml")) {
     try { await pnpmRun(["install", "--frozen-lockfile", "--silent"]); }
     catch (e) {
       // New code with the old dependencies could fail to start: go back to where we were.
-      await git(REPO, "reset", "--keep", c.from);
+      if (!c.restartOnly) await git(REPO, "reset", "--keep", c.from);
       throw new Error(L("No se pudieron instalar las dependencias: ") + short(e.message, 300));
     }
   }
+}
+
+// ---------- copies (worktrees) of archived tasks ----------
+// Only copies the panel made (chat.worktree) that still exist and that no open task uses (forks share a folder).
+function archivedWorktrees() {
+  const open = [...chats.values()].filter((c) => !c.archived || runtime.has(c.id)).flatMap((c) => [c.cwd, c.worktree?.path]).filter(Boolean);
+  const used = (wt) => open.some((d) => d === wt || d.startsWith(wt + path.sep));
+  const out = new Map();
+  for (const c of chats.values()) {
+    const wt = c.archived && c.worktree?.path;
+    if (!wt || used(wt) || !fs.existsSync(wt)) continue;
+    if (!out.has(wt)) out.set(wt, { path: wt, branch: c.worktree.branch, project: c.project, chats: [] });
+    out.get(wt).chats.push(c);
+  }
+  return [...out.values()];
+}
+// git refuses to remove a copy with changes not committed (or untracked files): those stay. Branches stay too,
+// so no commit is lost; reopening the task makes its copy again from its branch.
+async function purgeWorktrees() {
+  const removed = [], kept = [];
+  for (const w of archivedWorktrees()) {
+    const info = { path: w.path, branch: w.branch, project: w.project };
+    const common = await git(w.path, "rev-parse", "--path-format=absolute", "--git-common-dir");
+    const repo = common.ok ? path.dirname(common.out) : null;
+    if (!repo || repo === w.path) { kept.push({ ...info, reason: L("no es una copia de git") }); continue; }
+    const dirty = await git(w.path, "status", "--porcelain");
+    if (!dirty.ok || dirty.out) { kept.push({ ...info, reason: dirty.ok ? L("tiene cambios sin guardar") : short(dirty.out, 160) }); continue; }
+    try { await gitLong(repo, "worktree", "remove", w.path); }
+    catch (e) { kept.push({ ...info, reason: short(e.message, 160) }); continue; }
+    for (const c of w.chats) { c.worktree = { ...c.worktree, repo, removed: true }; save(c); }
+    removed.push(info);
+  }
+  if (removed.length) invalidateGit();
+  return { removed, kept };
 }
 
 function summary(c) {
@@ -1817,7 +1858,8 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === "/api/archived") {
       const list = [...chats.values()].filter((c) => c.archived).sort((a, b) => b.updated - a.updated)
         .map((c) => ({ id: c.id, title: c.title, project: c.project, repo: locate(c.cwd).repo || "", updated: c.updated, turns: c.turns || 0 }));
-      return sendJSON(res, 200, { chats: list });
+      const worktrees = archivedWorktrees().map(({ path: p, branch, project }) => ({ path: p, branch, project }));
+      return sendJSON(res, 200, { chats: list, worktrees });
     }
     // Web app manifest and icons: lets the browser install the panel as an app.
     const APP_FILES = { "manifest.webmanifest": "application/manifest+json", "icon.svg": "image/svg+xml", "icon-192.png": "image/png", "icon-512.png": "image/png" };
@@ -1901,6 +1943,10 @@ const server = http.createServer(async (req, res) => {
       return sendJSON(res, 500, { error: L("No se pudo actualizar: ") + short(e.message, 300) });
     } finally { update.busy = false; }
     return;
+  }
+  if (url.pathname === "/api/purge-worktrees") {
+    try { return sendJSON(res, 200, await purgeWorktrees()); }
+    catch (e) { return sendJSON(res, 500, { error: short(e.message, 300) }); }
   }
   if (url.pathname === "/api/restart") {
     // Working tasks get cut: say so first, and only go ahead when asked again (force).
@@ -2456,6 +2502,15 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (action === "unarchive") {
+    // Its copy was removed with "Borrar copias": make it again from its branch, at the same place.
+    const wt = chat.worktree;
+    if (wt?.removed) {
+      if (!fs.existsSync(wt.path)) {
+        try { await gitLong(wt.repo, "worktree", "add", wt.path, wt.branch); invalidateGit(); }
+        catch (e) { return sendJSON(res, 409, { error: L("No se pudo volver a crear su copia aparte: ") + short(e.message, 200) }); }
+      }
+      delete wt.removed;
+    }
     chat.archived = false;
     touch(chat);
     return sendJSON(res, 200, { ok: true });
