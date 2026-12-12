@@ -626,6 +626,10 @@
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
   .dlg > footer { display: flex; justify-content: flex-end; gap: 8px; padding: 16px; border-top: 1px solid var(--border); }
   .dlgtabs { padding: 0 16px; }
+  .archwt { display: grid; gap: 8px; border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; font-size: 13px; background: var(--canvas-subtle); }
+  .archwt .row { display: flex; gap: 12px; align-items: center; justify-content: space-between; }
+  .archwt ul { margin: 0; padding-left: 1.4em; color: var(--fg-muted); font-size: 12px; }
+  .archwt details summary { cursor: pointer; color: var(--fg-muted); font-size: 12px; }
   .importlist { border: 1px solid var(--border); border-radius: var(--radius); max-height: 420px; overflow: auto; }
   .sess { width: 100%; display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 8px 10px; align-items: start; padding: 10px 12px; background: none; border: 0;
     border-top: 1px solid var(--border-muted); font: inherit; color: var(--fg); cursor: pointer; text-align: left; }
@@ -807,6 +811,7 @@
     </nav>
     <div class="main" id="archPane" hidden>
       <p class="muted" style="margin:0">Tareas que archivaste, de la más reciente a la más antigua. Al reabrirla vuelve a la lista con todo su historial.</p>
+      <div id="archWt" class="archwt" hidden></div>
       <div id="archList" class="importlist"></div>
     </div>
     <div class="main" id="importPane" hidden>
@@ -1392,7 +1397,17 @@ const EN = {
   "Descargando {n} cambios nuevos de main": "Downloading {n} new changes from main",
   "Descargando los cambios nuevos de main": "Downloading the new changes from main",
   "Reiniciando con la versión nueva…": "Restarting with the new version…",
-  "Hay una versión nueva ({n} cambios). Se instalará la próxima vez que abras el panel sin tareas trabajando.": "There is a new version ({n} changes). It will be installed the next time you open the panel with no tasks working.",
+  "Hay una versión nueva. Se instalará la próxima vez que abras el panel sin tareas trabajando.": "There is a new version. It will be installed the next time you open the panel with no tasks working.",
+  "Cargando la versión nueva": "Loading the new version",
+  "1 copia aparte (worktree) de estas tareas sigue en disco.": "1 separate copy (worktree) of these tasks is still on disk.",
+  "{n} copias aparte (worktrees) de estas tareas siguen en disco.": "{n} separate copies (worktrees) of these tasks are still on disk.",
+  "Borrar copias": "Delete copies",
+  "Borra sus carpetas. Las ramas se quedan (no se pierde ningún commit) y las que tienen cambios sin guardar no se tocan. Al reabrir una tarea, su copia vuelve.": "Deletes their folders. The branches stay (no commit is lost) and the ones with unsaved changes are left alone. Reopening a task brings its copy back.",
+  "¿Borrar {n}? Pulsa otra vez": "Delete {n}? Click again",
+  "Borrando…": "Deleting…",
+  "Borradas {n} copias": "Deleted {n} copies",
+  "Ver cuáles": "See which",
+  "Se quedan {n}:": "{n} stay:",
   "No se ha actualizado: {r}": "Not updated: {r}",
   "Parar y cerrar": "Stop and close",
   "¿Parar y cerrar? Pulsa otra vez": "Stop and close? Click again",
@@ -2981,7 +2996,9 @@ $("#dtArch").onclick = () => setDlgTab("arch");
 async function loadArchived() {
   const box = $("#archList"); box.replaceChildren(el("div", "blank", L("Cargando…")));
   let list;
-  try { list = (await api("/api/archived")).chats; } catch (e) { box.replaceChildren(el("div", "blank", e.message)); return; }
+  let wts = [];
+  try { ({ chats: list, worktrees: wts = [] } = await api("/api/archived")); } catch (e) { box.replaceChildren(el("div", "blank", e.message)); return; }
+  renderArchWt(wts);
   box.replaceChildren();
   if (!list.length) box.append(el("div", "blank", L("No hay tareas archivadas.")));
   for (const x of list) {
@@ -2998,6 +3015,42 @@ async function loadArchived() {
       catch (e) { toast(e.message, 6000, "error"); b.disabled = false; }
     };
     box.append(b);
+  }
+}
+// Copies (worktrees) that archived tasks left on disk: remove them in one go. Ones with unsaved changes stay.
+function renderArchWt(wts, kept) {
+  const box = $("#archWt");
+  box.hidden = !wts.length && !kept?.length;
+  box.replaceChildren();
+  if (wts.length) {
+    const row = el("div", "row");
+    row.append(el("span", null, wts.length === 1 ? L("1 copia aparte (worktree) de estas tareas sigue en disco.") : L("{n} copias aparte (worktrees) de estas tareas siguen en disco.", { n: wts.length })));
+    const b = el("button", "btn sm danger"); b.type = "button"; b.append(oct("archive"), document.createTextNode(L("Borrar copias")));
+    b.title = L("Borra sus carpetas. Las ramas se quedan (no se pierde ningún commit) y las que tienen cambios sin guardar no se tocan. Al reabrir una tarea, su copia vuelve.");
+    b.onclick = async () => {
+      if (b.dataset.armed !== "1") {
+        b.dataset.armed = "1"; b.lastChild.textContent = L("¿Borrar {n}? Pulsa otra vez", { n: wts.length });
+        clearTimeout(b._t); b._t = setTimeout(() => { b.dataset.armed = ""; b.lastChild.textContent = L("Borrar copias"); }, 6000);
+        return;
+      }
+      clearTimeout(b._t); b.disabled = true; b.lastChild.textContent = L("Borrando…");
+      let r;
+      try { r = await api("/api/purge-worktrees", {}); }
+      catch (e) { b.disabled = false; b.dataset.armed = ""; b.lastChild.textContent = L("Borrar copias"); return toast(e.message, "error"); }
+      toast(L("Borradas {n} copias", { n: r.removed.length }), r.kept.length ? "info" : "success");
+      let left = [];
+      try { left = (await api("/api/archived")).worktrees || []; } catch {}
+      renderArchWt(left.filter((w) => !r.kept.some((k) => k.path === w.path)), r.kept);
+    };
+    row.append(b); box.append(row);
+    const d = el("details"); d.append(el("summary", null, L("Ver cuáles")));
+    const ul = el("ul"); for (const w of wts) ul.append(el("li", "mono", `${w.project} · ${w.branch || w.path.split("/").pop()}`));
+    d.append(ul); box.append(d);
+  }
+  if (kept?.length) {
+    box.append(el("span", null, L("Se quedan {n}:", { n: kept.length })));
+    const ul = el("ul"); for (const k of kept) ul.append(el("li", null, `${k.project} · ${k.branch || k.path.split("/").pop()} — ${k.reason}`));
+    box.append(ul);
   }
 }
 function openArchived() { openNew(); setDlgTab("arch"); }
@@ -4116,28 +4169,50 @@ window.addEventListener("hashchange", () => {
 });
 
 // Self-update when the app opens: if main has something new, pull it and restart the server, with the window covered meanwhile.
-async function selfUpdate() {
-  let c;
-  try { c = await api("/api/update", { apply: false }); } catch { return; }
-  if (c.status === "skipped") return toast(L("No se ha actualizado: {r}", { r: c.reason }), 6000, "info");
-  if (c.status !== "available") return;
-  const box = $("#updating"), msg = $("#updatingMsg");
-  msg.textContent = c.commits ? L("Descargando {n} cambios nuevos de main", { n: c.commits }) : L("Descargando los cambios nuevos de main");
-  $("#updatingIcon").replaceChildren(oct("sync", "spin"));
-  box.hidden = false;
-  let r;
-  try { r = await api("/api/update", { apply: true }); }
-  catch (e) { box.hidden = true; return toast(e.message, "error"); }
-  if (r.status === "busy") { box.hidden = true; return toast(L("Hay una versión nueva ({n} cambios). Se instalará la próxima vez que abras el panel sin tareas trabajando.", { n: r.commits }), 9000, "info"); }
-  if (r.status !== "updated") { box.hidden = true; return; }
-  msg.textContent = L("Reiniciando con la versión nueva…");
+// Wait for a new server (another start time), then reload the page with it.
+async function waitNewServer(started) {
   const t0 = Date.now();
   while (Date.now() - t0 < 30_000) {
     await new Promise((ok) => setTimeout(ok, 700));
-    try { const s = await fetch("/api/state", { cache: "no-store" }).then((x) => x.json()); if (s.started && s.started !== r.started) return location.reload(); } catch {}
+    try { const s = await fetch("/api/state", { cache: "no-store" }).then((x) => x.json()); if (s.started && s.started !== started) return location.reload(); } catch {}
   }
-  box.hidden = true;
+  $("#updating").hidden = true;
   toast(L("El servidor no ha vuelto en 30 s. Ábrelo de nuevo desde el icono del panel."), "error");
+}
+function showUpdating(text) {
+  $("#updatingMsg").textContent = text;
+  $("#updatingIcon").replaceChildren(oct("sync", "spin"));
+  $("#updating").hidden = false;
+}
+async function selfUpdate() {
+  let c;
+  try {
+    const res = await fetch("/api/update", { method: "POST", headers: { "Content-Type": "application/json", "X-Panel-Lang": LANG }, body: '{"apply":false}' });
+    // A server from before self-update (this page is newer, read from disk): restart it so the new code runs.
+    if (res.status === 404) return restartOldServer();
+    if (!res.ok) return;
+    c = await res.json();
+  } catch { return; }
+  if (c.status === "skipped") return toast(L("No se ha actualizado: {r}", { r: c.reason }), 6000, "info");
+  if (c.status !== "available") return;
+  showUpdating(c.restartOnly ? L("Cargando la versión nueva") : c.commits ? L("Descargando {n} cambios nuevos de main", { n: c.commits }) : L("Descargando los cambios nuevos de main"));
+  let r;
+  try { r = await api("/api/update", { apply: true }); }
+  catch (e) { $("#updating").hidden = true; return toast(e.message, "error"); }
+  if (r.status === "busy") { $("#updating").hidden = true; return toast(L("Hay una versión nueva. Se instalará la próxima vez que abras el panel sin tareas trabajando."), 9000, "info"); }
+  if (r.status !== "updated") { $("#updating").hidden = true; return; }
+  $("#updatingMsg").textContent = L("Reiniciando con la versión nueva…");
+  waitNewServer(r.started);
+}
+async function restartOldServer() {
+  showUpdating(L("Reiniciando con la versión nueva…"));
+  let r;
+  try { r = await api("/api/restart", {}); }
+  catch (e) {
+    $("#updating").hidden = true;
+    return toast(/trabajando|working/.test(e.message) ? L("Hay una versión nueva. Se instalará la próxima vez que abras el panel sin tareas trabajando.") : e.message, 9000, "info");
+  }
+  waitNewServer(r.started);
 }
 selfUpdate();
 
