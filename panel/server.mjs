@@ -488,7 +488,27 @@ function restartSelf() {
 // Anything else (another branch, local edits or commits, offline) is left alone.
 const REPO = path.resolve(HERE, "..");
 const UPDATE_BRANCH = process.env.CLAUDE_PANEL_UPDATE_BRANCH || "main";
-const update = { busy: false };
+const update = { busy: false, pending: null };
+// The page this server started with: while a downloaded update waits for a restart, the page must match the running code.
+const BOOT_HTML = fs.readFileSync(path.join(HERE, "index.html"));
+const busyChats = () => [...chats.values()].filter((x) => !x.archived && runtime.has(x.id) && x.status !== "idle");
+// Checks, downloads and restarts. With tasks working, it downloads now and restarts by itself once they are all done.
+async function runUpdate() {
+  const c = await updateCheck();
+  if (c.status !== "available") return c;
+  if (update.pending?.to === c.to) return { ...c, status: "pending", busy: busyChats().length };
+  await updateApply(c);
+  if (busyChats().length) {
+    update.pending = c;
+    console.log(`Descargado ${c.from.slice(0, 7)} → ${c.to.slice(0, 7)}: se reinicia cuando terminen las tareas`);
+    return { ...c, status: "pending", busy: busyChats().length };
+  }
+  console.log(`Actualizado ${c.from.slice(0, 7)} → ${c.to.slice(0, 7)} (${c.commits} commits), reiniciando`);
+  setTimeout(restartSelf, 300);
+  return { ...c, status: "updated", started: BOOT };
+}
+// The downloaded version starts as soon as nothing is working.
+setInterval(() => { if (update.pending && !update.restarting && !busyChats().length) { update.restarting = true; console.log("Tareas terminadas: reiniciando con la versión nueva"); restartSelf(); } }, 5000).unref();
 // The commit this server started from: if the folder moved since (a pull by hand), a restart alone brings the new code.
 let bootHead = null;
 git(REPO, "rev-parse", "HEAD").then((r) => { if (r.ok) bootHead = r.out; });
@@ -1772,7 +1792,7 @@ const server = http.createServer(async (req, res) => {
         "Cache-Control": "no-store",
         "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; frame-ancestors 'none'",
       });
-      return res.end(fs.readFileSync(path.join(HERE, "index.html")));
+      return res.end(update.pending ? BOOT_HTML : fs.readFileSync(path.join(HERE, "index.html")));
     }
     if (url.pathname === "/api/commands") {
       const chat = chats.get(url.searchParams.get("chat") || "");
@@ -1791,7 +1811,7 @@ const server = http.createServer(async (req, res) => {
       const list = await Promise.all([...chats.values()].filter((c) => !c.archived).map(async (c) => ({ ...summary(c), ...(await chatGit(c)) })));
       const total = Object.values(spend).reduce((a, b) => a + b, 0);
       const archivedCount = [...chats.values()].filter((c) => c.archived).length;
-      return sendJSON(res, 200, { chats: list, projects: projs, spendToday: spend[today()] || 0, spendTotal: total, chromeDefault: chromeOn({}), archivedCount, jiraSite: jiraConfig()?.site || "", started: BOOT });
+      return sendJSON(res, 200, { chats: list, projects: projs, spendToday: spend[today()] || 0, spendTotal: total, chromeDefault: chromeOn({}), archivedCount, jiraSite: jiraConfig()?.site || "", started: BOOT, updatePending: update.pending ? { commits: update.pending.commits } : null });
     }
     if (parts[0] === "api" && parts[1] === "chats" && parts[2] && parts.length === 3) {
       const c = chats.get(parts[2]);
@@ -1930,15 +1950,8 @@ const server = http.createServer(async (req, res) => {
     if (update.busy) return sendJSON(res, 409, { error: L("Ya se está actualizando") });
     update.busy = true;
     try {
-      const c = await updateCheck();
-      if (c.status !== "available" || !body.apply) return sendJSON(res, 200, c);
-      // Restarting cuts working tasks: then leave it for the next time the app opens.
-      const busy = [...chats.values()].filter((x) => !x.archived && runtime.has(x.id) && x.status !== "idle");
-      if (busy.length) return sendJSON(res, 200, { ...c, status: "busy", busy: busy.length });
-      await updateApply(c);
-      console.log(`Actualizado ${c.from.slice(0, 7)} → ${c.to.slice(0, 7)} (${c.commits} commits), reiniciando`);
-      sendJSON(res, 200, { ...c, status: "updated", started: BOOT });
-      setTimeout(restartSelf, 300);
+      if (!body.apply) return sendJSON(res, 200, await updateCheck());
+      return sendJSON(res, 200, await runUpdate());
     } catch (e) {
       return sendJSON(res, 500, { error: L("No se pudo actualizar: ") + short(e.message, 300) });
     } finally { update.busy = false; }
@@ -2540,4 +2553,14 @@ const server = http.createServer(async (req, res) => {
 
 // Scan the projects once before answering, so the first page already has them.
 await refreshProjects().catch(() => {});
-server.listen(PORT, "127.0.0.1", () => console.log(`Panel en http://127.0.0.1:${PORT}`));
+server.listen(PORT, "127.0.0.1", () => {
+  console.log(`Panel en http://127.0.0.1:${PORT}`);
+  // On start (at login, nothing is working yet): bring main up to date before anyone opens the page.
+  setTimeout(async () => {
+    if (update.busy) return;
+    update.busy = true;
+    try { const r = await runUpdate(); if (r.status === "updated" || r.status === "pending") console.log("Actualización al arrancar:", r.status); }
+    catch (e) { console.log("No se pudo actualizar al arrancar:", short(e.message, 200)); }
+    finally { update.busy = false; }
+  }, 1500);
+});
