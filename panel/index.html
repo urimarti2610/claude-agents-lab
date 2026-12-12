@@ -1793,6 +1793,9 @@ const EN = {
   "Tiene conflictos: resuélvelos primero": "Has conflicts: resolve them first",
   "¿Seguro? Hay checks en rojo": "Sure? There are red checks",
   "Confirmar {m}": "Confirm {m}",
+  "Merge (bypass)": "Merge (bypass)",
+  "Confirmar saltándose las reglas": "Confirm bypassing the rules",
+  "Eres admin del repo: mergea aunque falten aprobaciones o checks": "You're a repo admin: merges even with missing approvals or checks",
   "Haciendo merge…": "Merging…",
   "#{n} mergeado": "#{n} merged",
   "Que lo arregle Claude": "Let Claude fix it",
@@ -4150,6 +4153,9 @@ async function refreshGh(fresh) {
     const note = STATE_NOTE[p.state] && p.state !== "DRAFT" ? el("div", "jnote", STATE_NOTE[p.state]) : null;
 
     const btns = el("div", "gbtns");
+    // Blocked by branch protection, but an admin can merge anyway (gh pr merge --admin).
+    const bypass = p.state === "BLOCKED" && g.canBypass;
+    const label = bypass ? L("Merge (bypass)") : "Merge";
     if (p.draft) {
       const ready = el("button", "btn sm", L("Listo para revisar")); ready.type = "button";
       ready.onclick = async () => { ready.disabled = true; try { await api("/api/gh/ready", { project, repo, number: p.number }); toast(L("#{n} listo para revisar", { n: p.number })); refreshGh(true); } catch (e) { toast(e.message, 6000, "error"); ready.disabled = false; } };
@@ -4159,26 +4165,27 @@ async function refreshGh(fresh) {
       const upd = el("button", "btn sm", L("Actualizar rama")); upd.type = "button";
       upd.onclick = async () => { upd.disabled = true; try { await api("/api/gh/update-branch", { project, repo, number: p.number }); toast(L("#{n}: rama actualizada", { n: p.number })); refreshGh(true); } catch (e) { toast(e.message, 6000, "error"); upd.disabled = false; } };
       btns.append(upd);
-    } else if (g.methods.length && MERGEABLE.has(p.state)) {
+    } else if (g.methods.length && (MERGEABLE.has(p.state) || bypass)) {
       const sel = el("select", "input"); sel.setAttribute("aria-label", L("Tipo de merge"));
       for (const m of g.methods) sel.append(new Option(MERGE_LABEL[m], m));
       sel.value = g.methods.includes(prefs.merge) ? prefs.merge : g.methods[0];
-      const merge = el("button", "btn sm primary"); merge.type = "button"; merge.append(oct("git-merge"), document.createTextNode("Merge"));
+      const merge = el("button", "btn sm primary"); merge.type = "button"; merge.append(oct("git-merge"), document.createTextNode(label));
+      if (bypass) merge.title = L("Eres admin del repo: mergea aunque falten aprobaciones o checks");
       let armed = false, armT;
       merge.onclick = async () => {
         // Two clicks: merging is hard to undo.
         if (!armed) {
-          armed = true; merge.lastChild.textContent = c.fail ? L("¿Seguro? Hay checks en rojo") : L("Confirmar {m}", { m: MERGE_LABEL[sel.value].toLowerCase() });
+          armed = true; merge.lastChild.textContent = bypass ? L("Confirmar saltándose las reglas") : c.fail ? L("¿Seguro? Hay checks en rojo") : L("Confirmar {m}", { m: MERGE_LABEL[sel.value].toLowerCase() });
           merge.classList.replace("primary", "danger"); clearTimeout(armT);
-          armT = setTimeout(() => { armed = false; merge.lastChild.textContent = "Merge"; merge.classList.replace("danger", "primary"); }, 5000);
+          armT = setTimeout(() => { armed = false; merge.lastChild.textContent = label; merge.classList.replace("danger", "primary"); }, 5000);
           return;
         }
         clearTimeout(armT); merge.disabled = true; sel.disabled = true; merge.lastChild.textContent = L("Haciendo merge…");
         try {
-          const r = await api("/api/gh/merge", { project, repo, number: p.number, method: sel.value, deleteBranch: true, jiraKey: p.jiraKey || "" });
+          const r = await api("/api/gh/merge", { project, repo, number: p.number, method: sel.value, deleteBranch: true, admin: bypass, jiraKey: p.jiraKey || "" });
           toast(L("#{n} mergeado", { n: p.number }) + (r.jiraStatus ? ` · ${r.jiraKey} → ${r.jiraStatus}` : r.jiraError ? ` · Jira: ${r.jiraError}` : ""), r.jiraError ? 8000 : 5000, r.jiraError ? "warning" : "success");
           refreshGh(true); refreshJira(true);
-        } catch (e) { toast(e.message, 8000, "error"); merge.disabled = false; sel.disabled = false; merge.lastChild.textContent = "Merge"; armed = false; merge.classList.replace("danger", "primary"); }
+        } catch (e) { toast(e.message, 8000, "error"); merge.disabled = false; sel.disabled = false; merge.lastChild.textContent = label; armed = false; merge.classList.replace("danger", "primary"); }
       };
       btns.append(sel, merge);
     }

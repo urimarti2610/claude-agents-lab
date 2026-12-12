@@ -163,6 +163,7 @@ const EN = {
   "Esa sesión ya está en el panel": "That session is already in the panel",
   "Este proyecto no tiene repo en GitHub": "This project has no GitHub repo",
   "PR no válido": "Invalid PR",
+  "Solo un admin del repo puede saltarse las reglas": "Only a repo admin can bypass the rules",
   "Ese tipo de merge no está permitido en el repo": "That merge type is not allowed in the repo",
   "Ejecución no válida": "Invalid run",
   "El sitio es del tipo tu-sitio.atlassian.net": "The site looks like your-site.atlassian.net",
@@ -1540,11 +1541,13 @@ async function projectRepo(projectName, repo) {
     if (!remote.ok) return null;
     const m = remote.out.match(/github\.com[:/]([^/\s]+\/[^/\s]+?)(?:\.git)?\/?$/);
     if (!m || !REPO_RE.test(m[1])) return null;
-    const info = await ghJSON(["repo", "view", m[1], "--json", "nameWithOwner,url,defaultBranchRef,squashMergeAllowed,mergeCommitAllowed,rebaseMergeAllowed,deleteBranchOnMerge,visibility"]);
+    const info = await ghJSON(["repo", "view", m[1], "--json", "nameWithOwner,url,defaultBranchRef,squashMergeAllowed,mergeCommitAllowed,rebaseMergeAllowed,deleteBranchOnMerge,visibility,viewerPermission"]);
     return {
       repo: info.nameWithOwner, url: info.url, defaultBranch: info.defaultBranchRef?.name || "main", visibility: info.visibility,
       methods: [info.squashMergeAllowed && "squash", info.mergeCommitAllowed && "merge", info.rebaseMergeAllowed && "rebase"].filter(Boolean),
       deleteBranchOnMerge: !!info.deleteBranchOnMerge,
+      // Admins may merge past branch protection (unless it also applies to admins: GitHub then refuses and says so).
+      canBypass: info.viewerPermission === "ADMIN",
     };
   });
 }
@@ -2261,8 +2264,10 @@ const server = http.createServer(async (req, res) => {
         const method = String(body.method || "");
         if (!okNumber) return sendJSON(res, 400, { error: L("PR no válido") });
         if (!r.methods.includes(method)) return sendJSON(res, 400, { error: L("Ese tipo de merge no está permitido en el repo") });
+        if (body.admin && !r.canBypass) return sendJSON(res, 403, { error: L("Solo un admin del repo puede saltarse las reglas") });
         const args = ["pr", "merge", String(number), "-R", r.repo, "--" + method];
         if (body.deleteBranch) args.push("--delete-branch");
+        if (body.admin) args.push("--admin");
         await gh(args, { timeout: 60_000 });
         ghCache.clear();
         // Close the loop: the Jira issue named in the PR goes to done.
