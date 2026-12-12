@@ -197,6 +197,7 @@ const EN = {
   "No puedo leer las plantillas de {p}": "Can't read the templates in {p}",
   "Solo se activa en repos de tu cuenta de GitHub": "Only for repos of your GitHub account",
   "{r} no tiene pnpm-lock.yaml en {b}: pásalo a pnpm primero": "{r} has no pnpm-lock.yaml on {b}: move it to pnpm first",
+  "Añade \"packageManager\": \"pnpm@…\" a {f}: sin él fallan los checks del auto-merge": "Add \"packageManager\": \"pnpm@…\" to {f}: without it the auto-merge checks fail",
   "Falta el secreto PACKAGES_READ_TOKEN: gh secret set PACKAGES_READ_TOKEN --app dependabot -R {r}": "The PACKAGES_READ_TOKEN secret is missing: gh secret set PACKAGES_READ_TOKEN --app dependabot -R {r}",
   "Los checks van en una sola línea": "Checks must be a single line",
   "El tablero de {k} no tiene sprints": "The {k} board has no sprints",
@@ -1541,23 +1542,35 @@ async function dependabotSetup(r) {
     const names = async (dir) => {
       try { return (await ghJSON(["api", `repos/${r.repo}/contents${dir ? "/" + dir : ""}?ref=${encodeURIComponent(r.defaultBranch)}`])).map((x) => x.name); } catch { return []; }
     };
+    // The pnpm project: at the root, or else in a folder up to two levels down (this repo keeps it in panel/).
+    const lockDir = async () => {
+      try {
+        const t = await ghJSON(["api", `repos/${r.repo}/git/trees/${encodeURIComponent(r.defaultBranch)}?recursive=1`]);
+        const dirs = (t.tree || []).map((x) => x.path).filter((p) => /(^|\/)pnpm-lock\.yaml$/.test(p) && !p.includes("node_modules/"))
+          .map((p) => path.posix.dirname(p)).map((d) => (d === "." ? "" : d)).filter((d) => d.split("/").length <= 2 || d === "");
+        return dirs.sort((a, b) => (a ? a.split("/").length : 0) - (b ? b.split("/").length : 0) || a.localeCompare(b))[0] ?? null;
+      } catch { return null; }
+    };
     const [root, workflows, cfg, prUrl] = await Promise.all([
       names(""), names(".github/workflows"), ghFile(r.repo, ".github/dependabot.yml", r.defaultBranch),
       gh(["pr", "list", "-R", r.repo, "--head", DEPENDABOT_BRANCH, "--state", "open", "--json", "url", "-q", ".[0].url"]).then((x) => x.trim(), () => ""),
     ]);
     return {
       mine: true, installed: !!cfg?.includes(`Managed by ${PLATFORM}`), prUrl: prUrl || null,
-      pnpm: root.includes("pnpm-lock.yaml"), deploy: workflows.includes("deploy.yml"), defaultChecks: DEFAULT_CHECKS,
+      ...(await (async () => { const dir = root.includes("pnpm-lock.yaml") ? "" : await lockDir(); return { pnpm: dir !== null, pnpmDir: dir || "" }; })()),
+      deploy: workflows.includes("deploy.yml"), defaultChecks: DEFAULT_CHECKS,
     };
   });
 }
 // The two files, rendered like platform's scripts/dependabot-sync.mjs does with no per-repo additions.
-async function dependabotFiles({ checks, deploy }) {
+async function dependabotFiles({ checks, deploy, dir = "" }) {
   const [cfg, caller] = await Promise.all(["dependabot.yml", "dependabot-automerge.yml"].map((f) => ghFile(PLATFORM, `templates/dependabot/${f}`)));
   if (!cfg || !caller) throw new Error(L("No puedo leer las plantillas de {p}", { p: PLATFORM }));
-  const withLines = [`      checks: ${JSON.stringify(checks)}`, deploy && `      deploy-workflow: "deploy.yml"`].filter(Boolean);
+  // A project in a sub-folder: Dependabot's npm entry and the checks job both point there.
+  const withLines = [`      checks: ${JSON.stringify(checks)}`, dir && `      working-directory: ${dir}`, deploy && `      deploy-workflow: "deploy.yml"`].filter(Boolean);
+  const npmDir = (y) => (dir ? y.replace(/(package-ecosystem: npm[^\n]*\n\s*directory: )\/\n/, `$1/${dir}\n`) : y);
   return {
-    ".github/dependabot.yml": cfg.replace("{{NPM_GROUPS}}", "").replace("{{ACTIONS_DIRECTORIES}}", "    directory: /").replace("{{EXTRA_UPDATES}}", ""),
+    ".github/dependabot.yml": npmDir(cfg).replace("{{NPM_GROUPS}}", "").replace("{{ACTIONS_DIRECTORIES}}", "    directory: /").replace("{{EXTRA_UPDATES}}", ""),
     ".github/workflows/dependabot.yml": caller.replace("{{WITH}}", `    with:\n${withLines.join("\n")}\n`),
   };
 }
@@ -1572,7 +1585,7 @@ async function dependabotApply(project, repoName, r, { checks, deploy }) {
   const st = await dependabotSetup(r);
   if (!st.mine) throw new Error(L("Solo se activa en repos de tu cuenta de GitHub"));
   if (!st.pnpm) throw new Error(L("{r} no tiene pnpm-lock.yaml en {b}: pásalo a pnpm primero", { r: r.repo, b: r.defaultBranch }));
-  const files = await dependabotFiles({ checks, deploy: deploy && st.deploy });
+  const files = await dependabotFiles({ checks, deploy: deploy && st.deploy, dir: st.pnpmDir });
   // Repo settings, as the sync script sets them. One that fails (an org policy, say) does not stop the rest.
   const notes = [];
   for (const [what, args] of [
@@ -1583,6 +1596,9 @@ async function dependabotApply(project, repoName, r, { checks, deploy }) {
   ]) {
     try { await gh(args); } catch (e) { notes.push(`${what}: ${e.message}`); }
   }
+  // pnpm/action-setup in the checks job takes pnpm's version from package.json; without it the job fails.
+  const pkg = await ghFile(r.repo, (st.pnpmDir ? st.pnpmDir + "/" : "") + "package.json", r.defaultBranch);
+  if (pkg && !/"packageManager"\s*:\s*"pnpm@/.test(pkg)) notes.push(L("Añade \"packageManager\": \"pnpm@…\" a {f}: sin él fallan los checks del auto-merge", { f: (st.pnpmDir ? st.pnpmDir + "/" : "") + "package.json" }));
   const secrets = await gh(["secret", "list", "--app", "dependabot", "-R", r.repo]).catch(() => "");
   if (!secrets.split("\n").some((l) => l.startsWith("PACKAGES_READ_TOKEN"))) {
     notes.push(L("Falta el secreto PACKAGES_READ_TOKEN: gh secret set PACKAGES_READ_TOKEN --app dependabot -R {r}", { r: r.repo }));
@@ -1609,7 +1625,7 @@ async function dependabotApply(project, repoName, r, { checks, deploy }) {
   const body = [
     `Dependabot setup from \`${PLATFORM}\` (\`templates/dependabot\`), opened from the Claude panel:`,
     "",
-    `Checks: \`${checks}\`${deploy && st.deploy ? ". After a merge: dispatches `deploy.yml`." : "."}`,
+    `Checks: \`${checks}\`${st.pnpmDir ? ` in \`${st.pnpmDir}/\`` : ""}${deploy && st.deploy ? ". After a merge: dispatches `deploy.yml`." : "."}`,
   ].join("\n");
   const prUrl = st.prUrl || (await gh(["pr", "create", "-R", r.repo, "--base", base, "--head", DEPENDABOT_BRANCH, "--title", "ci: Dependabot setup from platform", "--body", body])).trim();
   return { prUrl, notes };

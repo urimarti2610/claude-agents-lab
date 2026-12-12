@@ -72,7 +72,7 @@ it (or *no patch yet*).
 | **Combine the N Dependabot PRs into one** | When several Dependabot PRs are open: one task merges them into a single branch, regenerates the lockfile instead of editing it by hand, fixes what breaks, opens one PR, waits for CI to be green and comments on each original PR. It doesn't merge. |
 | Turn on alerts | Enables Dependabot alerts on the repo (you need to be its admin). |
 | Automatic patches | Turns Dependabot security updates on or off, so GitHub opens the fix PRs itself. |
-| Dependabot setup | For repos of your own account with a root `pnpm-lock.yaml`: applies the setup kept in a templates repo (`templates/dependabot` in `urimarti2610/platform` by default, change it with `CLAUDE_PANEL_DEPENDABOT_TEMPLATES=owner/repo`). Repo settings now, the two files in a PR on `chore/dependabot-platform`, made from a temporary worktree so your folder is not touched. Hidden when the templates repo can't be read. |
+| Dependabot setup | For repos of your own account with a `pnpm-lock.yaml` (at the root, or in a folder up to two levels down, like this repo's `panel/`): applies the setup kept in a templates repo (`templates/dependabot` in `urimarti2610/platform` by default, change it with `CLAUDE_PANEL_DEPENDABOT_TEMPLATES=owner/repo`). Repo settings now, the two files in a PR on `chore/dependabot-platform`, made from a temporary worktree so your folder is not touched. Hidden when the templates repo can't be read. |
 
 **Background check**: every 30 minutes the panel looks at the alerts of every repo in `~/dev` and notifies you when a
 new one appears (*shop-api: 2 new vulnerabilities*), even if you are not looking at that project.
