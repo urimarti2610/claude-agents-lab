@@ -22,6 +22,24 @@ import { query, listSessions, getSessionMessages, forkSession } from "@anthropic
 const PORT = Number(process.env.CLAUDE_PANEL_PORT || 4777);
 const DEV = process.env.CLAUDE_PANEL_DEV || path.join(os.homedir(), "dev");
 const DATA = path.join(os.homedir(), ".local/share/claude-panel");
+// Files and images pasted or dropped into the message box. Outside every repo, so they never end up in a commit.
+const UPLOADS = path.join(DATA, "uploads");
+const UPLOAD_MAX = 30 * 1024 * 1024;
+// Images Claude can see as images (the API takes these four, up to ~5 MB each); any other file goes by its path.
+const IMAGE_TYPES = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp" };
+const IMAGE_MAX = 5 * 1024 * 1024;
+// A path the panel itself saved in UPLOADS, or null (no path tricks to read other files).
+function uploadPath(p) {
+  const abs = path.resolve(UPLOADS, String(p || ""));
+  if (!abs.startsWith(UPLOADS + path.sep)) return null;
+  try { return fs.statSync(abs).isFile() ? abs : null; } catch { return null; }
+}
+function attachmentsOf(list) {
+  return (Array.isArray(list) ? list : []).slice(0, 20).map(uploadPath).filter(Boolean).map((p) => {
+    const ext = path.extname(p).toLowerCase();
+    return { path: p, name: path.basename(p), size: fs.statSync(p).size, image: !!IMAGE_TYPES[ext] };
+  });
+}
 const CHATS = path.join(DATA, "chats");
 const SPEND_FILE = path.join(DATA, "spend.json");
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -152,6 +170,9 @@ const EN = {
   "Incidencia no válida": "Invalid issue",
   "Tarea no encontrada": "Task not found",
   "Mensaje vacío": "Empty message",
+  "Archivos adjuntos:": "Attached files:",
+  "El archivo pasa de {mb} MB": "The file is over {mb} MB",
+  "No se pudo guardar el archivo": "Couldn't save the file",
   "Esa pregunta ya no está pendiente": "That question is no longer pending",
   "(sin respuesta)": "(no answer)",
   "Permitido (y no volverá a preguntar)": "Allowed (and won't ask again)",
@@ -638,8 +659,9 @@ function makeInput() {
   let wake = null;
   let closed = false;
   return {
-    push(text, uuid) {
-      buf.push({ type: "user", message: { role: "user", content: text }, parent_tool_use_id: null, ...(uuid && { uuid }) });
+    // content: plain text, or a list of blocks (text + images).
+    push(content, uuid) {
+      buf.push({ type: "user", message: { role: "user", content }, parent_tool_use_id: null, ...(uuid && { uuid }) });
       wake?.();
     },
     close() {
@@ -711,6 +733,8 @@ function startRuntime(chat) {
       forwardSubagentText: true,
       // Backups of the files Claude changes, so a message's changes can be undone (rewindFiles).
       enableFileCheckpointing: true,
+      // Pasted files live in the panel's own folder: Claude may read them without asking.
+      additionalDirectories: [UPLOADS],
       // After each turn, a guess of what you'll ask next (rides on the prompt cache, so nearly free).
       promptSuggestions: true,
       agentProgressSummaries: true,
@@ -1077,18 +1101,34 @@ async function retitle(chat) {
   touch(chat);
 }
 
-function send(chat, text) {
+function send(chat, text, files = []) {
   const rt = runtime.get(chat.id) || startRuntime(chat);
   clearTimeout(rt.idleTimer);
   chat.asks.push({ ts: Date.now(), text });
-  if (!chat.title) chat.title = short(text, 70);
+  if (!chat.title) chat.title = short(text || files.map((f) => f.name).join(", "), 70);
   chat.status = chat.pending ? "waiting" : "working";
   if (!chat.activity) { chat.activity = L("Pensando"); chat.activityIcon = "sync"; }
   // uuid: what "Deshacer desde aquí" rewinds to; prev: the last message before it, where "Bifurcar desde aquí" cuts.
   chat.suggestion = null;
   const uuid = crypto.randomUUID();
-  rt.input.push(text, uuid);
-  touch(chat, { t: "user", text, uuid, prev: chat.lastUuid || null });
+  let content = text;
+  if (files.length) {
+    // Images go in as images (Claude sees them); every file also goes by its path, so Claude can open it with its tools.
+    const list = files.map((f) => "- " + f.path).join("\n");
+    content = [
+      ...files.filter((f) => f.image && f.size <= IMAGE_MAX).map((f) => ({ type: "image", source: { type: "base64", media_type: IMAGE_TYPES[path.extname(f.path).toLowerCase()], data: fs.readFileSync(f.path).toString("base64") } })),
+      { type: "text", text: (text ? text + "\n\n" : "") + L("Archivos adjuntos:") + "\n" + list },
+    ];
+  }
+  rt.input.push(content, uuid);
+  touch(chat, { t: "user", text, uuid, prev: chat.lastUuid || null, ...(files.length && { files: files.map(({ path: p, name, image }) => ({ path: p, name, image })) }) });
+}
+
+// A new task's first message (with whatever was pasted), or nothing yet.
+function startWith(chat, body) {
+  const text = String(body.text || "").trim(), files = attachmentsOf(body.files);
+  if (text || files.length) send(chat, text, files);
+  else touch(chat);
 }
 
 // Claude in Chrome per task; a task that never chose follows Claude Code's own default (/chrome in the terminal).
@@ -1791,7 +1831,7 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, {
         "Content-Type": "text/html; charset=utf-8",
         "Cache-Control": "no-store",
-        "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; frame-ancestors 'none'",
+        "Content-Security-Policy": "default-src 'self'; img-src 'self' blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; frame-ancestors 'none'",
       });
       return res.end(update.pending ? BOOT_HTML : fs.readFileSync(path.join(HERE, "index.html")));
     }
@@ -1913,6 +1953,19 @@ const server = http.createServer(async (req, res) => {
       });
       return;
     }
+    // A pasted file, to show it in the conversation. Only files the panel saved itself.
+    if (url.pathname === "/api/file") {
+      const p = uploadPath(url.searchParams.get("path"));
+      if (!p) return sendJSON(res, 404, { error: "not found" });
+      const type = IMAGE_TYPES[path.extname(p).toLowerCase()];
+      res.writeHead(200, {
+        "Content-Type": type || "application/octet-stream",
+        "X-Content-Type-Options": "nosniff",
+        "Cache-Control": "private, max-age=86400",
+        ...(!type && { "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(path.basename(p))}` }),
+      });
+      return fs.createReadStream(p).pipe(res);
+    }
     if (url.pathname === "/api/events") {
       res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store", Connection: "keep-alive" });
       res.write(": hi\n\n");
@@ -1929,6 +1982,30 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method !== "POST") return sendJSON(res, 405, { error: "method" });
   const origin = req.headers.origin;
+  // Pasted or dropped file: raw bytes, name in X-Filename (a custom header, so other sites can't post here).
+  if (url.pathname === "/api/upload") {
+    if ((origin && !ALLOWED_HOSTS.has(origin.replace(/^https?:\/\//, ""))) || !req.headers["x-filename"]) return sendJSON(res, 403, { error: "forbidden" });
+    let name = "";
+    try { name = decodeURIComponent(String(req.headers["x-filename"])); } catch {}
+    name = path.basename(name).replace(/[^\p{L}\p{N}._ -]+/gu, "_").replace(/^[.\s]+/, "").slice(-120) || "archivo";
+    if (Number(req.headers["content-length"]) > UPLOAD_MAX) return sendJSON(res, 413, { error: L("El archivo pasa de {mb} MB", { mb: UPLOAD_MAX >> 20 }) });
+    const dir = path.join(UPLOADS, `${new Date().toISOString().slice(0, 10)}-${crypto.randomBytes(4).toString("hex")}`);
+    const file = path.join(dir, name);
+    try {
+      const chunks = [];
+      let size = 0;
+      for await (const c of req) {
+        size += c.length;
+        if (size > UPLOAD_MAX) return sendJSON(res, 413, { error: L("El archivo pasa de {mb} MB", { mb: UPLOAD_MAX >> 20 }) });
+        chunks.push(c);
+      }
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(file, Buffer.concat(chunks));
+    } catch {
+      return sendJSON(res, 500, { error: L("No se pudo guardar el archivo") });
+    }
+    return sendJSON(res, 200, attachmentsOf([file])[0]);
+  }
   if ((origin && !ALLOWED_HOSTS.has(origin.replace(/^https?:\/\//, ""))) || !(req.headers["content-type"] || "").startsWith("application/json")) {
     return sendJSON(res, 403, { error: "forbidden" });
   }
@@ -1982,8 +2059,7 @@ const server = http.createServer(async (req, res) => {
     if (!proj) {
       if (body.worktree || branch) return sendJSON(res, 400, { error: L("En la raíz de {p} no hay git: elige un repo para trabajar en una rama o copia aparte.", { p: ws.name }) });
       const chat = createChat(ws, short(body.title, 80), body.mode, { ...jiraOf(body), ...modelOf(body), ...(typeof body.chrome === "boolean" && { chrome: body.chrome }) });
-      if (String(body.text || "").trim()) send(chat, String(body.text).trim());
-      else touch(chat);
+      startWith(chat, body);
       return sendJSON(res, 200, { id: chat.id });
     }
     const where = { name: ws.name, path: proj.path };
@@ -2012,8 +2088,7 @@ const server = http.createServer(async (req, res) => {
         }
       } catch {}
       const chat = createChat(where, short(body.title, 80), body.mode, { cwd: dir, worktree: { path: dir, branch }, ...jiraOf(body), ...modelOf(body), ...(typeof body.chrome === "boolean" && { chrome: body.chrome }) });
-      if (String(body.text || "").trim()) send(chat, String(body.text).trim());
-      else touch(chat);
+      startWith(chat, body);
       return sendJSON(res, 200, { id: chat.id });
     }
     if (branch && branch !== proj.branch) {
@@ -2026,8 +2101,7 @@ const server = http.createServer(async (req, res) => {
       invalidateGit();
     }
     const chat = createChat(where, short(body.title, 80), body.mode, { ...jiraOf(body), ...modelOf(body), ...(typeof body.chrome === "boolean" && { chrome: body.chrome }) });
-    if (String(body.text || "").trim()) send(chat, String(body.text).trim());
-    else touch(chat);
+    startWith(chat, body);
     return sendJSON(res, 200, { id: chat.id });
   }
 
@@ -2221,8 +2295,9 @@ const server = http.createServer(async (req, res) => {
 
   if (action === "send") {
     const text = String(body.text || "").trim();
-    if (!text) return sendJSON(res, 400, { error: L("Mensaje vacío") });
-    send(chat, text);
+    const files = attachmentsOf(body.files);
+    if (!text && !files.length) return sendJSON(res, 400, { error: L("Mensaje vacío") });
+    send(chat, text, files);
     return sendJSON(res, 200, { ok: true });
   }
 
