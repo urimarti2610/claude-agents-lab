@@ -233,6 +233,9 @@
   /* self-update when the app opens: covers the window until the new server is up */
   .updating { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; background: var(--canvas); }
   .updating[hidden] { display: none; }
+  .updbar { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 60; display: flex; gap: 10px; align-items: center; max-width: min(760px, 94vw);
+    padding: 8px 8px 8px 14px; border-radius: 999px; background: var(--canvas); border: 1px solid var(--accent); box-shadow: var(--shadow-overlay); font-size: 13px; }
+  .updbar > .oct { color: var(--accent); flex: none; }
   .updating > div { display: grid; justify-items: center; gap: 10px; text-align: center; }
   .updating svg { width: 28px; height: 28px; color: var(--accent); }
   .updating b { font-size: 16px; font-weight: 600; }
@@ -1399,6 +1402,11 @@ const EN = {
   "Reiniciando con la versión nueva…": "Restarting with the new version…",
   "Hay una versión nueva. Se instalará la próxima vez que abras el panel sin tareas trabajando.": "There is a new version. It will be installed the next time you open the panel with no tasks working.",
   "Cargando la versión nueva": "Loading the new version",
+  "Reiniciar ahora": "Restart now",
+  "Versión nueva descargada (1 cambio). Se reinicia sola cuando terminen las tareas que están trabajando.": "New version downloaded (1 change). It restarts by itself when the working tasks finish.",
+  "Se cortarán las tareas que trabajan. ¿Seguro?": "Working tasks will be cut. Sure?",
+  "Versión nueva descargada ({n} cambios). Se reinicia sola cuando terminen las tareas que están trabajando.": "New version downloaded ({n} changes). It restarts by itself when the working tasks finish.",
+  "Versión nueva descargada. Se reinicia sola cuando terminen las tareas que están trabajando.": "New version downloaded. It restarts by itself when the working tasks finish.",
   "1 copia aparte (worktree) de estas tareas sigue en disco.": "1 separate copy (worktree) of these tasks is still on disk.",
   "{n} copias aparte (worktrees) de estas tareas siguen en disco.": "{n} separate copies (worktrees) of these tasks are still on disk.",
   "Borrar copias": "Delete copies",
@@ -4194,15 +4202,37 @@ async function selfUpdate() {
     c = await res.json();
   } catch { return; }
   if (c.status === "skipped") return toast(L("No se ha actualizado: {r}", { r: c.reason }), 6000, "info");
+  if (state.updatePending) return showUpdatePending(state.updatePending.commits);
   if (c.status !== "available") return;
   showUpdating(c.restartOnly ? L("Cargando la versión nueva") : c.commits ? L("Descargando {n} cambios nuevos de main", { n: c.commits }) : L("Descargando los cambios nuevos de main"));
   let r;
   try { r = await api("/api/update", { apply: true }); }
   catch (e) { $("#updating").hidden = true; return toast(e.message, "error"); }
-  if (r.status === "busy") { $("#updating").hidden = true; return toast(L("Hay una versión nueva. Se instalará la próxima vez que abras el panel sin tareas trabajando."), 9000, "info"); }
+  if (r.status === "pending") { $("#updating").hidden = true; return showUpdatePending(r.commits); }
   if (r.status !== "updated") { $("#updating").hidden = true; return; }
   $("#updatingMsg").textContent = L("Reiniciando con la versión nueva…");
   waitNewServer(r.started);
+}
+// A new version is downloaded but tasks are working: the server restarts by itself when they finish.
+// Meanwhile a bar says so, with a button to do it now; when the new server is up, the page reloads.
+let pendingWatch = null;
+function showUpdatePending(commits) {
+  let bar = $("#updBar");
+  if (!bar) { bar = el("div", "updbar"); bar.id = "updBar"; bar.setAttribute("role", "status"); document.body.append(bar); }
+  const now = el("button", "btn sm"); now.type = "button"; now.append(oct("sync"), document.createTextNode(L("Reiniciar ahora")));
+  now.onclick = async () => {
+    if (now.dataset.armed !== "1") { now.dataset.armed = "1"; now.lastChild.textContent = L("Se cortarán las tareas que trabajan. ¿Seguro?"); return; }
+    now.disabled = true;
+    try { const r = await api("/api/restart", { force: true }); showUpdating(L("Reiniciando con la versión nueva…")); waitNewServer(r.started); }
+    catch (e) { now.disabled = false; toast(e.message, "error"); }
+  };
+  bar.replaceChildren(oct("sparkle-fill"), el("span", null, commits === 1 ? L("Versión nueva descargada (1 cambio). Se reinicia sola cuando terminen las tareas que están trabajando.") : commits ? L("Versión nueva descargada ({n} cambios). Se reinicia sola cuando terminen las tareas que están trabajando.", { n: commits }) : L("Versión nueva descargada. Se reinicia sola cuando terminen las tareas que están trabajando.")), now);
+  if (pendingWatch) return;
+  let started = state.started;
+  fetch("/api/state", { cache: "no-store" }).then((x) => x.json()).then((s) => { started = s.started; }, () => {});
+  pendingWatch = setInterval(async () => {
+    try { const s = await fetch("/api/state", { cache: "no-store" }).then((x) => x.json()); if (s.started && started && s.started !== started) location.reload(); } catch {}
+  }, 3000);
 }
 async function restartOldServer() {
   showUpdating(L("Reiniciando con la versión nueva…"));
