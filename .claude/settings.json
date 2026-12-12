@@ -1,6 +1,0 @@
-{
-  "preferredNotifChannel": "terminal_bell",
-  "worktree": {
-    "bgIsolation": "none"
-  }
-}

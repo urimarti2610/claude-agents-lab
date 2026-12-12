@@ -1,0 +1,5 @@
+# Local tool and editor state, never part of the repo
+.claude/
+.impeccable/
+.venv/
+node_modules/

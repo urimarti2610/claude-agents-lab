@@ -73,19 +73,6 @@ panel/start.sh   # installs deps if missing, starts the server if not running, o
   ```
   </details>
 
-## Claude Code config sandbox
-The repo is also a sandbox to try Claude Code's agent view and notifications before touching global config.
-Config lives only in `.claude/settings.json` (project scope):
-- `preferredNotifChannel: terminal_bell`: bell when Claude waits.
-- `Notification` hook: desktop notification via `.claude/hooks/notify.sh` (log in `/tmp/claude-notify-$USER.log`).
-- `worktree.bgIsolation: none`: background sessions work on the current branch, no `.claude/worktrees/`.
-
-### Try it
-1. `claude agents --cwd ~/dev/claude-agents-lab`: Claude Code's own agent view.
-2. In another tab: `cd ~/dev/claude-agents-lab && git switch -c test-1 && claude --bg "add a fizzbuzz.py and commit it"`.
-3. Ask something that needs permission, check the desktop notification.
-4. `bin/cc`: recent projects menu.
-
 ## Contributing
 Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for how to run the panel, the rules the code keeps and what to check before a PR.
 
