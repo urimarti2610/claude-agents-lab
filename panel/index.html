@@ -15,7 +15,7 @@
     --canvas: #ffffff; --canvas-subtle: #f6f8fa; --canvas-inset: #f6f8fa; --border: #d0d7de; --border-muted: #d8dee4;
     --fg: #1f2328; --fg-muted: #59636e; --accent: #0969da; --accent-subtle: #ddf4ff;
     --success: #1a7f37; --success-subtle: #dafbe1; --attention: #9a6700; --attention-subtle: #fff8c5;
-    --danger: #d1242f; --danger-subtle: #ffebe9; --done: #8250df;
+    --danger: #d1242f; --danger-subtle: #ffebe9; --done: #8250df; --agent: #8250df; --agent-subtle: #fbefff; --agent-border: #d8b9ff;
     --diff-add: #dafbe1; --diff-add-sign: #1a7f37; --diff-del: #ffebe9; --diff-del-sign: #d1242f;
     --btn: #f6f8fa; --btn-hover: #eff2f5; --btn-border: #d1d9e0;
     --primary: #1f883d; --primary-hover: #1c8139; --primary-border: rgb(31 35 40 / .15);
@@ -29,7 +29,7 @@
       --canvas: #0d1117; --canvas-subtle: #151b23; --canvas-inset: #010409; --border: #3d444d; --border-muted: #2a313c;
       --fg: #f0f6fc; --fg-muted: #9198a1; --accent: #4493f8; --accent-subtle: rgb(56 139 253 / .15);
       --success: #3fb950; --success-subtle: rgb(46 160 67 / .15); --attention: #d29922; --attention-subtle: rgb(187 128 9 / .15);
-      --danger: #f85149; --danger-subtle: rgb(248 81 73 / .1); --done: #ab7df8;
+      --danger: #f85149; --danger-subtle: rgb(248 81 73 / .1); --done: #ab7df8; --agent: #ab7df8; --agent-subtle: rgb(171 125 248 / .12); --agent-border: rgb(171 125 248 / .4);
       --diff-add: rgb(46 160 67 / .15); --diff-add-sign: #3fb950; --diff-del: rgb(248 81 73 / .1); --diff-del-sign: #f85149;
       --btn: #212830; --btn-hover: #262c36; --btn-border: #3d444d;
       --primary: #238636; --primary-hover: #1d7330; --primary-border: rgb(240 246 252 / .1);
@@ -183,16 +183,40 @@
   .task .meta .mono { margin-left: auto; }
   .st-working { color: var(--accent); } .st-waiting { color: var(--attention); } .st-idle { color: var(--success); } .st-new { color: var(--fg-muted); }
   .spin { animation: spin 1.2s linear infinite; }
-  /* subagents: under their task in the list, on their Agent row, and in Detalles */
-  .salist { display: grid; padding: 0 12px 8px 40px; gap: 2px; border-bottom: 1px solid var(--border-muted); margin-top: -1px; }
-  .sa { display: grid; grid-template-columns: 14px minmax(0, 1fr); gap: 6px; align-items: center; font: 12px/18px inherit; color: var(--fg-muted); background: none; border: 0;
-    padding: 2px 4px; border-radius: var(--radius); text-align: left; cursor: pointer; min-width: 0; }
-  .sa:hover { background: var(--row-hover); color: var(--fg); }
-  .sa .oct { color: var(--accent); width: 12px; height: 12px; }
-  .sa span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .sa b { color: var(--fg); font-weight: 600; }
-  .tool.agent { box-shadow: inset 3px 0 0 var(--accent); }
+  /* subagents: their own colour (violet) under their task in the list, on their Agent row, above the composer and in Detalles */
+  .salist { display: grid; gap: 1px; margin: -2px 12px 8px 27px; padding: 2px 0 2px 10px; border-left: 2px solid var(--agent-border); }
+  .sa { display: grid; grid-template-columns: 14px auto minmax(0, 1fr) auto; gap: 0 6px; align-items: center; font: 12px/18px inherit; color: var(--fg-muted); background: none; border: 0;
+    padding: 3px 6px; border-radius: var(--radius); text-align: left; cursor: pointer; min-width: 0; width: 100%; }
+  .sa:hover { background: var(--agent-subtle); color: var(--fg); }
+  .sa > .oct { color: var(--agent); width: 12px; height: 12px; }
+  .sa.done > .oct { color: var(--success); } .sa.failed > .oct, .sa.stopped > .oct { color: var(--fg-muted); }
+  .sa .sadesc, .sa .salast { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .sa .sadesc { color: var(--fg); grid-column: 3 / -1; }
+  .sa .salast { grid-column: 2 / -2; grid-row: 2; font-size: 11px; line-height: 16px; }
+  .sa time { grid-column: -2; grid-row: 2; white-space: nowrap; }
+  .sa time, #agentDock time { font: 11px var(--mono); color: var(--fg-muted); font-variant-numeric: tabular-nums; }
+  .agtag { font: 600 11px/16px inherit; color: var(--agent); background: var(--agent-subtle); border: 1px solid var(--agent-border); border-radius: 999px; padding: 0 7px; white-space: nowrap; max-width: 14em; overflow: hidden; text-overflow: ellipsis; }
+  .pulse { animation: pulse 1.6s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .35; } }
+  .tool.agent { box-shadow: inset 3px 0 0 var(--agent); background: linear-gradient(90deg, var(--agent-subtle), transparent 70%); }
+  .tool.agent > .head .oct:first-child { color: var(--agent); }
   .tool.agent.done { box-shadow: inset 3px 0 0 var(--success); } .tool.agent.failed, .tool.agent.stopped { box-shadow: inset 3px 0 0 var(--fg-muted); }
+  .tool.agent.done, .tool.agent.failed, .tool.agent.stopped { background: none; }
+  /* running subagents of this task, stuck to the top of the message box */
+  #agentDock { border: 1px solid var(--agent-border); border-bottom: 0; border-radius: 10px 10px 0 0; background: var(--agent-subtle); margin-bottom: -12px; padding: 6px 6px 4px; display: grid; gap: 1px; }
+  #agentDock[hidden] { display: none; }
+  #agentDock:not([hidden]) + .editor { border-top-left-radius: 0; border-top-right-radius: 0; border-color: var(--agent-border); }
+  #agentDock .adhead { display: flex; gap: 6px; align-items: center; font-size: 12px; font-weight: 600; color: var(--agent); padding: 0 6px 2px; }
+  #agentDock .adhead .oct { width: 14px; height: 14px; }
+  #agentDock .adrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px; }
+  #agentDock .sa { grid-template-columns: 14px auto minmax(0, max-content) minmax(0, 1fr) auto; font-size: 13px; }
+  #agentDock .sa:hover { background: var(--canvas); }
+  #agentDock .sa .sadesc { grid-column: 3; }
+  #agentDock .sa .salast { grid-column: 4; grid-row: 1; font-size: 12px; line-height: 18px; }
+  #agentDock .sa time { grid-column: 5; grid-row: 1; }
+  #agentDock .iconbtn { width: 26px; height: 26px; color: var(--fg-muted); }
+  #agentDock .iconbtn .oct { width: 14px; height: 14px; }
+  #agentDock .iconbtn:hover { color: var(--danger); }
   .agbox { padding: 8px 12px 10px 36px; border-top: 1px solid var(--border-muted); display: grid; gap: 8px; font-size: 13px; }
   .agbox .agmeta { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--fg-muted); font-size: 12px; align-items: center; }
   .agbox .agstate { font-weight: 600; } .agbox .agstate.running { color: var(--accent); } .agbox .agstate.done { color: var(--success); } .agbox .agstate.failed { color: var(--danger); }
@@ -205,7 +229,6 @@
   .agbox details summary { cursor: pointer; color: var(--fg-muted); font-size: 12px; }
   .agbox details pre { white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.45 var(--mono); margin: 6px 0 0; max-height: 240px; overflow: auto; }
   #sbAgents { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
-  #sbAgents .sa { width: 100%; }
   @keyframes spin { to { transform: rotate(360deg); } }
   /* self-update when the app opens: covers the window until the new server is up */
   .updating { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; background: var(--canvas); }
@@ -754,6 +777,7 @@
         <div class="composer-inner">
           <div id="pending"></div>
           <div id="suggest" hidden></div>
+          <div id="agentDock" hidden></div>
           <div class="editor">
             <ul id="cmdPop" role="listbox" aria-label="Comandos" hidden></ul>
             <textarea id="text" rows="2" placeholder="Escríbele a Claude…" aria-label="Mensaje para Claude"></textarea>
@@ -981,6 +1005,9 @@ const EN = {
   "Ajustes guardados": "Settings saved",
   "rápido": "fast",
   "Parar este subagente": "Stop this subagent",
+  "1 subagente trabajando": "1 subagent working",
+  "Subagente": "Subagent",
+  "{n} subagentes trabajando": "{n} subagents working",
   "Para solo este subagente; Claude sigue con el resto.": "Stops only this subagent; Claude carries on with the rest.",
   "Parando el subagente…": "Stopping the subagent…",
   "Comandos": "Commands",
@@ -2179,13 +2206,40 @@ const FILE_TOOLS = new Set(["Read", "Edit", "MultiEdit", "Write", "NotebookEdit"
 // ---------- subagents ----------
 const agentState = (a) => ({ running: L("Trabajando"), done: L("Terminado"), failed: L("Falló"), stopped: L("Parado") })[a.status] || a.status;
 const dur = (ms) => (ms >= 60_000 ? `${Math.floor(ms / 60_000)} min ${Math.round((ms % 60_000) / 1000)} s` : `${Math.round(ms / 1000)} s`);
-function agentLine(a) {
-  const b = el("button", "sa"); b.type = "button";
-  b.append(oct(a.status === "running" ? "sync" : a.status === "done" ? "check" : "x", a.status === "running" ? "spin" : ""));
-  const t = el("span"); t.append(el("b", null, a.type || "Agent"), document.createTextNode(" " + (a.desc || "") + (a.status === "running" && (a.summary || a.last) ? " · " + noEmoji(a.summary || a.last) : "")));
-  b.append(t); b.title = `${a.type || "Agent"} · ${a.desc || ""}\n${agentState(a)}${a.summary ? "\n" + a.summary : a.last ? "\n" + a.last : ""}`;
+// One subagent on one line: its type as a violet tag, what it was asked, how long it has been at it, and
+// (below, or after it in the strip above the composer) what it is doing now.
+const agentTime = (a) => { const t = el("time", null, dur((a.ended || Date.now()) - a.started)); if (a.status === "running") t.dataset.start = a.started; return t; };
+function agentLine(a, extra) {
+  const b = el("button", "sa " + a.status); b.type = "button";
+  b.append(oct(a.status === "running" ? "cpu" : a.status === "done" ? "check" : "x", a.status === "running" ? "pulse" : ""));
+  b.append(el("span", "agtag", a.type || "Agent"), el("span", "sadesc", a.desc || ""));
+  if (a.started) b.append(agentTime(a));
+  const last = extra || (a.status === "running" && noEmoji(a.summary || a.last || ""));
+  if (last) b.append(el("span", "salast", last));
+  b.title = `${a.type || "Agent"} · ${a.desc || ""}\n${agentState(a)}${a.summary ? "\n" + a.summary : a.last ? "\n" + a.last : ""}`;
   return b;
 }
+// Running subagents of the open task, stuck to the top of the message box: click one to see its steps, or stop it.
+function renderAgentDock() {
+  const dock = $("#agentDock"), list = Object.values(current?.agents || {}).filter((a) => a.status === "running");
+  dock.hidden = !list.length;
+  if (!list.length) return dock.replaceChildren();
+  const head = el("div", "adhead"); head.append(oct("cpu"), el("span", null, list.length === 1 ? L("1 subagente trabajando") : L("{n} subagentes trabajando", { n: list.length })));
+  dock.replaceChildren(head, ...list.map((a) => {
+    const row = el("div", "adrow"), b = agentLine(a);
+    b.onclick = () => showAgent(current.id, a.id);
+    row.append(b);
+    if (current.running) {
+      const stop = el("button", "iconbtn sm"); stop.type = "button"; stop.title = L("Parar este subagente"); stop.setAttribute("aria-label", L("Parar este subagente"));
+      stop.append(oct("square"));
+      stop.onclick = async () => { stop.disabled = true; try { await api(`/api/chats/${current.id}/agent-stop`, { id: a.id }); toast(L("Parando el subagente…"), 3000, "info"); } catch (err) { stop.disabled = false; toast(err.message, 6000, "error"); } };
+      row.append(stop);
+    }
+    return row;
+  }));
+}
+// Running subagents' clocks tick without repainting anything else.
+setInterval(() => { for (const t of document.querySelectorAll("time[data-start]")) t.textContent = dur(Date.now() - Number(t.dataset.start)); }, 1000);
 // Opens the task (if needed), unfolds the Agent row and brings it into view.
 async function showAgent(chatId, agentId) {
   if (current?.id !== chatId) { await openChat(chatId); location.hash = chatId; }
@@ -2195,12 +2249,12 @@ async function showAgent(chatId, agentId) {
   if (row) { follow = false; row.scrollIntoView({ block: "center", behavior: "smooth" }); row.classList.add("flash"); setTimeout(() => row.classList.remove("flash"), 1500); }
 }
 function renderAgentsSide() {
+  renderAgentDock();
   const list = Object.values(current?.agents || {}).reverse();
   $("#sbAgentsBox").hidden = !list.length;
   $("#sbAgents").replaceChildren(...list.map((a) => {
-    const li = el("li"), b = agentLine(a);
     const meta = [agentState(a), a.tokens ? ktok(a.tokens) + " tokens" : "", a.tools ? L("{n} herramientas", { n: a.tools }) : ""].filter(Boolean).join(" · ");
-    b.lastChild.append(document.createTextNode(" — " + meta));
+    const li = el("li"), b = agentLine(a, a.status === "running" && (a.summary || a.last) ? noEmoji(a.summary || a.last) + " · " + meta : meta);
     b.onclick = () => showAgent(current.id, a.id); li.append(b); return li;
   }));
 }
@@ -2245,10 +2299,12 @@ function toolRow(e) {
   if (ag) t.classList.add("agent", ag.status);
   const head = el("button", "head"); head.type = "button";
   const pending = e.output === undefined && !e.isError;
-  const dot = e.name ? (e.isError ? oct("x-circle-fill", "err") : pending ? oct("dot-fill", "run") : oct("dot-fill", "ok")) : oct(TOOL_ICON[e.icon] || "gear", "muted");
+  const dot = ag?.status === "running" ? oct("cpu", "pulse") : e.name ? (e.isError ? oct("x-circle-fill", "err") : pending ? oct("dot-fill", "run") : oct("dot-fill", "ok")) : oct(TOOL_ICON[e.icon] || "gear", "muted");
   const label = e.name ? (TOOL_LABEL[e.name] || e.name.replace(/^mcp__/, "").split("__").pop()) : "";
   const arg = e.name ? (e.arg || noEmoji(e.text)) : noEmoji(e.text);
-  head.append(dot, el("b", null, ag?.type ? `${label} · ${ag.type}` : label), el("span", "arg", (arg || "").replace(/^\/home\/[^/]+/, "~").split("\n")[0]), timeEl(e.ts, hhmm(e.ts)));
+  const name = el("b", null, ag ? L("Subagente") : label);
+  if (ag) name.append(" ", el("span", "agtag", ag.type || "Agent"));
+  head.append(dot, name, el("span", "arg", (arg || "").replace(/^\/home\/[^/]+/, "~").split("\n")[0]), timeEl(e.ts, hhmm(e.ts)));
   t.append(head);
   const fpath = FILE_TOOLS.has(e.name) && e.arg && !e.arg.includes("\n") ? e.arg : "";
   if (fpath) {

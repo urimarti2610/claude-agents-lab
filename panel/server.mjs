@@ -433,6 +433,8 @@ for (const f of fs.readdirSync(CHATS)) {
     c.log.push({ t: "system", ts: Date.now(), text: L("El panel se reinició. Escribe para continuar donde lo dejasteis.") });
   }
   c.pending = null;
+  // Their process went with the old server: don't show them working forever.
+  for (const a of Object.values(c.agents || {})) if (a.status === "running") { a.status = "stopped"; a.ended ||= Date.now(); }
   chats.set(c.id, c);
 }
 
