@@ -2,6 +2,7 @@
 APP := $(HOME)/Applications/Claude Panel.app
 UNIT := $(HOME)/.config/systemd/user/claude-panel.service
 DESKTOP := $(HOME)/.local/share/applications/claude-panel.desktop
+ICONS := $(HOME)/.local/share/icons/hicolor
 # Linux menu entry: a native window (panel/desktop.py: GTK 4 + WebKitGTK, no browser) when those
 # libraries are installed, else the Chrome app window (panel/app.sh).
 NATIVE := $(shell python3 -c 'import gi; gi.require_version("Gtk","4.0"); gi.require_version("Adw","1"); gi.require_version("WebKit","6.0")' 2>/dev/null && echo 1)
@@ -26,11 +27,16 @@ start-linux:
 	@# dependencies are already installed: the panel keeps running on those.
 	@cd panel && { pnpm install --frozen-lockfile --silent || { [ -d node_modules ] && echo "pnpm install failed: keeping the installed dependencies"; }; }
 	@mkdir -p "$(dir $(UNIT))" "$(dir $(DESKTOP))"
+	@# The icon goes in the user's icon theme under a name: GNOME caches icons by path, so pointing the menu
+	@# entry at panel/icon-512.png would keep showing an old logo after it changes.
+	@for s in 192 512; do mkdir -p "$(ICONS)/$${s}x$${s}/apps" && cp panel/icon-$$s.png "$(ICONS)/$${s}x$${s}/apps/claude-panel.png"; done
+	@mkdir -p "$(ICONS)/scalable/apps" && cp panel/icon.svg "$(ICONS)/scalable/apps/claude-panel.svg" && touch "$(ICONS)"
+	@gtk-update-icon-cache -f -t "$(ICONS)" >/dev/null 2>&1 || true
 	@printf '%s\n' '[Unit]' 'Description=Claude Panel' '' '[Service]' \
 	  'WorkingDirectory=$(CURDIR)/panel' "ExecStart=/bin/bash -lc 'exec node server.mjs'" \
 	  'Restart=on-failure' '' '[Install]' 'WantedBy=default.target' > "$(UNIT)"
 	@printf '%s\n' '[Desktop Entry]' 'Type=Application' 'Name=Claude Panel' \
-	  'Exec="$(LAUNCH)"' 'Icon=$(CURDIR)/panel/icon-512.png' \
+	  'Exec="$(LAUNCH)"' 'Icon=claude-panel' \
 	  'StartupWMClass=$(WMCLASS)' 'Categories=Development;' 'Keywords=claude;panel;agents;jira;github;' > "$(DESKTOP)"
 	@systemctl --user daemon-reload && systemctl --user enable claude-panel.service
 	@echo "Created $(UNIT) and $(DESKTOP)"
