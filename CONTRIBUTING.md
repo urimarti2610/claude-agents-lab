@@ -18,6 +18,8 @@ cd panel && pnpm install && node server.mjs
 - `server.mjs` changes: restart the server (`kill $(lsof -ti tcp:4777 -sTCP:LISTEN)`, then start it again).
 - Point it at a test folder instead of your real projects with `CLAUDE_PANEL_DEV=/path/to/folder`, and at another
   port with `CLAUDE_PANEL_PORT`.
+- When the page opens, the panel pulls `main` and restarts itself if this folder is on `main` (see the README). Working on a
+  branch skips it; set `CLAUDE_PANEL_NO_UPDATE=1` to turn it off entirely.
 
 ## Where things are
 

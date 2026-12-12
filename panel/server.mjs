@@ -59,6 +59,12 @@ const EN = {
   "Aún no se puede parar: espera unos segundos": "It can't be stopped yet: wait a few seconds",
   "No se pudo parar: ": "Could not stop it: ",
   "No encuentro ese proyecto": "I can't find that project",
+  "la carpeta del panel está en la rama {b}, no en {m}": "the panel folder is on branch {b}, not {m}",
+  "hay commits locales en {m} que no están en origin": "there are local commits on {m} that aren't on origin",
+  "hay cambios sin guardar en la carpeta del panel": "there are unsaved changes in the panel folder",
+  "No se pudieron instalar las dependencias: ": "Could not install the dependencies: ",
+  "Ya se está actualizando": "Already updating",
+  "No se pudo actualizar: ": "Could not update: ",
   "Ese mensaje no se puede deshacer (es de antes de esta función)": "That message can't be undone (it predates this feature)",
   "Espera a que Claude termine (o páralo) antes de deshacer": "Wait for Claude to finish (or stop it) before undoing",
   "Esta tarea aún no ha empezado": "This task hasn't started yet",
@@ -469,6 +475,47 @@ function restartSelf() {
   const cmd = `sleep 1; exec ${JSON.stringify(process.execPath)} ${process.argv.slice(1).map((a) => JSON.stringify(a)).join(" ")}`;
   spawn("/bin/sh", ["-c", cmd], { cwd: process.cwd(), env: process.env, detached: true, stdio: "inherit" }).unref();
   process.exit(0);
+}
+
+// ---------- self-update ----------
+// When the app opens, the page asks: if this checkout is on main, clean and behind origin/main, it pulls
+// (fast-forward only), reinstalls dependencies if the lockfile changed, and restarts the server.
+// Anything else (another branch, local edits or commits, offline) is left alone.
+const REPO = path.resolve(HERE, "..");
+const UPDATE_BRANCH = process.env.CLAUDE_PANEL_UPDATE_BRANCH || "main";
+const update = { busy: false };
+async function updateCheck() {
+  if (process.env.CLAUDE_PANEL_NO_UPDATE) return { status: "off" };
+  const br = await git(REPO, "rev-parse", "--abbrev-ref", "HEAD");
+  if (!br.ok) return { status: "skipped", reason: "no git" };
+  if (br.out !== UPDATE_BRANCH) return { status: "skipped", reason: L("la carpeta del panel está en la rama {b}, no en {m}", { b: br.out, m: UPDATE_BRANCH }) };
+  try { await gitLong(REPO, "fetch", "--quiet", "origin", UPDATE_BRANCH); }
+  catch (e) { return { status: "offline", reason: short(e.message, 200) }; }
+  const [head, remote] = await Promise.all([git(REPO, "rev-parse", "HEAD"), git(REPO, "rev-parse", "FETCH_HEAD")]);
+  if (!head.ok || !remote.ok || head.out === remote.out) return { status: "current" };
+  if (!(await git(REPO, "merge-base", "--is-ancestor", "HEAD", remote.out)).ok) return { status: "skipped", reason: L("hay commits locales en {m} que no están en origin", { m: UPDATE_BRANCH }) };
+  const dirty = await git(REPO, "status", "--porcelain", "--untracked-files=no");
+  if (!dirty.ok || dirty.out) return { status: "skipped", reason: L("hay cambios sin guardar en la carpeta del panel") };
+  const n = await git(REPO, "rev-list", "--count", `HEAD..${remote.out}`);
+  return { status: "available", from: head.out, to: remote.out, commits: Number(n.out) || 0 };
+}
+const pnpmRun = (args) => new Promise((resolve, reject) => {
+  const PATH = [process.env.PATH, path.join(os.homedir(), ".local/bin"), path.join(os.homedir(), ".local/share/pnpm"), "/usr/local/bin", "/opt/homebrew/bin"].filter(Boolean).join(path.delimiter);
+  execFile("pnpm", args, { cwd: HERE, timeout: 180_000, maxBuffer: 8 << 20, env: { ...process.env, PATH, CI: "1" } }, (err, _o, stderr) => {
+    if (err) { err.message = String(stderr || err.message).trim(); reject(err); } else resolve();
+  });
+});
+async function updateApply(c) {
+  await gitLong(REPO, "merge", "--ff-only", "--quiet", c.to);
+  const changed = (await git(REPO, "diff", "--name-only", c.from, c.to)).out.split("\n");
+  if (changed.some((f) => f === "panel/package.json" || f === "panel/pnpm-lock.yaml")) {
+    try { await pnpmRun(["install", "--frozen-lockfile", "--silent"]); }
+    catch (e) {
+      // New code with the old dependencies could fail to start: go back to where we were.
+      await git(REPO, "reset", "--keep", c.from);
+      throw new Error(L("No se pudieron instalar las dependencias: ") + short(e.message, 300));
+    }
+  }
 }
 
 function summary(c) {
@@ -1832,6 +1879,25 @@ const server = http.createServer(async (req, res) => {
     if (busy.length && !body.force) return sendJSON(res, 409, { error: L("Hay {n} tareas trabajando: se cortarán", { n: busy.length }), busy: busy.length });
     sendJSON(res, 200, { ok: true });
     setTimeout(stopSelf, 300);
+    return;
+  }
+  // Self-update when the app opens. {apply:false}: only look; {apply:true}: pull, then restart.
+  if (url.pathname === "/api/update") {
+    if (update.busy) return sendJSON(res, 409, { error: L("Ya se está actualizando") });
+    update.busy = true;
+    try {
+      const c = await updateCheck();
+      if (c.status !== "available" || !body.apply) return sendJSON(res, 200, c);
+      // Restarting cuts working tasks: then leave it for the next time the app opens.
+      const busy = [...chats.values()].filter((x) => !x.archived && runtime.has(x.id) && x.status !== "idle");
+      if (busy.length) return sendJSON(res, 200, { ...c, status: "busy", busy: busy.length });
+      await updateApply(c);
+      console.log(`Actualizado ${c.from.slice(0, 7)} → ${c.to.slice(0, 7)} (${c.commits} commits), reiniciando`);
+      sendJSON(res, 200, { ...c, status: "updated", started: BOOT });
+      setTimeout(restartSelf, 300);
+    } catch (e) {
+      return sendJSON(res, 500, { error: L("No se pudo actualizar: ") + short(e.message, 300) });
+    } finally { update.busy = false; }
     return;
   }
   if (url.pathname === "/api/restart") {
