@@ -65,6 +65,7 @@ const EN = {
   "No se pudieron instalar las dependencias: ": "Could not install the dependencies: ",
   "Ya se está actualizando": "Already updating",
   "no es una copia de git": "it isn't a git worktree",
+  "{b} ya está abierta en otra carpeta ({d}). Una rama solo puede estar en una carpeta a la vez: trabaja allí o crea otra rama aquí.": "{b} is already open in another folder ({d}). A branch can only be in one folder at a time: work there or create another branch here.",
   "tiene cambios sin guardar": "it has unsaved changes",
   "No se pudo volver a crear su copia aparte: ": "Could not make its separate copy again: ",
   "No se pudo actualizar: ": "Could not update: ",
@@ -2468,6 +2469,13 @@ const server = http.createServer(async (req, res) => {
         // Another task working in the same folder would have its files changed under it.
         const busy = [...chats.values()].some((c) => c.id !== chat.id && !c.archived && c.cwd === chat.cwd && runtime.has(c.id) && c.status !== "idle");
         if (busy) throw new Error(L("Otra tarea está trabajando en esta carpeta. Espera a que termine."));
+        // A branch can only be in one folder at a time (git worktrees): say where, before stashing or discarding anything.
+        if (op === "switch") {
+          const wl = (await git(chat.cwd, "worktree", "list", "--porcelain")).out.split("\n\n");
+          const other = wl.map((blk) => ({ dir: (blk.match(/^worktree (.+)$/m) || [])[1], br: (blk.match(/^branch refs\/heads\/(.+)$/m) || [])[1] }))
+            .find((w) => w.br === b && w.dir && path.resolve(w.dir) !== path.resolve(chat.cwd));
+          if (other) throw new Error(L("{b} ya está abierta en otra carpeta ({d}). Una rama solo puede estar en una carpeta a la vez: trabaja allí o crea otra rama aquí.", { b, d: other.dir.replace(os.homedir(), "~") }));
+        }
         if (keep === "stash") await g("stash", "push", "-m", `panel: ${before.branch || "HEAD"} antes de ir a ${b}`);
         // Discard: only tracked files go back to the last commit; untracked files are left alone.
         if (keep === "discard") await g("reset", "--hard", "HEAD");
