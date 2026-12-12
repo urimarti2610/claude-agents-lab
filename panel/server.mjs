@@ -83,6 +83,7 @@ const EN = {
   "No se pudieron instalar las dependencias: ": "Could not install the dependencies: ",
   "Ya se está actualizando": "Already updating",
   "no es una copia de git": "it isn't a git worktree",
+  "tiene commits que no están en ninguna rama": "it has commits that are in no branch",
   "{b} ya está abierta en otra carpeta ({d}). Una rama solo puede estar en una carpeta a la vez: trabaja allí o crea otra rama aquí.": "{b} is already open in another folder ({d}). A branch can only be in one folder at a time: work there or create another branch here.",
   "tiene cambios sin guardar": "it has unsaved changes",
   "No se pudo volver a crear su copia aparte: ": "Could not make its separate copy again: ",
@@ -569,10 +570,12 @@ async function updateApply(c) {
   }
 }
 
-// ---------- copies (worktrees) of archived tasks ----------
-// Only copies the panel made (chat.worktree) that still exist and that no open task uses (forks share a folder).
-function archivedWorktrees() {
-  const open = [...chats.values()].filter((c) => !c.archived || runtime.has(c.id)).flatMap((c) => [c.cwd, c.worktree?.path]).filter(Boolean);
+// ---------- files of archived tasks: their copies (worktrees) and uploads ----------
+// Archiving a task deletes its copy and the files attached in it; the server also does it once at start for the
+// ones archived before. Only copies the panel made (chat.worktree) that still exist and that no open task uses
+// (forks share a folder). `closing`: the task being archived now, whose session may still be shutting down.
+function archivedWorktrees(closing) {
+  const open = [...chats.values()].filter((c) => !c.archived || (c.id !== closing && runtime.has(c.id))).flatMap((c) => [c.cwd, c.worktree?.path]).filter(Boolean);
   const used = (wt) => open.some((d) => d === wt || d.startsWith(wt + path.sep));
   const out = new Map();
   for (const c of chats.values()) {
@@ -585,15 +588,20 @@ function archivedWorktrees() {
 }
 // git refuses to remove a copy with changes not committed (or untracked files): those stay. Branches stay too,
 // so no commit is lost; reopening the task makes its copy again from its branch.
-async function purgeWorktrees() {
+async function purgeWorktrees({ only, closing } = {}) {
   const removed = [], kept = [];
-  for (const w of archivedWorktrees()) {
+  for (const w of archivedWorktrees(closing)) {
+    if (only && w.path !== only) continue;
     const info = { path: w.path, branch: w.branch, project: w.project };
     const common = await git(w.path, "rev-parse", "--path-format=absolute", "--git-common-dir");
     const repo = common.ok ? path.dirname(common.out) : null;
     if (!repo || repo === w.path) { kept.push({ ...info, reason: L("no es una copia de git") }); continue; }
     const dirty = await git(w.path, "status", "--porcelain");
     if (!dirty.ok || dirty.out) { kept.push({ ...info, reason: dirty.ok ? L("tiene cambios sin guardar") : short(dirty.out, 160) }); continue; }
+    // Detached HEAD: its commits may be in no branch, and removing the copy would lose them.
+    const head = await git(w.path, "symbolic-ref", "-q", "HEAD");
+    const inBranch = head.ok || await git(w.path, "branch", "-a", "--contains", "HEAD").then((r) => r.ok && !!r.out);
+    if (!inBranch) { kept.push({ ...info, reason: L("tiene commits que no están en ninguna rama") }); continue; }
     try { await gitLong(repo, "worktree", "remove", w.path); }
     catch (e) { kept.push({ ...info, reason: short(e.message, 160) }); continue; }
     for (const c of w.chats) { c.worktree = { ...c.worktree, repo, removed: true }; save(c); }
@@ -601,6 +609,24 @@ async function purgeWorktrees() {
   }
   if (removed.length) invalidateGit();
   return { removed, kept };
+}
+// Upload folders (one per attached file) that no open task mentions. One no task mentions at all (attached but
+// never sent) waits a day, in case it is about to be sent.
+function purgeUploads() {
+  const dirsOf = (list) => new Set(list.flatMap((c) => c.log || []).flatMap((e) => e.files || []).map((f) => path.dirname(String(f.path || ""))));
+  const open = dirsOf([...chats.values()].filter((c) => !c.archived)), any = dirsOf([...chats.values()]);
+  let n = 0;
+  let names = [];
+  try { names = fs.readdirSync(UPLOADS); } catch { return 0; }
+  for (const name of names) {
+    const dir = path.join(UPLOADS, name);
+    if (open.has(dir)) continue;
+    try {
+      if (!any.has(dir) && Date.now() - fs.statSync(dir).mtimeMs < 86400000) continue;
+      fs.rmSync(dir, { recursive: true, force: true }); n++;
+    } catch {}
+  }
+  return n;
 }
 
 function summary(c) {
@@ -2594,7 +2620,12 @@ const server = http.createServer(async (req, res) => {
     rt?.input.close();
     chat.archived = true;
     touch(chat);
-    return sendJSON(res, 200, { ok: true });
+    let kept = [];
+    if (chat.worktree?.path && !chat.worktree.removed) {
+      try { ({ kept } = await purgeWorktrees({ only: chat.worktree.path, closing: chat.id })); } catch (e) { kept = [{ reason: short(e.message, 160) }]; }
+    }
+    purgeUploads();
+    return sendJSON(res, 200, { ok: true, kept });
   }
 
   if (action === "unarchive") {
@@ -2646,4 +2677,11 @@ server.listen(PORT, "127.0.0.1", () => {
     catch (e) { console.log("No se pudo actualizar al arrancar:", short(e.message, 200)); }
     finally { update.busy = false; }
   }, 1500);
+  // Files left by tasks archived before archiving deleted them (or while a copy had changes).
+  setTimeout(async () => {
+    try {
+      const r = await purgeWorktrees(), n = purgeUploads();
+      if (r.removed.length || r.kept.length || n) console.log(`Archivadas: ${r.removed.length} copias borradas, ${r.kept.length} se quedan, ${n} adjuntos borrados`);
+    } catch (e) { console.log("No se pudieron borrar los archivos de las archivadas:", short(e.message, 200)); }
+  }, 5000);
 });

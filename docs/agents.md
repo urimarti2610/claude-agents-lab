@@ -48,7 +48,7 @@ round.
 | **Start** | `+` on a project, or **New task**: project, optional branch (created if missing), optional separate copy, permission mode, first message. |
 | **Bring from the terminal** | **New task → Bring from the terminal** lists the Claude Code sessions in `~/dev`, newest first. Bring one in and keep the same conversation here, with its history. |
 | **Resume in a terminal** | Opens the same session in your terminal app (`claude --resume`). |
-| **Archive / reopen** | Archived tasks keep their history and can be reopened from **New task → Archived**. |
+| **Archive / reopen** | Archived tasks keep their history and can be reopened from **New task → Archived**. Archiving deletes the task's separate copy (unless it has uncommitted changes) and its attachments; the branch stays, and reopening makes the copy again. |
 
 ### Several agents in the same project, without stepping on each other
 

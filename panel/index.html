@@ -1458,6 +1458,7 @@ const EN = {
   "1 copia aparte (worktree) de estas tareas sigue en disco.": "1 separate copy (worktree) of these tasks is still on disk.",
   "{n} copias aparte (worktrees) de estas tareas siguen en disco.": "{n} separate copies (worktrees) of these tasks are still on disk.",
   "Borrar copias": "Delete copies",
+  "Tarea archivada. Su copia aparte se queda: {r}": "Task archived. Its separate copy stays: {r}",
   "Borra sus carpetas. Las ramas se quedan (no se pierde ningún commit) y las que tienen cambios sin guardar no se tocan. Al reabrir una tarea, su copia vuelve.": "Deletes their folders. The branches stay (no commit is lost) and the ones with unsaved changes are left alone. Reopening a task brings its copy back.",
   "¿Borrar {n}? Pulsa otra vez": "Delete {n}? Click again",
   "Borrando…": "Deleting…",
@@ -2776,9 +2777,12 @@ $("#stopBtn").onclick = () => api(`/api/chats/${current.id}/stop`, {}).catch((e)
 $("#termBtn").onclick = () => api(`/api/chats/${current.id}/terminal`, {}).then(() => toast(L("Abriendo terminal…"), "info")).catch((e) => toast(e.message, 5000, "error"));
 async function archiveChat(id) {
   try {
-    await api(`/api/chats/${id}/archive`, {});
+    const r = await api(`/api/chats/${id}/archive`, {});
     const was = current?.id === id ? current.project : null;
-    await refreshState(); toast(L("Tarea archivada"));
+    // Its copy (worktree) is deleted with it, unless it has changes not committed: then it stays, and says why.
+    await refreshState();
+    if (r.kept?.length) toast(L("Tarea archivada. Su copia aparte se queda: {r}", { r: r.kept[0].reason }), 8000, "info");
+    else toast(L("Tarea archivada"));
     // Archiving the open task: its folder stays open, to look at its PRs, Actions and Jira calmly.
     if (was && current?.id === id) openProject(was);
   } catch (e) { toast(e.message, 5000, "error"); }
@@ -3153,7 +3157,7 @@ async function loadArchived() {
     box.append(b);
   }
 }
-// Copies (worktrees) that archived tasks left on disk: remove them in one go. Ones with unsaved changes stay.
+// Copies (worktrees) archiving couldn't delete (changes not committed): remove them in one go once they're clean.
 function renderArchWt(wts, kept) {
   const box = $("#archWt");
   box.hidden = !wts.length && !kept?.length;
