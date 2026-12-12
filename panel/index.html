@@ -1227,7 +1227,7 @@ const EN = {
   "Todas las abiertas del proyecto": "All open issues in the project",
   "Dependabot configurado con la plantilla de platform.": "Dependabot set up with the platform template.",
   "PR de configuración de Dependabot abierto: ": "Dependabot setup PR open: ",
-  "Dependabot con auto-merge (plantilla de platform): el repo necesita pnpm-lock.yaml en la raíz.": "Dependabot with auto-merge (platform template): the repo needs pnpm-lock.yaml at its root.",
+  "Dependabot con auto-merge (plantilla de platform): el repo necesita un pnpm-lock.yaml (en la raíz o en una carpeta).": "Dependabot with auto-merge (platform template): the repo needs a pnpm-lock.yaml (at its root or in a folder).",
   "Activar Dependabot (plantilla de platform)": "Turn on Dependabot (platform template)",
   "Checks antes del auto-merge": "Checks before auto-merge",
   "Comando que debe fallar si una actualización rompe algo.": "A command that must fail if an update breaks something.",
@@ -3809,7 +3809,7 @@ async function refreshGh(fresh) {
     const box = el("div", "jnote dbsetup");
     if (db.installed) box.append(oct("check-circle-fill", "ok"), document.createTextNode(L("Dependabot configurado con la plantilla de platform.")));
     else if (db.prUrl) box.append(oct("git-pull-request"), document.createTextNode(L("PR de configuración de Dependabot abierto: ")), extLink(db.prUrl, "#" + db.prUrl.split("/").pop()));
-    else if (!db.pnpm) box.append(document.createTextNode(L("Dependabot con auto-merge (plantilla de platform): el repo necesita pnpm-lock.yaml en la raíz.")));
+    else if (!db.pnpm) box.append(document.createTextNode(L("Dependabot con auto-merge (plantilla de platform): el repo necesita un pnpm-lock.yaml (en la raíz o en una carpeta).")));
     else {
       const open = el("button", "btn sm"); open.type = "button"; open.append(oct("shield-check"), document.createTextNode(L("Activar Dependabot (plantilla de platform)")));
       const form = el("div", "dbform"); form.hidden = true;
