@@ -140,6 +140,7 @@ class PanelApp(Adw.Application):
         header.pack_start(reload)
         toolbar = Adw.ToolbarView(content=view)
         toolbar.add_top_bar(header)
+        Gtk.Window.set_default_icon_name("claude-panel")  # installed by `make start-linux`; X11 reads it, Wayland uses the menu entry
         self.win = Adw.ApplicationWindow(application=self, title="Claude Panel", default_width=w, default_height=h, content=toolbar)
         self.win.connect("close-request", self.on_close)
         keys = Gtk.ShortcutController()
