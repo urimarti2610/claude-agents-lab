@@ -40,7 +40,7 @@
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
   html, body { height: 100%; margin: 0; }
-  body { font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
+  body { --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
     background: var(--canvas); color: var(--fg); display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100vh;
     scrollbar-color: var(--border) transparent; }
   ::selection { background: var(--accent-subtle); color: var(--fg); }
@@ -303,6 +303,16 @@
   .ghrepos button:hover { color: var(--fg); border-color: var(--fg-muted); }
   .ghrepos button[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); background: var(--accent-subtle); font-weight: 600; }
   .ghrepos button .here { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .ghrepos .repopick { max-width: 100%; padding: 4px 10px; border-radius: var(--radius); color: var(--fg); border-color: var(--border); }
+  .ghrepos .repopick .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .ghrepos .repopick .here { color: var(--accent); flex: none; }
+  .ghrepos .repopick .count { color: var(--fg-muted); font: 12px var(--sans); white-space: nowrap; }
+  .ghrepos .repopick[aria-expanded="true"] { border-color: var(--accent); }
+  .repopop { width: 280px; }
+  .repopop .glist { max-height: 320px; }
+  .repopop .glist .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .repopop .glist small { margin-left: auto; color: var(--fg-muted); font: 11px var(--sans); flex: none; }
+  .repopop .gnone { padding: 8px; color: var(--fg-muted); font-size: 12px; }
   .gtabs { display: flex; gap: 2px; border-bottom: 1px solid var(--border); margin-bottom: 4px; position: sticky; top: var(--sbtabs-h, 0px); background: var(--canvas); z-index: 3; }
   .gtabs button { font: inherit; font-size: 13px; background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; padding: 6px 10px; color: var(--fg-muted); cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
   .gtabs button:hover { color: var(--fg); }
@@ -1437,6 +1447,11 @@ const EN = {
   "Abrir {r} en GitHub": "Open {r} on GitHub",
   "Refrescar GitHub": "Refresh GitHub",
   "Repo del workspace": "Workspace repo",
+  "Cambiar de repo ({n} en este workspace)": "Switch repo ({n} in this workspace)",
+  "{n} repos": "{n} repos",
+  "Buscar repo…": "Search repos…",
+  "esta tarea": "this task",
+  "Ningún repo con «{q}»": "No repo matching “{q}”",
   "Abre una tarea para ver su repo.": "Open a task to see its repo.",
   "Ir al final de la conversación": "Go to the end of the conversation",
   "Ir al final": "Go to end",
@@ -3988,6 +4003,70 @@ async function bulkClaude(kind, sel) {
     await refreshState(); openChat(id); location.hash = id;
   } catch (e) { toast(e.message, 6000, "error"); }
 }
+// Workspace repos: up to 3 as pills; more than that, one button with the repo shown that opens a list you can filter.
+// The dot marks the repo this task works in.
+const REPO_PILLS_MAX = 3;
+function renderGhRepos(cur, project, repos) {
+  const box = $("#ghRepos"); box.replaceChildren(); box.hidden = repos.length < 2;
+  if (box.hidden) return closeRepoMenu();
+  const here = ghRepoOf(cur);
+  const pick = (n) => { closeRepoMenu(); if (n === ghRepoName) return; ghPick[cur.id] = n; localStorage.setItem("panelGhRepo:" + project, n); refreshGh(); };
+  if (repos.length <= REPO_PILLS_MAX) {
+    for (const n of repos) {
+      const b = el("button"); b.type = "button"; b.setAttribute("aria-pressed", String(n === ghRepoName));
+      if (n === here) { b.append(el("span", "here")); b.title = L("El repo de esta tarea"); }
+      b.append(document.createTextNode(n));
+      b.onclick = () => pick(n);
+      box.append(b);
+    }
+    return closeRepoMenu();
+  }
+  const b = el("button", "repopick"); b.type = "button"; b.id = "repoPick";
+  b.setAttribute("aria-haspopup", "dialog"); b.setAttribute("aria-expanded", String(!!repoPop));
+  b.append(oct("repo"), el("span", "name", ghRepoName || "—"));
+  if (ghRepoName && ghRepoName === here) b.append(el("span", "here"));
+  b.append(el("span", "count", L("{n} repos", { n: repos.length })), oct("chevron-down"));
+  b.title = L("Cambiar de repo ({n} en este workspace)", { n: repos.length }) + (ghRepoName === here ? " · " + L("El repo de esta tarea") : "");
+  b.onclick = () => (repoPop ? closeRepoMenu() : openRepoMenu(b, repos, here, pick));
+  box.append(b);
+}
+let repoPop = null;
+function closeRepoMenu() { repoPop?.remove(); repoPop = null; $("#repoPick")?.setAttribute("aria-expanded", "false"); document.removeEventListener("click", repoOutside, true); }
+function repoOutside(e) { if (repoPop && !repoPop.contains(e.target) && !e.target.closest("#repoPick")) closeRepoMenu(); }
+function openRepoMenu(anchor, repos, here, pick) {
+  const pop = el("div", "gitpop repopop"); pop.setAttribute("role", "dialog"); pop.setAttribute("aria-label", L("Repo del workspace"));
+  const r = anchor.getBoundingClientRect();
+  pop.style.top = r.bottom + 6 + "px"; pop.style.left = Math.max(8, Math.min(r.left, innerWidth - 296)) + "px";
+  const filter = el("input", "input"); filter.placeholder = L("Buscar repo…"); filter.setAttribute("aria-label", L("Buscar repo…"));
+  const list = el("div", "glist");
+  // The task's repo first, then the rest in order.
+  const sorted = [...repos].sort((a, b) => (b === here) - (a === here) || a.localeCompare(b));
+  const fill = () => {
+    const q = filter.value.trim().toLowerCase(); list.replaceChildren();
+    for (const n of sorted.filter((x) => x.toLowerCase().includes(q))) {
+      const x = el("button"); x.type = "button"; x.append(oct(n === ghRepoName ? "check" : "repo"), el("span", "name", n));
+      if (n === here) x.append(el("small", null, L("esta tarea")));
+      if (n === ghRepoName) x.setAttribute("aria-current", "true");
+      x.onclick = () => pick(n);
+      list.append(x);
+    }
+    if (!list.childElementCount) list.append(el("div", "gnone", L("Ningún repo con «{q}»", { q: filter.value.trim() })));
+  };
+  filter.oninput = fill;
+  pop.addEventListener("keydown", (e) => {
+    const items = [...list.querySelectorAll("button")], i = items.indexOf(document.activeElement);
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeRepoMenu(); anchor.focus(); }
+    else if (e.key === "Enter" && e.target === filter) { e.preventDefault(); items[0]?.click(); }
+    else if (e.key === "ArrowDown") { e.preventDefault(); items[Math.min(i + 1, items.length - 1)]?.focus(); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); i <= 0 ? filter.focus() : items[i - 1].focus(); }
+  });
+  fill();
+  pop.append(filter, list);
+  document.body.append(pop); repoPop = pop;
+  anchor.setAttribute("aria-expanded", "true");
+  document.addEventListener("click", repoOutside, true);
+  filter.focus();
+}
 // Workspace: which repo the box shows. Follows the task's repo unless picked by hand; at the root, the last one picked.
 let ghRepoName = "", ghPick = {};
 async function refreshGh(fresh) {
@@ -4007,15 +4086,7 @@ async function refreshGh(fresh) {
   setBusy(ghRefresh, box, false);
   ghRepoName = g.repoName || "";
   const repo = ghRepoName;
-  // Workspace: one pill per repo; the dot marks the repo this task works in.
-  const tabs = $("#ghRepos"); tabs.replaceChildren(); tabs.hidden = !(g.repos?.length > 1);
-  for (const n of g.repos || []) {
-    const b = el("button"); b.type = "button"; b.setAttribute("aria-pressed", String(n === ghRepoName));
-    if (n === ghRepoOf(cur)) { b.append(el("span", "here")); b.title = L("El repo de esta tarea"); }
-    b.append(document.createTextNode(n));
-    b.onclick = () => { if (n === ghRepoName) return; ghPick[cur.id] = n; localStorage.setItem("panelGhRepo:" + project, n); refreshGh(); };
-    tabs.append(b);
-  }
+  renderGhRepos(cur, project, g.repos || []);
   const has = !!g.repo;
   $("#sbtGh").hidden = !has && !g.error;
   if (!has && !g.error) { if (sbTab === "gh") setSbTab("det", false); return; }
