@@ -295,8 +295,25 @@
   .gset input { margin: 3px 0 0; }
   .gset b { font-weight: 600; }
   .gset small { grid-column: 2; color: var(--fg-muted); font-size: 12px; }
-  .dbsetup { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-  .dbsetup > .oct { flex: none; }
+  .dbsetup { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; }
+  .dbsetup > .oct { flex: none; margin-top: 2px; }
+  .dbsetup > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .dbsetup .dbform .gbtns { display: flex; justify-content: flex-end; }
+  /* Security: a feature that is off (text, then its button on its own line) and alert rows */
+  .gsoff { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: start; padding: 10px 12px; border: 1px dashed var(--border); border-radius: 6px; font-size: 12px; color: var(--fg-muted); }
+  .gsoff > .oct { margin-top: 1px; }
+  .gsoff p { margin: 0; line-height: 1.45; overflow-wrap: anywhere; }
+  .gsoff > .btn { grid-column: 2; justify-self: start; }
+  .gcard .gsoff { border: 0; padding: 0; }
+  .gcard + .gsalert { border-top: 0; margin-top: 4px; }
+  .gsalert .gside { margin-left: auto; font: 11px var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .gsalert .gfoot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 2px; }
+  .gsalert .gfoot .gmeta { flex: 1; min-width: 0; }
+  .gsalert .gfix { margin-left: auto; }
+  /* While a GitHub action runs (a task being created, a setting turned on) the pane is inert: dim it, keep the busy button readable */
+  #ghPane.busy { cursor: progress; }
+  #ghPane.busy :is(.btn, .linkbtn, .iconbtn, input, select, summary, .gtabs button):not(.working) { opacity: .45; transition: opacity .15s ease-out; }
+  .btn.working:disabled { opacity: 1; color: var(--fg); cursor: progress; }
   .dbsetup .dbform { flex-basis: 100%; }
   .dbsetup .oct.ok { color: var(--success); }
   .dbform { display: grid; gap: 8px; width: 100%; }
@@ -1650,6 +1667,7 @@ const EN = {
   "Desplegar tras el merge (deploy.yml)": "Deploy after the merge (deploy.yml)",
   "Activar y abrir PR": "Turn on and open PR",
   "Activando…": "Turning on…",
+  "Creando tarea…": "Creating task…",
   "Dependabot ya estaba al día.": "Dependabot was already up to date.",
   "PR de Dependabot abierto.": "Dependabot PR opened.",
   "Activa alertas y parches de seguridad, deja a Actions aprobar PR, crea la etiqueta needs-review y abre un PR con .github/dependabot.yml y el flujo de auto-merge.": "Turns on security alerts and updates, lets Actions approve PRs, creates the needs-review label and opens a PR with .github/dependabot.yml and the auto-merge workflow.",
@@ -4453,14 +4471,34 @@ function ghRepoOf(c) {
 function chatForBranch(branch) {
   return state.chats.find((c) => c.project === sideChat()?.project && (!ghRepoName || ghRepoOf(c) === ghRepoName) && (c.worktree?.branch === branch || c.branch === branch));
 }
+// One GitHub action at a time: while it runs the whole GitHub pane is locked (inert) and the button that
+// started it shows a spinner, so a second click can't start a task or setting change on top of it.
+let ghBusy = false;
+async function ghLock(btn, busyLabel, fn) {
+  if (ghBusy) return;
+  ghBusy = true;
+  const pane = $("#ghPane"), was = [...btn.childNodes];
+  pane.inert = true; pane.classList.add("busy"); pane.setAttribute("aria-busy", "true");
+  btn.disabled = true; btn.classList.add("working"); btn.replaceChildren(oct("sync", "spin"), document.createTextNode(busyLabel));
+  let ok = false;
+  try { ok = (await fn()) !== false; }
+  catch (e) { toast(e.message, 8000, "error"); }
+  finally {
+    ghBusy = false; pane.inert = false; pane.classList.remove("busy"); pane.removeAttribute("aria-busy");
+    btn.classList.remove("working"); btn.replaceChildren(...was); btn.disabled = ok; // done: stays off until the panel redraws
+  }
+}
 // "Que lo arregle Claude" from GitHub: like a Jira issue, always its own new task in its own git worktree.
-async function ghFixTask(project, repo, btn, title, text) {
-  btn.disabled = true;
-  try {
+function ghFixTask(project, repo, btn, title, text) {
+  return ghLock(btn, L("Creando tarea…"), async () => {
     const { id } = await api("/api/chats", { project, repo: state.projects.find((x) => x.name === project)?.workspace ? repo : "", title: title.slice(0, 80), text, mode: prefs.mode, ...newModel(), worktree: true });
     toast(L("Tarea creada"));
     await refreshState(); openChat(id); location.hash = id;
-  } catch (e) { toast(e.message, 6000, "error"); btn.disabled = false; }
+  });
+}
+// A GitHub setting change (turn on alerts, CodeQL…): same lock, then redraw.
+function ghAction(btn, busyLabel, fn) {
+  return ghLock(btn, busyLabel, async () => { await fn(); refreshGh(true); });
 }
 // Hard to undo: first click arms (label changes for 5 s), second runs fn. fn returns false to re-arm after a failure.
 function armedButton(label, confirmLabel, fn, cls = "btn sm") {
@@ -4481,22 +4519,21 @@ function threadsText(threads) {
 // GitHub issue -> its own agent on branch issue-<n>-<slug> (git worktree) -> PR with "Closes #n". The merge stays a human click.
 const ISSUE_BRANCH = /^issue-(\d+)(?:-|$)/;
 function ghIssueOf(c) { const m = (c.worktree?.branch || c.branch || "").match(ISSUE_BRANCH); return m ? Number(m[1]) : 0; }
-async function ghIssueToClaude(project, repo, g, i, btn) {
-  btn.disabled = true;
-  // Assigning is a courtesy: on someone else's repo it may not be allowed, and the task still starts.
-  api("/api/gh/issue-assign", { project, repo, number: i.number }).catch(() => {});
-  const branch = issueBranch({ key: "issue-" + i.number, summary: i.title });
-  const text = L("Trabaja en el issue #{n} de {repo}: \"{t}\". {url}\n" +
-    "1. Léelo con `gh issue view {n} --comments`, resume qué pide y propón un plan antes de tocar código.\n" +
-    "2. Cuando esté hecho y probado: commit, push de esta rama y abre un PR con `gh pr create` " +
-    "con \"Closes #{n}\" en la descripción y cómo lo has probado.\n" +
-    "3. No hagas merge: lo hago yo desde el panel.", { n: i.number, repo: g.repo, t: i.title, url: i.url || "" });
-  try {
+function ghIssueToClaude(project, repo, g, i, btn) {
+  return ghLock(btn, L("Creando tarea…"), async () => {
+    // Assigning is a courtesy: on someone else's repo it may not be allowed, and the task still starts.
+    api("/api/gh/issue-assign", { project, repo, number: i.number }).catch(() => {});
+    const branch = issueBranch({ key: "issue-" + i.number, summary: i.title });
+    const text = L("Trabaja en el issue #{n} de {repo}: \"{t}\". {url}\n" +
+      "1. Léelo con `gh issue view {n} --comments`, resume qué pide y propón un plan antes de tocar código.\n" +
+      "2. Cuando esté hecho y probado: commit, push de esta rama y abre un PR con `gh pr create` " +
+      "con \"Closes #{n}\" en la descripción y cómo lo has probado.\n" +
+      "3. No hagas merge: lo hago yo desde el panel.", { n: i.number, repo: g.repo, t: i.title, url: i.url || "" });
     const ws = state.projects.find((x) => x.name === project)?.workspace;
     const { id } = await api("/api/chats", { project, repo: ws ? repo : "", title: `#${i.number} · ${i.title}`.slice(0, 80), text, mode: prefs.mode, ...newModel(), worktree: true, branch });
     toast(L("#{n}: agente nuevo en su rama {b}", { n: i.number, b: branch }));
     await refreshState(); openChat(id); location.hash = id;
-  } catch (e) { toast(e.message, 6000, "error"); btn.disabled = false; }
+  });
 }
 async function sendToAgent(branch, text) {
   const target = chatForBranch(branch) || current;
@@ -5003,55 +5040,64 @@ async function refreshGh(fresh) {
     runBox.push(row);
   }
 
-  // Security (Dependabot)
+  // Security: Dependabot, code scanning and secret scanning, each with its heading, its setup and its alerts.
   const sec = g.security || {};
   const secBox = [];
-  // Your own repos: install the Dependabot setup of urimarti2610/platform (settings now, files in a PR).
+  const secHead = (title, n) => { const h = el("h3", "ghsec", title); if (n) h.append(el("span", "counter num alert", String(n))); return h; };
+  // A feature that is off: what's missing, and the button that turns it on (on its own line, not squeezed into the text).
+  const secOff = (text, btn) => { const d = el("div", "gsoff"); d.append(oct("info"), el("p", null, text)); if (btn) d.append(btn); return d; };
+  const turnOn = (label, title, busy, fn) => {
+    const b = el("button", "btn sm"); b.type = "button"; b.append(oct("shield-check"), document.createTextNode(label)); b.title = title;
+    b.onclick = () => ghAction(b, busy, fn);
+    return b;
+  };
+  // An alert: severity, link and source on top, what it is, then where (left) and the Claude button (right).
+  const secRow = (sev, sevText, link, side, title, where, fixLabel, fixTitle, fixTask) => {
+    const row = el("div", "gpr gsalert");
+    const top = el("div", "gtop"); top.append(el("span", "sev " + sev, sevText), link, el("span", "gside", side || ""));
+    const foot = el("div", "gfoot");
+    const meta = el("div", "gmeta"); meta.append(...where);
+    const fix = el("button", "btn sm gfix"); fix.type = "button"; fix.append(oct("sparkle-fill"), document.createTextNode(fixLabel)); fix.title = fixTitle;
+    fix.onclick = () => fixTask(fix);
+    foot.append(meta, fix);
+    row.append(top, ...(title ? [el("div", "gtitle", title)] : []), foot);
+    return row;
+  };
+
+  // Dependabot. Your own repos: install the Dependabot setup of urimarti2610/platform (settings now, files in a PR).
   const db = g.dependabot || {};
-  const card = el("div", "gcard"); // Dependabot: setup and settings together, alerts below
+  secBox.push(secHead("Dependabot", alerts.length));
+  const card = el("div", "gcard"); // setup and settings together, alerts below
   if (db.mine) {
-    const box = el("div", "jnote dbsetup");
-    if (db.installed) box.append(oct("check-circle-fill", "ok"), document.createTextNode(L("Dependabot configurado con la plantilla de platform.")));
-    else if (db.prUrl) box.append(oct("git-pull-request"), document.createTextNode(L("PR de configuración de Dependabot abierto: ")), extLink(db.prUrl, "#" + db.prUrl.split("/").pop()));
-    else if (!db.pnpm) box.append(document.createTextNode(L("Dependabot con auto-merge (plantilla de platform): el repo necesita un pnpm-lock.yaml (en la raíz o en una carpeta).")));
+    const box = el("div", "dbsetup");
+    if (db.installed) box.append(oct("check-circle-fill", "ok"), el("span", null, L("Dependabot configurado con la plantilla de platform.")));
+    else if (db.prUrl) { const t = el("span"); t.append(document.createTextNode(L("PR de configuración de Dependabot abierto: ")), extLink(db.prUrl, "#" + db.prUrl.split("/").pop())); box.append(oct("git-pull-request"), t); }
+    else if (!db.pnpm) box.append(oct("info"), el("span", "muted", L("Dependabot con auto-merge (plantilla de platform): el repo necesita un pnpm-lock.yaml (en la raíz o en una carpeta).")));
     else {
       const open = el("button", "btn sm"); open.type = "button"; open.append(oct("shield-check"), document.createTextNode(L("Activar Dependabot (plantilla de platform)")));
+      open.setAttribute("aria-expanded", "false");
       const form = el("div", "dbform"); form.hidden = true;
       const checks = el("input", "input mono"); checks.value = db.defaultChecks; checks.setAttribute("aria-label", L("Checks antes del auto-merge"));
       const lbl = el("label", "field"); lbl.append(document.createTextNode(L("Checks antes del auto-merge")), el("small", null, L("Comando que debe fallar si una actualización rompe algo.")), checks);
       const dep = el("input"); dep.type = "checkbox";
       const depL = el("label", "dbdeploy"); depL.append(dep, document.createTextNode(L("Desplegar tras el merge (deploy.yml)")));
       const go = el("button", "btn sm primary", L("Activar y abrir PR")); go.type = "button";
-      go.onclick = async () => {
-        go.disabled = true; go.textContent = L("Activando…");
-        try {
-          const r = await api("/api/gh/dependabot", { project, repo, checks: checks.value, deploy: dep.checked });
-          toast((r.upToDate ? L("Dependabot ya estaba al día.") : L("PR de Dependabot abierto.")) + (r.notes.length ? " " + r.notes.join(" · ") : ""), r.notes.length ? 15_000 : 5000, r.notes.length ? "warning" : "success");
-          refreshGh(true);
-        } catch (e) { toast(e.message, 8000, "error"); go.disabled = false; go.textContent = L("Activar y abrir PR"); }
-      };
-      form.append(lbl, ...(db.deploy ? [depL] : []), el("div", "muted", L("Activa alertas y parches de seguridad, deja a Actions aprobar PR, crea la etiqueta needs-review y abre un PR con .github/dependabot.yml y el flujo de auto-merge.")), go);
-      open.onclick = () => { form.hidden = !form.hidden; };
-      box.append(open, form);
+      go.onclick = () => ghAction(go, L("Activando…"), async () => {
+        const r = await api("/api/gh/dependabot", { project, repo, checks: checks.value, deploy: dep.checked });
+        toast((r.upToDate ? L("Dependabot ya estaba al día.") : L("PR de Dependabot abierto.")) + (r.notes.length ? " " + r.notes.join(" · ") : ""), r.notes.length ? 15_000 : 5000, r.notes.length ? "warning" : "success");
+      });
+      const acts = el("div", "gbtns"); acts.append(go);
+      form.append(lbl, ...(db.deploy ? [depL] : []), el("div", "muted", L("Activa alertas y parches de seguridad, deja a Actions aprobar PR, crea la etiqueta needs-review y abre un PR con .github/dependabot.yml y el flujo de auto-merge.")), acts);
+      open.onclick = () => { form.hidden = !form.hidden; open.setAttribute("aria-expanded", String(!form.hidden)); };
+      box.classList.add("off"); box.append(open, form);
     }
     card.append(box);
   }
   if (!sec.enabled) {
-    const note = el("div", "jnote", sec.error || L("Dependabot no está disponible."));
-    if (sec.disabled) {
-      const on = el("button", "btn sm"); on.type = "button"; on.append(oct("shield-check"), document.createTextNode(L("Activar alertas")));
-      on.title = L("Activa Dependabot alerts en GitHub (hace falta ser admin del repo)");
-      on.style.marginLeft = "8px";
-      on.onclick = async () => {
-        on.disabled = true;
-        try { await api("/api/gh/alerts", { project, repo }); toast(L("Dependabot alerts activado")); refreshGh(true); }
-        catch (e) { toast(e.message, 8000, "error"); on.disabled = false; }
-      };
-      note.append(on);
-    }
-    card.append(note);
-  }
-  else {
+    card.append(secOff(sec.error || L("Dependabot no está disponible."), sec.disabled &&
+      turnOn(L("Activar alertas"), L("Activa Dependabot alerts en GitHub (hace falta ser admin del repo)"), L("Activando…"),
+        async () => { await api("/api/gh/alerts", { project, repo }); toast(L("Dependabot alerts activado")); })));
+  } else {
     const auto = el("label", "gset");
     const cb = el("input"); cb.type = "checkbox"; cb.checked = !!sec.autoFix;
     cb.onchange = async () => {
@@ -5061,87 +5107,52 @@ async function refreshGh(fresh) {
     };
     auto.append(cb, el("b", null, L("Parches de seguridad automáticos")), el("small", null, L("Dependabot abre un PR con la versión arreglada en cuanto hay una alerta.")));
     card.append(auto);
-    const h = el("h3", "ghsec", L("Alertas")); if (alerts.length) h.append(el("span", "counter num alert", String(alerts.length)));
-    secBox.push(h);
-    if (!alerts.length) secBox.push(gempty("shield-check", L("Sin vulnerabilidades conocidas en las dependencias.")));
-    for (const a of alerts) {
-      const row = el("div", "gpr");
-      const top = el("div", "gtop"); top.append(el("span", "sev " + a.severity, a.severity), extLink(a.url, a.package), el("span", null, a.cve || a.ghsa || ""));
-      const meta = el("div", "gmeta"); meta.append(el("code", null, a.manifest || ""), el("span", null, a.fixedIn ? L("arreglado en {v}", { v: a.fixedIn }) : L("sin parche aún")));
-      const b = el("div", "gbtns");
-      const fix = el("button", "btn sm"); fix.type = "button"; fix.append(oct("sparkle-fill"), document.createTextNode(L("Que lo arregle Claude")));
-      fix.title = L("Abre una tarea nueva, en una copia aparte, que actualiza la dependencia y abre un PR");
-      fix.onclick = () => ghFixTask(project, repo, fix, L("Arreglar {pkg} ({sev})", { pkg: a.package, sev: a.severity }), L("Dependabot avisa ({sev}) de {pkg} en {man}: \"{sum}\". {url}\n", { sev: a.severity, pkg: a.package + (a.cve ? " " + a.cve : ""), man: a.manifest, sum: a.summary, url: a.url }) +
-        (a.fixedIn ? L("Actualiza la dependencia a {v} o superior", { v: a.fixedIn }) : L("Actualiza la dependencia")) +
-        L(" (si es transitiva, con override/resolution), comprueba que compila y pasan los tests, y abre un PR. No hagas merge."));
-      b.append(fix);
-      row.append(top, el("div", "gtitle", a.summary || ""), meta, b);
-      secBox.push(row);
-    }
   }
-
-  if (card.childNodes.length) secBox.unshift(el("h3", "ghsec", "Dependabot"), card);
+  secBox.push(card);
+  if (sec.enabled && !alerts.length) secBox.push(gempty("shield-check", L("Sin vulnerabilidades conocidas en las dependencias.")));
+  for (const a of alerts) {
+    secBox.push(secRow(a.severity, a.severity, extLink(a.url, a.package), a.cve || a.ghsa, a.summary,
+      [el("code", null, a.manifest || ""), el("span", null, a.fixedIn ? L("arreglado en {v}", { v: a.fixedIn }) : L("sin parche aún"))],
+      L("Que lo arregle Claude"), L("Abre una tarea nueva, en una copia aparte, que actualiza la dependencia y abre un PR"),
+      (fix) => ghFixTask(project, repo, fix, L("Arreglar {pkg} ({sev})", { pkg: a.package, sev: a.severity }), L("Dependabot avisa ({sev}) de {pkg} en {man}: \"{sum}\". {url}\n", { sev: a.severity, pkg: a.package + (a.cve ? " " + a.cve : ""), man: a.manifest, sum: a.summary, url: a.url }) +
+        (a.fixedIn ? L("Actualiza la dependencia a {v} o superior", { v: a.fixedIn }) : L("Actualiza la dependencia")) +
+        L(" (si es transitiva, con override/resolution), comprueba que compila y pasan los tests, y abre un PR. No hagas merge."))));
+  }
 
   // Code scanning
   const cs = sec.code || {}, csAlerts = cs.alerts || [];
-  const csH = el("h3", "ghsec", "Code scanning"); if (csAlerts.length) csH.append(el("span", "counter num alert", String(csAlerts.length)));
-  secBox.push(csH);
+  secBox.push(secHead("Code scanning", csAlerts.length));
   if (!cs.enabled) {
-    const note = el("div", "jnote", cs.error || L("Code scanning no está disponible."));
-    if (cs.notSetUp) {
-      const on = el("button", "btn sm"); on.type = "button"; on.append(oct("shield-check"), document.createTextNode(L("Activar CodeQL")));
-      on.title = L("Activa la configuración por defecto de CodeQL: GitHub analiza el código en cada push y PR (hace falta ser admin del repo)");
-      on.style.marginLeft = "8px";
-      on.onclick = async () => { on.disabled = true; try { await api("/api/gh/codeql", { project, repo }); toast(L("CodeQL activado: el primer análisis tarda unos minutos")); refreshGh(true); } catch (e) { toast(e.message, 8000, "error"); on.disabled = false; } };
-      note.append(on);
-    }
-    secBox.push(note);
+    secBox.push(secOff(cs.error || L("Code scanning no está disponible."), cs.notSetUp &&
+      turnOn(L("Activar CodeQL"), L("Activa la configuración por defecto de CodeQL: GitHub analiza el código en cada push y PR (hace falta ser admin del repo)"), L("Activando…"),
+        async () => { await api("/api/gh/codeql", { project, repo }); toast(L("CodeQL activado: el primer análisis tarda unos minutos")); })));
   } else if (!csAlerts.length) secBox.push(gempty("shield-check", L("Sin problemas de seguridad en el código.")));
   for (const a of csAlerts) {
-    const row = el("div", "gpr");
-    const top = el("div", "gtop"); top.append(el("span", "sev " + a.severity, a.severity), extLink(a.url, a.rule || "#" + a.number), el("span", null, a.tool || ""));
-    const meta = el("div", "gmeta"); meta.append(el("code", null, `${a.path || ""}${a.line ? ":" + a.line : ""}`));
-    const b = el("div", "gbtns");
-    const fix = el("button", "btn sm"); fix.type = "button"; fix.append(oct("sparkle-fill"), document.createTextNode(L("Que lo arregle Claude")));
-    fix.title = L("Abre una tarea nueva, en una copia aparte, que lo arregla y abre un PR");
-    fix.onclick = () => ghFixTask(project, repo, fix, L("Arreglar {r} en {p}", { r: a.rule || "#" + a.number, p: a.path || "" }),
-      L("{tool} avisa ({sev}) en {p}: {rule}, \"{msg}\". {url}\nArréglalo en el código partiendo de `origin/{base}`, comprueba que compila y pasan los tests, y abre un PR. Si crees que es un falso positivo, explícame por qué y no cambies nada. No hagas merge.",
-        { tool: a.tool || "Code scanning", sev: a.severity, p: `${a.path || ""}${a.line ? ":" + a.line : ""}`, rule: a.rule || "", msg: a.message || a.description || "", url: a.url, base: g.defaultBranch }));
-    b.append(fix);
-    row.append(top, el("div", "gtitle", a.description || a.message || ""), meta, b);
-    secBox.push(row);
+    secBox.push(secRow(a.severity, a.severity, extLink(a.url, a.rule || "#" + a.number), a.tool, a.description || a.message,
+      [el("code", null, `${a.path || ""}${a.line ? ":" + a.line : ""}`)],
+      L("Que lo arregle Claude"), L("Abre una tarea nueva, en una copia aparte, que lo arregla y abre un PR"),
+      (fix) => ghFixTask(project, repo, fix, L("Arreglar {r} en {p}", { r: a.rule || "#" + a.number, p: a.path || "" }),
+        L("{tool} avisa ({sev}) en {p}: {rule}, \"{msg}\". {url}\nArréglalo en el código partiendo de `origin/{base}`, comprueba que compila y pasan los tests, y abre un PR. Si crees que es un falso positivo, explícame por qué y no cambies nada. No hagas merge.",
+          { tool: a.tool || "Code scanning", sev: a.severity, p: `${a.path || ""}${a.line ? ":" + a.line : ""}`, rule: a.rule || "", msg: a.message || a.description || "", url: a.url, base: g.defaultBranch }))));
   }
 
   // Secret scanning (the page only gets the type of secret, never its value)
   const ss = sec.secrets || {}, ssAlerts = ss.alerts || [];
-  const ssH = el("h3", "ghsec", "Secret scanning"); if (ssAlerts.length) ssH.append(el("span", "counter num alert", String(ssAlerts.length)));
-  secBox.push(ssH);
+  secBox.push(secHead("Secret scanning", ssAlerts.length));
   if (!ss.enabled) {
-    const note = el("div", "jnote", ss.error || L("Secret scanning no está disponible."));
-    if (ss.disabled) {
-      const on = el("button", "btn sm"); on.type = "button"; on.append(oct("shield-check"), document.createTextNode(L("Activar secret scanning")));
-      on.title = L("Activa secret scanning y la protección al hacer push (hace falta ser admin del repo)");
-      on.style.marginLeft = "8px";
-      on.onclick = async () => { on.disabled = true; try { await api("/api/gh/secret-scanning", { project, repo }); toast(L("Secret scanning activado")); refreshGh(true); } catch (e) { toast(e.message, 8000, "error"); on.disabled = false; } };
-      note.append(on);
-    }
-    secBox.push(note);
+    secBox.push(secOff(ss.error || L("Secret scanning no está disponible."), ss.disabled &&
+      turnOn(L("Activar secret scanning"), L("Activa secret scanning y la protección al hacer push (hace falta ser admin del repo)"), L("Activando…"),
+        async () => { await api("/api/gh/secret-scanning", { project, repo }); toast(L("Secret scanning activado")); })));
   } else if (!ssAlerts.length) secBox.push(gempty("shield-check", L("No se han encontrado secretos en el repo.")));
   for (const a of ssAlerts) {
-    const row = el("div", "gpr");
-    const top = el("div", "gtop"); top.append(el("span", "sev " + (a.validity === "active" ? "critical" : "high"), a.validity === "active" ? L("activo") : "secret"), extLink(a.url, "#" + a.number), el("span", null, ago(a.created)));
-    const meta = el("div", "gmeta");
-    if (a.bypassed) meta.append(gst("fail", "alert", L("se saltó la protección al hacer push")));
-    const b = el("div", "gbtns");
-    const fix = el("button", "btn sm"); fix.type = "button"; fix.append(oct("sparkle-fill"), document.createTextNode(L("Que lo mire Claude")));
-    fix.title = L("Abre una tarea nueva que lo quita del código; la credencial la tienes que rotar tú");
-    fix.onclick = () => ghFixTask(project, repo, fix, L("Secreto expuesto: {t}", { t: a.type }),
-      L("GitHub ha encontrado un secreto ({t}) en {repo}: {url}. Mira dónde está con `gh api repos/{repo}/secret-scanning/alerts/{n}/locations` (no me enseñes el valor).\n" +
-        "Partiendo de `origin/{base}`, quítalo del código y léelo de una variable de entorno o de los secretos del despliegue, y abre un PR. No hagas merge.\n" +
-        "Dime qué credencial tengo que rotar y dónde: quitarlo del código no basta, sigue en el historial de git.", { t: a.type, repo: g.repo, url: a.url, n: a.number, base: g.defaultBranch }));
-    b.append(fix);
-    row.append(top, el("div", "gtitle", a.type), ...(meta.childElementCount ? [meta] : []), b);
-    secBox.push(row);
+    const where = [el("span", null, ago(a.created))];
+    if (a.bypassed) where.push(gst("fail", "alert", L("se saltó la protección al hacer push")));
+    secBox.push(secRow(a.validity === "active" ? "critical" : "high", a.validity === "active" ? L("activo") : "secret", extLink(a.url, "#" + a.number), "", a.type, where,
+      L("Que lo mire Claude"), L("Abre una tarea nueva que lo quita del código; la credencial la tienes que rotar tú"),
+      (fix) => ghFixTask(project, repo, fix, L("Secreto expuesto: {t}", { t: a.type }),
+        L("GitHub ha encontrado un secreto ({t}) en {repo}: {url}. Mira dónde está con `gh api repos/{repo}/secret-scanning/alerts/{n}/locations` (no me enseñes el valor).\n" +
+          "Partiendo de `origin/{base}`, quítalo del código y léelo de una variable de entorno o de los secretos del despliegue, y abre un PR. No hagas merge.\n" +
+          "Dime qué credencial tengo que rotar y dónde: quitarlo del código no basta, sigue en el historial de git.", { t: a.type, repo: g.repo, url: a.url, n: a.number, base: g.defaultBranch }))));
   }
   const secCount = alerts.length + csAlerts.length + ssAlerts.length;
 
