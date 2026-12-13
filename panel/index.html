@@ -2348,7 +2348,7 @@ async function openGitMenu(anchor) {
   const run = async (op, extra = {}, btn) => {
     pop.querySelectorAll("button, input").forEach((x) => (x.disabled = true));
     if (btn) btn.textContent = L("…");
-    try { const g = await api(`/api/chats/${id}/git`, { op, ...extra }); toast(g.note); render(g); if (op === "switch" || op === "create") refreshState(); }
+    try { const g = await api(`/api/chats/${id}/git`, { op, ...extra }); toast(g.note); render(g); syncBranch(id, g.branch); if (op === "switch" || op === "create") refreshState(); }
     catch (e) { toast(e.message, 8000, "error"); load(); }
   };
   const render = (g) => {
@@ -2407,10 +2407,26 @@ async function openGitMenu(anchor) {
     filter.focus();
   };
   const load = async () => {
-    try { render(await api(`/api/chats/${id}/git`, { op: "status" })); }
+    try { const g = await api(`/api/chats/${id}/git`, { op: "status" }); render(g); syncBranch(id, g.branch); }
     catch (e) { if (gitPop === pop) pop.replaceChildren(el("div", "jnote", e.message)); }
   };
   load();
+}
+
+// The header's branch is read when the task opens; git can change it later (the Git menu, Claude running
+// `git switch`, the terminal). Keep the open task and its sidebar row in step with what git says now.
+function syncBranch(id, branch) {
+  if (typeof branch !== "string") return;
+  const row = state.chats.find((c) => c.id === id);
+  if (row && row.branch !== branch) { row.branch = branch; renderSide(); }
+  if (current?.id === id && current.branch !== branch) { current.branch = branch; renderHeader(); }
+}
+let branchCheck = null;
+async function refreshBranch() {
+  const c = current;
+  if (!c || c.isRepo === false || document.hidden || branchCheck) return;
+  branchCheck = api(`/api/chats/${c.id}/git`, { op: "status" }).then((g) => syncBranch(c.id, g.branch), () => {});
+  try { await branchCheck; } finally { branchCheck = null; }
 }
 
 const extOpen = new Set(); // which "MCP y skills" rows show their calls (kept across re-renders)
@@ -4817,7 +4833,7 @@ es.onmessage = (ev) => {
     if (chat.status === "waiting") alertUser(L("{p} te necesita", { p: chat.project }), noEmoji(chat.pending?.title) || chat.title, chat.id);
     else if (chat.status === "idle" && prev === "working") alertUser(L("{p} ha terminado", { p: chat.project }), chat.title, chat.id);
   }
-  if (prev === "working" && chat.status === "idle") refreshUsage();
+  if (prev === "working" && chat.status === "idle") { refreshUsage(); if (current?.id === chat.id) refreshBranch(); }
   if (current?.id === chat.id) {
     // Chat updates carry the subagents without their steps: keep the ones already here.
     const agents = chat.agents && Object.fromEntries(Object.entries(chat.agents).map(([k, a]) => [k, { ...a, steps: current.agents?.[k]?.steps || [] }]));
@@ -4838,7 +4854,8 @@ refreshUsage();
 setInterval(refreshUsage, 120_000);
 setInterval(() => sideChat() && refreshJira(), 2 * 60_000);
 setInterval(() => sideChat() && !document.hidden && refreshGh(), 60_000);
-setInterval(() => { renderSide(); if (current) renderHeader(); }, 30_000);
+setInterval(() => { renderSide(); if (current) { renderHeader(); refreshBranch(); } }, 30_000);
+addEventListener("focus", refreshBranch);
 
 window.addEventListener("hashchange", () => {
   const id = location.hash.slice(1);
