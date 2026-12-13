@@ -710,6 +710,15 @@ function archivedWorktrees(closing) {
 }
 // git refuses to remove a copy with changes not committed (or untracked files): those stay. Branches stay too,
 // so no commit is lost; reopening the task makes its copy again from its branch.
+// Runs fn after the previous fn queued for the same repo has finished (git locks don't wait, they fail).
+const repoQueues = new Map();
+function inRepoQueue(key, fn) {
+  const run = (repoQueues.get(key) || Promise.resolve()).then(fn);
+  const tail = run.catch(() => {});
+  repoQueues.set(key, tail);
+  tail.then(() => { if (repoQueues.get(key) === tail) repoQueues.delete(key); });
+  return run;
+}
 async function purgeWorktrees({ only, closing } = {}) {
   const removed = [], kept = [];
   for (const w of archivedWorktrees(closing)) {
@@ -3041,10 +3050,15 @@ const server = http.createServer(async (req, res) => {
       if (!BRANCH_RE.test(branch)) return sendJSON(res, 400, { error: L("Nombre de rama no válido") });
       if (branch === proj.branch) return sendJSON(res, 409, { error: L("{b} ya está en la carpeta principal. Pon otra rama para la copia aparte.", { b: branch }) });
       const dir = path.join(proj.path, ".claude", "worktrees", branch.replace(/[^A-Za-z0-9._-]+/g, "-"));
-      if (fs.existsSync(dir)) return sendJSON(res, 409, { error: L("Ya hay una copia aparte con esa rama") });
-      const exists = (await git(proj.path, "rev-parse", "--verify", "--quiet", `refs/heads/${branch}`)).ok;
-      const r = await (exists ? git(proj.path, "worktree", "add", dir, branch) : git(proj.path, "worktree", "add", "-b", branch, dir));
-      if (!r.ok) return sendJSON(res, 409, { error: "git: " + short(r.out, 300) });
+      // Two `git worktree add` at once in the same repo fight over .git/config.lock and one fails:
+      // queue them per repo (several "Que lo arregle Claude" clicks in a row).
+      const err = await inRepoQueue(proj.path, async () => {
+        if (fs.existsSync(dir)) return L("Ya hay una copia aparte con esa rama");
+        const exists = (await git(proj.path, "rev-parse", "--verify", "--quiet", `refs/heads/${branch}`)).ok;
+        const r = await (exists ? git(proj.path, "worktree", "add", dir, branch) : git(proj.path, "worktree", "add", "-b", branch, dir));
+        return r.ok ? "" : "git: " + short(r.out, 300);
+      });
+      if (err) return sendJSON(res, 409, { error: err });
       try {
         const local = path.join(proj.path, ".claude", "settings.local.json");
         if (fs.existsSync(local)) { fs.mkdirSync(path.join(dir, ".claude"), { recursive: true }); fs.copyFileSync(local, path.join(dir, ".claude", "settings.local.json")); }
