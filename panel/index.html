@@ -1305,7 +1305,7 @@ const EN = {
   "Comandos": "Commands",
   "comando": "command",
   "ruta": "path",
-  "Claude cree que esto es lo siguiente que le pedirás. Pulsa para escribirlo (o Tab con el cuadro vacío).": "Claude thinks this is what you'll ask next. Click to write it (or Tab with the box empty).",
+  "Claude cree que esto es lo siguiente que le pedirás. Pulsa para enviarlo ya (o Tab con el cuadro vacío para escribirlo y cambiarlo antes).": "Claude thinks this is what you'll ask next. Click to send it now (or Tab with the box empty to write it and edit it first).",
   "Deshacer desde aquí": "Undo from here",
   "Bifurcar desde aquí": "Fork from here",
   "Devuelve los archivos a como estaban antes de este mensaje. La conversación se queda como está.": "Puts the files back as they were before this message. The conversation stays as it is.",
@@ -2885,11 +2885,13 @@ function renderSuggest() {
   const box = $("#suggest"), sg = current?.status === "idle" && current.suggestion;
   box.hidden = !sg || !!$("#text").value;
   if (box.hidden) return;
-  const b = el("button", "sgbtn"); b.type = "button"; b.title = L("Claude cree que esto es lo siguiente que le pedirás. Pulsa para escribirlo (o Tab con el cuadro vacío).");
+  const b = el("button", "sgbtn"); b.type = "button"; b.title = L("Claude cree que esto es lo siguiente que le pedirás. Pulsa para enviarlo ya (o Tab con el cuadro vacío para escribirlo y cambiarlo antes).");
   b.append(oct("sparkle-fill"), el("span", null, sg), el("kbd", null, "Tab"));
-  b.onclick = useSuggestion;
+  b.onclick = sendSuggestion;
   box.replaceChildren(b);
 }
+// Click: sent as is. Tab: into the box, to change it before sending.
+function sendSuggestion() { if (!current?.suggestion || $("#text").value) return; $("#text").value = current.suggestion; current.suggestion = null; $("#suggest").hidden = true; sendText(); }
 function useSuggestion() { $("#text").value = current.suggestion; autosize(); histMark(); $("#text").focus(); renderSuggest(); }
 
 let cmdCache = { key: "", list: null }, cmdSel = 0, cmdItems = [];
