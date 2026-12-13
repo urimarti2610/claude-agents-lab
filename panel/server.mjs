@@ -2673,7 +2673,12 @@ const server = http.createServer(async (req, res) => {
       return { branch: br.out, upstream: up.ok ? up.out : "", ahead, behind, changes: dirty.ok && dirty.out ? dirty.out.split("\n").length : 0, branches: list.ok ? list.out.split("\n").filter(Boolean).slice(0, 30) : [] };
     };
     try {
-      if (op === "status") return sendJSON(res, 200, await st());
+      if (op === "status") {
+        const s = await st();
+        // Git moved on outside the panel (Claude, the terminal): the cached branch of the task list is stale.
+        if (gitStateCache.get(chat.cwd)?.data?.branch !== s.branch) gitStateCache.delete(chat.cwd);
+        return sendJSON(res, 200, s);
+      }
       const rt = runtime.get(chat.id);
       if (rt && chat.status !== "idle") return sendJSON(res, 409, { error: L("Está trabajando. Espera a que termine o párala.") });
       const before = await st();
