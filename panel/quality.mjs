@@ -11,6 +11,9 @@
 //   (× light/dark) and saves a screenshot of each one, as evidence for people and for Claude. It fails on a page that
 //   doesn't load (HTTP ≥ 400), JavaScript errors and horizontal scroll, each one optional. Fields: url (a local address),
 //   pages, viewports, dark, start (a command that serves the app when the url doesn't answer), errors, overflow.
+// - design: like screens, but each frame (page × width × light/dark) is compared with its design: a Figma frame
+//   (exported through the Figma API with the person's token) or a PNG in the repo. Fails when more than maxDiff % of
+//   the pixels differ, and optionally when an AI reviewer, looking at both images, finds a clear difference.
 // - manual: a person ticks it ("QA lo ha aprobado"). Never blocks Claude, who can't do it.
 // - files: globs; the standard applies only when the task changed a matching file. Empty = any change.
 // - blocking (default true): a failing command sends Claude back to work (Stop hook), up to MAX_ATTEMPTS times.
@@ -19,6 +22,8 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { execFile, spawn } from "node:child_process";
+import { PNG } from "pngjs";
+import pixelmatch from "pixelmatch";
 
 export const REPO_FILE = path.join(".claude", "quality.json");
 export const MAX_ATTEMPTS = 3;
@@ -43,7 +48,7 @@ export function splitCommand(line) {
 export function clean(x, L) {
   const name = String(x?.name || "").trim().slice(0, 80);
   if (!name) throw new Error(L("Ponle un nombre"));
-  const kind = x.kind === "manual" ? "manual" : x.kind === "screens" ? "screens" : "command";
+  const kind = ["manual", "screens", "design"].includes(x.kind) ? x.kind : "command";
   const id = ID_RE.test(x.id || "") ? x.id : slug(name);
   const std = { id, name, kind };
   if (kind === "command") {
@@ -56,6 +61,7 @@ export function clean(x, L) {
     if (t > 0) std.timeout = Math.min(TIMEOUT_MAX, Math.round(t));
   }
   if (kind === "screens") Object.assign(std, cleanScreens(x, L));
+  if (kind === "design") Object.assign(std, cleanDesign(x, L));
   const files = (Array.isArray(x.files) ? x.files : String(x.files || "").split(/[,\n]/)).map((g) => String(g).trim()).filter(Boolean).slice(0, 20);
   if (files.length) std.files = files.map((g) => g.slice(0, 200));
   if (x.blocking === false || kind === "manual") std.blocking = false;
@@ -85,6 +91,44 @@ function cleanScreens(x, L) {
   }
   if (x.errors === false) out.errors = false;
   if (x.overflow === false) out.overflow = false;
+  return out;
+}
+
+// A Figma link → { key, node }: figma.com/design|file|proto/<key>/…?node-id=12-34 (or 12:34).
+export function parseFigma(ref) {
+  let u;
+  try { u = new URL(String(ref || "")); } catch { return null; }
+  if (!/^(www\.)?figma\.com$/.test(u.hostname)) return null;
+  const key = /^\/(?:design|file|proto|board)\/([A-Za-z0-9]{10,64})/.exec(u.pathname)?.[1];
+  const node = (u.searchParams.get("node-id") || "").replace("-", ":");
+  return key && /^\d+:\d+$/.test(node) ? { key, node } : null;
+}
+// A design reference: a Figma frame link, or a PNG inside the repo (no "..").
+function cleanRef(ref, L) {
+  const r = String(ref || "").trim();
+  if (!r) return "";
+  if (/^https?:/i.test(r)) {
+    if (!parseFigma(r)) throw new Error(L("Ese enlace de Figma no apunta a un frame: cópialo con clic derecho en el frame → Copiar enlace (lleva node-id)"));
+    return r.slice(0, 500);
+  }
+  const rel = path.posix.normalize(r.replace(/\\/g, "/").replace(/^\.\//, ""));
+  if (rel.startsWith("../") || path.posix.isAbsolute(rel) || !/\.png$/i.test(rel)) throw new Error(L("La referencia es un enlace de Figma o un PNG dentro del repo (p. ej. design/checkout-375.png)"));
+  return rel.slice(0, 300);
+}
+function cleanDesign(x, L) {
+  const base = cleanScreens({ ...x, pages: "/", viewports: [375] }, L);
+  const frames = (Array.isArray(x.frames) ? x.frames : []).slice(0, 12).map((f) => {
+    const vp = Number(f?.vp);
+    if (!Number.isInteger(vp) || vp < VIEW_MIN || vp > VIEW_MAX) throw new Error(L("Cada frame necesita un ancho entre {a} y {b} px", { a: VIEW_MIN, b: VIEW_MAX }));
+    const page = String(f.page || "/").trim();
+    return { page: (page.startsWith("/") ? page : "/" + page).slice(0, 200), vp, scheme: f.scheme === "dark" ? "dark" : "light", ref: cleanRef(f.ref, L) };
+  }).filter((f) => !/\s/.test(f.page));
+  const out = { url: base.url, frames };
+  if (base.start) out.start = base.start;
+  const max = Number(x.maxDiff);
+  out.maxDiff = Number.isFinite(max) && max >= 0 && max <= 100 ? Math.round(max * 10) / 10 : 3;
+  if (x.review === false) out.review = false;
+  if (x.errors === false) out.errors = false;
   return out;
 }
 
@@ -277,10 +321,159 @@ export async function runScreens(std, cwd, outDir, signal) {
   }
 }
 
+// ---------- design: compare with Figma or a PNG ----------
+// Figma API: frame size, then a PNG export at the scale that makes it as wide as the screenshot.
+const FIGMA_API = () => process.env.CLAUDE_PANEL_FIGMA_API || "https://api.figma.com";
+const figmaCache = new Map(); // "key node scale" -> { t, buf }
+async function figmaGet(token, apiPath, signal) {
+  const r = await fetch(FIGMA_API() + apiPath, { headers: { "X-Figma-Token": token }, signal: AbortSignal.any([AbortSignal.timeout(30_000), ...(signal ? [signal] : [])]) });
+  if (r.status === 403) throw new Error("Figma no acepta el token (403): revisa que sea válido y tenga permiso de lectura de archivos");
+  if (r.status === 404) throw new Error("Figma no encuentra ese archivo o frame (404): ¿tu cuenta tiene acceso?");
+  if (r.status === 429) throw new Error("Figma limita las peticiones (429): espera un minuto y vuelve a comprobar");
+  if (!r.ok) throw new Error(`Figma respondió ${r.status}`);
+  return r.json();
+}
+export async function figmaMe(token) { return figmaGet(token, "/v1/me"); }
+async function figmaFrame(ref, vp, token, signal) {
+  const { key, node } = parseFigma(ref);
+  const nodes = await figmaGet(token, `/v1/files/${key}/nodes?ids=${encodeURIComponent(node)}&depth=1`, signal);
+  const box = nodes.nodes?.[node]?.document?.absoluteBoundingBox;
+  if (!box?.width) throw new Error(`Figma no devuelve el tamaño del frame ${node}`);
+  const scale = Math.min(4, Math.max(0.01, vp / box.width));
+  const ck = `${key} ${node} ${scale.toFixed(4)}`, hit = figmaCache.get(ck);
+  if (hit && Date.now() - hit.t < 10 * 60_000) return hit.buf;
+  const img = await figmaGet(token, `/v1/images/${key}?ids=${encodeURIComponent(node)}&format=png&scale=${scale.toFixed(4)}`, signal);
+  const url = img.images?.[node];
+  if (!url) throw new Error(img.err || `Figma no exportó el frame ${node}`);
+  const r = await fetch(url, { signal: AbortSignal.timeout(60_000) });
+  if (!r.ok) throw new Error(`No se pudo descargar la exportación de Figma (${r.status})`);
+  const buf = Buffer.from(await r.arrayBuffer());
+  figmaCache.set(ck, { t: Date.now(), buf });
+  return buf;
+}
+
+// PNG helpers: halve a 2x export, crop, and pad to a size (padding counts as different).
+const halve = (img) => {
+  const w = img.width >> 1, h = img.height >> 1, out = new PNG({ width: w, height: h });
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) for (let c = 0; c < 4; c++) {
+    const at = (dx, dy) => img.data[(((y * 2 + dy) * img.width) + x * 2 + dx) * 4 + c];
+    out.data[(y * w + x) * 4 + c] = (at(0, 0) + at(1, 0) + at(0, 1) + at(1, 1)) >> 2;
+  }
+  return out;
+};
+function fit(img, w, h) {
+  const out = new PNG({ width: w, height: h });
+  for (let i = 0; i < out.data.length; i += 4) out.data.set([255, 0, 255, 255], i); // magenta where one image has nothing
+  PNG.bitblt(img, out, 0, 0, Math.min(img.width, w), Math.min(img.height, h), 0, 0);
+  return out;
+}
+const toFlat = (img) => { // transparent areas of an export compare as white, as a page would show them
+  for (let i = 0; i < img.data.length; i += 4) {
+    const a = img.data[i + 3] / 255;
+    for (let c = 0; c < 3; c++) img.data[i + c] = Math.round(img.data[i + c] * a + 255 * (1 - a));
+    img.data[i + 3] = 255;
+  }
+  return img;
+};
+
+// Compare each frame. opts: { figmaToken, review(refPath, shotPath, frame) → { ok, issues } | null }.
+// Resolves { ok, code, out, ms, shots } like runScreens; a shot also has ref, diff, pct and review.
+export async function runDesign(std, cwd, outDir, signal, opts = {}) {
+  const t0 = Date.now();
+  const res = (ok, out, shots = []) => ({ ok, code: ok ? 0 : null, out: tail(out), ms: Date.now() - t0, shots });
+  if (!std.frames?.length) return { ...res(false, "Este estándar aún no tiene frames: edítalo y añade los de Figma (o PNG del repo)."), setup: true };
+  if (std.frames.some((f) => parseFigma(f.ref)) && !opts.figmaToken) return { ...res(false, "Conecta Figma (un token personal) para comparar con sus frames."), setup: true, figma: true };
+  const chrome = await findChrome();
+  if (!chrome) return res(false, "No encuentro Chrome ni Chromium. Instala Google Chrome, o pon su ruta en CLAUDE_PANEL_CHROME.");
+  let stopApp = null, browser = null;
+  try {
+    if (!(await answers(std.url))) {
+      if (!std.start) return res(false, `${std.url} no responde. Arranca la app (p. ej. con su script dev) o pon un comando de arranque en el estándar.`);
+      stopApp = await startApp(std, cwd, signal);
+    }
+    const { chromium } = await import("playwright-core");
+    browser = await chromium.launch({ executablePath: chrome, headless: true });
+    signal?.addEventListener("abort", () => browser?.close().catch(() => {}));
+    fs.mkdirSync(outDir, { recursive: true });
+    const shots = [], problems = [];
+    for (const [i, f] of std.frames.entries()) {
+      if (signal?.aborted) throw new Error("cancelado");
+      const where = `${f.page} a ${f.vp} px${f.scheme === "dark" ? " (oscuro)" : ""}`;
+      const shot = { page: f.page, vp: f.vp, scheme: f.scheme, file: `frame${i}-app.png`, ref: `frame${i}-design.png`, diff: `frame${i}-diff.png`, status: null, errors: [], overflow: false, source: parseFigma(f.ref) ? "figma" : "png" };
+      shots.push(shot);
+      // 1. The design, as wide as the page will be.
+      let ref;
+      try {
+        if (!f.ref) throw new Error("falta la referencia");
+        const buf = shot.source === "figma" ? await figmaFrame(f.ref, f.vp, opts.figmaToken, signal) : fs.readFileSync(path.join(cwd, f.ref));
+        ref = toFlat(PNG.sync.read(buf));
+        if (shot.source === "png" && ref.width === f.vp * 2) ref = halve(ref);
+        if (Math.abs(ref.width - f.vp) > 2) throw new Error(`la referencia mide ${ref.width} px de ancho y el frame ${f.vp}: expórtala a 1x o 2x de ese ancho`);
+        fs.writeFileSync(path.join(outDir, shot.ref), PNG.sync.write(ref));
+      } catch (e) {
+        shot.failed = `referencia: ${String(e.message || e).split("\n")[0].slice(0, 300)}`; shot.ref = null; shot.diff = null;
+        problems.push(`${where}: ${shot.failed}`);
+        continue;
+      }
+      // 2. The page at that width, as tall as the design.
+      const ctx = await browser.newContext({ viewport: { width: f.vp, height: Math.min(Math.max(ref.height, 200), 4000) }, colorScheme: f.scheme, deviceScaleFactor: 1 });
+      let app;
+      try {
+        const page = await ctx.newPage();
+        page.on("pageerror", (e) => shot.errors.push(String(e.message || e).split("\n")[0].slice(0, 300)));
+        page.on("console", (m) => { if (m.type() === "error" && !/\/favicon\.(ico|png|svg)\b/.test(m.location()?.url || "")) shot.errors.push(m.text().split("\n")[0].slice(0, 300)); });
+        const r = await page.goto(std.url + f.page, { waitUntil: "load", timeout: 30_000 });
+        shot.status = r?.status() ?? null;
+        await page.waitForLoadState("networkidle", { timeout: 5000 }).catch(() => {});
+        await page.evaluate(() => document.fonts?.ready).catch(() => {});
+        app = toFlat(PNG.sync.read(await page.screenshot({ fullPage: true, animations: "disabled", timeout: 20_000 })));
+        fs.writeFileSync(path.join(outDir, shot.file), PNG.sync.write(app));
+      } catch (e) {
+        shot.failed = String(e.message || e).split("\n")[0].slice(0, 300); shot.file = null; shot.diff = null;
+        problems.push(`${where}: no se pudo abrir: ${shot.failed}`);
+        continue;
+      } finally { await ctx.close().catch(() => {}); }
+      if (shot.status >= 400) problems.push(`${where}: HTTP ${shot.status}`);
+      if (std.errors !== false && shot.errors.length) problems.push(`${where}: ${shot.errors.length} error(es) de JavaScript: ${shot.errors.slice(0, 3).join(" | ")}`);
+      // 3. Pixels: over the larger of both; what only one of them has counts as different.
+      const w = Math.max(ref.width, app.width), h = Math.max(ref.height, app.height);
+      const a = fit(ref, w, h), b = fit(app, w, h), d = new PNG({ width: w, height: h });
+      const n = pixelmatch(a.data, b.data, d.data, w, h, { threshold: 0.12, includeAA: false, alpha: 0.25, diffColor: [255, 0, 64], diffColorAlt: [0, 160, 255] });
+      fs.writeFileSync(path.join(outDir, shot.diff), PNG.sync.write(d));
+      shot.pct = Math.round((n / (w * h)) * 1000) / 10;
+      shot.size = { design: [ref.width, ref.height], app: [app.width, app.height] };
+      if (shot.pct > std.maxDiff) problems.push(`${where}: ${shot.pct} % de píxeles distintos del diseño (máximo ${std.maxDiff} %)` + (ref.height !== app.height ? `; alto: diseño ${ref.height} px, página ${app.height} px` : ""));
+      // 4. Someone who looks: an AI reviewer lists the differences a person would notice.
+      if (std.review !== false && opts.review) {
+        try {
+          shot.review = await opts.review(path.join(outDir, shot.ref), path.join(outDir, shot.file), f);
+          const bad = (shot.review?.issues || []).filter((x) => x.severity === "alta");
+          if (bad.length) problems.push(`${where}: el revisor ve diferencias claras:\n` + bad.map((x) => `  - ${x.what}${x.where ? ` (${x.where})` : ""}`).join("\n"));
+        } catch (e) { shot.review = { error: String(e.message || e).slice(0, 200) }; }
+      }
+    }
+    const done = shots.filter((x) => x.pct != null);
+    return res(!problems.length, (problems.length ? problems.join("\n") + "\n\n" : "") +
+      done.map((x) => `${x.page} ${x.vp} px${x.scheme === "dark" ? " oscuro" : ""}: ${x.pct} % distinto` + (x.review?.issues?.length ? `, ${x.review.issues.length} observación(es) del revisor` : "")).join("\n"), shots);
+  } catch (e) {
+    return res(false, String(e.message || e));
+  } finally {
+    await browser?.close().catch(() => {});
+    stopApp?.();
+  }
+}
+// The images a reviewer sees: at most the top 2400 px of each (the API shrinks big images anyway).
+export function reviewImage(file) {
+  const img = PNG.sync.read(fs.readFileSync(file));
+  if (img.height <= 2400) return fs.readFileSync(file).toString("base64");
+  return PNG.sync.write(fit(img, img.width, 2400)).toString("base64");
+}
+
 // What Claude reads up front (appended to its system prompt) when a project has standards.
 export function briefing(all) {
   if (!all.length) return "";
-  const lines = all.map((s) => `- ${s.name}${s.kind === "command" ? ` (the panel runs \`${s.run}\`)` : s.kind === "screens" ? ` (the panel screenshots ${s.url}${s.pages.join(", ")} at ${s.viewports.join("/")} px${s.dark ? ", light and dark" : ""}; fails on JS errors${s.overflow === false ? "" : " and horizontal scroll"}; you get the image paths to look at)` : " (a person confirms it)"}` +
+  const lines = all.map((s) => `- ${s.name}${s.kind === "command" ? ` (the panel runs \`${s.run}\`)` : s.kind === "screens" ? ` (the panel screenshots ${s.url}${s.pages.join(", ")} at ${s.viewports.join("/")} px${s.dark ? ", light and dark" : ""}; fails on JS errors${s.overflow === false ? "" : " and horizontal scroll"}; you get the image paths to look at)`
+    : s.kind === "design" ? ` (the panel screenshots ${s.frames.map((f) => `${s.url}${f.page} at ${f.vp} px${f.scheme === "dark" ? " dark" : ""}`).join(", ") || "frames still to add"} and compares each with its design${s.frames.some((f) => parseFigma(f.ref)) ? " in Figma" : ""}: fails above ${s.maxDiff} % different pixels${s.review === false ? "" : " or when a reviewer sees clear differences"}; you get the design, screenshot and diff image paths. Match spacing, sizes, colors and type exactly)` : " (a person confirms it)"}` +
     (s.files?.length ? `, only when you change ${s.files.join(", ")}` : "") + (s.note ? `. ${s.note}` : ""));
   return "\n\n# Quality standards of this project\n" +
     "When you finish a task that changed files, the panel checks these. Failing a blocking one sends you back to fix it, so check them yourself before you finish:\n" +
@@ -290,7 +483,9 @@ export function briefing(all) {
 // The message that sends Claude back to work.
 export function failReason(failed, attempt) {
   return "Todavía no has terminado: no se cumplen los estándares de calidad del proyecto.\n\n" +
-    failed.map(({ std, res }) => (std.kind === "screens"
+    failed.map(({ std, res }) => (std.kind === "design"
+      ? `✗ ${std.name} (comparado con el diseño):\n\`\`\`\n${res.out || "(sin salida)"}\n\`\`\`` + (res.dir && res.shots?.length ? "\nImágenes (míralas con Read; en la de diferencias, lo rojo es distinto):\n" + res.shots.filter((x) => x.file && x.ref).map((x) => `- ${x.page} ${x.vp} px: diseño ${path.join(res.dir, x.ref)}, página ${path.join(res.dir, x.file)}, diferencias ${path.join(res.dir, x.diff)}`).join("\n") : "")
+      : std.kind === "screens"
       ? `✗ ${std.name} (capturas de ${std.url}):\n\`\`\`\n${res.out || "(sin salida)"}\n\`\`\`` + (res.dir && res.shots?.length ? `\nCapturas (míralas con Read): ${res.shots.filter((x) => !x.failed).map((x) => path.join(res.dir, x.file)).join(", ")}` : "")
       : `✗ ${std.name} (\`${std.run}\` salió con código ${res.code ?? "?"}):\n\`\`\`\n${res.out || "(sin salida)"}\n\`\`\``) + (std.note ? `\nNota: ${std.note}` : "")).join("\n\n") +
     `\n\nArréglalo y termina otra vez; el panel lo volverá a comprobar (intento ${attempt} de ${MAX_ATTEMPTS}). ` +

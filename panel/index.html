@@ -239,7 +239,27 @@
   .qshot:hover, .qshot:focus-visible { border-color: var(--accent); }
   #shotDlg { width: min(1280px, 96vw); }
   #shotDlg footer { display: flex; align-items: center; gap: 8px; }
-  #shotDlg footer #shotCompare { margin-right: auto; }
+  #shotDlg footer #shotModes { margin-right: auto; display: flex; gap: 2px; padding: 2px; border: 1px solid var(--border); border-radius: var(--radius); }
+  #shotModes .jscope { font: inherit; font-size: 12px; background: none; border: 0; border-radius: 4px; padding: 4px 10px; color: var(--fg-muted); cursor: pointer; }
+  #shotModes .jscope[aria-pressed="true"] { background: var(--accent-subtle); color: var(--accent); font-weight: 600; }
+  .qfigma { display: flex; gap: 10px; align-items: center; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius); font-size: 13px; }
+  .qfigma > .octicon { color: var(--success); flex: none; }
+  .qfigma.off { align-items: flex-start; background: var(--canvas-subtle); }
+  .qfigma.off > .octicon { color: var(--fg-muted); margin-top: 2px; }
+  .qfigma.off > div { display: grid; gap: 4px; flex: 1; }
+  .qfigma .qacts { justify-content: flex-start; margin: 4px 0 0; }
+  .qfigma .qacts .input { max-width: 320px; }
+  .qframes { display: grid; gap: 6px; margin-bottom: 6px; }
+  .qframe { display: grid; grid-template-columns: minmax(70px, 1fr) 70px 90px minmax(160px, 3fr) 28px; gap: 6px; align-items: center; }
+  .qframe.head { font-size: 12px; color: var(--fg-muted); margin-bottom: 4px; }
+  .qi .qnote { grid-column: 2 / 4; font-size: 12px; color: var(--fg-muted); }
+  .shotinfo .qrev { flex-basis: 100%; margin: 4px 0 0; padding-left: 18px; font-size: 12px; display: grid; gap: 2px; }
+  .shotinfo .qrev .sev-alta { color: var(--danger); } .shotinfo .qrev .sev-baja { color: var(--fg-muted); }
+  .swipe { position: relative; justify-self: start; border: 1px solid var(--border-muted); border-radius: var(--radius); overflow: hidden; background: #fff; }
+  .swipe img { display: block; max-width: none; }
+  .swipe img.top { position: absolute; top: 0; left: 0; }
+  .swipe::after { content: ""; position: absolute; top: 0; bottom: 0; left: var(--x, 50%); width: 2px; background: var(--accent); pointer-events: none; }
+  .shotfig input[type="range"] { width: min(100%, 480px); }
   #shotDlg .flip { transform: rotate(180deg); }
   .shotinfo { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
   .shotinfo .tag { font-size: 11px; color: var(--fg-muted); border: 1px solid var(--border-muted); border-radius: 999px; padding: 0 6px; }
@@ -1431,7 +1451,7 @@
     <header><h2 id="shotTitle">Captura</h2><div class="shotinfo" id="shotInfo"></div></header>
     <div class="main"><div id="shotBody" class="shotbody"></div></div>
     <footer>
-      <button class="btn" type="button" id="shotCompare" aria-pressed="false" title="Ver al lado la misma captura de la comprobación anterior"><span data-oct="screen-normal"></span>Comparar con la anterior</button>
+      <div class="jseg" id="shotModes" role="group" aria-label="Cómo verla"></div>
       <span class="muted num" id="shotPos"></span>
       <button class="btn" type="button" id="shotPrev" aria-label="Anterior"><span data-oct="chevron-right" class="flip"></span></button>
       <button class="btn" type="button" id="shotNext" aria-label="Siguiente"><span data-oct="chevron-right"></span></button>
@@ -1490,6 +1510,54 @@ const LANG = localStorage.getItem("panelLang") || (/^es\b/i.test(navigator.langu
 if (LANG === "en") document.documentElement.style.setProperty("--mine-label", '"this task · "');
 document.documentElement.lang = LANG;
 const EN = {
+  "Falta configurarlo": "Needs setting up",
+  "{p} % distinto del diseño": "{p} % off the design",
+  "el revisor ve diferencias claras": "the reviewer sees clear differences",
+  "Lado a lado": "Side by side",
+  "Superponer": "Overlay",
+  "Diferencias": "Differences",
+  "{p} % de píxeles distintos (máximo {m} %)": "{p} % of pixels differ (max {m} %)",
+  "alto: diseño {a} px, página {b} px": "height: design {a} px, page {b} px",
+  "El revisor falló: {e}": "The reviewer failed: {e}",
+  "El revisor no ve diferencias": "The reviewer sees no differences",
+  "Diseño (Figma)": "Design (Figma)",
+  "Diseño": "Design",
+  "Página": "Page",
+  "En color, lo que cambia respecto al diseño": "In color, what differs from the design",
+  "Cuánto se ve de la página sobre el diseño": "How much of the page shows over the design",
+  "Página a la izquierda de la línea, diseño a la derecha · {v} %": "Page left of the line, design to the right · {v} %",
+  "Conectar Figma": "Connect Figma",
+  "Configurar": "Set up",
+  "El panel necesita un token de Figma para descargar los diseños": "The panel needs a Figma token to download the designs",
+  "Añade los frames a comparar": "Add the frames to compare",
+  "hasta {p} % distinto": "up to {p} % off",
+  "comparar con el diseño": "compare with the design",
+  "diseño": "design",
+  "Figma conectado como {h}": "Figma connected as {h}",
+  "Figma conectado": "Figma connected",
+  "Conecta Figma para comparar con sus frames": "Connect Figma to compare with its frames",
+  "Figma → Settings → Security → Personal access tokens, con permiso de lectura de archivos. Se guarda solo en este equipo; ni la página ni Claude lo ven.": "Figma → Settings → Security → Personal access tokens, with file read access. It is kept only on this computer; neither the page nor Claude sees it.",
+  "Token de Figma": "Figma token",
+  "sin frames aún": "no frames yet",
+  "máx {n} % distinto": "max {n} % off",
+  "1 frame": "1 frame",
+  "{n} frames": "{n} frames",
+  "añadirás los frames de Figma después": "you'll add the Figma frames later",
+  "Comparar con el diseño": "Compare with the design",
+  "Cada frame es una página a un ancho, comparada con su diseño. El panel abre la app en Chrome a ese ancho, la compara píxel a píxel y guarda el diseño, la captura y las diferencias como prueba.": "Each frame is a page at a width, compared with its design. The panel opens the app in Chrome at that width, compares it pixel by pixel and keeps the design, the screenshot and the differences as evidence.",
+  "Ancho en px": "Width in px",
+  "Tema": "Theme",
+  "claro": "light",
+  "Enlace al frame de Figma o design/home-375.png": "Figma frame link or design/home-375.png",
+  "Quitar frame": "Remove frame",
+  "Ancho": "Width",
+  "Añadir frame": "Add frame",
+  "Frames": "Frames",
+  "En Figma: clic derecho en el frame → Copy link to selection. El ancho es el de la página en el navegador; si el frame mide distinto, se escala. Un PNG del repo: ruta relativa, exportado a 1x o 2x.": "In Figma: right-click the frame → Copy link to selection. The width is the page's in the browser; if the frame differs, it is scaled. A PNG in the repo: relative path, exported at 1x or 2x.",
+  "Diferencia máxima (%)": "Maximum difference (%)",
+  "Porcentaje de píxeles distintos que se tolera. 0 = pixel perfect; 1-3 deja pasar el antialiasing y las fuentes de cada sistema.": "Share of differing pixels allowed. 0 = pixel perfect; 1-3 lets antialiasing and each system's fonts through.",
+  "Revisor con IA": "AI reviewer",
+  "Claude mira el diseño y la captura y avisa de lo que una persona vería (colores, espaciados, textos que faltan). Falla si ve diferencias claras. Unos céntimos por frame.": "Claude looks at the design and the screenshot and flags what a person would notice (colors, spacing, missing text). Fails if it sees clear differences. A few cents per frame.",
   "Puertos abiertos": "Open ports",
   "Volver a leer los puertos": "Read the ports again",
   "Refrescar puertos": "Refresh ports",
@@ -3870,61 +3938,100 @@ $("#chromeBtn").onclick = async () => {
 $("#extManage").onclick = (ev) => { ev.preventDefault(); if (current) openTools(current.project); };
 $("#toolsBtn").onclick = () => { $("#moreMenu").open = false; if (current) openTools(current.project); };
 // ---------- quality standards (Detalles → Calidad, header chip, dialog) ----------
-const Q_ICON = { pass: "check-circle-fill", fail: "x-circle-fill", todo: "circle", running: "sync", queued: "circle", skip: "skip", untrusted: "lock" };
-const Q_STATE = { pass: L("Cumple"), fail: L("Falla"), todo: L("Te toca confirmarlo"), running: L("Comprobando…"), queued: L("Sin comprobar"), skip: L("Saltado en esta tarea"), untrusted: L("Comando del repo sin aprobar") };
+const Q_ICON = { pass: "check-circle-fill", fail: "x-circle-fill", todo: "circle", running: "sync", queued: "circle", skip: "skip", untrusted: "lock", setup: "gear" };
+const Q_STATE = { pass: L("Cumple"), fail: L("Falla"), todo: L("Te toca confirmarlo"), running: L("Comprobando…"), queued: L("Sin comprobar"), skip: L("Saltado en esta tarea"), untrusted: L("Comando del repo sin aprobar"), setup: L("Falta configurarlo") };
 function qualityTally(q) {
   const items = (q?.items || []).filter((i) => i.state !== "skip");
   const n = (s) => items.filter((i) => i.state === s).length;
-  return { total: items.length, pass: n("pass"), fail: n("fail"), todo: n("todo") + n("untrusted"), running: n("running") + n("queued") };
+  return { total: items.length, pass: n("pass"), fail: n("fail"), todo: n("todo") + n("untrusted") + n("setup"), running: n("running") + n("queued") };
 }
 const qualPost = (what, body = {}) => api(`/api/chats/${current.id}/quality/${what}`, body);
 // Screenshots of a "screens" standard: thumbnails in Detalles, a viewer to look at them big and against the previous check.
 const shotUrl = (chatId, dir, file) => `/api/chats/${encodeURIComponent(chatId)}/evidence/${encodeURIComponent(dir)}/${encodeURIComponent(file)}`;
 const shotIssues = (x) => [x.failed && L("no se pudo abrir: {e}", { e: x.failed }), x.status >= 400 && `HTTP ${x.status}`,
-  x.errors?.length && L(x.errors.length === 1 ? "1 error de JavaScript" : "{n} errores de JavaScript", { n: x.errors.length }), x.overflow && L("scroll horizontal")].filter(Boolean);
+  x.errors?.length && L(x.errors.length === 1 ? "1 error de JavaScript" : "{n} errores de JavaScript", { n: x.errors.length }), x.overflow && L("scroll horizontal"),
+  x.pct != null && x.max != null && x.pct > x.max && L("{p} % distinto del diseño", { p: x.pct }),
+  x.review?.issues?.some((r) => r.severity === "alta") && L("el revisor ve diferencias claras")].filter(Boolean);
 const shotLabel = (x) => `${x.page} · ${x.vp} px${x.scheme === "dark" ? " · " + L("oscuro") : ""}`;
 function shotStrip(c, it) {
   const box = el("div", "qshots");
   it.shots.forEach((x, i) => {
+    x.max = it.maxDiff;
     const b = el("button", "qshot" + (shotIssues(x).length ? " bad" : "")); b.type = "button";
     b.title = [shotLabel(x), ...shotIssues(x)].join("\n");
     if (x.file) { const img = el("img"); img.loading = "lazy"; img.alt = shotLabel(x); img.src = shotUrl(c.id, it.dir, x.file); b.append(img); }
     else b.append(oct("x-circle-fill"));
-    b.append(el("span", "qcap", `${x.vp}${x.scheme === "dark" ? " ◐" : ""}${new Set(it.shots.map((s) => s.page)).size > 1 ? " " + x.page : ""}`));
+    b.append(el("span", "qcap", `${x.vp}${x.scheme === "dark" ? " ◐" : ""}${new Set(it.shots.map((s) => s.page)).size > 1 ? " " + x.page : ""}${x.pct != null ? ` · ${x.pct}%` : ""}`));
     b.onclick = () => openShots(c.id, it, i);
     box.append(b);
   });
   return box;
 }
-let shotView = null; // { chatId, it, i, compare }
+let shotView = null; // { chatId, it, i, mode }
+// Modes: a design frame is seen next to its design, over it (a slider uncovers one or the other) or as a diff;
+// any shot can be set beside the same one from the previous check.
+const SHOT_MODES = { side: L("Lado a lado"), swipe: L("Superponer"), diff: L("Diferencias"), one: L("Captura"), prev: L("Comparar con la anterior") };
 function openShots(chatId, it, i) {
-  shotView = { chatId, it, i, compare: false };
+  shotView = { chatId, it, i, mode: shotView?.mode || "side" };
   renderShot();
   if (!$("#shotDlg").open) $("#shotDlg").showModal();
 }
 function renderShot() {
-  const { chatId, it, i, compare } = shotView, x = it.shots[i];
+  const { chatId, it, i } = shotView, x = it.shots[i];
+  x.max = it.maxDiff;
   const before = it.prev?.shots?.find((p) => p.page === x.page && p.vp === x.vp && p.scheme === x.scheme && p.file);
+  const modes = [...(x.ref && x.file ? ["side", "swipe", "diff"] : ["one"]), ...(before ? ["prev"] : [])];
+  if (!modes.includes(shotView.mode)) shotView.mode = modes[0];
+  const mode = shotView.mode;
   $("#shotTitle").textContent = `${it.name} · ${shotLabel(x)}`;
   $("#shotPos").textContent = `${i + 1} / ${it.shots.length}`;
   const issues = shotIssues(x);
   const info = $("#shotInfo"); info.replaceChildren();
-  if (issues.length) for (const t of issues) info.append(el("span", "tag heavy", t)); else info.append(el("span", "tag", L("sin problemas detectados")));
+  if (x.pct != null) info.append(el("span", "tag" + (x.pct > it.maxDiff ? " heavy" : ""), L("{p} % de píxeles distintos (máximo {m} %)", { p: x.pct, m: it.maxDiff })));
+  if (x.size && (x.size.design[1] !== x.size.app[1])) info.append(el("span", "tag", L("alto: diseño {a} px, página {b} px", { a: x.size.design[1], b: x.size.app[1] })));
+  for (const t of issues.filter((t) => !/% /.test(t))) info.append(el("span", "tag heavy", t));
+  if (!issues.length && x.pct == null) info.append(el("span", "tag", L("sin problemas detectados")));
   for (const e of x.errors || []) info.append(el("code", "qerr", e));
-  const cmp = $("#shotCompare"); cmp.hidden = !before; cmp.setAttribute("aria-pressed", String(!!(compare && before)));
+  if (x.review?.issues?.length) {
+    const ul = el("ul", "qrev");
+    for (const r of x.review.issues) { const li = el("li", "sev-" + r.severity); li.append(el("b", null, r.where || "—"), document.createTextNode(" " + r.what)); ul.append(li); }
+    info.append(ul);
+  } else if (x.review?.error) info.append(el("span", "tag", L("El revisor falló: {e}", { e: x.review.error })));
+  else if (x.review) info.append(el("span", "tag", L("El revisor no ve diferencias")));
+  const seg = $("#shotModes"); seg.replaceChildren(); seg.hidden = modes.length < 2;
+  for (const m of modes) {
+    const b = el("button", "jscope", SHOT_MODES[m]); b.type = "button"; b.setAttribute("aria-pressed", String(m === mode));
+    b.onclick = () => { shotView.mode = m; renderShot(); };
+    seg.append(b);
+  }
+  const src = (dir, file) => shotUrl(chatId, dir, file);
   const pane = (label, dir, file) => {
     const f = el("figure", "shotfig"); f.append(el("figcaption", null, label));
-    if (file) { const img = el("img"); img.src = shotUrl(chatId, dir, file); img.alt = label; f.append(img); } else f.append(el("div", "jnote", L("No hay captura: la página no se pudo abrir.")));
+    if (file) { const img = el("img"); img.src = src(dir, file); img.alt = label; f.append(img); } else f.append(el("div", "jnote", L("No hay captura: la página no se pudo abrir.")));
     return f;
   };
-  $("#shotBody").className = "shotbody" + (compare && before ? " two" : "");
   const withIssues = (label, shot) => [label, ...shotIssues(shot)].join(" · ");
-  $("#shotBody").replaceChildren(...(compare && before ? [pane(withIssues(L("Comprobación anterior"), before), it.prev.dir, before.file), pane(withIssues(L("Ahora"), x), it.dir, x.file)] : [pane(shotLabel(x), it.dir, x.file)]));
+  const body = $("#shotBody");
+  body.className = "shotbody" + (mode === "side" || mode === "prev" ? " two" : "");
+  if (mode === "side") body.replaceChildren(pane(x.source === "figma" ? L("Diseño (Figma)") : L("Diseño"), it.dir, x.ref), pane(L("Página"), it.dir, x.file));
+  else if (mode === "diff") body.replaceChildren(pane(L("En color, lo que cambia respecto al diseño"), it.dir, x.diff));
+  else if (mode === "swipe") {
+    const f = el("figure", "shotfig");
+    const cap = el("figcaption"); f.append(cap);
+    const wrap = el("div", "swipe");
+    const a = el("img"); a.src = src(it.dir, x.ref); a.alt = L("Diseño");
+    const b = el("img", "top"); b.src = src(it.dir, x.file); b.alt = L("Página");
+    const r = el("input"); r.type = "range"; r.min = 0; r.max = 100; r.value = shotView.swipe ?? 50; r.setAttribute("aria-label", L("Cuánto se ve de la página sobre el diseño"));
+    const set = () => { shotView.swipe = +r.value; b.style.clipPath = `inset(0 ${100 - r.value}% 0 0)`; cap.textContent = L("Página a la izquierda de la línea, diseño a la derecha · {v} %", { v: r.value }); wrap.style.setProperty("--x", r.value + "%"); };
+    r.oninput = set; set();
+    wrap.append(a, b); f.append(r, wrap);
+    body.replaceChildren(f);
+  } else if (mode === "prev") body.replaceChildren(pane(withIssues(L("Comprobación anterior"), before), it.prev.dir, before.file), pane(withIssues(L("Ahora"), x), it.dir, x.file));
+  else body.replaceChildren(pane(shotLabel(x), it.dir, x.file));
   $("#shotPrev").disabled = i === 0; $("#shotNext").disabled = i === it.shots.length - 1;
 }
 $("#shotPrev").onclick = () => { if (shotView.i > 0) { shotView.i--; renderShot(); } };
 $("#shotNext").onclick = () => { if (shotView.i < shotView.it.shots.length - 1) { shotView.i++; renderShot(); } };
-$("#shotCompare").onclick = () => { shotView.compare = !shotView.compare; renderShot(); };
 $("#shotDlg").addEventListener("keydown", (e) => {
   if (e.key === "ArrowLeft") { e.preventDefault(); $("#shotPrev").click(); }
   else if (e.key === "ArrowRight") { e.preventDefault(); $("#shotNext").click(); }
@@ -3956,6 +4063,7 @@ function renderQuality(c) {
     const act = (label, title, fn) => { const b = el("button", "linkbtn", label); b.type = "button"; b.title = title; b.onclick = async () => { b.disabled = true; try { await fn(); } catch (e) { toast(e.message, "error"); } finally { b.disabled = false; } }; acts.append(b); };
     if (it.kind === "manual" && it.state === "todo") act(L("Hecho"), L("Confirmas que se cumple"), () => qualPost("item", { key: it.key, action: "done" }));
     if (it.kind === "manual" && it.state === "pass") act(L("Deshacer"), L("Vuelve a quedar por confirmar"), () => qualPost("item", { key: it.key, action: "undo" }));
+    if (it.state === "setup") act(it.figma ? L("Conectar Figma") : L("Configurar"), it.figma ? L("El panel necesita un token de Figma para descargar los diseños") : L("Añade los frames a comparar"), () => openQuality());
     if (it.state === "untrusted") act(L("Revisar"), L("Mira los comandos del repo antes de dejar que el panel los ejecute"), () => openQuality());
     if (it.state === "skip") act(L("Reactivar"), L("Vuelve a contar en esta tarea"), () => qualPost("item", { key: it.key, action: "unskip" }));
     else if (it.state !== "running") act(L("Saltar"), L("No contarlo en esta tarea (p. ej. un hotfix)"), () => qualPost("item", { key: it.key, action: "skip" }));
@@ -3964,12 +4072,18 @@ function renderQuality(c) {
     meta.append(el("span", null, Q_STATE[it.state] || it.state));
     if (it.kind === "command") meta.append(el("span", "mono", it.run));
     else if (it.kind === "screens") meta.append(el("span", "mono", it.run || ""), el("span", null, it.shots?.length ? L("{n} capturas", { n: it.shots.length }) : L("capturas")));
-    else meta.append(el("span", null, L("lo confirma una persona")));
+    else if (it.kind === "design") {
+      meta.append(el("span", "mono", it.run || ""));
+      const pcts = (it.shots || []).map((x) => x.pct).filter((x) => x != null);
+      if (pcts.length) meta.append(el("span", "num", L("hasta {p} % distinto", { p: Math.max(...pcts) })));
+      else meta.append(el("span", null, L("comparar con el diseño")));
+    } else meta.append(el("span", null, L("lo confirma una persona")));
     if (it.ms != null && it.state !== "running") meta.append(el("span", "num", fmtSecs(it.ms)));
     if (it.state === "fail" && !it.blocking) meta.append(el("span", null, L("solo avisa")));
     meta.append(el("span", null, it.scope === "repo" ? L("del repo") : L("tuyo")));
     li.append(meta);
-    if (it.kind === "screens" && it.shots?.length && it.state !== "running") li.append(shotStrip(c, it));
+    if ((it.kind === "screens" || it.kind === "design") && it.shots?.length && it.state !== "running") li.append(shotStrip(c, it));
+    if (it.out && it.state === "setup") li.append(el("div", "qnote", it.out));
     if (it.out && (it.state === "fail" || it.state === "pass")) {
       const det = el("details"); det.open = it.state === "fail";
       det.append(el("summary", null, L("Salida")), el("pre", null, it.out));
@@ -4020,12 +4134,40 @@ async function saveQual(scope, list) {
   qualData = await api(`/api/chats/${qualFor}/quality/save`, { scope, standards: list });
   toast(scope === "repo" ? L("Guardado en {f}. Súbelo a git para que lo use el equipo.", { f: qualData.repo.file }) : L("Guardado: vale para todos tus proyectos"));
 }
+const kindLabel = (k) => (k === "manual" ? L("lo confirma una persona") : k === "screens" ? L("capturas") : k === "design" ? L("diseño") : L("comando"));
+// Figma: a personal token, kept only on this computer (never sent to the page nor to Claude).
+function figmaBox(onChange) {
+  const d = qualData, box = el("div", "qfigma");
+  if (d.figma?.configured) {
+    box.append(oct("check-circle-fill"), el("span", null, d.figma.handle ? L("Figma conectado como {h}", { h: d.figma.handle }) : L("Figma conectado")));
+    const b = el("button", "linkbtn", L("Desconectar")); b.type = "button";
+    b.onclick = async () => { b.disabled = true; try { await api("/api/figma/disconnect", {}); d.figma = { configured: false }; onChange(); } catch (e) { b.disabled = false; toast(e.message, "error"); } };
+    box.append(b);
+    return box;
+  }
+  box.classList.add("off");
+  const t = el("div"); t.append(el("b", null, L("Conecta Figma para comparar con sus frames")),
+    el("small", "muted", L("Figma → Settings → Security → Personal access tokens, con permiso de lectura de archivos. Se guarda solo en este equipo; ni la página ni Claude lo ven.")));
+  const i = el("input", "input mono"); i.type = "password"; i.autocomplete = "off"; i.placeholder = "figd_…"; i.setAttribute("aria-label", L("Token de Figma"));
+  const b = el("button", "btn sm primary", L("Conectar")); b.type = "button";
+  const go = async () => {
+    if (!i.value.trim()) return i.focus();
+    b.disabled = true; i.disabled = true;
+    try { const r = await api("/api/figma/config", { token: i.value.trim() }); i.value = ""; d.figma = { configured: true, handle: r.handle || "" }; toast(L("Figma conectado")); onChange(); }
+    catch (e) { b.disabled = false; i.disabled = false; toast(e.message, "error"); }
+  };
+  b.onclick = go; i.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); go(); } };
+  const r = el("div", "qacts"); r.append(i, b); t.append(r);
+  box.append(oct("plug"), t);
+  return box;
+}
 function renderQualList() {
   const d = qualData; if (!d) return;
   const tags = (s) => {
     const t = el("span", "tags");
     const tag = (x, cls = "") => t.append(el("span", "tag " + cls, x));
-    tag(s.kind === "manual" ? L("lo confirma una persona") : s.kind === "screens" ? L("capturas") : L("comando"));
+    tag(kindLabel(s.kind));
+    if (s.kind === "design") { tag(s.frames.length ? L(s.frames.length === 1 ? "1 frame" : "{n} frames", { n: s.frames.length }) : L("sin frames aún"), s.frames.length ? "" : "heavy"); tag(L("máx {n} % distinto", { n: s.maxDiff })); }
     if (s.kind === "screens") tag(`${s.viewports.join(" · ")} px${s.dark ? " · " + L("claro y oscuro") : ""}`);
     tag(s.blocking === false ? L("solo avisa") : L("bloquea"), s.blocking === false ? "" : "heavy");
     tag(s.files?.length ? L("si cambian {g}", { g: s.files.join(", ") }) : L("si cambia cualquier archivo"));
@@ -4041,6 +4183,7 @@ function renderQualList() {
       const mid = el("div", "tmid"); mid.append(el("span", "tname", s.name));
       if (s.run) mid.append(el("span", "tdesc mono", s.run));
       if (s.kind === "screens") mid.append(el("span", "tdesc mono", s.pages.map((p) => s.url + p).join("  ") + (s.start ? `  ← ${s.start}` : "")));
+      if (s.kind === "design") mid.append(el("span", "tdesc mono", s.frames.map((x) => `${x.page} ${x.vp}${x.scheme === "dark" ? "◐" : ""}`).join("  ") || s.url));
       if (s.note) mid.append(el("span", "tdesc", s.note));
       mid.append(tags(s));
       const acts = el("span", "rowacts");
@@ -4075,8 +4218,10 @@ function renderQualList() {
   }
   // Nothing yet: proposals first. Otherwise they stay one click away.
   const empty = !d.repo.standards.length && !d.mine.length;
+  const needsFigma = [...d.repo.standards, ...d.mine].some((s) => s.kind === "design" && (!s.frames.length || s.frames.some((x) => /figma\.com/.test(x.ref))));
   $("#qualBody").replaceChildren(...[
     empty || qualShowProps ? proposalsBox() : null,
+    needsFigma ? figmaBox(renderQualList) : null,
     section("repo", L("Del repo"), L("todo el equipo · {f}", { f: d.repo.file }), d.repo.standards, intro),
     section("me", L("Tuyos"), L("en todos tus proyectos · solo en este equipo"), d.mine, null),
   ].filter(Boolean));
@@ -4093,8 +4238,8 @@ function renderQualList() {
 let qualProposals = null, qualShowProps = false, qualAbout = "";
 function proposalsBox() {
   const d = qualData;
-  const have = new Set([...d.repo.standards, ...d.mine].flatMap((s) => [s.run, s.kind === "screens" && "screens:" + s.url, s.name.toLowerCase()]).filter(Boolean));
-  const list = (qualProposals || d.suggestions).filter((p) => !have.has(p.run) && !have.has(p.name.toLowerCase()) && !(p.kind === "screens" && have.has("screens:" + p.url)));
+  const have = new Set([...d.repo.standards, ...d.mine].flatMap((s) => [s.run, (s.kind === "screens" || s.kind === "design") && s.kind + ":" + s.url, s.name.toLowerCase()]).filter(Boolean));
+  const list = (qualProposals || d.suggestions).filter((p) => !have.has(p.run) && !have.has(p.name.toLowerCase()) && !((p.kind === "screens" || p.kind === "design") && have.has(p.kind + ":" + p.url)));
   const box = el("section", "qsec qprops");
   const h = el("h3"); h.append(document.createTextNode(L("Propuestas")), el("small", null, qualProposals ? L("a medida, por Claude") : L("según lo que hay en el repo"))); box.append(h);
   box.append(el("p", null, L("Marca las que quieras y añádelas. Luego puedes editarlas.")));
@@ -4106,9 +4251,10 @@ function proposalsBox() {
     const mid = el("div", "tmid"); mid.append(el("span", "tname", p.name));
     if (p.run) mid.append(el("span", "tdesc mono", p.run));
     if (p.kind === "screens") mid.append(el("span", "tdesc mono", `${(p.pages || ["/"]).map((x) => p.url + x).join("  ")} · ${(p.viewports || []).join("/")} px`));
+    if (p.kind === "design") mid.append(el("span", "tdesc mono", `${p.url || ""}${p.frames?.length ? " · " + L("{n} frames", { n: p.frames.length }) : " · " + L("añadirás los frames de Figma después")}`));
     if (p.why) mid.append(el("span", "tdesc", p.why));
     const t = el("span", "tags");
-    t.append(el("span", "tag", p.kind === "manual" ? L("lo confirma una persona") : p.kind === "screens" ? L("capturas") : L("comando")), el("span", "tag" + (p.blocking === false || p.kind === "manual" ? "" : " heavy"), p.blocking === false || p.kind === "manual" ? L("solo avisa") : L("bloquea")));
+    t.append(el("span", "tag", kindLabel(p.kind)), el("span", "tag" + (p.blocking === false || p.kind === "manual" ? "" : " heavy"), p.blocking === false || p.kind === "manual" ? L("solo avisa") : L("bloquea")));
     if (p.files?.length) t.append(el("span", "tag", L("si cambian {g}", { g: p.files.join(", ") })));
     mid.append(t); r.append(cb, mid); box.append(r); checks.push([cb, p]);
   }
@@ -4153,8 +4299,8 @@ function renderQualForm(scope, index) {
   if (index < 0) {
     const sg = el("div", "qsugg"); sg.append(el("span", null, L("Rápido:")));
     for (const x of [...(qualProposals || []), ...d.suggestions, { name: L("Revisión manual (QA)"), kind: "manual", note: L("Alguien del equipo prueba el cambio a mano y lo aprueba.") }].slice(0, 10)) {
-      const b = el("button", "btn sm"); b.type = "button"; b.textContent = x.run || (x.kind === "screens" ? L("capturas") + " " + x.url : x.name); b.title = x.name;
-      b.onclick = () => { name.value = x.name; run.value = x.run || ""; note.value = x.note || ""; files.value = (x.files || []).join(", "); bc.checked = x.blocking !== false; fillScreens(x); setKind(x.kind || "command"); };
+      const b = el("button", "btn sm"); b.type = "button"; b.textContent = x.run || (x.kind === "screens" || x.kind === "design" ? kindLabel(x.kind) + " " + x.url : x.name); b.title = x.name;
+      b.onclick = () => { name.value = x.name; run.value = x.run || ""; note.value = x.note || ""; files.value = (x.files || []).join(", "); bc.checked = x.blocking !== false; fillScreens(x); fillDesign(x); setKind(x.kind || "command"); };
       sg.append(b);
     }
     f.append(sg);
@@ -4163,7 +4309,7 @@ function renderQualForm(scope, index) {
   f.append(field(L("Nombre"), null, name));
   const seg = el("div", "seg"); seg.setAttribute("role", "radiogroup"); seg.setAttribute("aria-label", L("Cómo se comprueba"));
   const radio = (v, label) => { const l = el("label"); const r = el("input"); r.type = "radio"; r.name = "qkind"; r.value = v; r.checked = (cur.kind || "command") === v; r.onchange = () => setKind(v); l.append(r, document.createTextNode(label)); return l; };
-  seg.append(radio("command", L("Lo comprueba un comando")), radio("screens", L("Capturas de pantalla")), radio("manual", L("Lo confirma una persona")));
+  seg.append(radio("command", L("Lo comprueba un comando")), radio("screens", L("Capturas de pantalla")), radio("design", L("Comparar con el diseño")), radio("manual", L("Lo confirma una persona")));
   f.append(field(L("Cómo se comprueba"), null, seg));
   const run = input(cur.run, "pnpm test");
   const runF = field(L("Comando"), L("Se ejecuta en la carpeta de la tarea; código de salida 0 = cumple. Sin tuberías ni &&: si hace falta, un script."), run);
@@ -4197,6 +4343,46 @@ function renderQualForm(scope, index) {
     darkC.checked = !!x.dark; errC.checked = x.errors !== false; ovC.checked = x.overflow !== false;
   }
   fillScreens({ kind: "screens", ...(cur.kind === "screens" ? cur : {}) });
+  // Design: each frame is a page at a width (and light/dark) next to its design: a Figma frame link or a PNG in the repo.
+  const des = el("div", "qform qscr");
+  des.append(el("p", "muted", L("Cada frame es una página a un ancho, comparada con su diseño. El panel abre la app en Chrome a ese ancho, la compara píxel a píxel y guarda el diseño, la captura y las diferencias como prueba.")));
+  const dUrl = input("", "http://localhost:5173"); dUrl.classList.add("mono");
+  des.append(field(L("Dirección de la app"), L("Donde se sirve en tu equipo (localhost, 127.0.0.1, *.localhost o *.test)."), dUrl));
+  const fr = el("div", "qframes");
+  const frRow = (x = {}) => {
+    const r = el("div", "qframe");
+    const pg = input(x.page || "/", "/"); pg.classList.add("mono"); pg.setAttribute("aria-label", L("Página"));
+    const w = input(x.vp ? String(x.vp) : "", "375"); w.inputMode = "numeric"; w.setAttribute("aria-label", L("Ancho en px"));
+    const sc = el("select", "input"); sc.setAttribute("aria-label", L("Tema"));
+    for (const [v, t] of [["light", L("claro")], ["dark", L("oscuro")]]) { const o = el("option", null, t); o.value = v; o.selected = (x.scheme || "light") === v; sc.append(o); }
+    const ref = input(x.ref, L("Enlace al frame de Figma o design/home-375.png")); ref.classList.add("mono"); ref.setAttribute("aria-label", L("Diseño"));
+    const del = el("button", "iconbtn sm"); del.type = "button"; del.title = L("Quitar"); del.setAttribute("aria-label", L("Quitar frame")); del.append(oct("x")); del.onclick = () => r.remove();
+    r.append(pg, w, sc, ref, del); r.read = () => ({ page: pg.value.trim() || "/", vp: Number(w.value), scheme: sc.value, ref: ref.value.trim() });
+    r.empty = () => !ref.value.trim() && !w.value.trim();
+    fr.append(r);
+  };
+  const frHead = el("div", "qframe head"); for (const t of [L("Página"), L("Ancho"), L("Tema"), L("Diseño"), ""]) frHead.append(el("span", null, t));
+  const addFr = el("button", "btn sm"); addFr.type = "button"; addFr.append(oct("plus"), document.createTextNode(L("Añadir frame"))); addFr.onclick = () => { frRow(); fr.lastChild.querySelector("input").focus(); };
+  const frWrap = el("div"); frWrap.append(frHead, fr, addFr);
+  des.append(field(L("Frames"), L("En Figma: clic derecho en el frame → Copy link to selection. El ancho es el de la página en el navegador; si el frame mide distinto, se escala. Un PNG del repo: ruta relativa, exportado a 1x o 2x."), frWrap));
+  const figmaSlot = el("div"); des.append(figmaSlot);
+  const drawFigma = () => figmaSlot.replaceChildren(figmaBox(drawFigma));
+  drawFigma();
+  const maxD = input("", "3"); maxD.inputMode = "decimal"; maxD.style.maxWidth = "90px";
+  des.append(field(L("Diferencia máxima (%)"), L("Porcentaje de píxeles distintos que se tolera. 0 = pixel perfect; 1-3 deja pasar el antialiasing y las fuentes de cada sistema."), maxD));
+  const dchk = (label, help) => { const l = el("label", "check"); const cb = el("input"); cb.type = "checkbox"; const t = el("span"); t.append(document.createTextNode(label), el("small", "muted", help)); l.append(cb, t); des.append(l); return cb; };
+  const revC = dchk(L("Revisor con IA"), L("Claude mira el diseño y la captura y avisa de lo que una persona vería (colores, espaciados, textos que faltan). Falla si ve diferencias claras. Unos céntimos por frame."));
+  const dErrC = dchk(L("Falla si hay errores de JavaScript"), L("Errores sin capturar y errores en la consola."));
+  const dStart = input("", "pnpm run dev"); dStart.classList.add("mono");
+  des.append(field(L("Comando de arranque (opcional)"), L("Si la dirección no responde, el panel lo ejecuta, espera a que responda y lo para al terminar."), dStart));
+  f.append(des);
+  function fillDesign(x) {
+    if (x.kind !== "design") return;
+    dUrl.value = x.url || ""; dStart.value = x.start || ""; maxD.value = String(x.maxDiff ?? 3);
+    revC.checked = x.review !== false; dErrC.checked = x.errors !== false;
+    fr.replaceChildren(); for (const y of x.frames?.length ? x.frames : [{}]) frRow(y);
+  }
+  fillDesign({ kind: "design", ...(cur.kind === "design" ? cur : {}) });
   const files = input((cur.files || []).join(", "), "src/**/*.ts, *.css");
   f.append(field(L("Solo si cambian estos archivos"), L("Patrones separados por comas. Vacío = cualquier cambio. Una tarea que no cambia archivos no se comprueba."), files));
   const blk = el("label", "check"); const bc = el("input"); bc.type = "checkbox"; bc.checked = cur.blocking !== false;
@@ -4206,7 +4392,7 @@ function renderQualForm(scope, index) {
   f.append(field(L("Nota para Claude"), L("Claude la lee al empezar y cuando falla."), note));
   function setKind(k) {
     for (const r of seg.querySelectorAll("input")) r.checked = r.value === k;
-    runF.hidden = k !== "command"; blk.hidden = k === "manual"; scr.hidden = k !== "screens";
+    runF.hidden = k !== "command"; blk.hidden = k === "manual"; scr.hidden = k !== "screens"; des.hidden = k !== "design";
   }
   setKind(cur.kind || "command");
   $("#qualBody").replaceChildren(f);
@@ -4217,6 +4403,8 @@ function renderQualForm(scope, index) {
     const std = { ...(cur.id && { id: cur.id }), name: name.value, kind, run: run.value, files: files.value, blocking: kind !== "manual" && bc.checked, note: note.value, ...(cur.timeout && { timeout: cur.timeout }) };
     if (kind === "screens") Object.assign(std, { run: undefined, url: url.value, pages: pages.value, start: start.value, dark: darkC.checked, errors: errC.checked, overflow: ovC.checked,
       viewports: [...vpChecks.filter((cb) => cb.checked).map((cb) => Number(cb.value)), ...vpMore.value.split(/[,\s]+/).map(Number).filter(Boolean)] });
+    if (kind === "design") Object.assign(std, { run: undefined, url: dUrl.value, start: dStart.value, maxDiff: maxD.value === "" ? 3 : Number(maxD.value.replace(",", ".")),
+      review: revC.checked, errors: dErrC.checked, frames: [...fr.children].filter((r) => !r.empty()).map((r) => r.read()) });
     const next = index >= 0 ? list.map((x, k) => (k === index ? std : x)) : [...list, std];
     save.disabled = true;
     try { await saveQual(scope, next); renderQualList(); }
