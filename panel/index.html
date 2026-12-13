@@ -612,6 +612,10 @@
   .merge pre { font: 12px/1.45 var(--mono); background: var(--canvas-subtle); padding: 8px 12px; border-radius: var(--radius); white-space: pre-wrap; max-height: 200px; overflow: auto; margin: 8px 0 0; }
   .merge .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   .merge .row .input { flex: 1; min-width: 200px; }
+  .merge.offer { margin-bottom: 12px; }
+  .merge.offer .left { font-variant-numeric: tabular-nums; opacity: .85; }
+  .merge.offer .bar { height: 3px; background: var(--border-muted); border-radius: 0 0 var(--radius) var(--radius); overflow: hidden; }
+  .merge.offer .bar i { display: block; height: 100%; background: var(--accent); transition: width .2s linear; }
   .q { margin-top: 12px; } .q > b { display: block; margin-bottom: 8px; }
   .opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
   .opt { font: inherit; text-align: left; display: grid; gap: 2px; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--canvas); color: var(--fg); cursor: pointer; }
@@ -1034,7 +1038,11 @@
           <option value="en">English</option>
         </select></label>
       <label class="field">Modelo por defecto <small>Para las tareas nuevas. Cada tarea puede cambiarlo abajo.</small><select id="pModel" class="input"></select></label>
-      <label class="field">Modelo automático <small>Antes de empezar, Claude Haiku lee el primer mensaje de cada tarea nueva; si es trabajo rutinario (renombrar, tests, documentación, cambios pequeños), la tarea va con este modelo. Si eliges un modelo en la tarea antes de escribir, manda el tuyo.</small><select id="pAuto" class="input"></select></label>
+      <label class="field">Modelo automático <small>Antes de empezar, Claude Haiku lee el primer mensaje de cada tarea nueva; si es trabajo rutinario (renombrar, tests, documentación, cambios pequeños), la tarea va con este modelo. Si eliges un modelo en la tarea antes de escribir, manda el tuyo.</small><select id="pAuto" class="input"></select>
+        <select id="pAutoAccept" class="input">
+          <option value="ask">Preguntarme antes: 10 s para aceptar el cambio</option>
+          <option value="auto">Cambiar sin preguntar</option>
+        </select></label>
       <label class="field">Esfuerzo por defecto <small>Cuánto piensa antes de responder.</small><select id="pEffort" class="input"></select></label>
       <label class="field">Modo por defecto <small>Cuánto te pregunta antes de actuar.</small><select id="pMode" class="input"></select></label>
       <label class="field">Copia aparte (git worktree) <small>Carpeta y rama propias para el agente.</small>
@@ -1652,6 +1660,12 @@ const EN = {
   "Antes de empezar, Claude Haiku lee el primer mensaje de cada tarea nueva; si es trabajo rutinario (renombrar, tests, documentación, cambios pequeños), la tarea va con este modelo. Si eliges un modelo en la tarea antes de escribir, manda el tuyo.": "Before starting, Claude Haiku reads the first message of each new task; if it is routine work (renames, tests, docs, small changes), the task runs on this model. If you pick a model in the task before writing, yours wins.",
   "Desactivado: siempre el modelo de la tarea": "Off: always the task's model",
   "{m} en las tareas rutinarias": "{m} for routine tasks",
+  "Preguntarme antes: 10 s para aceptar el cambio": "Ask me first: 10 s to accept the switch",
+  "Cambiar sin preguntar": "Switch without asking",
+  "Parece trabajo rutinario": "Looks like routine work",
+  "¿Lo hace {m}? Es más barato y suele bastar. Si no eliges, sigue con {f}.": "Should {m} do it? It is cheaper and usually enough. If you don't choose, it stays on {f}.",
+  "Cambiar a {m}": "Switch to {m}",
+  "Seguir con {m}": "Stay on {m}",
   "Este proyecto no tiene repo en GitHub": "This project has no GitHub repo",
   "Cargando GitHub…": "Loading GitHub…",
   "Abre una tarea para ver su repo de GitHub": "Open a task to see its GitHub repo",
@@ -1866,7 +1880,7 @@ if (LANG !== "es") {
   for (let n; (n = w.nextNode());) { const k = n.nodeValue.trim(); if (EN[k]) n.nodeValue = n.nodeValue.replace(k, EN[k]); }
   for (const a of ["title", "placeholder", "aria-label"]) document.querySelectorAll(`[${a}]`).forEach((e) => { const k = e.getAttribute(a); if (EN[k]) e.setAttribute(a, EN[k]); });
 }
-const PREFS_DEFAULT = { model: "", autoModel: "", effort: "", mode: localStorage.getItem("panelMode") || "default", worktree: "busy", plus: "direct", merge: "squash" };
+const PREFS_DEFAULT = { model: "", autoModel: "", autoAccept: false, effort: "", mode: localStorage.getItem("panelMode") || "default", worktree: "busy", plus: "direct", merge: "squash" };
 let prefs = { ...PREFS_DEFAULT, ...JSON.parse(localStorage.getItem("panelPrefs") || "{}") };
 // Tasks that sent a notice and have not been opened since: they pulse in the left list.
 const attention = new Set();
@@ -1878,9 +1892,10 @@ const ktok = (n) => n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1000 ? (n / 100
 const STATUS = { working: L("Trabajando"), waiting: L("Te necesita"), idle: L("Lista") };
 const STATUS_ICON = { working: "sync", waiting: "alert-fill", idle: "check-circle-fill" };
 const TOOL_ICON = { pencil: "pencil", file: "file", terminal: "terminal", search: "search", globe: "globe", agent: "person", checklist: "checklist",
-  question: "question", plug: "plug", gear: "gear", lock: "lock", check: "check", x: "x", stop: "stop", comment: "comment", sync: "sync", history: "history", "git-branch": "git-branch", zap: "zap" };
+  question: "question", cpu: "cpu", plug: "plug", gear: "gear", lock: "lock", check: "check", x: "x", stop: "stop", comment: "comment", sync: "sync", history: "history", "git-branch": "git-branch", zap: "zap" };
 
 let state = { chats: [], projects: [] };
+let folderModelPicked = false; // the model was chosen by hand in a folder's empty task: the automatic model doesn't apply
 let current = null, selectedProject = null, lastStatus = {};
 let filter = localStorage.getItem("panelFilter") || "all";
 const expanded = new Set();
@@ -2284,7 +2299,7 @@ function openProject(p) {
   // An empty task: just the box to write in. The task is created with the first message.
   $("#text").value = ""; autosize(); $("#pending").replaceChildren(); $("#toBottom").hidden = true; $("#suggest").hidden = true; hideCmdPop();
   $("#mode").value = prefs.mode; $("#mode").className = "m-" + prefs.mode;
-  fillModels($("#model"), prefs.model); fillEfforts($("#effort"), prefs.model, prefs.effort);
+  fillModels($("#model"), prefs.model); fillEfforts($("#effort"), prefs.model, prefs.effort); folderModelPicked = false;
   if (sbTab === "det") setSbTab(!$("#sbtGh").disabled ? "gh" : !$("#sbtJira").hidden ? "jira" : "det", false);
   if (!narrow.matches && $("#scroller").classList.contains("noside")) setRight(true);
   renderSide(); refreshJira(); refreshGh(); $("#text").focus();
@@ -2832,9 +2847,37 @@ $("#text").addEventListener("keydown", (e) => {
 $("#text").addEventListener("input", () => { cmdSel = 0; updateCmdPop(); renderSuggest(); });
 document.addEventListener("mousedown", (e) => { if (!$("#cmdPop").hidden && !e.target.closest("#cmdPop, #text")) hideCmdPop(); });
 
+// Automatic model, "ask me first": the switch waits a few seconds for a yes; no answer = same model.
+const offerEnds = new Map(); // offer id -> local deadline (the server only says how long it waits)
+let offerTick = null;
+function renderOffer(box) {
+  const o = current.modelOffer;
+  if (!o) { clearInterval(offerTick); offerTick = null; return; }
+  if (!offerEnds.has(o.id)) offerEnds.set(o.id, Date.now() + o.ms);
+  const wrap = el("div", "merge offer");
+  const ic = el("div", "icon q"); ic.append(oct("zap")); wrap.append(ic);
+  const bx = el("div", "box q");
+  const s1 = el("div", "sec"); s1.append(el("h2", null, L("Parece trabajo rutinario")));
+  s1.append(el("div", "muted", L("¿Lo hace {m}? Es más barato y suele bastar. Si no eliges, sigue con {f}.", { m: o.name, f: o.from })));
+  const s2 = el("div", "sec row");
+  const yes = el("button", "btn primary", L("Cambiar a {m}", { m: o.name })); yes.type = "button";
+  const left = el("span", "left"); yes.append(" ", left);
+  const no = el("button", "btn", L("Seguir con {m}", { m: o.from })); no.type = "button";
+  const go = async (accept) => { yes.disabled = no.disabled = true; try { await api(`/api/chats/${current.id}/model-offer`, { id: o.id, accept }); } catch (e) { toast(e.message, "error"); } };
+  yes.onclick = () => go(true); no.onclick = () => go(false);
+  const bar = el("div", "bar"); const fill = el("i"); bar.append(fill);
+  s2.append(yes, no); bx.append(s1, s2, bar); wrap.append(bx); box.append(wrap);
+  const tick = () => {
+    const ms = Math.max(0, offerEnds.get(o.id) - Date.now());
+    left.textContent = `(${Math.ceil(ms / 1000)} s)`; fill.style.width = (100 * ms / o.ms) + "%";
+  };
+  tick(); clearInterval(offerTick); offerTick = setInterval(tick, 200);
+}
+
 function renderPending() {
   renderSuggest();
   const box = $("#pending"); box.replaceChildren();
+  renderOffer(box);
   const p = current.pending; if (!p) return;
   const isQ = p.kind !== "permission";
   const wrap = el("div", "merge");
@@ -2895,7 +2938,8 @@ async function startFromFolder(project, text) {
   const att = takeAttachments();
   t.value = ""; autosize(); btn.disabled = true;
   try {
-    const { id } = await api("/api/chats", { project, text, files: att.map((a) => a.path), mode: $("#mode").value, model: $("#model").value, effort: $("#effort").value, worktree });
+    const { id } = await api("/api/chats", { project, text, files: att.map((a) => a.path), mode: $("#mode").value, model: $("#model").value, effort: $("#effort").value, worktree,
+      ...(!folderModelPicked && { autoModel: prefs.autoModel || "", autoAccept: !!prefs.autoAccept }) });
     await refreshState(); openChat(id);
   } catch (e) { toast(e.message, 6000, "error"); if (projView === project && !current) { t.value = text; autosize(); putBackAttachments(att); } }
   finally { btn.disabled = false; }
@@ -3145,7 +3189,7 @@ $("#prefsDlg").addEventListener("close", () => applyChatText(chatText));
 // The list comes from Claude Code itself (as in /model). "" = the one Claude Code uses by default.
 let MODELS = [], MODEL_DEFAULT = null;
 const EFFORT_LABEL = { low: "bajo", medium: "medio", high: "alto", xhigh: "muy alto", max: "máximo" };
-const newModel = () => ({ model: prefs.model || "", effort: prefs.effort || "", autoModel: prefs.autoModel || "" });
+const newModel = () => ({ model: prefs.model || "", effort: prefs.effort || "", autoModel: prefs.autoModel || "", autoAccept: !!prefs.autoAccept });
 const modelInfo = (v) => (v ? MODELS.find((m) => m.value === v) : MODEL_DEFAULT) || MODEL_DEFAULT;
 function fillModels(sel, value) {
   sel.replaceChildren();
@@ -3190,7 +3234,7 @@ loadModels();
 $("#model").addEventListener("change", async (e) => {
   const v = e.target.value;
   fillEfforts($("#effort"), v, $("#effort").value);
-  if (!current) return e.target.blur(); // empty task: used when it's created
+  if (!current) { folderModelPicked = true; return e.target.blur(); } // empty task: used when it's created (and no automatic model)
   try { const r = await api(`/api/chats/${current.id}/model`, { model: v }); current.modelPref = r.model; toast(L("Modelo: ") + (modelInfo(r.model)?.displayName || L("por defecto")), 3000, "info"); }
   catch (err) { toast(err.message, 6000, "error"); }
   e.target.blur(); syncModelUI();
@@ -3456,14 +3500,14 @@ $("#spendBtn").onclick = () => { $("#spendDlg").showModal(); loadSpend(); };
 $("#spendDays").onchange = loadSpend;
 $("#prefsBtn").onclick = () => {
   if (!$("#pMode").options.length) for (const [v, label, help] of MODES) { const o = el("option", null, label); o.value = v; o.title = help; $("#pMode").append(o); }
-  fillModels($("#pModel"), prefs.model); fillEfforts($("#pEffort"), prefs.model, prefs.effort); fillAuto($("#pAuto"), prefs.autoModel);
+  fillModels($("#pModel"), prefs.model); fillEfforts($("#pEffort"), prefs.model, prefs.effort); fillAuto($("#pAuto"), prefs.autoModel); $("#pAutoAccept").value = prefs.autoAccept ? "auto" : "ask";
   $("#pLang").value = LANG; $("#pMode").value = prefs.mode; $("#pWorktree").value = prefs.worktree; $("#pPlus").value = prefs.plus; $("#pMerge").value = prefs.merge;
   keysDraft = JSON.parse(JSON.stringify(keys)); recording = null; renderKeys();
   chatTextControls(chatText);
   $("#prefsDlg").showModal();
 };
 $("#pSave").onclick = () => {
-  prefs = { model: $("#pModel").value, autoModel: $("#pAuto").value, effort: $("#pEffort").value, mode: $("#pMode").value, worktree: $("#pWorktree").value, plus: $("#pPlus").value, merge: $("#pMerge").value };
+  prefs = { model: $("#pModel").value, autoModel: $("#pAuto").value, autoAccept: $("#pAutoAccept").value === "auto", effort: $("#pEffort").value, mode: $("#pMode").value, worktree: $("#pWorktree").value, plus: $("#pPlus").value, merge: $("#pMerge").value };
   localStorage.setItem("panelPrefs", JSON.stringify(prefs));
   chatText = readChatText(); localStorage.setItem("panelChatText", JSON.stringify(chatText));
   if (keysDraft) { keys = keysDraft; localStorage.setItem("panelKeys", JSON.stringify(keys)); keyHints(); }

@@ -113,6 +113,9 @@ const EN = {
   "Modelo no válido": "Invalid model",
   "Modelo: {m} (automático: parece trabajo rutinario; cámbialo abajo si hace falta)": "Model: {m} (automatic: looks like routine work; change it below if needed)",
   "Eligiendo modelo": "Choosing the model",
+  "Modelo: {m} (aceptaste el cambio: parece trabajo rutinario)": "Model: {m} (you accepted the switch: looks like routine work)",
+  "Sigue con {m}": "Staying on {m}",
+  "Ya no hay cambio de modelo pendiente": "There is no pending model switch anymore",
   "Nivel no válido": "Invalid level",
   "Claude no acepta ese modelo: ": "Claude does not accept that model: ",
   "Claude no acepta ese nivel: ": "Claude does not accept that level: ",
@@ -466,6 +469,7 @@ for (const f of fs.readdirSync(CHATS)) {
     c.log.push({ t: "system", ts: Date.now(), text: L("El panel se reinició. Escribe para continuar donde lo dejasteis.") });
   }
   c.pending = null;
+  c.modelOffer = null;
   // Their process went with the old server: don't show them working forever.
   for (const a of Object.values(c.agents || {})) if (a.status === "running") { a.status = "stopped"; a.ended ||= Date.now(); }
   chats.set(c.id, c);
@@ -1174,10 +1178,29 @@ async function pickModel(chat, text, files) {
     // Not worth an error: the task just keeps its model.
   }
   if (!chats.has(chat.id) || !/^\W*rutina/i.test(out.trim())) return;
-  chat.modelPref = target;
-  const name = modelsCache.data?.find((m) => m.value === target)?.displayName || target;
-  touch(chat, { t: "system", icon: "zap", text: L("Modelo: {m} (automático: parece trabajo rutinario; cámbialo abajo si hace falta)", { m: name }) });
+  const all = await listModels().catch(() => modelsCache.data || []);
+  const nameOf = (v) => (v ? all.find((m) => m.value === v)?.displayName || v
+    : all.find((m) => m.value === "default")?.description?.split(" · ")[0] || L("el de siempre"));
+  const name = nameOf(target);
+  if (chat.autoAccept) {
+    chat.modelPref = target;
+    return touch(chat, { t: "system", icon: "zap", text: L("Modelo: {m} (automático: parece trabajo rutinario; cámbialo abajo si hace falta)", { m: name }) });
+  }
+  // Ask first: a card over the composer with a short countdown. No answer in time = the task keeps its model.
+  chat.modelOffer = { id: crypto.randomUUID(), model: target, name, from: nameOf(chat.modelPref), ms: OFFER_MS };
+  touch(chat);
+  const accepted = await new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(false), OFFER_MS);
+    offerWaits.set(chat.id, (v) => { clearTimeout(timer); resolve(v); });
+  });
+  offerWaits.delete(chat.id);
+  chat.modelOffer = null;
+  if (!chats.has(chat.id)) return;
+  if (accepted) { chat.modelPref = target; touch(chat, { t: "system", icon: "zap", text: L("Modelo: {m} (aceptaste el cambio: parece trabajo rutinario)", { m: name }) }); }
+  else touch(chat, { t: "system", icon: "cpu", text: L("Sigue con {m}", { m: nameOf(chat.modelPref) }) });
 }
+const OFFER_MS = 10_000;
+const offerWaits = new Map(); // chat id -> settle(accepted) of the model switch offered to the user
 
 // The message reaches Claude: its session starts (or wakes) here.
 function deliver(chat, content, uuid) {
@@ -1235,7 +1258,7 @@ const jiraOf = (body) => (JIRA_ISSUE_RE.test(String(body.jiraKey || "")) ? { jir
 const EFFORTS = new Set(["low", "medium", "high", "xhigh", "max"]);
 const MODEL_RE = /^[\w.\-\[\]]{1,80}$/;
 const modelOf = (body) => ({ ...(MODEL_RE.test(body.model || "") && { modelPref: body.model }), ...(EFFORTS.has(body.effort) && { effort: body.effort }),
-  ...(MODEL_RE.test(body.autoModel || "") && body.autoModel !== body.model && { autoModel: body.autoModel }) });
+  ...(MODEL_RE.test(body.autoModel || "") && body.autoModel !== body.model && { autoModel: body.autoModel, autoAccept: body.autoAccept === true }) });
 // The models this Claude Code offers (as in /model), read once an hour from an idle process: no model call.
 const modelsCache = { t: 0, data: null, inflight: null };
 // Output styles of a folder (as /output-style lists them), from the running session or an idle probe (cached 10 min).
@@ -2419,6 +2442,13 @@ const server = http.createServer(async (req, res) => {
     return sendJSON(res, 200, { ok: true });
   }
 
+  if (action === "model-offer") {
+    const settle = offerWaits.get(chat.id);
+    if (!settle || chat.modelOffer?.id !== body.id) return sendJSON(res, 409, { error: L("Ya no hay cambio de modelo pendiente") });
+    settle(body.accept === true);
+    return sendJSON(res, 200, { ok: true });
+  }
+
   if (action === "answer") {
     const rt = runtime.get(chat.id);
     const p = rt?.pending.get(body.pendingId);
@@ -2564,6 +2594,7 @@ const server = http.createServer(async (req, res) => {
     }
     chat.modelPref = model || null;
     chat.autoModel = null; // chosen by hand: the automatic model no longer applies
+    offerWaits.get(chat.id)?.(false);
     const name = modelsCache.data?.find((m) => m.value === model)?.displayName || model || L("el de siempre");
     touch(chat, { t: "system", text: L("Modelo: {m}", { m: name }) });
     return sendJSON(res, 200, { ok: true, model: chat.modelPref });
