@@ -171,6 +171,9 @@ const EN = {
   "Esa sesión ya está en el panel": "That session is already in the panel",
   "Este proyecto no tiene repo en GitHub": "This project has no GitHub repo",
   "PR no válido": "Invalid PR",
+  "Issue no válido": "Invalid issue",
+  "Ponle un título (una línea)": "Give it a title (one line)",
+  "La descripción es demasiado larga": "The description is too long",
   "Solo un admin del repo puede saltarse las reglas": "Only a repo admin can bypass the rules",
   "Ese tipo de merge no está permitido en el repo": "That merge type is not allowed in the repo",
   "Ejecución no válida": "Invalid run",
@@ -1672,6 +1675,21 @@ async function dependabotAlerts(repo) {
     return { enabled: false, disabled: off, alerts: [], error: off ? L("Dependabot alerts está desactivado en este repo") : e.message };
   }
 }
+// Open issues; null when the repo has issues turned off.
+async function openIssues(repo) {
+  try {
+    const list = await ghJSON(["issue", "list", "-R", repo, "--state", "open", "--limit", "50", "--json",
+      "number,title,author,assignees,labels,updatedAt,url"]);
+    return (list || []).map((i) => ({
+      number: i.number, title: i.title, url: i.url, author: i.author?.login, updated: i.updatedAt,
+      assignees: (i.assignees || []).map((a) => a.login),
+      labels: (i.labels || []).map((l) => ({ name: l.name, color: /^[0-9a-f]{6}$/i.test(l.color || "") ? l.color : "" })),
+    }));
+  } catch (e) {
+    if (/disabled issues/i.test(e.message)) return null;
+    throw e;
+  }
+}
 async function securityFixesOn(repo) {
   try { return !!(await ghJSON(["api", `repos/${repo}/automated-security-fixes`])).enabled; } catch { return false; }
 }
@@ -1799,9 +1817,10 @@ async function githubForProject(projectName, repoName, fresh) {
   }
   const r = await projectRepo(projectName, repoName);
   if (!r) return { repo: null, ...(choices && { repos: choices, repoName }) };
-  const [prs, runs, sec, autoFix, dependabot] = await Promise.all([
+  const [prs, issues, runs, sec, autoFix, dependabot] = await Promise.all([
     ghCached("prs:" + r.repo, 20_000, () => ghJSON(["pr", "list", "-R", r.repo, "--state", "open", "--limit", "30", "--json",
       "number,title,headRefName,baseRefName,author,isDraft,url,reviewDecision,mergeStateStatus,statusCheckRollup,additions,deletions,changedFiles,updatedAt"])),
+    ghCached("issues:" + r.repo, 20_000, () => openIssues(r.repo)),
     ghCached("runs:" + r.repo, 20_000, () => ghJSON(["run", "list", "-R", r.repo, "--limit", "12", "--json",
       "databaseId,workflowName,displayTitle,status,conclusion,headBranch,event,url,createdAt"])),
     ghCached("sec:" + r.repo, 300_000, () => dependabotAlerts(r.repo)),
@@ -1821,6 +1840,7 @@ async function githubForProject(projectName, repoName, fresh) {
         jiraKey: key, jiraUrl: key && site ? `https://${site}/browse/${key}` : null,
       };
     }),
+    issues,
     runs: runs.map((x) => ({ id: x.databaseId, workflow: x.workflowName, title: x.displayTitle, status: x.status, conclusion: x.conclusion, branch: x.headBranch, event: x.event, url: x.url, created: x.createdAt })),
     security: { ...sec, autoFix },
     dependabot,
@@ -2386,6 +2406,30 @@ const server = http.createServer(async (req, res) => {
         if (!okNumber) return sendJSON(res, 400, { error: L("PR no válido") });
         const comment = short(String(body.comment || ""), 2000).trim();
         await gh(["pr", "close", String(number), "-R", r.repo, ...(comment ? ["--comment", comment] : [])]);
+        ghCache.clear();
+        return sendJSON(res, 200, { ok: true });
+      }
+      if (parts[2] === "issue-close") {
+        if (!okNumber) return sendJSON(res, 400, { error: L("Issue no válido") });
+        const comment = short(String(body.comment || ""), 2000).trim();
+        await gh(["issue", "close", String(number), "-R", r.repo, ...(comment ? ["--comment", comment] : [])]);
+        ghCache.clear();
+        return sendJSON(res, 200, { ok: true });
+      }
+      if (parts[2] === "issue-create") {
+        const title = String(body.title || "").trim();
+        const text = String(body.body || "").trim();
+        if (!title || title.length > 256 || /[\r\n]/.test(title)) return sendJSON(res, 400, { error: L("Ponle un título (una línea)") });
+        if (text.length > 20_000) return sendJSON(res, 400, { error: L("La descripción es demasiado larga") });
+        const out = (await gh(["issue", "create", "-R", r.repo, "--title", title, "--body", text])).trim();
+        ghCache.clear();
+        const url = out.split(/\s+/).find((x) => /^https:\/\/github\.com\/.+\/issues\/\d+$/.test(x)) || "";
+        return sendJSON(res, 200, { ok: true, url, number: Number(url.split("/").pop()) || null });
+      }
+      if (parts[2] === "issue-assign") {
+        // Before giving an issue to Claude: assign it to you, like a Jira issue. Best effort on the page's side.
+        if (!okNumber) return sendJSON(res, 400, { error: L("Issue no válido") });
+        await gh(["issue", "edit", String(number), "-R", r.repo, "--add-assignee", "@me"]);
         ghCache.clear();
         return sendJSON(res, 200, { ok: true });
       }

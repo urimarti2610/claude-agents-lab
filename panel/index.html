@@ -368,6 +368,9 @@
   .gpr .gdetail li { display: flex; gap: 6px; align-items: center; min-width: 0; }
   .gpr .gdetail li span.p { font-family: var(--mono); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
   .gpr .gdetail pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; font: 12px var(--mono); max-height: 160px; overflow: auto; }
+  .glabel { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; padding: 0 7px; border: 1px solid var(--border-muted); border-radius: 2em; line-height: 18px; white-space: nowrap; color: var(--fg-muted); }
+  .glabel i { width: 8px; height: 8px; border-radius: 50%; background: var(--fg-muted); }
+  .gnew { display: grid; gap: 6px; margin: 6px 0; }
   .gst { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; white-space: nowrap; }
   .gst.ok { color: var(--success); } .gst.fail { color: var(--danger); } .gst.pend { color: var(--attention); } .gst.muted { color: var(--fg-muted); }
   .sev { font-size: 11px; font-weight: 600; padding: 0 7px; border-radius: 2em; line-height: 18px; text-transform: uppercase; white-space: nowrap; }
@@ -1888,6 +1891,18 @@ const EN = {
   "Reintentar fallidos": "Re-run failed",
   "Relanzado": "Re-run started",
   "Que lo mire Claude": "Let Claude look at it",
+  "Este repo tiene los issues desactivados.": "This repo has issues turned off.",
+  "+ Nuevo issue": "+ New issue",
+  "Título del issue": "Issue title",
+  "Crear issue": "Create issue",
+  "Issue #{n} creado": "Issue #{n} created",
+  "No hay issues abiertos.": "No open issues.",
+  "Abrir la tarea de Claude que trabaja en #{n}": "Open the Claude task working on #{n}",
+  "Te lo asigna y abre una tarea nueva de Claude para él, en su propia rama; el PR lo cerrará al mergearse": "Assigns it to you and opens a new Claude task for it on its own branch; its PR closes it when merged",
+  "¿Cerrar #{n}?": "Close #{n}?",
+  "#{n} cerrado": "#{n} closed",
+  "#{n}: agente nuevo en su rama {b}": "#{n}: new agent on its branch {b}",
+  ", {n} issues abiertos": ", {n} open issues",
   "Dependabot no está disponible.": "Dependabot is not available.",
   "Unir los {n} PR de Dependabot en uno": "Combine the {n} Dependabot PRs into one",
   "Abre una tarea nueva que los junta en un solo PR, arregla lo que se rompa y espera a que la CI esté en verde. No hace merge.": "Opens a new task that combines them into a single PR, fixes whatever breaks and waits for CI to be green. It doesn't merge.",
@@ -4034,6 +4049,26 @@ async function ghFixTask(project, repo, btn, title, text) {
     await refreshState(); openChat(id); location.hash = id;
   } catch (e) { toast(e.message, 6000, "error"); btn.disabled = false; }
 }
+// GitHub issue -> its own agent on branch issue-<n>-<slug> (git worktree) -> PR with "Closes #n". The merge stays a human click.
+const ISSUE_BRANCH = /^issue-(\d+)(?:-|$)/;
+function ghIssueOf(c) { const m = (c.worktree?.branch || c.branch || "").match(ISSUE_BRANCH); return m ? Number(m[1]) : 0; }
+async function ghIssueToClaude(project, repo, g, i, btn) {
+  btn.disabled = true;
+  // Assigning is a courtesy: on someone else's repo it may not be allowed, and the task still starts.
+  api("/api/gh/issue-assign", { project, repo, number: i.number }).catch(() => {});
+  const branch = issueBranch({ key: "issue-" + i.number, summary: i.title });
+  const text = L("Trabaja en el issue #{n} de {repo}: \"{t}\". {url}\n" +
+    "1. Léelo con `gh issue view {n} --comments`, resume qué pide y propón un plan antes de tocar código.\n" +
+    "2. Cuando esté hecho y probado: commit, push de esta rama y abre un PR con `gh pr create` " +
+    "con \"Closes #{n}\" en la descripción y cómo lo has probado.\n" +
+    "3. No hagas merge: lo hago yo desde el panel.", { n: i.number, repo: g.repo, t: i.title, url: i.url || "" });
+  try {
+    const ws = state.projects.find((x) => x.name === project)?.workspace;
+    const { id } = await api("/api/chats", { project, repo: ws ? repo : "", title: `#${i.number} · ${i.title}`.slice(0, 80), text, mode: prefs.mode, ...newModel(), worktree: true, branch });
+    toast(L("#{n}: agente nuevo en su rama {b}", { n: i.number, b: branch }));
+    await refreshState(); openChat(id); location.hash = id;
+  } catch (e) { toast(e.message, 6000, "error"); btn.disabled = false; }
+}
 async function sendToAgent(branch, text) {
   const target = chatForBranch(branch) || current;
   try { await api(`/api/chats/${target.id}/send`, { text }); toast(L("Enviado a {x}", { x: target.title || L("la tarea") })); if (target.id !== current.id) { openChat(target.id); location.hash = target.id; } }
@@ -4264,7 +4299,7 @@ async function refreshGh(fresh) {
   const alerts = g.security?.alerts || [];
   const failing = g.prs.filter((p) => p.checks.fail).length;
   $("#cntGh").hidden = false; $("#cntGh").textContent = String(g.prs.length);
-  $("#cntGh").title = L("{n} PR abiertos", { n: g.prs.length }) + (failing ? L(", {n} con checks en rojo", { n: failing }) : "") + (alerts.length ? L(", {n} alertas de seguridad", { n: alerts.length }) : "");
+  $("#cntGh").title = L("{n} PR abiertos", { n: g.prs.length }) + (failing ? L(", {n} con checks en rojo", { n: failing }) : "") + (g.issues?.length ? L(", {n} issues abiertos", { n: g.issues.length }) : "") + (alerts.length ? L(", {n} alertas de seguridad", { n: alerts.length }) : "");
 
   // Pull requests
   if (prSelFor !== ghFor) { prSel.clear(); prSelFor = ghFor; }
@@ -4401,6 +4436,67 @@ async function refreshGh(fresh) {
   if (multi) prBox.unshift(bulkBox);
   renderBulk();
 
+  // Issues: each one can become its own Claude task on its own branch; the PR it opens closes the issue on merge.
+  const issueBox = [];
+  if (g.issues === null) issueBox.push(gempty("issue-opened", L("Este repo tiene los issues desactivados.")));
+  else {
+    const add = el("button", "linkbtn", L("+ Nuevo issue")); add.type = "button";
+    const form = el("div", "gnew"); form.hidden = true;
+    const ti = el("input", "input"); ti.placeholder = L("Título"); ti.setAttribute("aria-label", L("Título del issue"));
+    const de = el("textarea", "input"); de.rows = 3; de.placeholder = L("Descripción (opcional)"); de.setAttribute("aria-label", L("Descripción"));
+    const mk = el("button", "btn primary sm", L("Crear issue")); mk.type = "button";
+    const mkGive = el("button", "btn sm", L("Crear y dar a Claude")); mkGive.type = "button";
+    const doCreate = async (thenGive) => {
+      if (!ti.value.trim()) return toast(L("Ponle un título"), "warning");
+      mk.disabled = mkGive.disabled = true;
+      try {
+        const made = await api("/api/gh/issue-create", { project, repo, title: ti.value.trim(), body: de.value.trim() });
+        toast(L("Issue #{n} creado", { n: made.number }));
+        if (thenGive && made.number) await ghIssueToClaude(project, repo, g, { number: made.number, title: ti.value.trim(), url: made.url }, mkGive);
+        refreshGh(true);
+      } catch (e) { toast(e.message, 6000, "error"); mk.disabled = mkGive.disabled = false; }
+    };
+    mk.onclick = () => doCreate(false); mkGive.onclick = () => doCreate(true);
+    const fb = el("div", "gbtns"); fb.append(mk, mkGive);
+    form.append(ti, de, fb);
+    add.onclick = () => { form.hidden = !form.hidden; add.hidden = !form.hidden; if (!form.hidden) ti.focus(); };
+    issueBox.push(add, form);
+    if (!g.issues.length) issueBox.push(gempty("issue-opened", L("No hay issues abiertos.")));
+    for (const i of g.issues) {
+      const row = el("div", "gpr");
+      const top = el("div", "gtop");
+      top.append(oct("issue-opened"), extLink(i.url, "#" + i.number), el("span", null, `${i.author || ""} · ${ago(i.updated)}`));
+      const meta = el("div", "gmeta");
+      for (const lb of i.labels) { const t = el("span", "glabel"); const dot = el("i"); if (lb.color) dot.style.background = "#" + lb.color; t.append(dot, document.createTextNode(lb.name)); meta.append(t); }
+      if (i.assignees.length) meta.append(gst("muted", "person", i.assignees.join(", ")));
+      const btns = el("div", "gbtns");
+      const owner = state.chats.find((c) => !c.archived && c.project === project && (!ghRepoName || ghRepoOf(c) === ghRepoName) && ghIssueOf(c) === i.number);
+      let own = null;
+      if (owner) {
+        own = el("button", "jowner"); own.type = "button";
+        own.append(statusIcon(owner), el("span", null, L("Claude:")), el("b", null, owner.title || "#" + i.number), el("span", "st", STATUS[owner.status]));
+        own.title = L("Abrir la tarea de Claude que trabaja en #{n}", { n: i.number });
+        own.onclick = () => { openChat(owner.id); location.hash = owner.id; };
+      } else {
+        const give = el("button", "btn sm"); give.type = "button"; give.append(oct("play"), document.createTextNode(L("Dar a Claude")));
+        give.title = L("Te lo asigna y abre una tarea nueva de Claude para él, en su propia rama; el PR lo cerrará al mergearse");
+        give.onclick = () => ghIssueToClaude(project, repo, g, i, give);
+        btns.append(give);
+      }
+      const close = el("button", "btn sm", L("Cerrar")); close.type = "button";
+      let armed = false, armT;
+      close.onclick = async () => {
+        if (!armed) { armed = true; close.textContent = L("¿Cerrar #{n}?", { n: i.number }); clearTimeout(armT); armT = setTimeout(() => { armed = false; close.textContent = L("Cerrar"); }, 5000); return; }
+        clearTimeout(armT); close.disabled = true;
+        try { await api("/api/gh/issue-close", { project, repo, number: i.number }); toast(L("#{n} cerrado", { n: i.number })); refreshGh(true); }
+        catch (e) { toast(e.message, 6000, "error"); close.disabled = false; armed = false; close.textContent = L("Cerrar"); }
+      };
+      btns.append(close);
+      row.append(top, el("div", "gtitle", i.title), ...(meta.childElementCount ? [meta] : []), ...(own ? [own] : []), btns);
+      issueBox.push(row);
+    }
+  }
+
   // Actions
   const runBox = [];
   if (!g.runs.length) runBox.push(gempty("play", L("Sin ejecuciones de GitHub Actions.")));
@@ -4507,6 +4603,7 @@ async function refreshGh(fresh) {
   const runsFailing = g.runs.filter((x) => x.status === "completed" && !["success", "skipped", "neutral"].includes(x.conclusion)).length;
   box.replaceChildren(ghTabs([
     { k: "prs", title: "PRs", count: g.prs.length, alert: failing, children: prBox },
+    ...(g.issues === null ? [] : [{ k: "issues", title: "Issues", count: g.issues.length, children: issueBox }]),
     { k: "runs", title: "Actions", count: runsFailing || null, alert: runsFailing, children: runBox },
     { k: "sec", title: "Security", count: alerts.length || null, alert: alerts.length, children: secBox },
   ]));
