@@ -95,6 +95,8 @@ const EN = {
   "No se pudo pasar a {m}: ": "Could not switch to {m}: ",
   "Esperando a 1 subagente": "Waiting for 1 subagent",
   "Esperando a {n} subagentes": "Waiting for {n} subagents",
+  "Esperando a 1 proceso en segundo plano": "Waiting for 1 background process",
+  "Esperando a {n} procesos en segundo plano": "Waiting for {n} background processes",
   "Aún no se puede parar: espera unos segundos": "It can't be stopped yet: wait a few seconds",
   "No se pudo parar: ": "Could not stop it: ",
   "No encuentro ese proyecto": "I can't find that project",
@@ -744,10 +746,12 @@ const busyAgents = (chat) => Object.values(chat.agents || {}).filter((a) => a.st
 // When Claude ends its turn, the task stays "En curso" while subagents it left in the background are still working.
 function settleChat(chat) {
   const n = busyAgents(chat);
-  chat.status = n ? "working" : "idle";
-  chat.activity = n ? (n === 1 ? L("Esperando a 1 subagente") : L("Esperando a {n} subagentes", { n })) : "";
-  if (n) chat.activityIcon = "agent";
-  chat.awaitingAgents = !!n;
+  const m = runtime.get(chat.id)?.bg.length || 0; // shell commands / monitors still running in the background
+  chat.status = n || m ? "working" : "idle";
+  chat.activity = n ? (n === 1 ? L("Esperando a 1 subagente") : L("Esperando a {n} subagentes", { n }))
+    : m ? (m === 1 ? L("Esperando a 1 proceso en segundo plano") : L("Esperando a {n} procesos en segundo plano", { n: m })) : "";
+  if (n || m) chat.activityIcon = n ? "agent" : "terminal";
+  chat.awaitingAgents = !!(n || m);
 }
 
 // Server-sent events
@@ -804,7 +808,7 @@ function armIdle(chat) {
 
 function startRuntime(chat) {
   const input = makeInput();
-  const rt = { input, pending: new Map(), idleTimer: null, q: null, tools: new Map() };
+  const rt = { input, pending: new Map(), idleTimer: null, q: null, tools: new Map(), bg: [] };
   runtime.set(chat.id, rt);
 
   const canUseTool = (toolName, toolInput, { signal, suggestions }) =>
@@ -894,6 +898,24 @@ function handleMessage(chat, msg) {
     chat.sdkSessionId = msg.session_id;
     chat.model = msg.model;
     touch(chat);
+    return;
+  }
+  if (msg.type === "system" && msg.subtype === "background_tasks_changed") {
+    // Subagents are tracked on their own (task_* below); here, what else keeps Claude waiting: background commands and monitors.
+    const rt = runtime.get(chat.id);
+    if (!rt) return;
+    rt.bg = (msg.tasks || []).filter((t) => !t.ambient && t.task_type !== "local_agent");
+    // Mid-turn nothing changes: the turn's own "result" settles the task. Once it has ended, follow the background set.
+    if (chat.status === "idle" || chat.awaitingAgents) {
+      clearTimeout(rt.settleTimer);
+      if (rt.bg.length || busyAgents(chat)) { settleChat(chat); touch(chat); }
+      else if (chat.awaitingAgents) {
+        // The last one is done: Claude usually picks up its result in a new turn; if it doesn't, the task is ready.
+        chat.activity = L("Pensando"); chat.activityIcon = "sync";
+        rt.settleTimer = setTimeout(() => { if (!chat.awaitingAgents) return; settleChat(chat); touch(chat); armIdle(chat); }, 8000);
+        touch(chat);
+      }
+    }
     return;
   }
   if (msg.type === "system" && /^task_(started|progress|notification)$/.test(msg.subtype) && msg.tool_use_id && (!msg.task_type || msg.task_type === "local_agent")) {
