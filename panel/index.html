@@ -601,9 +601,16 @@
   .sb dl { margin: 0; display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; }
   .sb .ext { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
   .sb .ext { gap: 10px; }
-  /* Open ports: pinned to the bottom of the Details tab. */
-  #sbDetails:not([hidden]) { display: flex; flex-direction: column; min-height: calc(100% - 56px); }
-  #sbPorts { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--border-muted); }
+  /* Open ports: beside the composer, under the right panel (same column). Only there when the panel is. */
+  #sbPorts { display: none; }
+  @media (min-width: 1181px) {
+    .content:not(.noside) ~ #composer { display: grid; grid-template-columns: minmax(0, 1fr) 36%; column-gap: 24px; }
+    .content:not(.noside) ~ #composer .composer-inner { width: auto; }
+    /* contain: size so the list never makes the composer taller: it fills the composer's height and scrolls. */
+    .content:not(.noside) ~ #composer #sbPorts { display: block; grid-column: 2; grid-row: 1; contain: size; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin;
+      margin: 0; padding: 0 2px 0 0; border: 0; font-size: 12px; }
+  }
+  #sbPorts > summary { position: sticky; top: 0; z-index: 1; background: var(--canvas); padding-bottom: 4px; }
   #sbPorts > summary .counter { margin-left: 4px; }
   #portsRefresh { margin: 0 0 0 auto; color: var(--fg-muted); display: inline-flex; padding: 2px; border-radius: var(--radius); }
   #portsRefresh:hover { color: var(--fg); background: var(--row-hover); }
@@ -676,7 +683,6 @@
   #toBottom { position: absolute; top: -44px; left: 50%; transform: translateX(-50%); z-index: 2; box-shadow: var(--shadow-overlay); border-radius: 2em; }
   .composer-inner { display: grid; gap: 12px; transition: width .24s cubic-bezier(.2, .8, .2, 1); }
   /* The composer lines up with the conversation column, not under the right panel. */
-  @media (min-width: 1181px) { .content:not(.noside) ~ #composer .composer-inner { width: calc(64% - 24px); } }
   #toBottom { transition: left .24s cubic-bezier(.2, .8, .2, 1); }
   @media (min-width: 1181px) { .content:not(.noside) ~ #composer #toBottom { left: calc(12px + (100% - 48px) * .32); } }
   .merge { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 16px; }
@@ -1019,7 +1025,6 @@
             <details class="sb" data-k="tok" open><summary><span data-oct="chevron-down"></span><h2>Tokens de esta sesión</h2></summary><dl id="sbTokens"></dl></details>
             <details class="sb" data-k="agents" open id="sbAgentsBox" hidden><summary><span data-oct="chevron-down"></span><h2>Subagentes</h2></summary><ul id="sbAgents"></ul></details>
             <details class="sb" data-k="ext" open><summary><span data-oct="chevron-down"></span><h2>MCP y skills</h2><button class="linkbtn" type="button" id="extManage" title="Activar o apagar MCP, plugins y skills en este proyecto"><span data-oct="plug"></span>Gestionar</button></summary><ul class="ext" id="sbExt"></ul></details>
-            <details class="sb" data-k="ports" open id="sbPorts"><summary><span data-oct="chevron-down"></span><h2>Puertos abiertos</h2><span class="counter num" id="cntPorts" hidden></span><button class="linkbtn" type="button" id="portsRefresh" title="Volver a leer los puertos" aria-label="Refrescar puertos"><span data-oct="sync"></span></button></summary><div id="sbPortList"><div class="jnote">Cargando…</div></div></details>
           </div>
           <div id="jira" hidden>
             <div class="jhead">
@@ -1059,6 +1064,7 @@
             </footer>
           </div>
         </div>
+        <details class="sb" data-k="ports" open id="sbPorts"><summary><span data-oct="chevron-down"></span><h2>Puertos abiertos</h2><span class="counter num" id="cntPorts" hidden></span><button class="linkbtn" type="button" id="portsRefresh" title="Volver a leer los puertos" aria-label="Refrescar puertos"><span data-oct="sync"></span></button></summary><div id="sbPortList"><div class="jnote">Cargando…</div></div></details>
       </div>
     </div>
   </div>
@@ -3870,7 +3876,7 @@ async function loadSpend() {
   body.replaceChildren(...out);
   body.scrollTop = 0;
 }
-// ---------- Open ports (bottom of the Details tab) ----------
+// ---------- Open ports (beside the composer, under the right panel) ----------
 // What listens on this machine, grouped by ~/dev project, with a button to close each one.
 let portsBusy = false;
 async function loadPorts() {
@@ -4013,7 +4019,7 @@ async function closePort(body) {
 }
 $("#portsRefresh").onclick = (e) => { e.preventDefault(); e.stopPropagation(); loadPorts(); };
 $("#sbPorts").addEventListener("toggle", () => { if ($("#sbPorts").open) loadPorts(); });
-// Keep it fresh while it is on screen: open, Details tab showing, window in front.
+// Keep it fresh while it is on screen: open, right panel showing, window in front.
 setInterval(() => { if ($("#sbPorts").open && $("#sbPorts").offsetParent && !document.hidden) loadPorts(); }, 15_000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && $("#sbPorts").open && $("#sbPorts").offsetParent) loadPorts(); });
 $("#spendBtn").onclick = () => { $("#spendDlg").showModal(); loadSpend(); };
@@ -5361,6 +5367,7 @@ function setRight(open) {
   localStorage.setItem("panelRight", open ? "1" : "0");
   $("#scroller").classList.toggle("noside", !open);
   $("#panelBtn").setAttribute("aria-pressed", String(open));
+  if (open && $("#sbPorts").open) loadPorts();
 }
 $("#sideToggle").onclick = () => setSide(!pref("panelSide", "1"));
 $("#panelBtn").onclick = () => setRight(narrow.matches ? !$("#scroller").classList.contains("drawer") : !pref("panelRight", "1"));
