@@ -196,6 +196,28 @@
   .qi.running > .oct, .qi.queued > .oct, .qi.skip > .oct { color: var(--fg-muted); }
   .qi.skip .qn { opacity: .6; text-decoration: line-through; }
   .qacts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .qshots { grid-column: 2 / 4; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+  .qshot { position: relative; width: 64px; height: 48px; padding: 0; border: 1px solid var(--border); border-radius: var(--radius); background: var(--canvas-subtle); overflow: hidden; cursor: zoom-in; display: grid; place-items: center; color: var(--danger); }
+  .qshot img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
+  .qshot.bad { border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger); }
+  .qshot .qcap { position: absolute; left: 0; right: 0; bottom: 0; font: 10px/14px var(--mono); color: #fff; background: rgb(0 0 0 / .55); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .qshot:hover, .qshot:focus-visible { border-color: var(--accent); }
+  #shotDlg { width: min(1280px, 96vw); }
+  #shotDlg footer { display: flex; align-items: center; gap: 8px; }
+  #shotDlg footer #shotCompare { margin-right: auto; }
+  #shotDlg .flip { transform: rotate(180deg); }
+  .shotinfo { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .shotinfo .tag { font-size: 11px; color: var(--fg-muted); border: 1px solid var(--border-muted); border-radius: 999px; padding: 0 6px; }
+  .shotinfo .tag.heavy { color: var(--danger); border-color: currentColor; }
+  .shotinfo .qerr { font: 11px var(--mono); color: var(--danger); overflow-wrap: anywhere; flex-basis: 100%; }
+  .shotbody { max-height: 72vh; overflow: auto; display: grid; gap: 12px; }
+  .shotbody.two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  /* Side by side, both at their real size (scrolling inside), so a page that got wider or narrower looks it. */
+  .shotbody.two .shotfig { overflow-x: auto; }
+  .shotbody.two .shotfig img { max-width: none; }
+  .shotfig { margin: 0; display: grid; gap: 4px; align-content: start; }
+  .shotfig figcaption { font-size: 12px; color: var(--fg-muted); }
+  .shotfig img { max-width: 100%; height: auto; border: 1px solid var(--border-muted); border-radius: var(--radius); background: #fff; justify-self: start; }
   .qempty { color: var(--fg-muted); display: grid; gap: 6px; justify-items: start; }
   .qchip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 2em; font-size: 12px; font-weight: 500; border: 1px solid var(--border); background: none; color: var(--fg-muted); cursor: pointer; font-family: inherit; }
   .qchip.pass { color: var(--success); border-color: color-mix(in srgb, var(--success) 40%, transparent); }
@@ -1356,6 +1378,19 @@
     </footer>
   </form>
 </dialog>
+<dialog id="shotDlg" aria-labelledby="shotTitle">
+  <form class="dlg" method="dialog">
+    <header><h2 id="shotTitle">Captura</h2><div class="shotinfo" id="shotInfo"></div></header>
+    <div class="main"><div id="shotBody" class="shotbody"></div></div>
+    <footer>
+      <button class="btn" type="button" id="shotCompare" aria-pressed="false" title="Ver al lado la misma captura de la comprobación anterior"><span data-oct="screen-normal"></span>Comparar con la anterior</button>
+      <span class="muted num" id="shotPos"></span>
+      <button class="btn" type="button" id="shotPrev" aria-label="Anterior"><span data-oct="chevron-right" class="flip"></span></button>
+      <button class="btn" type="button" id="shotNext" aria-label="Siguiente"><span data-oct="chevron-right"></span></button>
+      <button class="btn primary" value="ok">Cerrar</button>
+    </footer>
+  </form>
+</dialog>
 <dialog id="undoDlg" aria-labelledby="undoTitle">
   <form class="dlg" method="dialog">
     <header><h2 id="undoTitle">Deshacer desde aquí</h2></header>
@@ -2371,7 +2406,38 @@ const EN = {
   "Ver propuestas": "See proposals",
   "Vuelve a contar en esta tarea": "Counts again in this task",
   "Vuelve a pasar las comprobaciones en la carpeta de la tarea": "Runs the checks again in the task's folder",
-  "Vuelve a quedar por confirmar": "Back to waiting for confirmation"
+  "Vuelve a quedar por confirmar": "Back to waiting for confirmation",
+  "{n} capturas": "{n} screenshots",
+  "capturas": "screenshots",
+  "no se pudo abrir: {e}": "could not open: {e}",
+  "1 error de JavaScript": "1 JavaScript error",
+  "{n} errores de JavaScript": "{n} JavaScript errors",
+  "scroll horizontal": "horizontal scroll",
+  "oscuro": "dark",
+  "sin problemas detectados": "no problems found",
+  "No hay captura: la página no se pudo abrir.": "No screenshot: the page could not be opened.",
+  "Comprobación anterior": "Previous check",
+  "Ahora": "Now",
+  "claro y oscuro": "light and dark",
+  "Capturas de pantalla": "Screenshots",
+  "Dirección de la app": "App address",
+  "Donde se sirve en tu equipo (localhost, 127.0.0.1, *.localhost o *.test).": "Where it is served on your computer (localhost, 127.0.0.1, *.localhost or *.test).",
+  "Páginas": "Pages",
+  "Una ruta por línea.": "One path per line.",
+  "otros, p. ej. 390, 1024": "others, e.g. 390, 1024",
+  "Anchos": "Widths",
+  "Móvil 375, tablet 768, escritorio 1280-1920. Hasta 5.": "Mobile 375, tablet 768, desktop 1280-1920. Up to 5.",
+  "También en modo oscuro": "Dark mode too",
+  "Falla si hay errores de JavaScript": "Fails on JavaScript errors",
+  "Errores sin capturar y errores en la consola.": "Uncaught errors and console errors.",
+  "Falla si la página se sale de lado": "Fails if the page overflows sideways",
+  "Scroll horizontal: lo típico cuando algo no cabe en móvil.": "Horizontal scroll: the usual sign that something doesn't fit on mobile.",
+  "Comando de arranque (opcional)": "Start command (optional)",
+  "Si la dirección no responde, el panel lo ejecuta, espera a que responda y lo para al terminar.": "If the address doesn't answer, the panel runs it, waits until it does and stops it when done.",
+  "Captura": "Screenshot",
+  "Comparar con la anterior": "Compare with the previous one",
+  "Ver al lado la misma captura de la comprobación anterior": "Show the same screenshot from the previous check beside it",
+  "Anterior": "Previous"
 };
 function L(es, vars) {
   const s = LANG === "en" ? EN[es] ?? es : es;
@@ -3707,6 +3773,57 @@ function qualityTally(q) {
   return { total: items.length, pass: n("pass"), fail: n("fail"), todo: n("todo") + n("untrusted"), running: n("running") + n("queued") };
 }
 const qualPost = (what, body = {}) => api(`/api/chats/${current.id}/quality/${what}`, body);
+// Screenshots of a "screens" standard: thumbnails in Detalles, a viewer to look at them big and against the previous check.
+const shotUrl = (chatId, dir, file) => `/api/chats/${encodeURIComponent(chatId)}/evidence/${encodeURIComponent(dir)}/${encodeURIComponent(file)}`;
+const shotIssues = (x) => [x.failed && L("no se pudo abrir: {e}", { e: x.failed }), x.status >= 400 && `HTTP ${x.status}`,
+  x.errors?.length && L(x.errors.length === 1 ? "1 error de JavaScript" : "{n} errores de JavaScript", { n: x.errors.length }), x.overflow && L("scroll horizontal")].filter(Boolean);
+const shotLabel = (x) => `${x.page} · ${x.vp} px${x.scheme === "dark" ? " · " + L("oscuro") : ""}`;
+function shotStrip(c, it) {
+  const box = el("div", "qshots");
+  it.shots.forEach((x, i) => {
+    const b = el("button", "qshot" + (shotIssues(x).length ? " bad" : "")); b.type = "button";
+    b.title = [shotLabel(x), ...shotIssues(x)].join("\n");
+    if (x.file) { const img = el("img"); img.loading = "lazy"; img.alt = shotLabel(x); img.src = shotUrl(c.id, it.dir, x.file); b.append(img); }
+    else b.append(oct("x-circle-fill"));
+    b.append(el("span", "qcap", `${x.vp}${x.scheme === "dark" ? " ◐" : ""}${new Set(it.shots.map((s) => s.page)).size > 1 ? " " + x.page : ""}`));
+    b.onclick = () => openShots(c.id, it, i);
+    box.append(b);
+  });
+  return box;
+}
+let shotView = null; // { chatId, it, i, compare }
+function openShots(chatId, it, i) {
+  shotView = { chatId, it, i, compare: false };
+  renderShot();
+  if (!$("#shotDlg").open) $("#shotDlg").showModal();
+}
+function renderShot() {
+  const { chatId, it, i, compare } = shotView, x = it.shots[i];
+  const before = it.prev?.shots?.find((p) => p.page === x.page && p.vp === x.vp && p.scheme === x.scheme && p.file);
+  $("#shotTitle").textContent = `${it.name} · ${shotLabel(x)}`;
+  $("#shotPos").textContent = `${i + 1} / ${it.shots.length}`;
+  const issues = shotIssues(x);
+  const info = $("#shotInfo"); info.replaceChildren();
+  if (issues.length) for (const t of issues) info.append(el("span", "tag heavy", t)); else info.append(el("span", "tag", L("sin problemas detectados")));
+  for (const e of x.errors || []) info.append(el("code", "qerr", e));
+  const cmp = $("#shotCompare"); cmp.hidden = !before; cmp.setAttribute("aria-pressed", String(!!(compare && before)));
+  const pane = (label, dir, file) => {
+    const f = el("figure", "shotfig"); f.append(el("figcaption", null, label));
+    if (file) { const img = el("img"); img.src = shotUrl(chatId, dir, file); img.alt = label; f.append(img); } else f.append(el("div", "jnote", L("No hay captura: la página no se pudo abrir.")));
+    return f;
+  };
+  $("#shotBody").className = "shotbody" + (compare && before ? " two" : "");
+  const withIssues = (label, shot) => [label, ...shotIssues(shot)].join(" · ");
+  $("#shotBody").replaceChildren(...(compare && before ? [pane(withIssues(L("Comprobación anterior"), before), it.prev.dir, before.file), pane(withIssues(L("Ahora"), x), it.dir, x.file)] : [pane(shotLabel(x), it.dir, x.file)]));
+  $("#shotPrev").disabled = i === 0; $("#shotNext").disabled = i === it.shots.length - 1;
+}
+$("#shotPrev").onclick = () => { if (shotView.i > 0) { shotView.i--; renderShot(); } };
+$("#shotNext").onclick = () => { if (shotView.i < shotView.it.shots.length - 1) { shotView.i++; renderShot(); } };
+$("#shotCompare").onclick = () => { shotView.compare = !shotView.compare; renderShot(); };
+$("#shotDlg").addEventListener("keydown", (e) => {
+  if (e.key === "ArrowLeft") { e.preventDefault(); $("#shotPrev").click(); }
+  else if (e.key === "ArrowRight") { e.preventDefault(); $("#shotNext").click(); }
+});
 function renderQuality(c) {
   const t = qualityTally(c.quality), chip = $("#qualChip");
   chip.hidden = !t.total;
@@ -3741,11 +3858,13 @@ function renderQuality(c) {
     const meta = el("span", "qm");
     meta.append(el("span", null, Q_STATE[it.state] || it.state));
     if (it.kind === "command") meta.append(el("span", "mono", it.run));
+    else if (it.kind === "screens") meta.append(el("span", "mono", it.run || ""), el("span", null, it.shots?.length ? L("{n} capturas", { n: it.shots.length }) : L("capturas")));
     else meta.append(el("span", null, L("lo confirma una persona")));
     if (it.ms != null && it.state !== "running") meta.append(el("span", "num", fmtSecs(it.ms)));
     if (it.state === "fail" && !it.blocking) meta.append(el("span", null, L("solo avisa")));
     meta.append(el("span", null, it.scope === "repo" ? L("del repo") : L("tuyo")));
     li.append(meta);
+    if (it.kind === "screens" && it.shots?.length && it.state !== "running") li.append(shotStrip(c, it));
     if (it.out && (it.state === "fail" || it.state === "pass")) {
       const det = el("details"); det.open = it.state === "fail";
       det.append(el("summary", null, L("Salida")), el("pre", null, it.out));
@@ -3801,7 +3920,8 @@ function renderQualList() {
   const tags = (s) => {
     const t = el("span", "tags");
     const tag = (x, cls = "") => t.append(el("span", "tag " + cls, x));
-    tag(s.kind === "manual" ? L("lo confirma una persona") : L("comando"));
+    tag(s.kind === "manual" ? L("lo confirma una persona") : s.kind === "screens" ? L("capturas") : L("comando"));
+    if (s.kind === "screens") tag(`${s.viewports.join(" · ")} px${s.dark ? " · " + L("claro y oscuro") : ""}`);
     tag(s.blocking === false ? L("solo avisa") : L("bloquea"), s.blocking === false ? "" : "heavy");
     tag(s.files?.length ? L("si cambian {g}", { g: s.files.join(", ") }) : L("si cambia cualquier archivo"));
     return t;
@@ -3815,6 +3935,7 @@ function renderQualList() {
       const r = el("div", "trow");
       const mid = el("div", "tmid"); mid.append(el("span", "tname", s.name));
       if (s.run) mid.append(el("span", "tdesc mono", s.run));
+      if (s.kind === "screens") mid.append(el("span", "tdesc mono", s.pages.map((p) => s.url + p).join("  ") + (s.start ? `  ← ${s.start}` : "")));
       if (s.note) mid.append(el("span", "tdesc", s.note));
       mid.append(tags(s));
       const acts = el("span", "rowacts");
@@ -3867,8 +3988,8 @@ function renderQualList() {
 let qualProposals = null, qualShowProps = false, qualAbout = "";
 function proposalsBox() {
   const d = qualData;
-  const have = new Set([...d.repo.standards, ...d.mine].flatMap((s) => [s.run, s.name.toLowerCase()]).filter(Boolean));
-  const list = (qualProposals || d.suggestions).filter((p) => !have.has(p.run) && !have.has(p.name.toLowerCase()));
+  const have = new Set([...d.repo.standards, ...d.mine].flatMap((s) => [s.run, s.kind === "screens" && "screens:" + s.url, s.name.toLowerCase()]).filter(Boolean));
+  const list = (qualProposals || d.suggestions).filter((p) => !have.has(p.run) && !have.has(p.name.toLowerCase()) && !(p.kind === "screens" && have.has("screens:" + p.url)));
   const box = el("section", "qsec qprops");
   const h = el("h3"); h.append(document.createTextNode(L("Propuestas")), el("small", null, qualProposals ? L("a medida, por Claude") : L("según lo que hay en el repo"))); box.append(h);
   box.append(el("p", null, L("Marca las que quieras y añádelas. Luego puedes editarlas.")));
@@ -3876,12 +3997,13 @@ function proposalsBox() {
   if (!list.length) box.append(el("div", "jnote", qualProposals ? L("Nada nuevo que proponer.") : L("No encuentro scripts de tests, lint o build. Pide propuestas a Claude o añade uno a mano.")));
   for (const p of list) {
     const r = el("label", "trow");
-    const cb = el("input"); cb.type = "checkbox"; cb.checked = p.kind === "command" && p.blocking !== false;
+    const cb = el("input"); cb.type = "checkbox"; cb.checked = p.kind !== "manual" && p.blocking !== false;
     const mid = el("div", "tmid"); mid.append(el("span", "tname", p.name));
     if (p.run) mid.append(el("span", "tdesc mono", p.run));
+    if (p.kind === "screens") mid.append(el("span", "tdesc mono", `${(p.pages || ["/"]).map((x) => p.url + x).join("  ")} · ${(p.viewports || []).join("/")} px`));
     if (p.why) mid.append(el("span", "tdesc", p.why));
     const t = el("span", "tags");
-    t.append(el("span", "tag", p.kind === "manual" ? L("lo confirma una persona") : L("comando")), el("span", "tag" + (p.blocking === false || p.kind === "manual" ? "" : " heavy"), p.blocking === false || p.kind === "manual" ? L("solo avisa") : L("bloquea")));
+    t.append(el("span", "tag", p.kind === "manual" ? L("lo confirma una persona") : p.kind === "screens" ? L("capturas") : L("comando")), el("span", "tag" + (p.blocking === false || p.kind === "manual" ? "" : " heavy"), p.blocking === false || p.kind === "manual" ? L("solo avisa") : L("bloquea")));
     if (p.files?.length) t.append(el("span", "tag", L("si cambian {g}", { g: p.files.join(", ") })));
     mid.append(t); r.append(cb, mid); box.append(r); checks.push([cb, p]);
   }
@@ -3926,8 +4048,8 @@ function renderQualForm(scope, index) {
   if (index < 0) {
     const sg = el("div", "qsugg"); sg.append(el("span", null, L("Rápido:")));
     for (const x of [...(qualProposals || []), ...d.suggestions, { name: L("Revisión manual (QA)"), kind: "manual", note: L("Alguien del equipo prueba el cambio a mano y lo aprueba.") }].slice(0, 10)) {
-      const b = el("button", "btn sm"); b.type = "button"; b.textContent = x.run || x.name; b.title = x.name;
-      b.onclick = () => { name.value = x.name; run.value = x.run || ""; note.value = x.note || ""; files.value = (x.files || []).join(", "); bc.checked = x.blocking !== false; setKind(x.kind || "command"); };
+      const b = el("button", "btn sm"); b.type = "button"; b.textContent = x.run || (x.kind === "screens" ? L("capturas") + " " + x.url : x.name); b.title = x.name;
+      b.onclick = () => { name.value = x.name; run.value = x.run || ""; note.value = x.note || ""; files.value = (x.files || []).join(", "); bc.checked = x.blocking !== false; fillScreens(x); setKind(x.kind || "command"); };
       sg.append(b);
     }
     f.append(sg);
@@ -3936,12 +4058,40 @@ function renderQualForm(scope, index) {
   f.append(field(L("Nombre"), null, name));
   const seg = el("div", "seg"); seg.setAttribute("role", "radiogroup"); seg.setAttribute("aria-label", L("Cómo se comprueba"));
   const radio = (v, label) => { const l = el("label"); const r = el("input"); r.type = "radio"; r.name = "qkind"; r.value = v; r.checked = (cur.kind || "command") === v; r.onchange = () => setKind(v); l.append(r, document.createTextNode(label)); return l; };
-  seg.append(radio("command", L("Lo comprueba un comando")), radio("manual", L("Lo confirma una persona")));
+  seg.append(radio("command", L("Lo comprueba un comando")), radio("screens", L("Capturas de pantalla")), radio("manual", L("Lo confirma una persona")));
   f.append(field(L("Cómo se comprueba"), null, seg));
   const run = input(cur.run, "pnpm test");
   const runF = field(L("Comando"), L("Se ejecuta en la carpeta de la tarea; código de salida 0 = cumple. Sin tuberías ni &&: si hace falta, un script."), run);
   run.classList.add("mono");
   f.append(runF);
+  // Screenshots: where the app is, which pages, at which widths, light/dark, how to start it, what fails.
+  const scr = el("div", "qform qscr");
+  const url = input(cur.url, "http://localhost:5173"); url.classList.add("mono");
+  scr.append(field(L("Dirección de la app"), L("Donde se sirve en tu equipo (localhost, 127.0.0.1, *.localhost o *.test)."), url));
+  const pages = el("textarea", "input mono"); pages.rows = 2; pages.value = (cur.pages || ["/"]).join("\n"); pages.placeholder = "/\n/checkout";
+  scr.append(field(L("Páginas"), L("Una ruta por línea."), pages));
+  const vpBox = el("div", "seg"), vpChecks = [];
+  for (const w of [375, 768, 1280, 1440, 1920]) {
+    const l = el("label"); const cb = el("input"); cb.type = "checkbox"; cb.value = w; l.append(cb, document.createTextNode(`${w} px`)); vpBox.append(l); vpChecks.push(cb);
+  }
+  const vpMore = input("", L("otros, p. ej. 390, 1024")); vpMore.style.maxWidth = "180px"; vpBox.append(vpMore);
+  scr.append(field(L("Anchos"), L("Móvil 375, tablet 768, escritorio 1280-1920. Hasta 5."), vpBox));
+  const chk = (label, help, on) => { const l = el("label", "check"); const cb = el("input"); cb.type = "checkbox"; cb.checked = on; const t = el("span"); t.append(document.createTextNode(label), ...(help ? [el("small", "muted", help)] : [])); l.append(cb, t); scr.append(l); return cb; };
+  const darkC = chk(L("También en modo oscuro"), null, false);
+  const errC = chk(L("Falla si hay errores de JavaScript"), L("Errores sin capturar y errores en la consola."), true);
+  const ovC = chk(L("Falla si la página se sale de lado"), L("Scroll horizontal: lo típico cuando algo no cabe en móvil."), true);
+  const start = input(cur.start, "pnpm run dev"); start.classList.add("mono");
+  scr.append(field(L("Comando de arranque (opcional)"), L("Si la dirección no responde, el panel lo ejecuta, espera a que responda y lo para al terminar."), start));
+  f.append(scr);
+  function fillScreens(x) {
+    if (x.kind !== "screens") return;
+    url.value = x.url || ""; pages.value = (x.pages || ["/"]).join("\n"); start.value = x.start || "";
+    const vps = x.viewports || [375, 1440];
+    for (const cb of vpChecks) cb.checked = vps.includes(Number(cb.value));
+    vpMore.value = vps.filter((v) => !vpChecks.some((cb) => Number(cb.value) === v)).join(", ");
+    darkC.checked = !!x.dark; errC.checked = x.errors !== false; ovC.checked = x.overflow !== false;
+  }
+  fillScreens({ kind: "screens", ...(cur.kind === "screens" ? cur : {}) });
   const files = input((cur.files || []).join(", "), "src/**/*.ts, *.css");
   f.append(field(L("Solo si cambian estos archivos"), L("Patrones separados por comas. Vacío = cualquier cambio. Una tarea que no cambia archivos no se comprueba."), files));
   const blk = el("label", "check"); const bc = el("input"); bc.type = "checkbox"; bc.checked = cur.blocking !== false;
@@ -3951,7 +4101,7 @@ function renderQualForm(scope, index) {
   f.append(field(L("Nota para Claude"), L("Claude la lee al empezar y cuando falla."), note));
   function setKind(k) {
     for (const r of seg.querySelectorAll("input")) r.checked = r.value === k;
-    runF.hidden = k !== "command"; blk.hidden = k !== "command";
+    runF.hidden = k !== "command"; blk.hidden = k === "manual"; scr.hidden = k !== "screens";
   }
   setKind(cur.kind || "command");
   $("#qualBody").replaceChildren(f);
@@ -3959,7 +4109,9 @@ function renderQualForm(scope, index) {
   const save = el("button", "btn primary", index >= 0 ? L("Guardar") : L("Añadir")); save.type = "button";
   save.onclick = async () => {
     const kind = seg.querySelector("input:checked")?.value || "command";
-    const std = { ...(cur.id && { id: cur.id }), name: name.value, kind, run: run.value, files: files.value, blocking: kind === "command" && bc.checked, note: note.value, ...(cur.timeout && { timeout: cur.timeout }) };
+    const std = { ...(cur.id && { id: cur.id }), name: name.value, kind, run: run.value, files: files.value, blocking: kind !== "manual" && bc.checked, note: note.value, ...(cur.timeout && { timeout: cur.timeout }) };
+    if (kind === "screens") Object.assign(std, { run: undefined, url: url.value, pages: pages.value, start: start.value, dark: darkC.checked, errors: errC.checked, overflow: ovC.checked,
+      viewports: [...vpChecks.filter((cb) => cb.checked).map((cb) => Number(cb.value)), ...vpMore.value.split(/[,\s]+/).map(Number).filter(Boolean)] });
     const next = index >= 0 ? list.map((x, k) => (k === index ? std : x)) : [...list, std];
     save.disabled = true;
     try { await saveQual(scope, next); renderQualList(); }

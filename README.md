@@ -30,7 +30,7 @@ Claude Panel puts every agent, and the work around them, in a single page.
   ends in a PR. Merge it and the issue moves to Done.
 - **Know what it costs.** Context and plan usage per task, and a view of where your credits went, by project, model, tool
   and skill.
-- **Done means done.** Quality standards (tests, lint, a visual review) a task must pass before Claude may call it done.
+- **Done means done.** Quality standards (tests, lint, screenshots of the app, a visual review) a task must pass before Claude may call it done.
 
 ```mermaid
 flowchart LR
