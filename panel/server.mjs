@@ -75,6 +75,11 @@ const EN = {
   "se aplica cuando termine lo que está haciendo": "applies once it finishes what it is doing",
   "Ajustes: ": "Settings: ",
   "Ese subagente ya no está trabajando": "That subagent is no longer working",
+  "la carpeta del panel está en la rama {b} y una tarea trabaja en ella": "the panel folder is on branch {b} and a task is working in it",
+  "hay cambios sin guardar en la carpeta del panel y una tarea trabaja en ella": "the panel folder has unsaved changes and a task is working in it",
+  "No se pudo pasar a {m}: ": "Could not switch to {m}: ",
+  "Esperando a 1 subagente": "Waiting for 1 subagent",
+  "Esperando a {n} subagentes": "Waiting for {n} subagents",
   "Aún no se puede parar: espera unos segundos": "It can't be stopped yet: wait a few seconds",
   "No se pudo parar: ": "Could not stop it: ",
   "No encuentro ese proyecto": "I can't find that project",
@@ -470,6 +475,7 @@ for (const f of fs.readdirSync(CHATS)) {
   }
   c.pending = null;
   c.modelOffer = null;
+  c.awaitingAgents = false;
   // Their process went with the old server: don't show them working forever.
   for (const a of Object.values(c.agents || {})) if (a.status === "running") { a.status = "stopped"; a.ended ||= Date.now(); }
   chats.set(c.id, c);
@@ -546,21 +552,49 @@ setInterval(() => { if (update.pending && !update.restarting && !busyChats().len
 // The commit this server started from: if the folder moved since (a pull by hand), a restart alone brings the new code.
 let bootHead = null;
 git(REPO, "rev-parse", "HEAD").then((r) => { if (r.ok) bootHead = r.out; });
+// A task working right now inside the panel's own folder (not in a copy of it): switching its branch under it would break its work.
+const busyInRepo = () => [...chats.values()].some((x) => !x.archived && runtime.has(x.id) && x.status !== "idle" && !x.worktree && x.cwd && (path.resolve(x.cwd) === REPO || path.resolve(x.cwd).startsWith(REPO + path.sep)));
 async function updateCheck() {
   if (process.env.CLAUDE_PANEL_NO_UPDATE) return { status: "off" };
   const br = await git(REPO, "rev-parse", "--abbrev-ref", "HEAD");
   if (!br.ok) return { status: "skipped", reason: "no git" };
-  if (br.out !== UPDATE_BRANCH) return { status: "skipped", reason: L("la carpeta del panel está en la rama {b}, no en {m}", { b: br.out, m: UPDATE_BRANCH }) };
+  // Another branch or changes not committed: it goes back to main first (the changes kept with git stash),
+  // unless a task is working in this folder right now.
+  const dirty = await git(REPO, "status", "--porcelain", "--untracked-files=no");
+  if (!dirty.ok) return { status: "skipped", reason: short(dirty.out, 200) };
+  const prep = { from: br.out !== UPDATE_BRANCH ? br.out : null, stash: !!dirty.out };
+  const needsPrep = !!(prep.from || prep.stash);
+  if (needsPrep && busyInRepo()) return { status: "skipped", reason: prep.from ? L("la carpeta del panel está en la rama {b} y una tarea trabaja en ella", { b: prep.from }) : L("hay cambios sin guardar en la carpeta del panel y una tarea trabaja en ella") };
   try { await gitLong(REPO, "fetch", "--quiet", "origin", UPDATE_BRANCH); }
   catch (e) { return { status: "offline", reason: short(e.message, 200) }; }
-  const [head, remote] = await Promise.all([git(REPO, "rev-parse", "HEAD"), git(REPO, "rev-parse", "FETCH_HEAD")]);
+  const remote = await git(REPO, "rev-parse", "FETCH_HEAD");
+  // Where main is locally (it may not exist yet: then it starts at origin's).
+  const local = await git(REPO, "rev-parse", "--verify", "--quiet", `refs/heads/${UPDATE_BRANCH}`);
+  const head = local.ok ? local : remote;
   if (!head.ok || !remote.ok) return { status: "current" };
+  if (head.out !== remote.out && !(await git(REPO, "merge-base", "--is-ancestor", head.out, remote.out)).ok) return { status: "skipped", reason: L("hay commits locales en {m} que no están en origin", { m: UPDATE_BRANCH }) };
+  if (needsPrep) return { status: "available", from: head.out, to: remote.out, commits: Number((await git(REPO, "rev-list", "--count", `${head.out}..${remote.out}`)).out) || 0, prep };
   if (head.out === remote.out) return bootHead && bootHead !== head.out ? { status: "available", from: bootHead, to: head.out, commits: 0, restartOnly: true } : { status: "current" };
-  if (!(await git(REPO, "merge-base", "--is-ancestor", "HEAD", remote.out)).ok) return { status: "skipped", reason: L("hay commits locales en {m} que no están en origin", { m: UPDATE_BRANCH }) };
-  const dirty = await git(REPO, "status", "--porcelain", "--untracked-files=no");
-  if (!dirty.ok || dirty.out) return { status: "skipped", reason: L("hay cambios sin guardar en la carpeta del panel") };
   const n = await git(REPO, "rev-list", "--count", `HEAD..${remote.out}`);
   return { status: "available", from: head.out, to: remote.out, commits: Number(n.out) || 0 };
+}
+// Back to main: changes not committed go to git stash (git stash list / git stash pop to get them back).
+async function updatePrep(prep) {
+  let stashed = false;
+  if (prep.stash) {
+    const msg = `claude-panel: antes de actualizar (${prep.from || UPDATE_BRANCH}, ${new Date().toISOString().slice(0, 16)})`;
+    await gitLong(REPO, "stash", "push", "--quiet", "-m", msg);
+    stashed = true;
+    console.log(`Cambios sin guardar de la carpeta del panel guardados con git stash: «${msg}»`);
+  }
+  if (prep.from) {
+    try { await gitLong(REPO, "switch", "--quiet", UPDATE_BRANCH); }
+    catch (e) {
+      if (stashed) await git(REPO, "stash", "pop", "--quiet");
+      throw new Error(L("No se pudo pasar a {m}: ", { m: UPDATE_BRANCH }) + short(e.message, 300));
+    }
+    console.log(`Carpeta del panel: ${prep.from} → ${UPDATE_BRANCH}`);
+  }
 }
 const pnpmRun = (args) => new Promise((resolve, reject) => {
   const PATH = [process.env.PATH, path.join(os.homedir(), ".local/bin"), path.join(os.homedir(), ".local/share/pnpm"), "/usr/local/bin", "/opt/homebrew/bin"].filter(Boolean).join(path.delimiter);
@@ -569,7 +603,9 @@ const pnpmRun = (args) => new Promise((resolve, reject) => {
   });
 });
 async function updateApply(c) {
-  if (!c.restartOnly) await gitLong(REPO, "merge", "--ff-only", "--quiet", c.to);
+  if (c.prep) await updatePrep(c.prep);
+  const now = await git(REPO, "rev-parse", "HEAD");
+  if (!c.restartOnly && now.out !== c.to) await gitLong(REPO, "merge", "--ff-only", "--quiet", c.to);
   const changed = (await git(REPO, "diff", "--name-only", bootHead || c.from, c.to)).out.split("\n");
   if (changed.some((f) => f === "panel/package.json" || f === "panel/pnpm-lock.yaml")) {
     try { await pnpmRun(["install", "--frozen-lockfile", "--silent"]); }
@@ -671,6 +707,15 @@ function agentStep(chat, a, step) {
 function agentEnd(a, status) {
   if (a.status !== "running") return;
   a.status = status; a.ended = Date.now();
+}
+const busyAgents = (chat) => Object.values(chat.agents || {}).filter((a) => a.status === "running").length;
+// When Claude ends its turn, the task stays "En curso" while subagents it left in the background are still working.
+function settleChat(chat) {
+  const n = busyAgents(chat);
+  chat.status = n ? "working" : "idle";
+  chat.activity = n ? (n === 1 ? L("Esperando a 1 subagente") : L("Esperando a {n} subagentes", { n })) : "";
+  if (n) chat.activityIcon = "agent";
+  chat.awaitingAgents = !!n;
 }
 
 // Server-sent events
@@ -800,6 +845,8 @@ function startRuntime(chat) {
       for (const p of rt.pending.values()) p.resolve({ behavior: "deny", message: "Sesión cerrada" });
       runtime.delete(chat.id);
       for (const a of Object.values(chat.agents || {})) agentEnd(a, "stopped");
+      clearTimeout(rt.settleTimer);
+      chat.awaitingAgents = false;
       chat.status = "idle";
       chat.activity = "";
       chat.pending = null;
@@ -825,7 +872,17 @@ function handleMessage(chat, msg) {
     if (msg.is_backgrounded) a.bg = true;
     if (msg.usage) { a.tokens = msg.usage.total_tokens || a.tokens; a.tools = msg.usage.tool_uses ?? a.tools; a.ms = msg.usage.duration_ms; }
     if (msg.summary) a.summary = short(msg.summary, 300);
-    if (msg.subtype === "task_notification") agentEnd(a, msg.status === "completed" ? "done" : msg.status === "failed" ? "failed" : "stopped");
+    if (msg.subtype === "task_notification") {
+      agentEnd(a, msg.status === "completed" ? "done" : msg.status === "failed" ? "failed" : "stopped");
+      // The last background subagent is done: Claude usually picks up its result in a new turn (which ends
+      // with its own "result"); if it doesn't within a few seconds, the task is ready.
+      const rt = runtime.get(chat.id);
+      if (chat.awaitingAgents && !busyAgents(chat) && rt) {
+        chat.activity = L("Pensando"); chat.activityIcon = "sync";
+        clearTimeout(rt.settleTimer);
+        rt.settleTimer = setTimeout(() => { if (!chat.awaitingAgents) return; settleChat(chat); touch(chat); armIdle(chat); }, 8000);
+      }
+    }
     touch(chat);
     return;
   }
@@ -851,6 +908,8 @@ function handleMessage(chat, msg) {
       if (changed) touch(chat);
       return;
     }
+    // Claude speaks on its own (a background subagent or command finished): it is working again.
+    if (chat.awaitingAgents || chat.status === "idle") { chat.awaitingAgents = false; chat.status = "working"; }
     for (const b of msg.message?.content || []) {
       if (b.type === "text" && b.text.trim()) {
         chat.lastReply = b.text;
@@ -919,8 +978,8 @@ function handleMessage(chat, msg) {
     const total = Number(msg.total_cost_usd) || 0;
     if (total > (chat.costUsd || 0)) addSpend(total - (chat.costUsd || 0));
     chat.costUsd = Math.max(chat.costUsd || 0, total);
-    chat.status = "idle";
-    chat.activity = "";
+    clearTimeout(rtc?.settleTimer);
+    settleChat(chat);
     chat.turns = (chat.turns || 0) + 1;
     if (msg.is_error || msg.subtype !== "success") {
       touch(chat, { t: "error", text: L("La tarea se cortó: ") + (msg.subtype || "error") });
@@ -1218,7 +1277,8 @@ function send(chat, text, files = []) {
   chat.asks.push({ ts: Date.now(), text });
   if (!chat.title) chat.title = short(text || files.map((f) => f.name).join(", "), 70);
   chat.status = chat.pending ? "waiting" : "working";
-  if (!chat.activity) { chat.activity = L("Pensando"); chat.activityIcon = "sync"; }
+  if (!chat.activity || chat.awaitingAgents) { chat.activity = L("Pensando"); chat.activityIcon = "sync"; }
+  chat.awaitingAgents = false;
   // uuid: what "Deshacer desde aquí" rewinds to; prev: the last message before it, where "Bifurcar desde aquí" cuts.
   chat.suggestion = null;
   const uuid = crypto.randomUUID();

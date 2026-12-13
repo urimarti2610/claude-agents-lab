@@ -1720,6 +1720,9 @@ const EN = {
   "Actualizando Claude Panel…": "Updating Claude Panel…",
   "Descargando {n} cambios nuevos de main": "Downloading {n} new changes from main",
   "Descargando los cambios nuevos de main": "Downloading the new changes from main",
+  "Pasando de {b} a main y descargando lo nuevo": "Switching from {b} to main and downloading what's new",
+  "Guardando tus cambios con git stash y descargando lo nuevo de main": "Keeping your changes with git stash and downloading what's new from main",
+  " · tus cambios quedan en git stash": " · your changes are kept in git stash",
   "Reiniciando con la versión nueva…": "Restarting with the new version…",
   "Hay una versión nueva. Se instalará la próxima vez que abras el panel sin tareas trabajando.": "There is a new version. It will be installed the next time you open the panel with no tasks working.",
   "Cargando la versión nueva": "Loading the new version",
@@ -2369,7 +2372,7 @@ function openProject(p) {
   sideSwitching({ id: "project:" + p, project: p });
   $("#sbDetails").setAttribute("aria-busy", "false");
   current = null; projView = p; location.hash = "";
-  closeGitMenu();
+  closeGitMenu(); renderAgentsSide(); // the dock and the "Subagentes" list belonged to the task left behind
   if (termUI.open) { $("#termPane").hidden = true; $("#mainWrap").classList.remove("withTerm"); }
   $("#welcome").hidden = true; $("#main").hidden = false; $("#main").classList.add("projmode");
   identicon($("#heroAvatar"), p); $("#heroProject").textContent = p;
@@ -5045,7 +5048,8 @@ async function selfUpdate() {
   if (c.status === "skipped") return toast(L("No se ha actualizado: {r}", { r: c.reason }), 6000, "info");
   if (state.updatePending) return showUpdatePending(state.updatePending.commits);
   if (c.status !== "available") return;
-  showUpdating(c.restartOnly ? L("Cargando la versión nueva") : c.commits ? L("Descargando {n} cambios nuevos de main", { n: c.commits }) : L("Descargando los cambios nuevos de main"));
+  if (c.prep) showUpdating((c.prep.from ? L("Pasando de {b} a main y descargando lo nuevo", { b: c.prep.from }) + (c.prep.stash ? L(" · tus cambios quedan en git stash") : "") : L("Guardando tus cambios con git stash y descargando lo nuevo de main")));
+  else showUpdating(c.restartOnly ? L("Cargando la versión nueva") : c.commits ? L("Descargando {n} cambios nuevos de main", { n: c.commits }) : L("Descargando los cambios nuevos de main"));
   let r;
   try { r = await api("/api/update", { apply: true }); }
   catch (e) { $("#updating").hidden = true; return toast(e.message, "error"); }
