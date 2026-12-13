@@ -491,3 +491,62 @@ export function failReason(failed, attempt) {
     `\n\nArréglalo y termina otra vez; el panel lo volverá a comprobar (intento ${attempt} de ${MAX_ATTEMPTS}). ` +
     "Si no se puede cumplir (p. ej. el fallo no tiene que ver con tu cambio), explícalo y para.";
 }
+
+// ---------- the report on the PR ----------
+// One comment per PR, found again by this marker and edited after each check.
+export const PR_MARKER = "<!-- claude-panel-quality -->";
+// The evidence images a report shows: [item, file] for each image of the last check.
+export const reportFiles = (items) => items.flatMap((it) => (it.shots || []).flatMap((x) => [x.ref, x.file, x.diff].filter(Boolean).map((f) => [it, f])));
+const PR_ICON = { pass: "✅", fail: "❌", todo: "⏳", queued: "⏳", running: "⏳", skip: "⏭️", untrusted: "🔒", setup: "⚙️" };
+const cell = (s) => String(s ?? "").replace(/\|/g, "\\|").replace(/\r?\n/g, " ").slice(0, 300);
+const fence = (s) => { const t = String(s || "").slice(-3000); const n = Math.max(3, ...[...t.matchAll(/`+/g)].map((m) => m[0].length + 1)); return "`".repeat(n) + "\n" + t + "\n" + "`".repeat(n); };
+const secs = (ms) => (ms < 1000 ? `${ms} ms` : ms < 60_000 ? `${Math.round(ms / 100) / 10} s` : `${Math.floor(ms / 60_000)} min ${Math.round((ms % 60_000) / 1000)} s`);
+// img(it, file) -> the image's URL, or null when it couldn't be uploaded.
+export function prReport(items, { img, sha, prSha, dirty, when, L }) {
+  const counted = items.filter((i) => i.state !== "skip");
+  const pass = counted.filter((i) => i.state === "pass").length, fail = counted.filter((i) => i.state === "fail").length;
+  const head = fail ? `❌ ${L(fail === 1 ? "Estándares de calidad: 1 falla" : "Estándares de calidad: {n} fallan", { n: fail })}`
+    : pass === counted.length ? `✅ ${L("Estándares de calidad: {p} de {n} cumplidos", { p: pass, n: counted.length })}`
+    : `⏳ ${L("Estándares de calidad: {p} de {n} cumplidos", { p: pass, n: counted.length })}`;
+  const where = [L("Comprobado en {sha}", { sha: "`" + sha + "`" }) + (dirty ? " " + L("con cambios sin commit") : ""),
+    prSha && !prSha.startsWith(sha) ? "⚠️ " + L("la PR va por {sha}: puede no incluir lo comprobado", { sha: "`" + prSha.slice(0, 7) + "`" }) : null,
+    when, L("desde el panel de Claude")].filter(Boolean).join(" · ");
+  const out = [PR_MARKER, `### ${head}`, `<sub>${where}</sub>`, "", `| | ${L("Estándar")} | ${L("Resultado")} |`, "|---|---|---|"];
+  for (const it of items) {
+    const pcts = (it.shots || []).map((x) => x.pct).filter((x) => x != null);
+    const res = it.state === "skip" ? L("saltado en esta tarea")
+      : it.state === "untrusted" ? L("comandos del repo sin aprobar")
+      : it.state === "setup" ? L("falta configurarlo")
+      : it.kind === "manual" ? (it.state === "pass" ? L("confirmado por una persona") : L("pendiente de que lo confirme una persona"))
+      : it.kind === "design" ? [pcts.length && L("hasta {p} % distinto (máx {m} %)", { p: Math.max(...pcts), m: it.maxDiff }), it.ms != null && secs(it.ms)].filter(Boolean).join(" · ")
+      : it.kind === "screens" ? [L("{n} capturas", { n: (it.shots || []).length }), it.ms != null && secs(it.ms)].filter(Boolean).join(" · ")
+      : ["`" + cell(it.run) + "`", it.code != null && it.state === "fail" && L("código {c}", { c: it.code }), it.ms != null && secs(it.ms)].filter(Boolean).join(" · ");
+    out.push(`| ${PR_ICON[it.state] || "⏳"} | ${cell(it.name)}${it.blocking === false && it.kind !== "manual" ? " <sub>(" + L("solo avisa") + ")</sub>" : ""} | ${cell(res)} |`);
+  }
+  for (const it of items) {
+    if (it.state === "fail" && it.out) out.push("", `<details><summary>❌ ${cell(it.name)}: ${L("salida")}</summary>`, "", fence(it.out), "", "</details>");
+  }
+  const pic = (it, f, alt) => { const u = f && img(it, f); return u ? `<a href="${u}"><img src="${u}" width="240" alt="${cell(alt).replace(/"/g, "&quot;")}"></a>` : "—"; };
+  const label = (x) => `${x.page} · ${x.vp} px${x.scheme === "dark" ? " · " + L("oscuro") : ""}`;
+  for (const it of items.filter((i) => i.shots?.length && (i.kind === "design" || i.kind === "screens"))) {
+    out.push("", `#### ${PR_ICON[it.state] || ""} ${cell(it.name)}`, "");
+    if (it.kind === "design") {
+      out.push(`| | ${L("Diseño")} | ${L("Página")} | ${L("Diferencias")} |`, "|---|---|---|---|");
+      for (const x of it.shots) {
+        const bad = x.failed || (x.pct != null && x.pct > it.maxDiff) || x.review?.issues?.some((r) => r.severity === "alta");
+        const issues = (x.review?.issues || []).filter((r) => r.severity === "alta").slice(0, 4).map((r) => `• ${cell(r.where)}: ${cell(r.what)}`);
+        out.push(`| ${bad ? "❌" : "✅"} ${cell(label(x))}${x.pct != null ? `<br>**${x.pct} %**` : ""}${issues.length ? "<br><sub>" + issues.join("<br>") + "</sub>" : ""} | ${pic(it, x.ref, L("Diseño"))} | ${pic(it, x.file, L("Página"))} | ${pic(it, x.diff, L("Diferencias"))} |`);
+      }
+    } else {
+      const shots = it.shots, cols = Math.min(4, shots.length);
+      out.push("| " + shots.slice(0, cols).map(() => "").join(" | ") + " |", "|" + "---|".repeat(cols));
+      for (let i = 0; i < shots.length; i += cols) {
+        const row = shots.slice(i, i + cols);
+        out.push("| " + row.map((x) => `${pic(it, x.file, label(x))}<br>${x.failed || x.errors?.length || x.overflow ? "❌" : "✅"} ${cell(label(x))}`).join(" | ") + " |");
+      }
+    }
+  }
+  let s = out.join("\n");
+  if (s.length > 60_000) s = s.slice(0, 60_000) + "\n\n…";
+  return s;
+}

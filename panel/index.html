@@ -231,6 +231,8 @@
   .qi.running > .oct, .qi.queued > .oct, .qi.skip > .oct { color: var(--fg-muted); }
   .qi.skip .qn { opacity: .6; text-decoration: line-through; }
   .qacts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .qacts .qpr { display: inline-flex; align-items: center; gap: 10px; font-size: 12px; }
+  .qacts .qpr a { color: var(--accent); text-decoration: none; } .qacts .qpr a:hover { text-decoration: underline; }
   .qshots { grid-column: 2 / 4; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
   .qshot { position: relative; width: 64px; height: 48px; padding: 0; border: 1px solid var(--border); border-radius: var(--radius); background: var(--canvas-subtle); overflow: hidden; cursor: zoom-in; display: grid; place-items: center; color: var(--danger); }
   .qshot img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
@@ -1505,6 +1507,16 @@ const LANG = localStorage.getItem("panelLang") || (/^es\b/i.test(navigator.langu
 if (LANG === "en") document.documentElement.style.setProperty("--mine-label", '"this task · "');
 document.documentElement.lang = LANG;
 const EN = {
+  "Actualizar en la PR #{n}": "Update on PR #{n}",
+  "Adjuntar a la PR": "Attach to the PR",
+  "Vuelve a publicar los resultados y las imágenes en el mismo comentario. Ya se actualiza solo tras cada comprobación.": "Publishes the results and images again in the same comment. It already updates itself after each check.",
+  "Publica en la PR de esta rama un comentario con los resultados y las capturas. Las imágenes se suben a la rama {b} del repo; el comentario se actualiza solo tras cada comprobación.": "Posts a comment with the results and screenshots on this branch's PR. The images are uploaded to the repo's {b} branch; the comment updates itself after each check.",
+  "Subiendo a GitHub…": "Uploading to GitHub…",
+  "Resultados publicados en la PR": "Results posted on the PR",
+  "ver comentario": "view comment",
+  "Publicado {t}": "Posted {t}",
+  "Dejar de actualizarlo": "Stop updating it",
+  "El comentario se queda en la PR, pero el panel ya no lo actualiza": "The comment stays on the PR, but the panel no longer updates it",
   "Falta configurarlo": "Needs setting up",
   "{p} % distinto del diseño": "{p} % off the design",
   "el revisor ve diferencias claras": "the reviewer sees clear differences",
@@ -4094,6 +4106,29 @@ function renderQuality(c) {
     if (t.fail && !busy) {
       const f = el("button", "btn sm primary"); f.type = "button"; f.append(oct("tools"), document.createTextNode(L("Pedir a Claude que lo arregle")));
       f.onclick = () => qualPost("fix").catch((e) => toast(e.message, "error")); foot.append(f);
+    }
+  }
+  // The report on the branch's PR: one comment with the results and the images, kept up to date after each check.
+  if (!c.quality.running && items.some((i) => i.state !== "skip")) {
+    const pr = c.quality.pr;
+    const b = el("button", "btn sm"); b.type = "button";
+    const label = () => b.replaceChildren(oct("git-pull-request"), document.createTextNode(pr ? L("Actualizar en la PR #{n}", { n: pr.number }) : L("Adjuntar a la PR")));
+    label();
+    b.title = pr ? L("Vuelve a publicar los resultados y las imágenes en el mismo comentario. Ya se actualiza solo tras cada comprobación.")
+      : L("Publica en la PR de esta rama un comentario con los resultados y las capturas. Las imágenes se suben a la rama {b} del repo; el comentario se actualiza solo tras cada comprobación.", { b: "claude-panel-evidence" });
+    b.onclick = async () => {
+      b.disabled = true; b.replaceChildren(oct("sync", "spin"), document.createTextNode(L("Subiendo a GitHub…")));
+      try { await qualPost("pr"); toast(L("Resultados publicados en la PR")); }
+      catch (e) { toast(e.message, "error"); label(); b.disabled = false; }
+    };
+    foot.append(b);
+    if (pr) {
+      const a = el("a", "qprlink", L("ver comentario")); a.href = pr.commentUrl; a.target = "_blank"; a.rel = "noopener";
+      a.title = L("Publicado {t}", { t: new Date(pr.at).toLocaleString() });
+      const off = el("button", "linkbtn", L("Dejar de actualizarlo")); off.type = "button";
+      off.title = L("El comentario se queda en la PR, pero el panel ya no lo actualiza");
+      off.onclick = () => qualPost("pr", { action: "forget" }).catch((e) => toast(e.message, "error"));
+      const w = el("span", "qpr"); w.append(a, off); foot.append(w);
     }
   }
   if (c.quality.gaveUp) box.append(el("div", "jnote", L("Claude no lo ha arreglado (mira su explicación en la conversación). Revísalo tú, sáltalo en esta tarea o pídeselo de otra forma.")));
