@@ -171,6 +171,13 @@ const EN = {
   "Esa sesión ya está en el panel": "That session is already in the panel",
   "Este proyecto no tiene repo en GitHub": "This project has no GitHub repo",
   "PR no válido": "Invalid PR",
+  "Issue no válido": "Invalid issue",
+  "Rama no válida": "Invalid branch",
+  "Code scanning no está configurado en este repo.": "Code scanning is not set up in this repo.",
+  "Code scanning necesita GitHub Advanced Security en este repo privado.": "Code scanning needs GitHub Advanced Security in this private repo.",
+  "Secret scanning está desactivado en este repo.": "Secret scanning is turned off in this repo.",
+  "Ponle un título (una línea)": "Give it a title (one line)",
+  "La descripción es demasiado larga": "The description is too long",
   "Solo un admin del repo puede saltarse las reglas": "Only a repo admin can bypass the rules",
   "Ese tipo de merge no está permitido en el repo": "That merge type is not allowed in the repo",
   "Ejecución no válida": "Invalid run",
@@ -1672,6 +1679,112 @@ async function dependabotAlerts(repo) {
     return { enabled: false, disabled: off, alerts: [], error: off ? L("Dependabot alerts está desactivado en este repo") : e.message };
   }
 }
+// Open issues; null when the repo has issues turned off.
+async function openIssues(repo) {
+  try {
+    const list = await ghJSON(["issue", "list", "-R", repo, "--state", "open", "--limit", "50", "--json",
+      "number,title,author,assignees,labels,updatedAt,url"]);
+    return (list || []).map((i) => ({
+      number: i.number, title: i.title, url: i.url, author: i.author?.login, updated: i.updatedAt,
+      assignees: (i.assignees || []).map((a) => a.login),
+      labels: (i.labels || []).map((l) => ({ name: l.name, color: /^[0-9a-f]{6}$/i.test(l.color || "") ? l.color : "" })),
+    }));
+  } catch (e) {
+    if (/disabled issues/i.test(e.message)) return null;
+    throw e;
+  }
+}
+// GraphQL through gh: strings with -f, numbers with -F (typed).
+const ghGraphQL = async (query, vars = {}) => (await ghJSON(["api", "graphql", "-f", `query=${query}`,
+  ...Object.entries(vars).flatMap(([k, v]) => [typeof v === "number" ? "-F" : "-f", `${k}=${v}`])]))?.data;
+const ownerName = (repo) => { const [owner, name] = repo.split("/"); return { owner, name }; };
+
+// PRs where someone asked you for a review, in any repo (not only this project's).
+async function reviewRequests() {
+  const list = await ghJSON(["search", "prs", "--review-requested=@me", "--state=open", "--limit", "30", "--json", "number,title,repository,url,author,updatedAt,isDraft"]);
+  return (list || []).map((p) => ({ number: p.number, title: p.title, repo: p.repository?.nameWithOwner, url: p.url, author: p.author?.login, updated: p.updatedAt, draft: p.isDraft }));
+}
+
+// Unresolved review threads per open PR (number -> count). One query for the whole list.
+async function unresolvedThreads(repo) {
+  try {
+    const d = await ghGraphQL(`query($owner:String!,$name:String!){repository(owner:$owner,name:$name){pullRequests(states:OPEN,first:30,orderBy:{field:UPDATED_AT,direction:DESC}){nodes{number reviewThreads(first:100){nodes{isResolved}}}}}}`, ownerName(repo));
+    return Object.fromEntries((d?.repository?.pullRequests?.nodes || []).map((p) => [p.number, p.reviewThreads.nodes.filter((t) => !t.isResolved).length]));
+  } catch { return {}; }
+}
+async function prThreads(repo, number) {
+  const d = await ghGraphQL(`query($owner:String!,$name:String!,$n:Int!){repository(owner:$owner,name:$name){pullRequest(number:$n){reviewThreads(first:100){nodes{isResolved isOutdated path line comments(first:20){nodes{author{login} body url}}}}}}}`, { ...ownerName(repo), n: number });
+  return (d?.repository?.pullRequest?.reviewThreads?.nodes || []).filter((t) => !t.isResolved).slice(0, 40).map((t) => ({
+    path: t.path, line: t.line, outdated: t.isOutdated, url: t.comments.nodes[0]?.url || null,
+    comments: t.comments.nodes.map((c) => ({ author: c.author?.login || "", body: String(c.body || "").slice(0, 1500) })),
+  }));
+}
+
+// Code scanning (CodeQL and other tools).
+const CS_SEVERITY = { error: "high", warning: "medium", note: "low" };
+async function codeScanning(repo) {
+  try {
+    const list = await ghJSON(["api", `repos/${repo}/code-scanning/alerts?state=open&per_page=100`]);
+    return {
+      enabled: true,
+      alerts: (list || []).map((a) => {
+        const i = a.most_recent_instance || {};
+        return {
+          number: a.number, url: a.html_url, severity: a.rule?.security_severity_level || CS_SEVERITY[a.rule?.severity] || "low",
+          rule: a.rule?.id, description: a.rule?.description, tool: a.tool?.name, path: i.location?.path, line: i.location?.start_line, message: i.message?.text,
+        };
+      }).sort((x, y) => (SEVERITY_RANK[y.severity] || 0) - (SEVERITY_RANK[x.severity] || 0)),
+    };
+  } catch (e) {
+    const notSetUp = /no analysis found|not enabled/i.test(e.message);
+    const needsGhas = /advanced security/i.test(e.message);
+    return { enabled: false, notSetUp, needsGhas, alerts: [], error: notSetUp ? L("Code scanning no está configurado en este repo.") : needsGhas ? L("Code scanning necesita GitHub Advanced Security en este repo privado.") : e.message };
+  }
+}
+// Secret scanning. The secret itself never leaves the server: only its type and where to see it on GitHub.
+async function secretScanning(repo) {
+  try {
+    const list = await ghJSON(["api", `repos/${repo}/secret-scanning/alerts?state=open&per_page=100`]);
+    return {
+      enabled: true,
+      alerts: (list || []).map((a) => ({ number: a.number, url: a.html_url, type: a.secret_type_display_name || a.secret_type, created: a.created_at, validity: a.validity || "unknown", bypassed: !!a.push_protection_bypassed })),
+    };
+  } catch (e) {
+    const off = /disabled|not enabled|not found/i.test(e.message);
+    return { enabled: false, disabled: off, alerts: [], error: off ? L("Secret scanning está desactivado en este repo.") : e.message };
+  }
+}
+
+// Latest release and what the default branch has gained since.
+async function releaseInfo(r) {
+  const [latest] = (await ghJSON(["release", "list", "-R", r.repo, "--limit", "1", "--exclude-drafts", "--exclude-pre-releases", "--json", "tagName,name,publishedAt"])) || [];
+  if (!latest) return { latest: null };
+  let ahead = null, commits = [];
+  try {
+    const cmp = await ghJSON(["api", `repos/${r.repo}/compare/${encodeURIComponent(latest.tagName)}...${encodeURIComponent(r.defaultBranch)}`]);
+    ahead = cmp.ahead_by;
+    commits = (cmp.commits || []).slice(-40).reverse().map((c) => ({ sha: c.sha.slice(0, 7), title: String(c.commit?.message || "").split("\n")[0], url: c.html_url }));
+  } catch {}
+  return { latest: { tag: latest.tagName, name: latest.name, published: latest.publishedAt, url: `${r.url}/releases/tag/${encodeURIComponent(latest.tagName)}` }, ahead, commits };
+}
+
+// Remote branches worth deleting: their PR is merged or closed, or they have no PR and no commits for 30 days.
+const STALE_DAYS = 30;
+async function staleBranches(r) {
+  const d = await ghGraphQL(`query($owner:String!,$name:String!){repository(owner:$owner,name:$name){refs(refPrefix:"refs/heads/",first:100){nodes{name branchProtectionRule{id} target{... on Commit{committedDate}} associatedPullRequests(first:1,orderBy:{field:UPDATED_AT,direction:DESC}){nodes{number state url}}}}}}`, ownerName(r.repo));
+  const out = [];
+  for (const b of d?.repository?.refs?.nodes || []) {
+    if (b.name === r.defaultBranch || b.branchProtectionRule) continue;
+    const pr = b.associatedPullRequests.nodes[0];
+    const date = b.target?.committedDate || null;
+    const days = date ? (Date.now() - new Date(date)) / 86_400_000 : 0;
+    const why = pr?.state === "MERGED" ? "merged" : pr?.state === "CLOSED" ? "closed" : !pr && days > STALE_DAYS ? "old" : null;
+    if (why) out.push({ name: b.name, why, date, pr: pr ? { number: pr.number, url: pr.url } : null });
+  }
+  return out.sort((x, y) => String(x.date).localeCompare(String(y.date)));
+}
+const REMOTE_BRANCH_RE = /^(?!-)(?!\/)(?!.*\.\.)(?!.*\/$)[A-Za-z0-9._\/-]{1,200}$/; // longer than BRANCH_RE: Dependabot names
+
 async function securityFixesOn(repo) {
   try { return !!(await ghJSON(["api", `repos/${repo}/automated-security-fixes`])).enabled; } catch { return false; }
 }
@@ -1799,14 +1912,21 @@ async function githubForProject(projectName, repoName, fresh) {
   }
   const r = await projectRepo(projectName, repoName);
   if (!r) return { repo: null, ...(choices && { repos: choices, repoName }) };
-  const [prs, runs, sec, autoFix, dependabot] = await Promise.all([
+  const [prs, issues, runs, sec, autoFix, dependabot, threads, reviews, codeScan, secrets, release, branches] = await Promise.all([
     ghCached("prs:" + r.repo, 20_000, () => ghJSON(["pr", "list", "-R", r.repo, "--state", "open", "--limit", "30", "--json",
       "number,title,headRefName,baseRefName,author,isDraft,url,reviewDecision,mergeStateStatus,statusCheckRollup,additions,deletions,changedFiles,updatedAt"])),
+    ghCached("issues:" + r.repo, 20_000, () => openIssues(r.repo)),
     ghCached("runs:" + r.repo, 20_000, () => ghJSON(["run", "list", "-R", r.repo, "--limit", "12", "--json",
       "databaseId,workflowName,displayTitle,status,conclusion,headBranch,event,url,createdAt"])),
     ghCached("sec:" + r.repo, 300_000, () => dependabotAlerts(r.repo)),
     ghCached("fix:" + r.repo, 600_000, () => securityFixesOn(r.repo)),
     dependabotSetup(r).catch(() => ({ mine: false })),
+    ghCached("threads:" + r.repo, 20_000, () => unresolvedThreads(r.repo)),
+    ghCached("reviews", 60_000, () => reviewRequests()).catch(() => []),
+    ghCached("cs:" + r.repo, 300_000, () => codeScanning(r.repo)),
+    ghCached("ss:" + r.repo, 300_000, () => secretScanning(r.repo)),
+    ghCached("rel:" + r.repo, 120_000, () => releaseInfo(r)).catch((e) => ({ error: short(e.message, 200) })),
+    ghCached("br:" + r.repo, 120_000, () => staleBranches(r)).catch(() => []),
   ]);
   const site = jiraConfig()?.site;
   return {
@@ -1818,23 +1938,29 @@ async function githubForProject(projectName, repoName, fresh) {
         number: p.number, title: p.title, branch: p.headRefName, base: p.baseRefName, author: p.author?.login, draft: p.isDraft, url: p.url,
         review: p.reviewDecision || "", state: p.mergeStateStatus, checks: checkSummary(p.statusCheckRollup),
         additions: p.additions, deletions: p.deletions, files: p.changedFiles, updated: p.updatedAt,
-        jiraKey: key, jiraUrl: key && site ? `https://${site}/browse/${key}` : null,
+        jiraKey: key, jiraUrl: key && site ? `https://${site}/browse/${key}` : null, unresolved: threads[p.number] || 0,
       };
     }),
+    issues,
     runs: runs.map((x) => ({ id: x.databaseId, workflow: x.workflowName, title: x.displayTitle, status: x.status, conclusion: x.conclusion, branch: x.headBranch, event: x.event, url: x.url, created: x.createdAt })),
-    security: { ...sec, autoFix },
+    security: { ...sec, autoFix, code: codeScan, secrets },
+    reviews, release, branches,
     dependabot,
   };
 }
 
 async function prDetail(repo, number) {
-  const p = await ghJSON(["pr", "view", String(number), "-R", repo, "--json", "body,files,statusCheckRollup,reviews,commits"]);
+  const [p, threads] = await Promise.all([
+    ghJSON(["pr", "view", String(number), "-R", repo, "--json", "body,files,statusCheckRollup,reviews,commits"]),
+    prThreads(repo, number).catch(() => []),
+  ]);
   return {
     body: String(p.body || "").slice(0, 4000),
     files: (p.files || []).slice(0, 200).map((f) => ({ path: f.path, additions: f.additions, deletions: f.deletions })),
     checks: (p.statusCheckRollup || []).map((c) => ({ name: c.name || c.context, state: String(c.conclusion || c.state || c.status || "").toUpperCase(), url: c.detailsUrl || c.targetUrl || null })),
     reviews: (p.reviews || []).slice(-5).map((r) => ({ author: r.author?.login, state: r.state })),
     commits: (p.commits || []).length,
+    threads,
   };
 }
 
@@ -1861,6 +1987,20 @@ async function securitySweep() {
   }
   writeJSON(SEC_SEEN_FILE, secSeen);
 }
+// New review requests for you (any repo) reach the page as a notification too.
+const REV_SEEN_FILE = path.join(DATA, "reviews-seen.json");
+let revSeen = readJSON(REV_SEEN_FILE, null); // [urls already shown], null before the first sweep
+async function reviewSweep() {
+  const list = await reviewRequests();
+  ghCache.set("reviews", { t: Date.now(), data: list });
+  const seen = new Set(revSeen || []);
+  const fresh = list.filter((p) => !seen.has(p.url));
+  if (revSeen && fresh.length) broadcast({ reviews: { count: fresh.length, top: fresh[0] } });
+  revSeen = list.map((p) => p.url);
+  writeJSON(REV_SEEN_FILE, revSeen);
+}
+setTimeout(() => reviewSweep().catch(() => {}), 45_000);
+setInterval(() => reviewSweep().catch(() => {}), 5 * 60_000);
 setTimeout(() => securitySweep().catch(() => {}), 30_000);
 setInterval(() => securitySweep().catch(() => {}), 30 * 60_000);
 
@@ -2386,6 +2526,53 @@ const server = http.createServer(async (req, res) => {
         if (!okNumber) return sendJSON(res, 400, { error: L("PR no válido") });
         const comment = short(String(body.comment || ""), 2000).trim();
         await gh(["pr", "close", String(number), "-R", r.repo, ...(comment ? ["--comment", comment] : [])]);
+        ghCache.clear();
+        return sendJSON(res, 200, { ok: true });
+      }
+      if (parts[2] === "issue-close") {
+        if (!okNumber) return sendJSON(res, 400, { error: L("Issue no válido") });
+        const comment = short(String(body.comment || ""), 2000).trim();
+        await gh(["issue", "close", String(number), "-R", r.repo, ...(comment ? ["--comment", comment] : [])]);
+        ghCache.clear();
+        return sendJSON(res, 200, { ok: true });
+      }
+      if (parts[2] === "issue-create") {
+        const title = String(body.title || "").trim();
+        const text = String(body.body || "").trim();
+        if (!title || title.length > 256 || /[\r\n]/.test(title)) return sendJSON(res, 400, { error: L("Ponle un título (una línea)") });
+        if (text.length > 20_000) return sendJSON(res, 400, { error: L("La descripción es demasiado larga") });
+        const out = (await gh(["issue", "create", "-R", r.repo, "--title", title, "--body", text])).trim();
+        ghCache.clear();
+        const url = out.split(/\s+/).find((x) => /^https:\/\/github\.com\/.+\/issues\/\d+$/.test(x)) || "";
+        return sendJSON(res, 200, { ok: true, url, number: Number(url.split("/").pop()) || null });
+      }
+      if (parts[2] === "issue-assign") {
+        // Before giving an issue to Claude: assign it to you, like a Jira issue. Best effort on the page's side.
+        if (!okNumber) return sendJSON(res, 400, { error: L("Issue no válido") });
+        await gh(["issue", "edit", String(number), "-R", r.repo, "--add-assignee", "@me"]);
+        ghCache.clear();
+        return sendJSON(res, 200, { ok: true });
+      }
+      if (parts[2] === "branch-delete") {
+        // Several at once; each one is checked, and the default branch is never touched.
+        const names = Array.isArray(body.branches) ? body.branches.map(String) : [];
+        if (!names.length || names.length > 100 || names.some((b) => !REMOTE_BRANCH_RE.test(b) || b === r.defaultBranch)) return sendJSON(res, 400, { error: L("Rama no válida") });
+        const failed = [];
+        for (const b of names) {
+          try { await gh(["api", "-X", "DELETE", `repos/${r.repo}/git/refs/heads/${b.split("/").map(encodeURIComponent).join("/")}`]); }
+          catch (e) { failed.push(`${b}: ${short(e.message, 120)}`); }
+        }
+        ghCache.clear();
+        return sendJSON(res, 200, { ok: true, deleted: names.length - failed.length, failed });
+      }
+      if (parts[2] === "codeql") {
+        // CodeQL "default setup": GitHub picks the languages and runs it on push and PRs. Needs admin.
+        await gh(["api", "-X", "PATCH", `repos/${r.repo}/code-scanning/default-setup`, "-f", "state=configured"]);
+        ghCache.clear();
+        return sendJSON(res, 200, { ok: true });
+      }
+      if (parts[2] === "secret-scanning") {
+        await gh(["api", "-X", "PATCH", `repos/${r.repo}`, "-f", "security_and_analysis[secret_scanning][status]=enabled", "-f", "security_and_analysis[secret_scanning_push_protection][status]=enabled"]);
         ghCache.clear();
         return sendJSON(res, 200, { ok: true });
       }
