@@ -1559,6 +1559,7 @@ const EN = {
   "Copiar": "Copy",
   "Copiado": "Copied",
   "No pude copiar": "Could not copy",
+  "No pude leer el portapapeles: prueba con Ctrl+V": "Could not read the clipboard: try Ctrl+V",
   "Lo escribe en la consola de esta tarea, sin ejecutarlo: revisa y pulsa Enter": "Types it into this task's console without running it: check it and press Enter",
   "A la consola": "To console",
   "se reinicia {when}": "resets {when}",
@@ -2262,7 +2263,30 @@ function saveDraft() {
   const v = $("#text").value;
   if (v.trim()) localStorage.setItem(draftKey(current.id), v); else localStorage.removeItem(draftKey(current.id));
 }
-function loadDraft() { $("#text").value = (current && localStorage.getItem(draftKey(current.id))) || ""; autosize(); }
+function loadDraft() { $("#text").value = (current && localStorage.getItem(draftKey(current.id))) || ""; autosize(); histReset(); }
+
+// Undo/redo for the box you write to Claude. The page also changes its text (send, a / command, a suggestion,
+// another task's draft), and the browser's own undo forgets everything at each of those; this history doesn't,
+// so Ctrl+Z also brings back what you just sent.
+const textHist = { stack: [], i: -1, at: 0, kind: "" };
+const textSnap = () => { const t = $("#text"); return { v: t.value, s: t.selectionStart, e: t.selectionEnd }; };
+function histReset() { textHist.stack = [textSnap()]; textHist.i = 0; textHist.kind = ""; }
+// After every change: typing in one go (same kind, under a second apart) is one step; anything else a new one.
+function histMark(kind = "") {
+  const h = textHist, snap = textSnap(), now = Date.now();
+  if (h.stack[h.i]?.v === snap.v) { h.stack[h.i] = snap; return; }
+  h.stack.length = h.i + 1;
+  if (kind && kind === h.kind && now - h.at < 1000 && h.i > 0) h.stack[h.i] = snap;
+  else { h.stack.push(snap); h.i++; }
+  if (h.stack.length > 200) { h.stack.shift(); h.i--; }
+  h.at = now; h.kind = kind;
+}
+function histStep(d) {
+  const h = textHist, snap = h.stack[h.i + d]; if (!snap) return;
+  h.i += d; h.kind = "";
+  const t = $("#text"); t.value = snap.v; t.setSelectionRange(snap.s, snap.e);
+  autosize(); saveDraft(); renderSuggest(); hideCmdPop();
+}
 
 // The conversation follows its end while new text arrives, until the user scrolls up;
 // scrolling back to the end (or "Ir al final") follows again.
@@ -2314,7 +2338,7 @@ function openProject(p) {
   $("#welcome").hidden = true; $("#main").hidden = false; $("#main").classList.add("projmode");
   identicon($("#heroAvatar"), p); $("#heroProject").textContent = p;
   // An empty task: just the box to write in. The task is created with the first message.
-  $("#text").value = ""; autosize(); $("#pending").replaceChildren(); $("#toBottom").hidden = true; $("#suggest").hidden = true; hideCmdPop();
+  $("#text").value = ""; autosize(); histReset(); $("#pending").replaceChildren(); $("#toBottom").hidden = true; $("#suggest").hidden = true; hideCmdPop();
   $("#mode").value = prefs.mode; $("#mode").className = "m-" + prefs.mode;
   fillModels($("#model"), prefs.model); fillEfforts($("#effort"), prefs.model, prefs.effort); folderModelPicked = false;
   if (sbTab === "det") setSbTab(!$("#sbtGh").disabled ? "gh" : !$("#sbtJira").hidden ? "jira" : "det", false);
@@ -2827,7 +2851,7 @@ function renderSuggest() {
   b.onclick = useSuggestion;
   box.replaceChildren(b);
 }
-function useSuggestion() { $("#text").value = current.suggestion; autosize(); $("#text").focus(); renderSuggest(); }
+function useSuggestion() { $("#text").value = current.suggestion; autosize(); histMark(); $("#text").focus(); renderSuggest(); }
 
 let cmdCache = { key: "", list: null }, cmdSel = 0, cmdItems = [];
 async function commandsFor() {
@@ -2864,10 +2888,13 @@ function renderCmdPop() {
   ul.hidden = false;
   ul.children[cmdSel]?.scrollIntoView({ block: "nearest" });
 }
-function acceptCmd(i) { const c = cmdItems[i]; if (!c) return; $("#text").value = "/" + c.name + " "; hideCmdPop(); autosize(); $("#text").focus(); }
+function acceptCmd(i) { const c = cmdItems[i]; if (!c) return; $("#text").value = "/" + c.name + " "; hideCmdPop(); autosize(); histMark(); $("#text").focus(); }
 $("#text").addEventListener("keydown", (e) => {
   if (e.isComposing) return;
   const stop = () => { e.preventDefault(); e.stopImmediatePropagation(); };
+  // Ctrl+Z undoes, Ctrl+Shift+Z or Ctrl+Y redoes (Cmd on a Mac), with our own history (see histMark).
+  const k = e.key.toLowerCase();
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && (k === "z" || (k === "y" && !e.shiftKey))) { stop(); histStep(k === "z" && !e.shiftKey ? -1 : 1); return; }
   // Ctrl+Enter (Cmd+Enter on a Mac) always sends, whatever is open: the / list, a suggestion, Shift held.
   if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { stop(); hideCmdPop(); sendText(); return; }
   if (!$("#cmdPop").hidden && cmdItems.length) {
@@ -2969,12 +2996,12 @@ async function startFromFolder(project, text) {
   const p = state.projects.find((x) => x.name === project);
   const worktree = !!p?.branch && wantWorktree(state.chats.some((c) => c.project === project));
   const att = takeAttachments();
-  t.value = ""; autosize(); btn.disabled = true;
+  t.value = ""; autosize(); histMark(); btn.disabled = true;
   try {
     const { id } = await api("/api/chats", { project, text, files: att.map((a) => a.path), mode: $("#mode").value, model: $("#model").value, effort: $("#effort").value, worktree,
       ...(!folderModelPicked && { autoModel: prefs.autoModel || "", autoAccept: !!prefs.autoAccept }) });
     await refreshState(); openChat(id);
-  } catch (e) { toast(e.message, 6000, "error"); if (projView === project && !current) { t.value = text; autosize(); putBackAttachments(att); } }
+  } catch (e) { toast(e.message, 6000, "error"); if (projView === project && !current) { t.value = text; autosize(); histMark(); putBackAttachments(att); } }
   finally { btn.disabled = false; }
 }
 async function answer(body) {
@@ -2988,9 +3015,9 @@ async function sendText() {
   if (!has || !current) return;
   const id = current.id;
   const att = takeAttachments();
-  t.value = ""; autosize(); localStorage.removeItem(draftKey(id));
+  t.value = ""; autosize(); histMark(); localStorage.removeItem(draftKey(id));
   try { await api(`/api/chats/${id}/send`, { text, files: att.map((a) => a.path) }); }
-  catch (e) { toast(e.message, "error"); localStorage.setItem(draftKey(id), text); if (current?.id === id) { t.value = text; autosize(); putBackAttachments(att); } }
+  catch (e) { toast(e.message, "error"); localStorage.setItem(draftKey(id), text); if (current?.id === id) { t.value = text; autosize(); histMark(); putBackAttachments(att); } }
 }
 
 // Files and images: paste them (Ctrl+V), drop them on the box or pick them with the clip. They upload right away
@@ -3049,7 +3076,7 @@ $("#text").addEventListener("paste", (e) => {
   ed.addEventListener("drop", (e) => { if (!isFiles(e)) return; e.preventDefault(); depth = 0; ed.classList.remove("drop"); addFiles([...e.dataTransfer.files]); $("#text").focus(); });
 }
 function autosize() { const t = $("#text"); t.style.height = "auto"; t.style.height = Math.min(260, t.scrollHeight + 2) + "px"; }
-$("#text").addEventListener("input", () => { autosize(); saveDraft(); });
+$("#text").addEventListener("input", (e) => { autosize(); saveDraft(); histMark(/^delete/.test(e.inputType) ? "del" : /^insert(Text|CompositionText)?$/.test(e.inputType) ? "type" : ""); });
 $("#text").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendText(); } });
 $("#sendBtn").onclick = sendText;
 $("#newText").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.isComposing) { e.preventDefault(); $("#createBtn").click(); } });
@@ -3345,7 +3372,7 @@ async function forkTask(body, text) {
     const r = await api(`/api/chats/${from}/fork`, body);
     await refreshState(); await openChat(r.id); location.hash = r.id;
     // From a message: it waits in the box, to send as is or change it.
-    if (text) { $("#text").value = text; autosize(); $("#text").focus(); }
+    if (text) { $("#text").value = text; autosize(); histMark(); $("#text").focus(); }
     toast(L("Tarea bifurcada. La original sigue igual."), 4000, "success");
   } catch (err) { toast(err.message, 6000, "error"); }
 }
@@ -4493,9 +4520,34 @@ function termEnsure() {
   termUI.fit = new FitAddon.FitAddon();
   termUI.term.loadAddon(termUI.fit);
   termUI.term.open($("#termBox"));
+  termClipboard(termUI.term);
   termUI.term.onData((d) => termUI.chatId && api(`/api/chats/${termUI.chatId}/term/input`, { data: d }).catch(() => {}));
   termUI.term.onResize(({ rows, cols }) => termUI.chatId && api(`/api/chats/${termUI.chatId}/term/resize`, { rows, cols }).catch(() => {}));
   new ResizeObserver(() => { if (!$("#termPane").hidden) termUI.fit.fit(); }).observe($("#termBox"));
+}
+// Copy and paste like in any Linux terminal, and also like everywhere else:
+// Ctrl+C copies when there's a selection (without one it stops the command, as always), Ctrl+Shift+C copies,
+// Ctrl+V and Ctrl+Shift+V paste, and right click copies the selection or, with nothing selected, pastes.
+function termClipboard(term) {
+  const copy = () => {
+    const sel = term.getSelection(); if (!sel) return false;
+    navigator.clipboard.writeText(sel).then(() => toast(L("Copiado")), () => toast(L("No pude copiar"), "error"));
+    term.clearSelection(); return true;
+  };
+  const paste = () => navigator.clipboard.readText().then((t) => { if (t) term.paste(t); term.focus(); },
+    () => toast(L("No pude leer el portapapeles: prueba con Ctrl+V"), 5000, "error"));
+  term.attachCustomKeyEventHandler((e) => {
+    const mod = (e.ctrlKey || e.metaKey) && !e.altKey, k = e.key.toLowerCase();
+    if (!mod || (k !== "c" && k !== "v")) return true;
+    if (k === "v") {
+      // Plain Ctrl+V: let the browser paste into xterm (no clipboard permission needed). Shift: read it ourselves.
+      if (e.shiftKey && e.type === "keydown") { e.preventDefault(); paste(); }
+      return false;
+    }
+    if (e.shiftKey || term.hasSelection()) { if (e.type === "keydown") { e.preventDefault(); copy(); } return false; }
+    return true; // Ctrl+C with nothing selected: interrupt
+  });
+  term.element.addEventListener("contextmenu", (e) => { e.preventDefault(); if (!copy()) paste(); });
 }
 function termAttach() {
   if (!termUI.open || !current) return;
