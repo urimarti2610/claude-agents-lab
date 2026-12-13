@@ -787,7 +787,6 @@
   .pttag { flex: none; display: inline-flex; align-items: center; gap: 3px; font-size: 10px; font-weight: 500; line-height: 16px; padding: 0 6px; border-radius: 999px; color: var(--fg-muted); border: 1px solid var(--border); }
   .pttag .oct { width: 10px; height: 10px; }
   .pttag.warn { color: var(--attention); background: var(--attention-subtle); border-color: transparent; }
-  .pttag.self { color: var(--done); background: var(--agent-subtle); border-color: transparent; }
   .ptact { grid-row: 1 / 3; grid-column: 3; display: inline-flex; align-items: center; justify-content: center; gap: 4px; height: 24px; min-width: 24px; padding: 0 5px; box-sizing: border-box;
     border: 1px solid transparent; border-radius: var(--radius); background: none; color: var(--fg-muted); font-family: inherit; font-size: 11px; font-weight: 600; cursor: pointer; opacity: 0; transition: opacity .12s, background .12s, color .12s; }
   .ptrow:hover .ptact, .ptrow:focus-within .ptact, .ptact.armed, .ptact.force { opacity: 1; }
@@ -796,10 +795,6 @@
   .ptact.armed, .ptact.force { color: var(--danger); background: var(--danger-subtle); border-color: currentColor; padding: 0 8px; }
   .ptact:disabled { opacity: .6; cursor: progress; }
   .ptact .oct { width: 14px; height: 14px; }
-  .ptsys { display: flex; flex-wrap: wrap; gap: 4px; }
-  .ptsys > span { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--fg-muted); padding: 2px 7px; border: 1px solid var(--border-muted); border-radius: 999px; }
-  .ptsys > span > b { font: 600 11px var(--mono); color: var(--fg); }
-  .ptsys > span.warn { border-color: var(--attention); }
   .ptempty { display: flex; align-items: center; gap: 8px; color: var(--fg-muted); font-size: 12px; padding: 10px; border: 1px dashed var(--border-muted); border-radius: var(--radius); }
   .sb .ext li { display: grid; grid-template-columns: auto 1fr auto; gap: 0 6px; align-items: center; }
   .sb .ext .ename { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1561,17 +1556,13 @@ const EN = {
   "Puertos abiertos": "Open ports",
   "Volver a leer los puertos": "Read the ports again",
   "Refrescar puertos": "Refresh ports",
-  "No hay nada escuchando.": "Nothing is listening.",
-  "Del sistema": "System",
   "Fuera de {d}": "Outside {d}",
   "Parar todo": "Stop all",
   "¿Parar {n}?": "Stop {n}?",
   "Para todos los contenedores de {n} (docker compose)": "Stops every container of {n} (docker compose)",
   "Abrir en el navegador": "Open in the browser",
-  "este panel": "this panel",
   "red": "network",
   "Escucha en todas las interfaces: otros equipos de tu red pueden conectarse": "Listens on every interface: other machines on your network can connect",
-  "Proceso de otro usuario (root): ciérralo tú con sudo": "Another user's process (root): close it yourself with sudo",
   "Forzar": "Force",
   "¿kill -9?": "kill -9?",
   "No se ha cerrado por las buenas. Forzar lo mata sin dejarle guardar nada.": "It did not close gracefully. Forcing kills it without letting it save anything.",
@@ -1580,8 +1571,7 @@ const EN = {
   "El proceso sigue en el puerto {p}": "The process is still on port {p}",
   "{n} parado": "{n} stopped",
   "Puerto {p} cerrado": "Port {p} closed",
-  "impresoras": "printers",
-  "Ninguno de tus proyectos tiene puertos abiertos.": "None of your projects has open ports.",
+  "Nada abierto que puedas cerrar.": "Nothing open that you can close.",
   "Abrir la tarea": "Open the task",
   "raíz del proyecto": "project root",
   "¿Parar?": "Stop?",
@@ -4779,9 +4769,6 @@ async function loadPorts() {
   catch (e) { $("#sbPortList").replaceChildren(el("div", "jnote", e.message)); }
   finally { portsBusy = false; $("#portsRefresh").classList.remove("busy"); }
 }
-// Well-known services of the system ports (another user's processes, so no name of their own).
-const SYS_PORTS = { 22: "SSH", 25: "SMTP", 53: "DNS", 111: "rpcbind", 631: L("impresoras"), 3306: "MySQL", 3389: "RDP", 5353: "mDNS", 5355: "LLMNR",
-  5432: "PostgreSQL", 6379: "Redis", 9090: "Cockpit", 11434: "Ollama", 27017: "MongoDB" };
 // "node …/node_modules/vite/bin/vite.js" → "vite", "python3 -m http.server 8000" → "http.server", "node server.mjs" → "server.mjs".
 const RUNTIMES = /^(node|nodejs|bun|deno|python[\d.]*|ruby|php|java|npx|pnpm|npm|yarn|uv|uvx|tsx|ts-node)$/;
 function progName(p) {
@@ -4804,9 +4791,10 @@ function progName(p) {
 }
 function renderPorts({ ports }) {
   const box = $("#sbPortList");
-  const mine = ports.filter((p) => p.kind !== "system");
+  // Only what you can close from here: no system services (root's) and not the panel itself.
+  const mine = ports.filter((p) => p.kind !== "system" && !p.self);
   const cnt = $("#cntPorts"); cnt.textContent = mine.length; cnt.hidden = !mine.length;
-  if (!ports.length) { box.replaceChildren(el("div", "ptempty", L("No hay nada escuchando."))); return; }
+  if (!mine.length) { box.replaceChildren(el("div", "ptempty", L("Nada abierto que puedas cerrar."))); return; }
   const groups = new Map();
   for (const p of mine) {
     const k = p.project || "\u0000other";
@@ -4814,7 +4802,6 @@ function renderPorts({ ports }) {
     groups.get(k).push(p);
   }
   const out = [];
-  if (!mine.length) out.push(el("div", "ptempty", L("Ninguno de tus proyectos tiene puertos abiertos.")));
   for (const [k, rows] of groups) {
     const g = el("section", "ptgrp"), h = el("header");
     const other = k === "\u0000other";
@@ -4830,19 +4817,6 @@ function renderPorts({ ports }) {
     for (const p of rows) ul.append(portRow(p));
     g.append(h, ul); out.push(g);
   }
-  // System ports: not yours to close, so just a compact line of what they are.
-  const sys = ports.filter((p) => p.kind === "system");
-  if (sys.length) {
-    const g = el("section", "ptgrp"), h = el("header"), line = el("div", "ptsys");
-    h.append(oct("lock"), el("span", "gname", L("Del sistema")), el("span", "gcount", String(sys.length)));
-    for (const p of sys) {
-      const c = el("span", p.exposed ? "warn" : "");
-      c.append(el("b", "", String(p.port)), SYS_PORTS[p.port] || "");
-      c.title = [L("Proceso de otro usuario (root): ciérralo tú con sudo"), p.exposed && L("Escucha en todas las interfaces: otros equipos de tu red pueden conectarse")].filter(Boolean).join("\n");
-      line.append(c);
-    }
-    g.append(h, line); out.push(g);
-  }
   box.replaceChildren(...out);
 }
 function portRow(p) {
@@ -4851,7 +4825,6 @@ function portRow(p) {
   a.href = `http://localhost:${p.port}/`; a.target = "_blank"; a.rel = "noopener noreferrer"; a.title = L("Abrir en el navegador");
   const name = el("span", "ptname");
   name.append(el("b", "", p.kind === "container" ? p.container.service || p.container.name : progName(p)));
-  if (p.self) name.append(el("span", "pttag self", L("este panel")));
   if (p.exposed) { const t = el("span", "pttag warn"); t.append(oct("globe"), L("red")); t.title = L("Escucha en todas las interfaces: otros equipos de tu red pueden conectarse"); name.append(t); }
   const sub = el("span", "ptsub");
   if (p.kind === "container") {
@@ -4871,9 +4844,7 @@ function portRow(p) {
     }
     li.title = `pid ${p.pid} · ${p.cwd}\n${p.cmd}`;
   }
-  li.append(a, name);
-  if (!p.self) li.append(closeButton(p));
-  li.append(sub);
+  li.append(a, name, closeButton(p), sub);
   return li;
 }
 // Icon button that asks once ("¿Cerrar?") before acting, like armedButton.
