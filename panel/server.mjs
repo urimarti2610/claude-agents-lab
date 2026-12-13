@@ -21,7 +21,15 @@ import { query, listSessions, getSessionMessages, forkSession } from "@anthropic
 import { createUsage } from "./usage.mjs";
 
 const PORT = Number(process.env.CLAUDE_PANEL_PORT || 4777);
-const DEV = process.env.CLAUDE_PANEL_DEV || path.join(os.homedir(), "dev");
+// The projects folder: every folder directly inside it is a project. Chosen in the page (setup wizard,
+// New task, Preferences) and kept in CONFIG; CLAUDE_PANEL_DEV fixes it and the page can't change it.
+const CONFIG = path.join(os.homedir(), ".config/claude-panel/config.json");
+const expandHome = (p) => String(p || "").replace(/^~(?=\/|$)/, os.homedir());
+const ROOT_FROM_ENV = !!process.env.CLAUDE_PANEL_DEV;
+let panelConfig = (() => { try { return JSON.parse(fs.readFileSync(CONFIG, "utf8")) || {}; } catch { return {}; } })();
+let DEV = path.resolve(expandHome(process.env.CLAUDE_PANEL_DEV || panelConfig.root || path.join(os.homedir(), "dev")));
+// ~/dev rather than /home/me/dev, for what the page shows.
+const tilde = (p) => p === os.homedir() ? "~" : p.startsWith(os.homedir() + path.sep) ? "~" + p.slice(os.homedir().length) : p;
 const DATA = path.join(os.homedir(), ".local/share/claude-panel");
 // Files and images pasted or dropped into the message box. Outside every repo, so they never end up in a commit.
 const UPLOADS = path.join(DATA, "uploads");
@@ -161,7 +169,12 @@ const EN = {
   "Jira no está configurado": "Jira is not set up",
   "Dependabot alerts está desactivado en este repo": "Dependabot alerts are turned off in this repo",
   "(sin título)": "(untitled)",
-  "No encuentro esa sesión en ~/dev": "Can't find that session in ~/dev",
+  "No encuentro esa sesión en {d}": "Can't find that session in {d}",
+  "No encuentro esa carpeta": "Can't find that folder",
+  "Eso no es una carpeta": "That is not a folder",
+  "No puedo leer esa carpeta": "Can't read that folder",
+  "Escribe la ruta completa de la carpeta": "Type the full path of the folder",
+  "La carpeta de proyectos la fija CLAUDE_PANEL_DEV al arrancar el panel": "The projects folder is fixed by CLAUDE_PANEL_DEV when the panel starts",
   "Sesión traída de la terminal. Si sigue abierta allí, ciérrala (/exit) antes de escribir aquí.": "Session brought from the terminal. If it is still open there, close it (/exit) before writing here.",
   "no existe": "does not exist",
   "No puedo leer las sesiones: ": "Can't read the sessions: ",
@@ -214,7 +227,7 @@ const EN = {
   "La terminal no está abierta": "The terminal is not open",
   "Demasiado texto de golpe": "Too much text at once",
   "Ya es un repositorio git": "It is already a git repository",
-  "Solo creo repositorios en una carpeta de proyecto dentro de ~/dev": "I only create repositories in a project folder inside ~/dev",
+  "Solo creo repositorios en una carpeta de proyecto dentro de {d}": "I only create repositories in a project folder inside {d}",
   "Repositorio git creado (rama main)": "Git repository created (branch main)",
   "Está trabajando. Párala antes de archivarla.": "It is working. Stop it before archiving it.",
   "Esta tarea aún no ha empezado": "This task has not started yet",
@@ -253,7 +266,7 @@ function L(es, vars) {
 
 fs.mkdirSync(CHATS, { recursive: true });
 // Where the credits went, read from Claude Code's own history (usage.mjs).
-const history = createUsage({ projectsDir: path.join(os.homedir(), ".claude/projects"), cacheFile: path.join(DATA, "usage-cache.json"), dev: DEV });
+const history = createUsage({ projectsDir: path.join(os.homedir(), ".claude/projects"), cacheFile: path.join(DATA, "usage-cache.json"), dev: () => DEV });
 // A stopped Claude process must never take the panel down with it.
 process.on("unhandledRejection", (e) => console.error("unhandled:", e?.message || e));
 
@@ -290,7 +303,7 @@ function git(cwd, ...args) {
   });
 }
 
-// A project is a folder directly under ~/dev: either a git repo, or a "workspace"
+// A project is a folder directly under the projects folder (DEV, ~/dev by default): either a git repo, or a "workspace"
 // (no .git of its own) holding several repos one level down, e.g. frontend + backend + shopify app.
 // A sub-folder that is a git worktree of a sibling is listed as such (`worktreeOf`), not as another repo.
 async function repoInfo(name, p) {
@@ -306,10 +319,13 @@ async function repoInfo(name, p) {
 // so no request waits on the git scan of every repo in ~/dev.
 let projectsCache = { t: 0, data: [], inflight: null };
 function refreshProjects() {
-  if (!projectsCache.inflight) {
-    projectsCache.inflight = scanProjects()
-      .then((data) => { projectsCache.data = data; projectsCache.t = Date.now(); return data; })
-      .finally(() => { projectsCache.inflight = null; });
+  // A scan of a projects folder that was changed meanwhile is thrown away, and the new one starts.
+  if (!projectsCache.inflight || projectsCache.root !== DEV) {
+    const root = DEV;
+    const run = projectsCache.inflight = scanProjects()
+      .then((data) => { if (root === DEV) { projectsCache.data = data; projectsCache.t = Date.now(); } return data; })
+      .finally(() => { if (projectsCache.inflight === run) projectsCache.inflight = null; });
+    projectsCache.root = root;
   }
   return projectsCache.inflight;
 }
@@ -329,7 +345,9 @@ function invalidateGit() {
 }
 async function scanProjects() {
   const out = [];
-  for (const name of fs.readdirSync(DEV).sort()) {
+  let names = [];
+  try { names = fs.readdirSync(DEV).sort(); } catch { return out; } // the folder was moved or deleted
+  for (const name of names) {
     const p = path.join(DEV, name);
     let st;
     try { st = fs.statSync(p); } catch { continue; }
@@ -2102,7 +2120,7 @@ async function terminalSessions() {
 // Rebuild the panel's log from a Claude Code transcript.
 async function importSession(sessionId) {
   const info = (await listSessions({ limit: 200 })).find((x) => x.sessionId === sessionId);
-  if (!info || !inDev(info.cwd)) throw new Error(L("No encuentro esa sesión en ~/dev"));
+  if (!info || !inDev(info.cwd)) throw new Error(L("No encuentro esa sesión en {d}", { d: tilde(DEV) }));
   const msgs = await getSessionMessages(sessionId);
   const chat = createChat({ name: locate(info.cwd).project, path: info.cwd }, short(info.customTitle || info.summary || info.firstPrompt || "", 80));
   chat.sdkSessionId = sessionId;
@@ -2290,6 +2308,80 @@ async function closePort(body) {
   return { ok: false, still: true };
 }
 
+// ---------- setup: projects folder, GitHub and Jira (first-run wizard, New task, Preferences) ----------
+
+function saveConfig(patch) {
+  panelConfig = { ...panelConfig, ...patch };
+  fs.mkdirSync(path.dirname(CONFIG), { recursive: true, mode: 0o700 });
+  writeJSON(CONFIG, panelConfig);
+}
+// A folder the person typed or picked: absolute (~ allowed), existing, a directory. Returns the resolved path.
+function folderFrom(raw) {
+  const s = String(raw || "").trim();
+  if (!s || s.length > 1000 || s.includes("\0") || !(s.startsWith("/") || s.startsWith("~"))) throw new Error(L("Escribe la ruta completa de la carpeta"));
+  const abs = path.resolve(expandHome(s));
+  let st;
+  try { st = fs.statSync(abs); } catch { throw new Error(L("No encuentro esa carpeta")); }
+  if (!st.isDirectory()) throw new Error(L("Eso no es una carpeta"));
+  return abs;
+}
+const hasGit = (p) => { try { return fs.existsSync(path.join(p, ".git")); } catch { return false; } };
+// Sub-folders of a folder, for the folder picker: name, whether it is a git repo, and how many repos it holds
+// one level down (a good projects folder holds several).
+function listDirs(dir) {
+  let entries;
+  try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { throw new Error(L("No puedo leer esa carpeta")); }
+  const dirs = entries.filter((d) => !d.name.startsWith(".") && (d.isDirectory() || (d.isSymbolicLink() && (() => { try { return fs.statSync(path.join(dir, d.name)).isDirectory(); } catch { return false; } })())))
+    .map((d) => d.name).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" })).slice(0, 400);
+  return {
+    path: dir, label: tilde(dir), parent: path.dirname(dir) !== dir ? path.dirname(dir) : null, home: os.homedir(),
+    git: hasGit(dir), repos: dirs.filter((n) => hasGit(path.join(dir, n))).length,
+    dirs: dirs.map((name) => ({ name, path: path.join(dir, name), git: hasGit(path.join(dir, name)) })),
+  };
+}
+// Usual places for code, to offer in the wizard: the ones that exist, with how many repos each holds.
+function rootSuggestions() {
+  const h = os.homedir();
+  const cands = [DEV, ...["dev", "code", "Code", "projects", "Projects", "src", "repos", "git", "workspace", "Developer", "Documents/GitHub", "Documents/code", "go/src"].map((d) => path.join(h, d))];
+  const out = [];
+  for (const p of [...new Set(cands)]) {
+    try { if (!fs.statSync(p).isDirectory()) continue; } catch { continue; }
+    let repos = 0;
+    try { repos = fs.readdirSync(p, { withFileTypes: true }).filter((d) => d.isDirectory() && !d.name.startsWith(".") && hasGit(path.join(p, d.name))).length; } catch {}
+    out.push({ path: p, label: tilde(p), repos, current: p === DEV });
+  }
+  return out;
+}
+// `gh` installed and logged in? Who as? Never shows or sends the token.
+function ghStatus() {
+  return new Promise((resolve) => {
+    execFile("gh", ["api", "user", "--jq", ".login"], { timeout: 10_000, env: { ...process.env, GH_PROMPT_DISABLED: "1", NO_COLOR: "1" } }, (err, stdout, stderr) => {
+      if (err?.code === "ENOENT") return resolve({ installed: false, loggedIn: false });
+      if (err) return resolve({ installed: true, loggedIn: false, error: short(stderr || err.message, 200).replace(/^gh: /, "") });
+      resolve({ installed: true, loggedIn: true, user: String(stdout).trim() });
+    });
+  });
+}
+async function setupState() {
+  const cfg = jiraConfig();
+  let rootOk = false;
+  try { rootOk = fs.statSync(DEV).isDirectory(); } catch {}
+  return {
+    onboarded: !!panelConfig.onboarded, root: DEV, rootLabel: tilde(DEV), rootOk, rootLocked: ROOT_FROM_ENV,
+    suggestions: rootSuggestions(), gh: await ghStatus(), jira: cfg ? { configured: true, site: cfg.site, email: cfg.email } : { configured: false },
+  };
+}
+function setRoot(raw) {
+  if (ROOT_FROM_ENV) throw new Error(L("La carpeta de proyectos la fija CLAUDE_PANEL_DEV al arrancar el panel"));
+  const abs = folderFrom(raw);
+  saveConfig({ root: abs });
+  DEV = abs;
+  projectsCache.data = [];
+  invalidateGit();
+  modelsCache.t = 0;
+  return abs;
+}
+
 // ---------- HTTP ----------
 
 function sendJSON(res, code, body) {
@@ -2340,7 +2432,7 @@ const server = http.createServer(async (req, res) => {
       const list = await Promise.all([...chats.values()].filter((c) => !c.archived).map(async (c) => ({ ...summary(c), ...(await chatGit(c)) })));
       const total = Object.values(spend).reduce((a, b) => a + b, 0);
       const archivedCount = [...chats.values()].filter((c) => c.archived).length;
-      return sendJSON(res, 200, { chats: list, projects: projs, spendToday: spend[today()] || 0, spendTotal: total, chromeDefault: chromeOn({}), archivedCount, jiraSite: jiraConfig()?.site || "", started: BOOT, updatePending: update.pending ? { commits: update.pending.commits } : null });
+      return sendJSON(res, 200, { chats: list, projects: projs, spendToday: spend[today()] || 0, spendTotal: total, chromeDefault: chromeOn({}), archivedCount, jiraSite: jiraConfig()?.site || "", root: tilde(DEV), rootLocked: ROOT_FROM_ENV, onboarded: !!panelConfig.onboarded, started: BOOT, updatePending: update.pending ? { commits: update.pending.commits } : null });
     }
     if (parts[0] === "api" && parts[1] === "chats" && parts[2] && parts.length === 3) {
       const c = chats.get(parts[2]);
@@ -2369,6 +2461,15 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === "/api/ports") {
       try { return sendJSON(res, 200, await localPorts()); }
       catch (e) { return sendJSON(res, 500, { error: L("No puedo leer los puertos: ") + short(e.message, 200) }); }
+    }
+    if (url.pathname === "/api/setup") return sendJSON(res, 200, await setupState());
+    if (url.pathname === "/api/dirs") {
+      try { return sendJSON(res, 200, listDirs(folderFrom(url.searchParams.get("path") || DEV))); }
+      catch (e) {
+        // The projects folder may not exist yet: start from home.
+        if (!url.searchParams.get("path")) return sendJSON(res, 200, listDirs(os.homedir()));
+        return sendJSON(res, 400, { error: e.message });
+      }
     }
     if (url.pathname === "/api/jira/status") {
       const cfg = jiraConfig();
@@ -2516,6 +2617,14 @@ const server = http.createServer(async (req, res) => {
     return sendJSON(res, 400, { error: L("JSON inválido") });
   }
 
+  if (url.pathname === "/api/setup/root") {
+    try { setRoot(body.path); await refreshProjects(); return sendJSON(res, 200, { ok: true, root: tilde(DEV), projects: projectsCache.data.length }); }
+    catch (e) { return sendJSON(res, 400, { error: e.message }); }
+  }
+  if (url.pathname === "/api/setup/done") {
+    saveConfig({ onboarded: true });
+    return sendJSON(res, 200, { ok: true });
+  }
   if (url.pathname === "/api/stop") {
     const busy = [...chats.values()].filter((c) => !c.archived && runtime.has(c.id) && c.status !== "idle");
     if (busy.length && !body.force) return sendJSON(res, 409, { error: L("Hay {n} tareas trabajando: se cortarán", { n: busy.length }), busy: busy.length });
@@ -3139,7 +3248,7 @@ const server = http.createServer(async (req, res) => {
   if (action === "git-init") {
     const g = await chatGit(chat, true);
     if (g.isRepo) return sendJSON(res, 409, { error: L("Ya es un repositorio git") });
-    if (!g.canInit) return sendJSON(res, 400, { error: L("Solo creo repositorios en una carpeta de proyecto dentro de ~/dev") });
+    if (!g.canInit) return sendJSON(res, 400, { error: L("Solo creo repositorios en una carpeta de proyecto dentro de {d}", { d: tilde(DEV) }) });
     const r = await git(chat.cwd, "init", "-b", "main");
     if (!r.ok) return sendJSON(res, 500, { error: "git: " + short(r.out, 300) });
     invalidateGit();

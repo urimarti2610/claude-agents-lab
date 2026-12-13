@@ -17,7 +17,7 @@ flowchart LR
 
 | | Block | What you get | Docs |
 | --- | --- | --- | --- |
-| 1 | **Many agents, one per folder of your PC** | Every folder in `~/dev` is a project. Run several Claude Code agents per project, each in its own git worktree and branch so they never touch each other's files. Live status (working / needs you / ready), permission and question cards, permission mode per task, context and plan usage, git and a console per task, sessions brought in from the terminal and back. | [docs/agents.md](docs/agents.md) |
+| 1 | **Many agents, one per folder of your PC** | Every folder in your projects folder (`~/dev` or the one you pick) is a project. Run several Claude Code agents per project, each in its own git worktree and branch so they never touch each other's files. Live status (working / needs you / ready), permission and question cards, permission mode per task, context and plan usage, git and a console per task, sessions brought in from the terminal and back. | [docs/agents.md](docs/agents.md) |
 | 2 | **GitHub** | Open PRs with checks, reviews and why they can't be merged; merge, update, close, one or many at once. Actions runs, re-run failed. Dependabot alerts with background notifications. Anything that needs thinking (fix this PR, review these, combine the Dependabot PRs, fix this vulnerability) becomes a new agent. | [docs/github.md](docs/github.md) |
 | 3 | **Jira** | Link each folder to its Jira project. List mine / all / current sprint, create issues, assign, move status. *Give to Claude* starts an agent on its own branch that ends in a PR; merging that PR moves the issue to Done. | [docs/jira.md](docs/jira.md) |
 
@@ -36,7 +36,8 @@ Requirements: Node 18+, pnpm, `claude` in `PATH`, `python3` (terminal view), opt
 panel/start.sh   # installs deps if missing, starts the server if not running, opens the browser
 ```
 - URL: http://127.0.0.1:4777 (change with `CLAUDE_PANEL_PORT`).
-- Projects folder: `~/dev` (change with `CLAUDE_PANEL_DEV`).
+- Projects folder: any folder of your PC, `~/dev` by default. Pick it in the setup wizard shown on first run, from New task → "Cambiar carpeta" or in Preferences; it is saved in `~/.config/claude-panel/config.json`. `CLAUDE_PANEL_DEV` fixes it and hides the choice.
+- Setup wizard (first run, and again from Preferences): projects folder, GitHub (`gh` installed and signed in) and Jira (optional).
 - Language: Spanish or English, in Preferences (gear icon). Defaults to the browser language.
 - Updates itself: when the page opens, if this folder is on `main`, with no local changes or commits, and `origin/main` has something new, it pulls it (fast-forward only), reinstalls dependencies if the lockfile changed and restarts the server, showing "Actualizando Claude Panel…" meanwhile. Also restarts when the folder moved without it (a pull by hand), and restarts a server too old to update itself. It also updates as soon as the server starts (at login). If tasks are working it downloads the new version anyway and restarts by itself when the last one finishes; a bar says so, with a "Reiniciar ahora" button. On another branch it only says why it did not update. Turn it off with `CLAUDE_PANEL_NO_UPDATE=1`.
 - Archiving a task deletes its files: its separate copy (git worktree) and the files attached in it. A copy with uncommitted or untracked changes is left alone (the toast says so), one an open task still uses (a fork) is not touched, and the branch stays, so no commit is lost. Reopening a task makes its copy again from its branch; its attachments don't come back. At start the server does the same for tasks archived before, and New task → Archivadas → "Borrar copias" retries the copies left behind.
