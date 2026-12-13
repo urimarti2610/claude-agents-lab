@@ -111,6 +111,11 @@ class PanelApp(Adw.Application):
         os.makedirs(DATA, exist_ok=True)
         # Own storage, so localStorage (language, preferences, drafts) survives restarts.
         session = WebKit.NetworkSession.new(os.path.join(DATA, "webkit", "data"), os.path.join(DATA, "webkit", "cache"))
+        # WebKit forgets the notification permission on every launch, so the panel's own origin is
+        # granted up front; otherwise only the beep plays when a task needs you.
+        ctx = WebKit.WebContext.get_default()
+        ctx.connect("initialize-notification-permissions", lambda c: c.initialize_notification_permissions(
+            [WebKit.SecurityOrigin.new_for_uri(ORIGIN)], []))
         content = WebKit.UserContentManager()
         # The page asks to close the app (Preferences → Stop and close) with
         # window.webkit.messageHandlers.panel.postMessage("quit").
