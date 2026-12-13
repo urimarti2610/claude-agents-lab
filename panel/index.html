@@ -175,6 +175,53 @@
   .trow .tag { font-size: 11px; color: var(--fg-muted); border: 1px solid var(--border-muted); border-radius: 999px; padding: 0 6px; white-space: nowrap; }
   .trow .tag.heavy { color: var(--attention-fg, #9a6700); border-color: currentColor; }
   .trow.off .tname, .trow.off .tdesc { opacity: .55; text-decoration: line-through; }
+  /* quality standards: details section, header chip and dialog */
+  #qualDlg { width: min(720px, 94vw); }
+  #qualManage { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; font-size: 12px; margin-top: 0; }
+  .qlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+  .sb .qi, .qi { -webkit-line-clamp: unset; overflow: visible; display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 2px 8px; align-items: start; padding: 5px 0; border-top: 1px solid var(--border-muted); }
+  .qi:first-child { border-top: 0; }
+  .qi > .oct { margin-top: 1px; }
+  .qi .qn { font-size: 13px; color: var(--fg); overflow-wrap: anywhere; }
+  .qi .qm { grid-column: 2 / 4; color: var(--fg-muted); font-size: 11px; display: flex; flex-wrap: wrap; gap: 2px 6px; align-items: center; }
+  .qi .qm .mono { font-family: var(--mono); }
+  .qi .qm > span + span::before { content: "·"; margin-right: 6px; }
+  .qi .qa { display: flex; gap: 6px; }
+  .qi .qa .linkbtn { margin: 0; color: var(--fg-muted); }
+  .qi .qa .linkbtn:hover { color: var(--accent); }
+  .qi details { grid-column: 2 / 4; }
+  .qi details > summary { cursor: pointer; color: var(--fg-muted); font-size: 11px; }
+  .qi pre { margin: 4px 0 0; max-height: 220px; overflow: auto; font: 11px/1.45 var(--mono); background: var(--canvas-subtle); border: 1px solid var(--border-muted); border-radius: var(--radius); padding: 6px 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .qi.pass > .oct { color: var(--success); } .qi.fail > .oct { color: var(--danger); } .qi.todo > .oct, .qi.untrusted > .oct { color: var(--attention); }
+  .qi.running > .oct, .qi.queued > .oct, .qi.skip > .oct { color: var(--fg-muted); }
+  .qi.skip .qn { opacity: .6; text-decoration: line-through; }
+  .qacts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .qempty { color: var(--fg-muted); display: grid; gap: 6px; justify-items: start; }
+  .qchip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 2em; font-size: 12px; font-weight: 500; border: 1px solid var(--border); background: none; color: var(--fg-muted); cursor: pointer; font-family: inherit; }
+  .qchip.pass { color: var(--success); border-color: color-mix(in srgb, var(--success) 40%, transparent); }
+  .qchip.fail { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 40%, transparent); }
+  .qchip.todo { color: var(--attention); border-color: color-mix(in srgb, var(--attention) 40%, transparent); }
+  .qchip:hover { background: var(--row-hover); }
+  .meta .qbad { color: var(--danger); } .meta .qtodo { color: var(--attention); }
+  .qsec h3 { margin: 0 0 2px; font-size: 13px; display: flex; gap: 8px; align-items: baseline; }
+  .qsec h3 small { font-weight: 400; color: var(--fg-muted); }
+  .qsec > p { margin: 0 0 6px; color: var(--fg-muted); font-size: 12px; }
+  .qsec .trow { align-items: flex-start; }
+  .qsec .trow .tdesc { -webkit-line-clamp: 2; }
+  .qsec .trow .tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+  .qsec .trow .rowacts { display: flex; gap: 4px; flex: none; }
+  .qtrust { border: 1px solid color-mix(in srgb, var(--attention) 45%, transparent); background: var(--attention-subtle); border-radius: var(--radius); padding: 8px 10px; font-size: 12px; display: grid; gap: 6px; margin-bottom: 8px; }
+  .qtrust code { font-family: var(--mono); }
+  .qsugg { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; color: var(--fg-muted); }
+  .qsugg .btn { font-family: var(--mono); }
+  .qform { display: grid; gap: 12px; }
+  .qprops .qform { gap: 6px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border-muted); }
+  .qprops .qform > p { margin: 0; font-size: 12px; }
+  .qform .seg { display: flex; gap: 6px; flex-wrap: wrap; }
+  .qform .seg label { display: inline-flex; gap: 6px; align-items: center; font-weight: 400; border: 1px solid var(--border); border-radius: var(--radius); padding: 6px 10px; cursor: pointer; }
+  .qform .seg label:has(input:checked) { border-color: var(--accent); background: var(--accent-subtle); }
+  .qform .check { display: flex; gap: 8px; align-items: flex-start; font-weight: 400; }
+  .qform .check small { display: block; }
   .sw { position: relative; width: 32px; height: 18px; flex: none; appearance: none; background: var(--border); border-radius: 999px; cursor: pointer; transition: background .15s; margin: 0; }
   .sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--canvas); transition: left .15s; }
   .sw:checked { background: var(--accent); }
@@ -462,6 +509,7 @@
   .jowner:hover { filter: brightness(.97); }
   .jowner b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
   .jowner .st { margin-left: auto; color: var(--fg-muted); white-space: nowrap; }
+  .jowner.arch { border-color: var(--border); background: var(--canvas-subtle); color: var(--fg-muted); }
   .branch { display: inline-flex; align-items: center; gap: 4px; font: 12px var(--mono); color: var(--accent); background: var(--accent-subtle); padding: 2px 6px; border-radius: var(--radius); }
   #activity { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; display: inline-flex; gap: 6px; align-items: center; font: 12px var(--mono); }
   .tabnav { display: flex; gap: 8px; padding: 0 24px; border-bottom: 1px solid var(--border); }
@@ -1005,12 +1053,14 @@
               <button id="setBtn" type="button" role="menuitem"><span data-oct="gear"></span>Ajustes de la tarea…</button>
               <button id="forkBtn" type="button" role="menuitem"><span data-oct="git-branch"></span>Bifurcar la tarea</button>
               <button id="toolsBtn" type="button" role="menuitem"><span data-oct="plug"></span>MCP, plugins y skills del proyecto</button>
+              <button id="qualBtn" type="button" role="menuitem"><span data-oct="checklist"></span>Estándares de calidad</button>
               <hr>
               <button id="archBtn" type="button" role="menuitem"><span data-oct="archive"></span>Archivar</button>
             </div></details>
         </div>
         <div class="submeta">
           <span id="stateLabel" class="state idle"></span>
+          <button type="button" class="qchip" id="qualChip" hidden></button>
           <a class="jtag" id="heroJira" hidden target="_blank" rel="noopener noreferrer"></a>
           <button type="button" class="branch" id="heroBranch" aria-haspopup="dialog" title="Git: pull, push y ramas"></button>
           <button class="btn sm" type="button" id="gitInit" hidden title="Esta carpeta no está en git. Crea un repositorio (git init, rama main)"><span data-oct="git-branch"></span>Crear repositorio git</button>
@@ -1038,6 +1088,7 @@
             <button type="button" class="iconbtn sm" id="sbClose" aria-label="Ocultar panel" title="Ocultar panel"><span data-oct="x"></span></button>
           </div>
           <div id="sbDetails">
+            <details class="sb" data-k="qual" open><summary><span data-oct="chevron-down"></span><h2>Calidad</h2><button class="linkbtn" type="button" id="qualManage" title="Estándares que el panel comprueba antes de dar una tarea por terminada"><span data-oct="checklist"></span>Estándares</button></summary><div id="sbQual"></div></details>
             <details class="sb" data-k="ctx" open><summary><span data-oct="chevron-down"></span><h2>Contexto</h2></summary><div id="sbContext"></div></details>
             <details class="sb" data-k="tok" open><summary><span data-oct="chevron-down"></span><h2>Tokens de esta sesión</h2></summary><dl id="sbTokens"></dl></details>
             <details class="sb" data-k="agents" open id="sbAgentsBox" hidden><summary><span data-oct="chevron-down"></span><h2>Subagentes</h2></summary><ul id="sbAgents"></ul></details>
@@ -1292,6 +1343,15 @@
     </div>
     <footer>
       <button class="btn" type="button" id="toolsRefresh"><span data-oct="sync"></span>Volver a leer</button>
+      <button class="btn primary" value="ok">Hecho</button>
+    </footer>
+  </form>
+</dialog>
+<dialog id="qualDlg" aria-labelledby="qualTitle">
+  <form class="dlg" method="dialog">
+    <header><h2 id="qualTitle">Estándares de calidad</h2><p class="muted" id="qualSub">Cuando una tarea cambia archivos, el panel los comprueba antes de darla por terminada. Si uno que bloquea falla, Claude sigue trabajando para arreglarlo (hasta 3 veces por mensaje).</p></header>
+    <div class="main"><div id="qualBody" class="toolsbody"><div class="jnote">Cargando…</div></div></div>
+    <footer id="qualFoot">
       <button class="btn primary" value="ok">Hecho</button>
     </footer>
   </form>
@@ -2011,6 +2071,8 @@ const EN = {
   "Esta tarea trabaja en {k}": "This task works on {k}",
   "Claude:": "Claude:",
   "Abrir la tarea de Claude que trabaja en {k}": "Open the Claude task working on {k}",
+  "Reabrir la tarea archivada de Claude que trabajó en {k}": "Reopen the archived Claude task that worked on {k}",
+  "Archivada": "Archived",
   "Empezar": "Start",
   "Solo la marca en curso y te la asigna": "Only marks it in progress and assigns it to you",
   "+ Nueva incidencia": "+ New issue",
@@ -2215,7 +2277,101 @@ const EN = {
   "{p}: {n} vulnerabilidad nueva": "{p}: {n} new vulnerability",
   "{p} te necesita": "{p} needs you",
   "{p} ha terminado": "{p} is done",
-  "Conexión con el panel perdida, reintentando…": "Lost connection to the panel, retrying…"
+  "Conexión con el panel perdida, reintentando…": "Lost connection to the panel, retrying…",
+  "Calidad": "Quality",
+  "Estándares": "Standards",
+  "Estándares de calidad": "Quality standards",
+  "Estándares que el panel comprueba antes de dar una tarea por terminada": "Standards the panel checks before a task counts as done",
+  "Cuando una tarea cambia archivos, el panel los comprueba antes de darla por terminada. Si uno que bloquea falla, Claude sigue trabajando para arreglarlo (hasta 3 veces por mensaje).": "When a task changes files, the panel checks these before calling it done. If a blocking one fails, Claude keeps working to fix it (up to 3 times per message).",
+  "a medida, por Claude": "tailored, by Claude",
+  "Alguien del equipo prueba el cambio a mano y lo aprueba.": "Someone on the team tries the change by hand and approves it.",
+  "Añadir": "Add",
+  "Añadir al repo (equipo)": "Add to the repo (team)",
+  "Añadir estándar": "Add standard",
+  "Añadir solo para mí": "Add just for me",
+  "Aún no tienes estándares propios.": "You have no standards of your own yet.",
+  "bloquea": "blocks",
+  "Bloquea": "Blocks",
+  "calidad: {n} por confirmar": "quality: {n} to confirm",
+  "Calidad: {n} por confirmar": "Quality: {n} to confirm",
+  "calidad: 1 falla": "quality: 1 failing",
+  "calidad: {n} fallan": "quality: {n} failing",
+  "Calidad: 1 falla": "Quality: 1 failing",
+  "Calidad: {n} fallan": "Quality: {n} failing",
+  "Calidad {p}/{n}": "Quality {p}/{n}",
+  "Claude está leyendo el repo…": "Claude is reading the repo…",
+  "Claude la lee al empezar y cuando falla.": "Claude reads it when it starts and when it fails.",
+  "Claude lee el README, la documentación del repo, el CI y el tamaño del equipo (sin ejecutar nada) y te propone estándares. Gasta unos céntimos.": "Claude reads the README, the repo's docs, CI and team size (running nothing) and proposes standards. Costs a few cents.",
+  "Claude no lo ha arreglado (mira su explicación en la conversación). Revísalo tú, sáltalo en esta tarea o pídeselo de otra forma.": "Claude did not fix it (see its explanation in the conversation). Check it yourself, skip it for this task or ask in another way.",
+  "Comando": "Command",
+  "Comando del repo sin aprobar": "Repo command not approved",
+  "Comandos aprobados": "Commands approved",
+  "Cómo se comprueba": "How it is checked",
+  "Comprobando calidad": "Checking quality",
+  "Comprobar ahora": "Check now",
+  "Confiar en estos comandos": "Trust these commands",
+  "Confirmas que se cumple": "You confirm it is met",
+  "Cuando la tarea cambie archivos, el panel comprobará los estándares del proyecto. ¿Aún no tiene? Te propongo unos según el repo.": "When the task changes files, the panel checks the project's standards. None yet? I'll propose some based on the repo.",
+  "Cumple": "Met",
+  "Falla": "Failing",
+  "del repo": "from the repo",
+  "Del repo": "From the repo",
+  "Editar": "Edit",
+  "Editar {x}": "Edit {x}",
+  "en todos tus proyectos · solo en este equipo": "in all your projects · only on this computer",
+  "Está trabajando: se comprobará al terminar": "It is working: it will be checked when it finishes",
+  "Estándares de calidad · {p}": "Quality standards · {p}",
+  "Estándares de calidad de esta tarea: ver en Detalles": "This task's quality standards: see Details",
+  "Este repo aún no tiene estándares.": "This repo has no standards yet.",
+  "Este repo trae comandos que el panel ejecutaría en tu equipo.": "This repo comes with commands the panel would run on your computer.",
+  "{f} no se puede leer: {e}": "{f} can't be read: {e}",
+  "Guardado en {f}. Súbelo a git para que lo use el equipo.": "Saved to {f}. Commit it so the team uses it.",
+  "Guardado: vale para todos tus proyectos": "Saved: applies to all your projects",
+  "Lo comprueba un comando": "A command checks it",
+  "lo confirma una persona": "a person confirms it",
+  "Lo confirma una persona": "A person confirms it",
+  "Lo que ha cambiado esta tarea no entra en ningún estándar.": "What this task changed is not covered by any standard.",
+  "Marca al menos una": "Tick at least one",
+  "Marca las que quieras y añádelas. Luego puedes editarlas.": "Tick the ones you want and add them. You can edit them later.",
+  "Mira los comandos del repo antes de dejar que el panel los ejecute": "Look at the repo's commands before letting the panel run them",
+  "Nada nuevo que proponer.": "Nothing new to propose.",
+  "No contarlo en esta tarea (p. ej. un hotfix)": "Don't count it in this task (e.g. a hotfix)",
+  "No encuentro scripts de tests, lint o build. Pide propuestas a Claude o añade uno a mano.": "I can't find test, lint or build scripts. Ask Claude for proposals or add one by hand.",
+  "Nombre": "Name",
+  "Nota para Claude": "Note for Claude",
+  "Opcional: cuéntale de tu app, tu equipo o tu empresa. P. ej. «Diseño en Figma, todo debe ser pixel perfect; QA aprueba antes de cada release; accesibilidad AA obligatoria».": "Optional: tell it about your app, team or company. E.g. “Design in Figma, everything must be pixel perfect; QA approves before each release; AA accessibility required”.",
+  "p. ej. Los tests de integración necesitan la base de datos de docker compose.": "e.g. The integration tests need the docker compose database.",
+  "p. ej. Tests en verde": "e.g. Tests pass",
+  "Parar comprobación": "Stop check",
+  "Patrones separados por comas. Vacío = cualquier cambio. Una tarea que no cambia archivos no se comprueba.": "Comma-separated patterns. Empty = any change. A task that changes no files is not checked.",
+  "Pedir a Claude que lo arregle": "Ask Claude to fix it",
+  "Propuestas": "Proposals",
+  "Propuestas a medida con Claude": "Tailored proposals with Claude",
+  "Volver a proponer": "Propose again",
+  "Quitar {x}": "Remove {x}",
+  "Rápido:": "Quick:",
+  "Reactivar": "Turn back on",
+  "Revísalos abajo. Hasta que confíes en ellos no se ejecutan; si el archivo cambia, te lo volveremos a preguntar.": "Check them below. They don't run until you trust them; if the file changes, you'll be asked again.",
+  "Revisión manual (QA)": "Manual review (QA)",
+  "Saltado en esta tarea": "Skipped in this task",
+  "Saltar": "Skip",
+  "Se ejecuta en la carpeta de la tarea; código de salida 0 = cumple. Sin tuberías ni &&: si hace falta, un script.": "Runs in the task's folder; exit code 0 = met. No pipes or &&: use a script if needed.",
+  "según lo que hay en el repo": "based on what's in the repo",
+  "si cambia cualquier archivo": "if any file changes",
+  "si cambian {g}": "if {g} change",
+  "Si falla, Claude sigue trabajando para arreglarlo. Si no, solo se avisa.": "If it fails, Claude keeps working to fix it. Otherwise it only warns.",
+  "Sin comprobar": "Not checked",
+  "solo avisa": "only warns",
+  "Solo si cambian estos archivos": "Only if these files change",
+  "Te toca confirmarlo": "Yours to confirm",
+  "todo el equipo · {f}": "whole team · {f}",
+  "Tuyos": "Yours",
+  "¿Unos a medida de tu equipo? Claude lee el repo (README, documentación, CI) y lo que le cuentes aquí:": "Want some tailored to your team? Claude reads the repo (README, docs, CI) and what you tell it here:",
+  "Ver o añadir estándares": "See or add standards",
+  "Ver propuestas": "See proposals",
+  "Vuelve a contar en esta tarea": "Counts again in this task",
+  "Vuelve a pasar las comprobaciones en la carpeta de la tarea": "Runs the checks again in the task's folder",
+  "Vuelve a quedar por confirmar": "Back to waiting for confirmation"
 };
 function L(es, vars) {
   const s = LANG === "en" ? EN[es] ?? es : es;
@@ -2556,6 +2712,9 @@ function renderSide() {
       if (c.repo) meta.append(el("span", "mono", c.repo));
       if (c.worktree) meta.append(el("span", "wt", c.worktree.branch));
       if (c.context) meta.append(el("span", "mono", `ctx ${c.context.pct}%`));
+      const qt = qualityTally(c.quality);
+      if (qt.fail) meta.append(el("span", "qbad", L(qt.fail === 1 ? "calidad: 1 falla" : "calidad: {n} fallan", { n: qt.fail })));
+      else if (qt.todo && c.status === "idle") meta.append(el("span", "qtodo", L("calidad: {n} por confirmar", { n: qt.todo })));
       const what = el("div", "what"), jk = jiraKeyOf(c);
       if (jk) { what.append(jiraTag(jk)); row.title += " · Jira " + jk; }
       what.append(document.createTextNode(jk ? (c.title || "").replace(JIRA_IN_TITLE, "") || jk : c.title || L("(sin nombre)")));
@@ -2825,6 +2984,7 @@ function renderHeader() {
   else act.append(document.createTextNode(c.status === "waiting" ? L("Abajo te espera una respuesta") : c.turns ? L("Esperando tu siguiente mensaje · {ago}", { ago: ago(c.updated) }) : L("Aún no ha empezado")));
   $("#stopBtn").hidden = c.status === "idle";
   renderAgentsSide();
+  renderQuality(c);
   const m = c.mode || "default";
   if (document.activeElement !== $("#mode")) $("#mode").value = m;
   syncModelUI();
@@ -3538,6 +3698,276 @@ $("#chromeBtn").onclick = async () => {
 };
 $("#extManage").onclick = (ev) => { ev.preventDefault(); if (current) openTools(current.project); };
 $("#toolsBtn").onclick = () => { $("#moreMenu").open = false; if (current) openTools(current.project); };
+// ---------- quality standards (Detalles → Calidad, header chip, dialog) ----------
+const Q_ICON = { pass: "check-circle-fill", fail: "x-circle-fill", todo: "circle", running: "sync", queued: "circle", skip: "skip", untrusted: "lock" };
+const Q_STATE = { pass: L("Cumple"), fail: L("Falla"), todo: L("Te toca confirmarlo"), running: L("Comprobando…"), queued: L("Sin comprobar"), skip: L("Saltado en esta tarea"), untrusted: L("Comando del repo sin aprobar") };
+function qualityTally(q) {
+  const items = (q?.items || []).filter((i) => i.state !== "skip");
+  const n = (s) => items.filter((i) => i.state === s).length;
+  return { total: items.length, pass: n("pass"), fail: n("fail"), todo: n("todo") + n("untrusted"), running: n("running") + n("queued") };
+}
+const qualPost = (what, body = {}) => api(`/api/chats/${current.id}/quality/${what}`, body);
+function renderQuality(c) {
+  const t = qualityTally(c.quality), chip = $("#qualChip");
+  chip.hidden = !t.total;
+  if (t.total) {
+    const k = t.fail ? "fail" : c.quality.running || t.running ? "" : t.todo ? "todo" : "pass";
+    chip.className = "qchip " + k;
+    chip.replaceChildren(oct(t.fail ? "x-circle-fill" : c.quality.running ? "sync" : t.todo ? "circle" : "check-circle-fill", c.quality.running ? "spin" : ""),
+      document.createTextNode(t.fail ? L(t.fail === 1 ? "Calidad: 1 falla" : "Calidad: {n} fallan", { n: t.fail }) : c.quality.running ? L("Comprobando calidad")
+        : t.todo ? L("Calidad: {n} por confirmar", { n: t.todo }) : L("Calidad {p}/{n}", { p: t.pass, n: t.total })));
+    chip.title = L("Estándares de calidad de esta tarea: ver en Detalles");
+  }
+  const box = $("#sbQual"); box.replaceChildren();
+  const items = c.quality?.items || [];
+  if (!items.length) {
+    const d = el("div", "qempty");
+    d.append(el("span", null, c.quality ? L("Lo que ha cambiado esta tarea no entra en ningún estándar.") : L("Cuando la tarea cambie archivos, el panel comprobará los estándares del proyecto. ¿Aún no tiene? Te propongo unos según el repo.")));
+    const b = el("button", "btn sm"); b.type = "button"; b.append(oct("checklist"), document.createTextNode(L("Ver o añadir estándares"))); b.onclick = () => openQuality();
+    d.append(b); box.append(d); return;
+  }
+  const ul = el("ul", "qlist");
+  for (const it of items) {
+    const li = el("li", "qi " + it.state);
+    li.append(oct(Q_ICON[it.state] || "circle", it.state === "running" ? "spin" : ""), el("span", "qn", it.name));
+    const acts = el("span", "qa");
+    const act = (label, title, fn) => { const b = el("button", "linkbtn", label); b.type = "button"; b.title = title; b.onclick = async () => { b.disabled = true; try { await fn(); } catch (e) { toast(e.message, "error"); } finally { b.disabled = false; } }; acts.append(b); };
+    if (it.kind === "manual" && it.state === "todo") act(L("Hecho"), L("Confirmas que se cumple"), () => qualPost("item", { key: it.key, action: "done" }));
+    if (it.kind === "manual" && it.state === "pass") act(L("Deshacer"), L("Vuelve a quedar por confirmar"), () => qualPost("item", { key: it.key, action: "undo" }));
+    if (it.state === "untrusted") act(L("Revisar"), L("Mira los comandos del repo antes de dejar que el panel los ejecute"), () => openQuality());
+    if (it.state === "skip") act(L("Reactivar"), L("Vuelve a contar en esta tarea"), () => qualPost("item", { key: it.key, action: "unskip" }));
+    else if (it.state !== "running") act(L("Saltar"), L("No contarlo en esta tarea (p. ej. un hotfix)"), () => qualPost("item", { key: it.key, action: "skip" }));
+    li.append(acts);
+    const meta = el("span", "qm");
+    meta.append(el("span", null, Q_STATE[it.state] || it.state));
+    if (it.kind === "command") meta.append(el("span", "mono", it.run));
+    else meta.append(el("span", null, L("lo confirma una persona")));
+    if (it.ms != null && it.state !== "running") meta.append(el("span", "num", fmtSecs(it.ms)));
+    if (it.state === "fail" && !it.blocking) meta.append(el("span", null, L("solo avisa")));
+    meta.append(el("span", null, it.scope === "repo" ? L("del repo") : L("tuyo")));
+    li.append(meta);
+    if (it.out && (it.state === "fail" || it.state === "pass")) {
+      const det = el("details"); det.open = it.state === "fail";
+      det.append(el("summary", null, L("Salida")), el("pre", null, it.out));
+      li.append(det);
+    }
+    ul.append(li);
+  }
+  box.append(ul);
+  const foot = el("div", "qacts");
+  const busy = c.status !== "idle";
+  if (c.quality.running) {
+    const b = el("button", "btn sm"); b.type = "button"; b.append(oct("stop"), document.createTextNode(L("Parar comprobación")));
+    b.onclick = () => qualPost("stop").catch((e) => toast(e.message, "error")); foot.append(b);
+  } else {
+    const b = el("button", "btn sm"); b.type = "button"; b.disabled = busy; b.append(oct("sync"), document.createTextNode(L("Comprobar ahora")));
+    b.title = busy ? L("Está trabajando: se comprobará al terminar") : L("Vuelve a pasar las comprobaciones en la carpeta de la tarea");
+    b.onclick = () => qualPost("check").catch((e) => toast(e.message, "error")); foot.append(b);
+    if (t.fail && !busy) {
+      const f = el("button", "btn sm primary"); f.type = "button"; f.append(oct("tools"), document.createTextNode(L("Pedir a Claude que lo arregle")));
+      f.onclick = () => qualPost("fix").catch((e) => toast(e.message, "error")); foot.append(f);
+    }
+  }
+  if (c.quality.gaveUp) box.append(el("div", "jnote", L("Claude no lo ha arreglado (mira su explicación en la conversación). Revísalo tú, sáltalo en esta tarea o pídeselo de otra forma.")));
+  box.append(foot);
+}
+const fmtSecs = (ms) => ms < 1000 ? `${ms} ms` : ms < 60_000 ? `${(ms / 1000).toFixed(ms < 10_000 ? 1 : 0)} s` : `${Math.floor(ms / 60_000)} min ${Math.round((ms % 60_000) / 1000)} s`;
+$("#qualManage").onclick = (ev) => { ev.preventDefault(); openQuality(); };
+$("#qualBtn").onclick = () => { $("#moreMenu").open = false; openQuality(); };
+$("#qualChip").onclick = () => {
+  const box = document.querySelector('details.sb[data-k="qual"]'); if (!box) return;
+  if (document.body.classList.contains("noside") || $("#panelBtn").getAttribute("aria-pressed") === "false") $("#panelBtn").click();
+  $("#sbtDet").click(); box.open = true; box.scrollIntoView({ block: "start", behavior: "smooth" });
+};
+
+// The dialog: the repo's standards (whole team) and your own (every project), with an editor.
+let qualFor = null, qualData = null;
+async function openQuality() {
+  if (!current) return;
+  if (qualFor !== current.id) { qualProposals = null; qualAbout = ""; }
+  qualFor = current.id; qualData = null; qualShowProps = false;
+  $("#qualTitle").textContent = L("Estándares de calidad · {p}", { p: current.repo ? `${current.project} / ${current.repo}` : current.project });
+  $("#qualBody").replaceChildren(loading(L("Leyendo…")));
+  $("#qualDlg").showModal();
+  try { qualData = await api(`/api/chats/${qualFor}/quality`); renderQualList(); }
+  catch (e) { $("#qualBody").replaceChildren(el("div", "jnote", e.message)); }
+}
+async function saveQual(scope, list) {
+  qualData = await api(`/api/chats/${qualFor}/quality/save`, { scope, standards: list });
+  toast(scope === "repo" ? L("Guardado en {f}. Súbelo a git para que lo use el equipo.", { f: qualData.repo.file }) : L("Guardado: vale para todos tus proyectos"));
+}
+function renderQualList() {
+  const d = qualData; if (!d) return;
+  const tags = (s) => {
+    const t = el("span", "tags");
+    const tag = (x, cls = "") => t.append(el("span", "tag " + cls, x));
+    tag(s.kind === "manual" ? L("lo confirma una persona") : L("comando"));
+    tag(s.blocking === false ? L("solo avisa") : L("bloquea"), s.blocking === false ? "" : "heavy");
+    tag(s.files?.length ? L("si cambian {g}", { g: s.files.join(", ") }) : L("si cambia cualquier archivo"));
+    return t;
+  };
+  const section = (scope, title, note, list, intro) => {
+    const box = el("section", "qsec");
+    const h = el("h3"); h.append(document.createTextNode(title), el("small", null, note)); box.append(h);
+    if (intro) box.append(intro);
+    if (!list.length) box.append(el("div", "jnote", scope === "repo" ? L("Este repo aún no tiene estándares.") : L("Aún no tienes estándares propios.")));
+    list.forEach((s, i) => {
+      const r = el("div", "trow");
+      const mid = el("div", "tmid"); mid.append(el("span", "tname", s.name));
+      if (s.run) mid.append(el("span", "tdesc mono", s.run));
+      if (s.note) mid.append(el("span", "tdesc", s.note));
+      mid.append(tags(s));
+      const acts = el("span", "rowacts");
+      const edit = el("button", "iconbtn sm"); edit.type = "button"; edit.title = L("Editar"); edit.setAttribute("aria-label", L("Editar {x}", { x: s.name })); edit.append(oct("pencil"));
+      edit.onclick = () => renderQualForm(scope, i);
+      const del = el("button", "iconbtn sm"); del.type = "button"; del.title = L("Quitar"); del.setAttribute("aria-label", L("Quitar {x}", { x: s.name })); del.append(oct("x"));
+      del.onclick = async () => {
+        del.disabled = true;
+        try { await saveQual(scope, list.filter((_, k) => k !== i)); renderQualList(); }
+        catch (e) { del.disabled = false; toast(e.message, "error"); }
+      };
+      acts.append(edit, del); r.append(mid, acts); box.append(r);
+    });
+    const add = el("button", "btn sm"); add.type = "button"; add.append(oct("plus"), document.createTextNode(L("Añadir estándar")));
+    add.onclick = () => renderQualForm(scope, -1);
+    const row = el("div", "qacts"); row.append(add); box.append(row);
+    return box;
+  };
+  let intro = null;
+  if (d.repo.error) intro = el("div", "qtrust", L("{f} no se puede leer: {e}", { f: d.repo.file, e: d.repo.error }));
+  else if (d.repo.hasCommands && !d.repo.trusted) {
+    intro = el("div", "qtrust");
+    intro.append(el("b", null, L("Este repo trae comandos que el panel ejecutaría en tu equipo.")),
+      el("span", null, L("Revísalos abajo. Hasta que confíes en ellos no se ejecutan; si el archivo cambia, te lo volveremos a preguntar.")));
+    const b = el("button", "btn sm"); b.type = "button"; b.append(oct("shield-check"), document.createTextNode(L("Confiar en estos comandos")));
+    b.onclick = async () => {
+      b.disabled = true;
+      try { qualData = await api(`/api/chats/${qualFor}/quality/trust`, { hash: d.repo.hash }); toast(L("Comandos aprobados")); renderQualList(); }
+      catch (e) { b.disabled = false; toast(e.message, "error"); }
+    };
+    const r = el("div"); r.append(b); intro.append(r);
+  }
+  // Nothing yet: proposals first. Otherwise they stay one click away.
+  const empty = !d.repo.standards.length && !d.mine.length;
+  $("#qualBody").replaceChildren(...[
+    empty || qualShowProps ? proposalsBox() : null,
+    section("repo", L("Del repo"), L("todo el equipo · {f}", { f: d.repo.file }), d.repo.standards, intro),
+    section("me", L("Tuyos"), L("en todos tus proyectos · solo en este equipo"), d.mine, null),
+  ].filter(Boolean));
+  const foot = [];
+  if (!empty && !qualShowProps) {
+    const more = el("button", "btn", L("Ver propuestas")); more.type = "button";
+    more.onclick = () => { qualShowProps = true; renderQualList(); $("#qualBody").scrollTop = 0; };
+    foot.push(more);
+  }
+  foot.push(Object.assign(el("button", "btn primary", L("Hecho")), { value: "ok" }));
+  $("#qualFoot").replaceChildren(...foot);
+}
+// Proposals: ready-made ones from the repo's files, or tailored by Claude from the repo and what you tell about your team.
+let qualProposals = null, qualShowProps = false, qualAbout = "";
+function proposalsBox() {
+  const d = qualData;
+  const have = new Set([...d.repo.standards, ...d.mine].flatMap((s) => [s.run, s.name.toLowerCase()]).filter(Boolean));
+  const list = (qualProposals || d.suggestions).filter((p) => !have.has(p.run) && !have.has(p.name.toLowerCase()));
+  const box = el("section", "qsec qprops");
+  const h = el("h3"); h.append(document.createTextNode(L("Propuestas")), el("small", null, qualProposals ? L("a medida, por Claude") : L("según lo que hay en el repo"))); box.append(h);
+  box.append(el("p", null, L("Marca las que quieras y añádelas. Luego puedes editarlas.")));
+  const checks = [];
+  if (!list.length) box.append(el("div", "jnote", qualProposals ? L("Nada nuevo que proponer.") : L("No encuentro scripts de tests, lint o build. Pide propuestas a Claude o añade uno a mano.")));
+  for (const p of list) {
+    const r = el("label", "trow");
+    const cb = el("input"); cb.type = "checkbox"; cb.checked = p.kind === "command" && p.blocking !== false;
+    const mid = el("div", "tmid"); mid.append(el("span", "tname", p.name));
+    if (p.run) mid.append(el("span", "tdesc mono", p.run));
+    if (p.why) mid.append(el("span", "tdesc", p.why));
+    const t = el("span", "tags");
+    t.append(el("span", "tag", p.kind === "manual" ? L("lo confirma una persona") : L("comando")), el("span", "tag" + (p.blocking === false || p.kind === "manual" ? "" : " heavy"), p.blocking === false || p.kind === "manual" ? L("solo avisa") : L("bloquea")));
+    if (p.files?.length) t.append(el("span", "tag", L("si cambian {g}", { g: p.files.join(", ") })));
+    mid.append(t); r.append(cb, mid); box.append(r); checks.push([cb, p]);
+  }
+  const acts = el("div", "qacts");
+  const addTo = (scope, label, icon) => {
+    const b = el("button", "btn sm" + (scope === "repo" ? " primary" : "")); b.type = "button"; b.append(oct(icon), document.createTextNode(label)); b.disabled = !list.length;
+    b.onclick = async () => {
+      const pick = checks.filter(([cb]) => cb.checked).map(([, p]) => { const { why, ...s } = p; return s; });
+      if (!pick.length) return toast(L("Marca al menos una"), "info");
+      b.disabled = true;
+      try { await saveQual(scope, [...(scope === "repo" ? d.repo.standards : d.mine), ...pick]); qualShowProps = false; renderQualList(); }
+      catch (e) { b.disabled = false; toast(e.message, "error"); }
+    };
+    acts.append(b);
+  };
+  addTo("repo", L("Añadir al repo (equipo)"), "repo");
+  addTo("me", L("Añadir solo para mí"), "person");
+  box.append(acts);
+  // Tailored: Claude reads the repo's README, PRODUCT/CLAUDE/CONTRIBUTING, CI and team size, plus this text.
+  const about = el("textarea", "input"); about.rows = 2; about.value = qualAbout;
+  about.placeholder = L("Opcional: cuéntale de tu app, tu equipo o tu empresa. P. ej. «Diseño en Figma, todo debe ser pixel perfect; QA aprueba antes de cada release; accesibilidad AA obligatoria».");
+  about.oninput = () => { qualAbout = about.value; };
+  const ask = el("button", "btn sm"); ask.type = "button"; ask.append(oct("sparkle-fill"), document.createTextNode(L(qualProposals ? "Volver a proponer" : "Propuestas a medida con Claude")));
+  ask.title = L("Claude lee el README, la documentación del repo, el CI y el tamaño del equipo (sin ejecutar nada) y te propone estándares. Gasta unos céntimos.");
+  ask.onclick = async () => {
+    ask.disabled = true; about.disabled = true;
+    ask.replaceChildren(oct("sync", "spin"), document.createTextNode(L("Claude está leyendo el repo…")));
+    try { qualProposals = (await api(`/api/chats/${qualFor}/quality/propose`, { about: about.value })).proposals; renderQualList(); }
+    catch (e) { toast(e.message, "error"); ask.disabled = false; about.disabled = false; ask.replaceChildren(oct("sparkle-fill"), document.createTextNode(L("Propuestas a medida con Claude"))); }
+  };
+  const ar = el("div", "qform"); ar.append(el("p", "muted", L("¿Unos a medida de tu equipo? Claude lee el repo (README, documentación, CI) y lo que le cuentes aquí:")), about); const ar2 = el("div", "qacts"); ar2.append(ask); ar.append(ar2);
+  box.append(ar);
+  return box;
+}
+// Add (index -1) or edit one standard of a scope.
+function renderQualForm(scope, index) {
+  const d = qualData, list = scope === "repo" ? d.repo.standards : d.mine;
+  const cur = index >= 0 ? list[index] : { kind: "command", blocking: true };
+  const f = el("div", "qform");
+  const field = (label, help, input) => { const l = el("label", "field"); l.append(document.createTextNode(label)); if (help) l.append(el("small", null, help)); l.append(input); return l; };
+  const input = (v, ph) => { const i = el("input", "input"); i.value = v || ""; if (ph) i.placeholder = ph; i.autocomplete = "off"; return i; };
+  if (index < 0) {
+    const sg = el("div", "qsugg"); sg.append(el("span", null, L("Rápido:")));
+    for (const x of [...(qualProposals || []), ...d.suggestions, { name: L("Revisión manual (QA)"), kind: "manual", note: L("Alguien del equipo prueba el cambio a mano y lo aprueba.") }].slice(0, 10)) {
+      const b = el("button", "btn sm"); b.type = "button"; b.textContent = x.run || x.name; b.title = x.name;
+      b.onclick = () => { name.value = x.name; run.value = x.run || ""; note.value = x.note || ""; files.value = (x.files || []).join(", "); bc.checked = x.blocking !== false; setKind(x.kind || "command"); };
+      sg.append(b);
+    }
+    f.append(sg);
+  }
+  const name = input(cur.name, L("p. ej. Tests en verde"));
+  f.append(field(L("Nombre"), null, name));
+  const seg = el("div", "seg"); seg.setAttribute("role", "radiogroup"); seg.setAttribute("aria-label", L("Cómo se comprueba"));
+  const radio = (v, label) => { const l = el("label"); const r = el("input"); r.type = "radio"; r.name = "qkind"; r.value = v; r.checked = (cur.kind || "command") === v; r.onchange = () => setKind(v); l.append(r, document.createTextNode(label)); return l; };
+  seg.append(radio("command", L("Lo comprueba un comando")), radio("manual", L("Lo confirma una persona")));
+  f.append(field(L("Cómo se comprueba"), null, seg));
+  const run = input(cur.run, "pnpm test");
+  const runF = field(L("Comando"), L("Se ejecuta en la carpeta de la tarea; código de salida 0 = cumple. Sin tuberías ni &&: si hace falta, un script."), run);
+  run.classList.add("mono");
+  f.append(runF);
+  const files = input((cur.files || []).join(", "), "src/**/*.ts, *.css");
+  f.append(field(L("Solo si cambian estos archivos"), L("Patrones separados por comas. Vacío = cualquier cambio. Una tarea que no cambia archivos no se comprueba."), files));
+  const blk = el("label", "check"); const bc = el("input"); bc.type = "checkbox"; bc.checked = cur.blocking !== false;
+  const bt = el("span"); bt.append(document.createTextNode(L("Bloquea")), el("small", "muted", L("Si falla, Claude sigue trabajando para arreglarlo. Si no, solo se avisa.")));
+  blk.append(bc, bt); f.append(blk);
+  const note = el("textarea", "input"); note.rows = 3; note.value = cur.note || ""; note.placeholder = L("p. ej. Los tests de integración necesitan la base de datos de docker compose.");
+  f.append(field(L("Nota para Claude"), L("Claude la lee al empezar y cuando falla."), note));
+  function setKind(k) {
+    for (const r of seg.querySelectorAll("input")) r.checked = r.value === k;
+    runF.hidden = k !== "command"; blk.hidden = k !== "command";
+  }
+  setKind(cur.kind || "command");
+  $("#qualBody").replaceChildren(f);
+  const back = el("button", "btn", L("Cancelar")); back.type = "button"; back.onclick = renderQualList;
+  const save = el("button", "btn primary", index >= 0 ? L("Guardar") : L("Añadir")); save.type = "button";
+  save.onclick = async () => {
+    const kind = seg.querySelector("input:checked")?.value || "command";
+    const std = { ...(cur.id && { id: cur.id }), name: name.value, kind, run: run.value, files: files.value, blocking: kind === "command" && bc.checked, note: note.value, ...(cur.timeout && { timeout: cur.timeout }) };
+    const next = index >= 0 ? list.map((x, k) => (k === index ? std : x)) : [...list, std];
+    save.disabled = true;
+    try { await saveQual(scope, next); renderQualList(); }
+    catch (e) { save.disabled = false; toast(e.message, "error"); }
+  };
+  $("#qualFoot").replaceChildren(back, save);
+  name.focus();
+}
 $("#sumBtn").onclick = () => api(`/api/chats/${current.id}/send`, { text:
   L("Resúmeme en español, en 4-6 líneas: qué me pediste hacer al principio, qué has hecho ya, en qué punto estamos ahora y qué falta. Sin tecnicismos innecesarios.") }).catch((e) => toast(e.message, "error"));
 
@@ -4339,15 +4769,11 @@ async function refreshJira(fresh) {
     give.title = L("La marca en curso, te la asigna y abre una tarea nueva de Claude para ella, en su propia rama");
     give.onclick = () => giveToClaude(i, give);
     // Already with a Claude task: say so and open it, instead of offering to start another.
-    const owner = state.chats.find((c) => !c.archived && c.project === project && jiraKeyOf(c) === i.key);
-    let own = null;
-    if (owner) {
-      own = el("button", "jowner"); own.type = "button";
-      own.append(statusIcon(owner), el("span", null, L("Claude:")), el("b", null, (owner.title || "").replace(JIRA_IN_TITLE, "") || i.key), el("span", "st", STATUS[owner.status]));
-      own.title = L("Abrir la tarea de Claude que trabaja en {k}", { k: i.key });
-      own.onclick = () => { openChat(owner.id); location.hash = owner.id; };
-      row.classList.add("owned");
-    } else if (i.category !== "done") btns.append(give);
+    // Archived: still linked, and "Dar a Claude" stays to start a new one.
+    const owner = linkedTask(project, (c) => jiraKeyOf(c) === i.key);
+    const own = owner && ownerButton(owner, i.key, i.key);
+    if (owner && !owner.archived) row.classList.add("owned");
+    else if (i.category !== "done") btns.append(give);
     if (i.category === "new") {
       const start = el("button", "btn sm", L("Empezar")); start.type = "button"; start.title = L("Solo la marca en curso y te la asigna");
       start.onclick = () => startIssue(i, start).then(() => refreshJira(true));
@@ -4471,6 +4897,29 @@ function ghRepoOf(c) {
 function chatForBranch(branch) {
   return state.chats.find((c) => c.project === sideChat()?.project && (!ghRepoName || ghRepoOf(c) === ghRepoName) && (c.worktree?.branch === branch || c.branch === branch));
 }
+// Tasks opened from a row of the right panel keep that row's key (c.sources): the row links back to the newest one,
+// open or archived (state.archivedLinks). An archived one is reopened on click.
+const ghKey = (g, what) => `gh:${g.repo}${what}`;
+const bySource = (key) => (c) => (c.sources || []).includes(key);
+function linkedTask(project, match) {
+  return [...state.chats, ...(state.archivedLinks || [])].filter((c) => c.project === project && match(c))
+    .sort((a, b) => !!a.archived - !!b.archived || (b.updated || 0) - (a.updated || 0))[0] || null;
+}
+async function openLinked(t) {
+  if (t.archived) {
+    try { await api(`/api/chats/${t.id}/unarchive`, {}); await refreshState(); toast(L("Tarea reabierta")); }
+    catch (e) { return toast(e.message, 6000, "error"); }
+  }
+  openChat(t.id); location.hash = t.id;
+}
+function ownerButton(t, fallback, what) {
+  const own = el("button", "jowner" + (t.archived ? " arch" : "")); own.type = "button";
+  own.append(t.archived ? oct("archive") : statusIcon(t), el("span", null, L("Claude:")), el("b", null, (t.title || "").replace(JIRA_IN_TITLE, "") || fallback),
+    el("span", "st", t.archived ? L("Archivada") : STATUS[t.status]));
+  own.title = t.archived ? L("Reabrir la tarea archivada de Claude que trabajó en {k}", { k: what }) : L("Abrir la tarea de Claude que trabaja en {k}", { k: what });
+  own.onclick = () => openLinked(t);
+  return own;
+}
 // One GitHub action at a time: while it runs the whole GitHub pane is locked (inert) and the button that
 // started it shows a spinner, so a second click can't start a task or setting change on top of it.
 let ghBusy = false;
@@ -4489,9 +4938,10 @@ async function ghLock(btn, busyLabel, fn) {
   }
 }
 // "Que lo arregle Claude" from GitHub: like a Jira issue, always its own new task in its own git worktree.
-function ghFixTask(project, repo, btn, title, text) {
+// `sources`: the keys of the rows it comes from, so they link to it.
+function ghFixTask(project, repo, btn, title, text, sources = []) {
   return ghLock(btn, L("Creando tarea…"), async () => {
-    const { id } = await api("/api/chats", { project, repo: state.projects.find((x) => x.name === project)?.workspace ? repo : "", title: title.slice(0, 80), text, mode: prefs.mode, ...newModel(), worktree: true });
+    const { id } = await api("/api/chats", { project, repo: state.projects.find((x) => x.name === project)?.workspace ? repo : "", title: title.slice(0, 80), text, sources, mode: prefs.mode, ...newModel(), worktree: true });
     toast(L("Tarea creada"));
     await refreshState(); openChat(id); location.hash = id;
   });
@@ -4530,7 +4980,7 @@ function ghIssueToClaude(project, repo, g, i, btn) {
       "con \"Closes #{n}\" en la descripción y cómo lo has probado.\n" +
       "3. No hagas merge: lo hago yo desde el panel.", { n: i.number, repo: g.repo, t: i.title, url: i.url || "" });
     const ws = state.projects.find((x) => x.name === project)?.workspace;
-    const { id } = await api("/api/chats", { project, repo: ws ? repo : "", title: `#${i.number} · ${i.title}`.slice(0, 80), text, mode: prefs.mode, ...newModel(), worktree: true, branch });
+    const { id } = await api("/api/chats", { project, repo: ws ? repo : "", title: `#${i.number} · ${i.title}`.slice(0, 80), text, sources: [ghKey(g, "#" + i.number)], mode: prefs.mode, ...newModel(), worktree: true, branch });
     toast(L("#{n}: agente nuevo en su rama {b}", { n: i.number, b: branch }));
     await refreshState(); openChat(id); location.hash = id;
   });
@@ -4656,7 +5106,7 @@ async function bulkClaude(kind, sel) {
     },
   }[kind];
   try {
-    const { id } = await api("/api/chats", { project, repo: state.projects.find((x) => x.name === project)?.workspace ? repo : "", title: T.title.slice(0, 80), text: T.text, mode: T.mode, worktree: T.worktree });
+    const { id } = await api("/api/chats", { project, repo: state.projects.find((x) => x.name === project)?.workspace ? repo : "", title: T.title.slice(0, 80), text: T.text, sources: sel.map((p) => ghKey(g, "#" + p.number)), mode: T.mode, worktree: T.worktree });
     toast(L(kind === "merge" ? "Tarea creada: primero te propondrá el plan, y cada merge te pedirá permiso" : "Tarea creada"), 6000);
     prSel.clear();
     await refreshState(); openChat(id); location.hash = id;
@@ -4836,7 +5286,11 @@ async function refreshGh(fresh) {
       };
       btns.append(sel, merge);
     }
-    if (c.fail || p.state === "DIRTY" || p.state === "BEHIND" || p.review === "CHANGES_REQUESTED") {
+    // The newest task sent to this PR from here (fix, comments, several at once): open or archived.
+    // The buttons stay: a PR can need a different kind of help later.
+    const prKey = ghKey(g, "#" + p.number), prTask = linkedTask(project, bySource(prKey));
+    const prOwn = prTask && ownerButton(prTask, "#" + p.number, "#" + p.number);
+    if ((c.fail || p.state === "DIRTY" || p.state === "BEHIND" || p.review === "CHANGES_REQUESTED")) {
       const fix = el("button", "btn sm"); fix.type = "button"; fix.append(oct("sparkle-fill"), document.createTextNode(L("Que lo arregle Claude")));
       fix.title = L("Abre una tarea nueva, en una copia aparte, que lo arregla en la rama del PR");
       const why = [c.fail && L("fallan los checks {x} (mira `gh pr checks {n}` y `gh run view --log-failed`)", { x: c.failed.join(", "), n: p.number }),
@@ -4844,7 +5298,7 @@ async function refreshGh(fresh) {
         p.review === "CHANGES_REQUESTED" && L("han pedido cambios en la revisión (mira `gh pr view {n} --comments`)", { n: p.number })].filter(Boolean).join("; ");
       fix.onclick = () => ghFixTask(project, repo, fix, L("Arreglar PR #{n}: {t}", { n: p.number, t: p.title }),
         L("El PR #{n} ({b}) de {repo} no se puede mergear: {why}.\n" +
-          "Esta carpeta es una copia aparte: ponte en la rama del PR con `gh pr checkout {n}` (si dice que ya está en otra carpeta, parte de `origin/{b}` y sube con `git push origin HEAD:{b}`), arréglalo, pruébalo y haz push. No hagas merge.", { n: p.number, b: p.branch, repo: g.repo, why }));
+          "Esta carpeta es una copia aparte: ponte en la rama del PR con `gh pr checkout {n}` (si dice que ya está en otra carpeta, parte de `origin/{b}` y sube con `git push origin HEAD:{b}`), arréglalo, pruébalo y haz push. No hagas merge.", { n: p.number, b: p.branch, repo: g.repo, why }), [prKey]);
       btns.append(fix);
     }
     if (p.unresolved) {
@@ -4861,7 +5315,7 @@ async function refreshGh(fresh) {
           "No contestes ni resuelvas los hilos en GitHub: dime qué has hecho con cada uno. No hagas merge.", { n: p.number, b: p.branch, repo: g.repo, threads: threadsText(d.threads) });
         if (chatForBranch(p.branch)) { await sendToAgent(p.branch, msg); ans.disabled = false; }
         else ghFixTask(project, repo, ans, L("Comentarios del PR #{n}: {t}", { n: p.number, t: p.title }),
-          msg + "\n\n" + L("Esta carpeta es una copia aparte: ponte en la rama del PR con `gh pr checkout {n}` (si dice que ya está en otra carpeta, parte de `origin/{b}` y sube con `git push origin HEAD:{b}`).", { n: p.number, b: p.branch }));
+          msg + "\n\n" + L("Esta carpeta es una copia aparte: ponte en la rama del PR con `gh pr checkout {n}` (si dice que ya está en otra carpeta, parte de `origin/{b}` y sube con `git push origin HEAD:{b}`).", { n: p.number, b: p.branch }), [prKey]);
       };
       btns.append(ans);
     }
@@ -4906,7 +5360,7 @@ async function refreshGh(fresh) {
       detail.hidden = !detail.hidden; more.textContent = L(detail.hidden ? "Ver cambios" : "Ocultar");
       detail.hidden ? ghOpen.delete(p.number) : (ghOpen.add(p.number), loadDetail());
     };
-    row.append(top, title, meta, ...(note ? [note] : []), btns, detail);
+    row.append(top, title, meta, ...(note ? [note] : []), ...(prOwn ? [prOwn] : []), btns, detail);
     prBox.push(row);
   }
   // A branch with work but no PR yet: one click asks its agent to open it.
@@ -4925,9 +5379,14 @@ async function refreshGh(fresh) {
     comb.onclick = () => {
       const br = `deps/combinado-${new Date().toISOString().slice(0, 10)}`;
       const lines = deps.map((p) => `- #${p.number} ${p.title} (${p.branch})`).join("\n");
-      ghFixTask(project, repo, comb, L("Unir {n} PR de Dependabot", { n: deps.length }), L("Une en un solo PR los {n} PR de Dependabot abiertos en {repo}:\n{lines}\n\n1. Esta carpeta es una copia aparte. Crea la rama `{br}` desde `origin/{base}` (`git fetch origin` y `git switch -c {br} origin/{base}`).\n2. Trae los PR uno a uno (`git fetch origin <rama>` y `git merge --no-edit FETCH_HEAD`). Si chocan los lockfiles, no los edites a mano: deja bien los manifiestos y regenera el lockfile con el gestor del proyecto.\n3. Instala, compila y pasa lint y tests: lo mismo que hace la CI (mira .github/workflows). Si una actualización rompe algo, arréglalo en el código. Si es una versión mayor que no se puede arreglar con seguridad, déjala fuera y dime por qué.\n4. Haz push y abre un solo PR contra {base} con `gh pr create`, con el título \"chore(deps): actualizaciones de Dependabot\" y, en la descripción, los PR incluidos (#n), los que has dejado fuera y qué has tenido que cambiar.\n5. Espera a los checks del PR (`gh pr checks --watch`) y arregla lo que falle hasta que estén en verde.\n6. Comenta en cada PR de Dependabot incluido \"Incluido en #<nuevo>\". No los cierres (Dependabot los cierra solo cuando se mergee el tuyo). No hagas merge.", { n: deps.length, repo: g.repo, lines, br, base }));
+      ghFixTask(project, repo, comb, L("Unir {n} PR de Dependabot", { n: deps.length }), L("Une en un solo PR los {n} PR de Dependabot abiertos en {repo}:\n{lines}\n\n1. Esta carpeta es una copia aparte. Crea la rama `{br}` desde `origin/{base}` (`git fetch origin` y `git switch -c {br} origin/{base}`).\n2. Trae los PR uno a uno (`git fetch origin <rama>` y `git merge --no-edit FETCH_HEAD`). Si chocan los lockfiles, no los edites a mano: deja bien los manifiestos y regenera el lockfile con el gestor del proyecto.\n3. Instala, compila y pasa lint y tests: lo mismo que hace la CI (mira .github/workflows). Si una actualización rompe algo, arréglalo en el código. Si es una versión mayor que no se puede arreglar con seguridad, déjala fuera y dime por qué.\n4. Haz push y abre un solo PR contra {base} con `gh pr create`, con el título \"chore(deps): actualizaciones de Dependabot\" y, en la descripción, los PR incluidos (#n), los que has dejado fuera y qué has tenido que cambiar.\n5. Espera a los checks del PR (`gh pr checks --watch`) y arregla lo que falle hasta que estén en verde.\n6. Comenta en cada PR de Dependabot incluido \"Incluido en #<nuevo>\". No los cierres (Dependabot los cierra solo cuando se mergee el tuyo). No hagas merge.", { n: deps.length, repo: g.repo, lines, br, base }), [ghKey(g, ":dependabot-prs")]);
     };
-    const wrap = el("div", "gbtns"); wrap.style.margin = "6px 0"; wrap.append(comb); prBox.unshift(wrap);
+    const wrap = el("div", "gbtns"); wrap.style.margin = "6px 0";
+    const depTask = linkedTask(project, bySource(ghKey(g, ":dependabot-prs")));
+    if (!depTask || depTask.archived) wrap.append(comb);
+    const depOwn = depTask && ownerButton(depTask, "Dependabot", "Dependabot");
+    if (depOwn) depOwn.style.marginTop = "0";
+    prBox.unshift(...(depOwn ? [depOwn] : []), wrap);
   }
   if (multi) prBox.unshift(bulkBox);
   renderBulk();
@@ -4940,13 +5399,15 @@ async function refreshGh(fresh) {
       const row = el("div", "gpr");
       const top = el("div", "gtop"); top.append(oct("eye"), extLink(x.url, x.repo === g.repo ? "#" + x.number : `${x.repo}#${x.number}`), el("span", null, `${x.author || ""} · ${ago(x.updated)}`));
       row.append(top, el("div", "gtitle", x.title));
-      if (x.repo === g.repo) {
+      const revTask = x.repo === g.repo && linkedTask(project, bySource(ghKey(g, ":review#" + x.number)));
+      if (revTask) row.append(ownerButton(revTask, "#" + x.number, "#" + x.number));
+      if (x.repo === g.repo && !(revTask && !revTask.archived)) {
         const b = el("div", "gbtns");
         const rev = el("button", "btn sm"); rev.type = "button"; rev.append(oct("sparkle-fill"), document.createTextNode(L("Que Claude lo revise")));
         rev.title = L("Abre una tarea nueva que lee el PR y te dice qué ve; no publica nada en GitHub");
         rev.onclick = () => ghFixTask(project, repo, rev, L("Revisar PR #{n}: {t}", { n: x.number, t: x.title }),
           L("Me han pedido revisar el PR #{n} de {repo} ({url}). Esta carpeta es una copia aparte: tráelo con `gh pr checkout {n}`, lee la descripción y el diff (`gh pr diff {n}`), y pruébalo si hace falta.\n" +
-            "Dime qué está bien, qué cambiarías y qué es un bloqueo, con archivo y línea. No publiques la revisión ni comentes en GitHub: lo decido yo.", { n: x.number, repo: g.repo, url: x.url }));
+            "Dime qué está bien, qué cambiarías y qué es un bloqueo, con archivo y línea. No publiques la revisión ni comentes en GitHub: lo decido yo.", { n: x.number, repo: g.repo, url: x.url }), [ghKey(g, ":review#" + x.number)]);
         b.append(rev); row.append(b);
       }
       rv.push(row);
@@ -4988,14 +5449,9 @@ async function refreshGh(fresh) {
       for (const lb of i.labels) { const t = el("span", "glabel"); const dot = el("i"); if (lb.color) dot.style.background = "#" + lb.color; t.append(dot, document.createTextNode(lb.name)); meta.append(t); }
       if (i.assignees.length) meta.append(gst("muted", "person", i.assignees.join(", ")));
       const btns = el("div", "gbtns");
-      const owner = state.chats.find((c) => !c.archived && c.project === project && (!ghRepoName || ghRepoOf(c) === ghRepoName) && ghIssueOf(c) === i.number);
-      let own = null;
-      if (owner) {
-        own = el("button", "jowner"); own.type = "button";
-        own.append(statusIcon(owner), el("span", null, L("Claude:")), el("b", null, owner.title || "#" + i.number), el("span", "st", STATUS[owner.status]));
-        own.title = L("Abrir la tarea de Claude que trabaja en #{n}", { n: i.number });
-        own.onclick = () => { openChat(owner.id); location.hash = owner.id; };
-      } else {
+      const owner = linkedTask(project, (c) => bySource(ghKey(g, "#" + i.number))(c) || (!c.archived && (!ghRepoName || ghRepoOf(c) === ghRepoName) && ghIssueOf(c) === i.number));
+      const own = owner && ownerButton(owner, "#" + i.number, "#" + i.number);
+      if (!owner || owner.archived) {
         const give = el("button", "btn sm"); give.type = "button"; give.append(oct("play"), document.createTextNode(L("Dar a Claude")));
         give.title = L("Te lo asigna y abre una tarea nueva de Claude para él, en su propia rama; el PR lo cerrará al mergearse");
         give.onclick = () => ghIssueToClaude(project, repo, g, i, give);
@@ -5026,6 +5482,8 @@ async function refreshGh(fresh) {
     top.append(gst(kind, kind === "ok" ? "check-circle-fill" : kind === "fail" ? "x-circle-fill" : kind === "pend" ? "clock" : "skip", ""), extLink(r.url, r.workflow), el("span", null, `${r.event} · ${ago(r.created)}`));
     const meta = el("div", "gmeta"); meta.append(el("code", null, r.branch), el("span", null, done ? r.conclusion : r.status));
     row.append(top, el("div", "gtitle", r.title), meta);
+    const runTask = linkedTask(project, bySource(ghKey(g, ":run:" + r.id)));
+    if (runTask) row.append(ownerButton(runTask, r.workflow, r.workflow));
     if (done && kind === "fail") {
       const b = el("div", "gbtns");
       const again = el("button", "btn sm", L("Reintentar fallidos")); again.type = "button";
@@ -5034,8 +5492,8 @@ async function refreshGh(fresh) {
       fix.title = L("Abre una tarea nueva, en una copia aparte, que mira por qué ha fallado");
       fix.onclick = () => ghFixTask(project, repo, fix, L("Workflow «{w}» falla en {b}", { w: r.workflow, b: r.branch }),
         L("Ha fallado el workflow \"{w}\" en la rama {b} de {repo} ({url}). Mira `gh run view {id} --log-failed` y explica la causa.\n" +
-          "Si es del código, arréglalo en esta carpeta (es una copia aparte) partiendo de `origin/{b}`: si {b} es la rama de un PR, súbelo con `git push origin HEAD:{b}`; si es la rama principal, abre un PR nuevo. No hagas merge.", { w: r.workflow, b: r.branch, url: r.url, id: r.id, repo: g.repo }));
-      b.append(again, fix); row.append(b);
+          "Si es del código, arréglalo en esta carpeta (es una copia aparte) partiendo de `origin/{b}`: si {b} es la rama de un PR, súbelo con `git push origin HEAD:{b}`; si es la rama principal, abre un PR nuevo. No hagas merge.", { w: r.workflow, b: r.branch, url: r.url, id: r.id, repo: g.repo }), [ghKey(g, ":run:" + r.id)]);
+      b.append(again); if (!runTask || runTask.archived) b.append(fix); row.append(b);
     }
     runBox.push(row);
   }
@@ -5052,15 +5510,16 @@ async function refreshGh(fresh) {
     return b;
   };
   // An alert: severity, link and source on top, what it is, then where (left) and the Claude button (right).
-  const secRow = (sev, sevText, link, side, title, where, fixLabel, fixTitle, fixTask) => {
+  // linked: the task Claude opened for this alert (open or archived): the row links to it; an open one hides the fix button.
+  const secRow = (sev, sevText, link, side, title, where, fixLabel, fixTitle, fixTask, linked, what) => {
     const row = el("div", "gpr gsalert");
     const top = el("div", "gtop"); top.append(el("span", "sev " + sev, sevText), link, el("span", "gside", side || ""));
     const foot = el("div", "gfoot");
     const meta = el("div", "gmeta"); meta.append(...where);
     const fix = el("button", "btn sm gfix"); fix.type = "button"; fix.append(oct("sparkle-fill"), document.createTextNode(fixLabel)); fix.title = fixTitle;
     fix.onclick = () => fixTask(fix);
-    foot.append(meta, fix);
-    row.append(top, ...(title ? [el("div", "gtitle", title)] : []), foot);
+    foot.append(meta, ...(!linked || linked.archived ? [fix] : []));
+    row.append(top, ...(title ? [el("div", "gtitle", title)] : []), ...(linked ? [ownerButton(linked, what, what)] : []), foot);
     return row;
   };
 
@@ -5116,7 +5575,8 @@ async function refreshGh(fresh) {
       L("Que lo arregle Claude"), L("Abre una tarea nueva, en una copia aparte, que actualiza la dependencia y abre un PR"),
       (fix) => ghFixTask(project, repo, fix, L("Arreglar {pkg} ({sev})", { pkg: a.package, sev: a.severity }), L("Dependabot avisa ({sev}) de {pkg} en {man}: \"{sum}\". {url}\n", { sev: a.severity, pkg: a.package + (a.cve ? " " + a.cve : ""), man: a.manifest, sum: a.summary, url: a.url }) +
         (a.fixedIn ? L("Actualiza la dependencia a {v} o superior", { v: a.fixedIn }) : L("Actualiza la dependencia")) +
-        L(" (si es transitiva, con override/resolution), comprueba que compila y pasan los tests, y abre un PR. No hagas merge."))));
+        L(" (si es transitiva, con override/resolution), comprueba que compila y pasan los tests, y abre un PR. No hagas merge."), [ghKey(g, ":dependabot#" + a.number)]),
+      linkedTask(project, bySource(ghKey(g, ":dependabot#" + a.number))), a.package));
   }
 
   // Code scanning
@@ -5133,7 +5593,8 @@ async function refreshGh(fresh) {
       L("Que lo arregle Claude"), L("Abre una tarea nueva, en una copia aparte, que lo arregla y abre un PR"),
       (fix) => ghFixTask(project, repo, fix, L("Arreglar {r} en {p}", { r: a.rule || "#" + a.number, p: a.path || "" }),
         L("{tool} avisa ({sev}) en {p}: {rule}, \"{msg}\". {url}\nArréglalo en el código partiendo de `origin/{base}`, comprueba que compila y pasan los tests, y abre un PR. Si crees que es un falso positivo, explícame por qué y no cambies nada. No hagas merge.",
-          { tool: a.tool || "Code scanning", sev: a.severity, p: `${a.path || ""}${a.line ? ":" + a.line : ""}`, rule: a.rule || "", msg: a.message || a.description || "", url: a.url, base: g.defaultBranch }))));
+          { tool: a.tool || "Code scanning", sev: a.severity, p: `${a.path || ""}${a.line ? ":" + a.line : ""}`, rule: a.rule || "", msg: a.message || a.description || "", url: a.url, base: g.defaultBranch }), [ghKey(g, ":code-scanning#" + a.number)]),
+      linkedTask(project, bySource(ghKey(g, ":code-scanning#" + a.number))), a.rule || "#" + a.number));
   }
 
   // Secret scanning (the page only gets the type of secret, never its value)
@@ -5152,7 +5613,8 @@ async function refreshGh(fresh) {
       (fix) => ghFixTask(project, repo, fix, L("Secreto expuesto: {t}", { t: a.type }),
         L("GitHub ha encontrado un secreto ({t}) en {repo}: {url}. Mira dónde está con `gh api repos/{repo}/secret-scanning/alerts/{n}/locations` (no me enseñes el valor).\n" +
           "Partiendo de `origin/{base}`, quítalo del código y léelo de una variable de entorno o de los secretos del despliegue, y abre un PR. No hagas merge.\n" +
-          "Dime qué credencial tengo que rotar y dónde: quitarlo del código no basta, sigue en el historial de git.", { t: a.type, repo: g.repo, url: a.url, n: a.number, base: g.defaultBranch }))));
+          "Dime qué credencial tengo que rotar y dónde: quitarlo del código no basta, sigue en el historial de git.", { t: a.type, repo: g.repo, url: a.url, n: a.number, base: g.defaultBranch }), [ghKey(g, ":secret-scanning#" + a.number)]),
+      linkedTask(project, bySource(ghKey(g, ":secret-scanning#" + a.number))), "#" + a.number));
   }
   const secCount = alerts.length + csAlerts.length + ssAlerts.length;
 
@@ -5165,7 +5627,7 @@ async function refreshGh(fresh) {
       "1. Mira los commits nuevos en `origin/{base}` ({range}).\n" +
       "2. Propón la versión siguiente (semver: feat → minor, fix → patch, cambios incompatibles → major) y escribe las notas agrupadas (novedades, arreglos, otros){style}.\n" +
       "3. Enséñame la versión y las notas y espera a que te diga que sí antes de publicar con `gh release create <tag> --target {base} --notes-file <archivo>`. No cambies código.",
-      { repo: g.repo, base: g.defaultBranch, last: rel.latest ? L("La última es {t}.", { t: rel.latest.tag }) : L("Es la primera."), range: rel.latest ? `git log ${rel.latest.tag}..origin/${g.defaultBranch} --oneline` : `git log origin/${g.defaultBranch} --oneline`, style: rel.latest ? L(", con el mismo estilo que la anterior (`gh release view {t}`)", { t: rel.latest.tag }) : "" }));
+      { repo: g.repo, base: g.defaultBranch, last: rel.latest ? L("La última es {t}.", { t: rel.latest.tag }) : L("Es la primera."), range: rel.latest ? `git log ${rel.latest.tag}..origin/${g.defaultBranch} --oneline` : `git log origin/${g.defaultBranch} --oneline`, style: rel.latest ? L(", con el mismo estilo que la anterior (`gh release view {t}`)", { t: rel.latest.tag }) : "" }), [ghKey(g, ":release")]);
   if (rel.error) repoBox.push(el("div", "jnote", rel.error));
   else {
     const card = el("div", "jnote");
@@ -5179,7 +5641,9 @@ async function refreshGh(fresh) {
       for (const c of rel.commits) { const li = el("li"); li.append(extLink(c.url, c.sha), el("span", null, c.title)); li.title = c.title; ul.append(li); }
       repoBox.push(ul);
     }
-    if (!rel.latest || rel.ahead) {
+    const relOwn = linkedTask(project, bySource(ghKey(g, ":release")));
+    if (relOwn) repoBox.push(ownerButton(relOwn, "Release", "Release"));
+    if ((!rel.latest || rel.ahead) && !(relOwn && !relOwn.archived)) {
       const b = el("div", "gbtns"); b.style.margin = "6px 0";
       const mk = el("button", "btn sm"); mk.type = "button"; mk.append(oct("sparkle-fill"), document.createTextNode(L(rel.latest ? "Que Claude prepare la release" : "Que Claude prepare la primera release")));
       mk.title = L("Abre una tarea nueva que propone versión y notas; no publica nada hasta que le digas que sí");

@@ -19,6 +19,7 @@ import { execFile, execFileSync, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { query, listSessions, getSessionMessages, forkSession } from "@anthropic-ai/claude-agent-sdk";
 import { createUsage } from "./usage.mjs";
+import * as quality from "./quality.mjs";
 
 const PORT = Number(process.env.CLAUDE_PANEL_PORT || 4777);
 // The projects folder: every folder directly inside it is a project. Chosen in the page (setup wizard,
@@ -259,7 +260,45 @@ const EN = {
   "Estado no válido": "Invalid status",
   "Claude in Chrome activado": "Claude in Chrome on",
   "Claude in Chrome desactivado": "Claude in Chrome off",
-  "Abierta en una terminal. Si escribes allí, vuelve aquí después y sigue: el panel retoma la conversación.": "Opened in a terminal. If you write there, come back here afterwards and carry on: the panel picks up the conversation."
+  "Abierta en una terminal. Si escribes allí, vuelve aquí después y sigue: el panel retoma la conversación.": "Opened in a terminal. If you write there, come back here afterwards and carry on: the panel picks up the conversation.",
+  "Aprobado por el responsable del código": "Approved by the code owner",
+  "Calidad: falla {x}. Claude no ha cambiado nada y explica por qué; decide tú.": "Quality: {x} fails. Claude changed nothing and explains why; your call.",
+  "Calidad: falla {x}. Claude sigue para arreglarlo ({a} de {n}).": "Quality: {x} fails. Claude keeps going to fix it ({a} of {n}).",
+  "Calidad: {p} de {n} cumplidos": "Quality: {p} of {n} met",
+  "Calidad: {p} de {n} cumplidos (lo que falla no bloquea)": "Quality: {p} of {n} met (what fails doesn't block)",
+  "Calidad: {p} de {n} cumplidos; {m} te toca confirmarlo a ti": "Quality: {p} of {n} met; {m} for you to confirm",
+  "Calidad: sigue fallando {x} tras {n} intentos. Revísalo tú.": "Quality: {x} still fails after {n} tries. Please check it.",
+  "Claude no ha devuelto propuestas válidas. Prueba otra vez.": "Claude returned no valid proposals. Try again.",
+  "Comprobando calidad: {x}": "Checking quality: {x}",
+  "El archivo ha cambiado: vuelve a mirarlo": "The file has changed: look at it again",
+  "El repo tiene CODEOWNERS: hay dueños por zona": "The repo has CODEOWNERS: areas have owners",
+  "El script «{k}» de package.json": "The “{k}” script in package.json",
+  "Está trabajando: se comprobará al terminar": "It is working: it will be checked when it finishes",
+  "Lint sin errores": "Lint passes",
+  "No hay nada que arreglar": "Nothing to fix",
+  "No se pudo comprobar la calidad: ": "Couldn't check quality: ",
+  "Objetivo «{k}» del Makefile": "Makefile target “{k}”",
+  "Proyecto Go": "Go project",
+  "Proyecto Python": "Python project",
+  "Proyecto Rust": "Rust project",
+  "Revisión visual en el navegador": "Visual check in the browser",
+  "Si cambias la interfaz, di qué pantallas tocaste y cómo verlas, y prueba claro/oscuro y una ventana estrecha.": "If you change the UI, say which screens you touched and how to see them, and try light/dark and a narrow window.",
+  "Sin avisos de go vet": "No go vet warnings",
+  "Tests en verde": "Tests pass",
+  "Tests end-to-end": "End-to-end tests",
+  "Tiene interfaz: alguien mira el cambio en pantalla (claro y oscuro, móvil y escritorio)": "It has a UI: someone looks at the change on screen (light and dark, mobile and desktop)",
+  "Tiene Playwright instalado": "Playwright is installed",
+  "Tipos correctos": "Types check",
+  "Usa TypeScript y no hay script de tipos": "Uses TypeScript and has no type-check script",
+  "Ya se está comprobando": "Already checking",
+  "Falta el comando": "The command is missing",
+  "Lista no válida": "Invalid list",
+  "Máximo {n} estándares": "At most {n} standards",
+  "Ponle un nombre": "Give it a name",
+  "Sin tuberías, redirecciones ni &&: pon un script (p. ej. pnpm run check) y llámalo": "No pipes, redirections or &&: put it in a script (e.g. pnpm run check) and call that",
+  "Compila": "Builds",
+  "Comprobaciones del proyecto": "Project checks",
+  "Formato correcto": "Formatting is correct"
 };
 function L(es, vars) {
   const s = uiLang === "en" ? EN[es] ?? es : es;
@@ -510,6 +549,8 @@ for (const f of fs.readdirSync(CHATS)) {
   c.pending = null;
   c.modelOffer = null;
   c.awaitingAgents = false;
+  // A quality check cut by the restart: whatever was still running is unchecked again.
+  if (c.quality?.running) { c.quality.running = false; for (const i of c.quality.items || []) if (i.state === "running") i.state = "queued"; c.qualityDirty = true; }
   // Their process went with the old server: don't show them working forever.
   for (const a of Object.values(c.agents || {})) if (a.status === "running") { a.status = "stopped"; a.ended ||= Date.now(); }
   chats.set(c.id, c);
@@ -720,7 +761,8 @@ function purgeUploads() {
 }
 
 function summary(c) {
-  const { log, agents, draft, ...rest } = c; // the draft can be long: only the open task (GET /api/chats/:id) carries it
+  const { log, agents, draft, touched, ...rest } = c; // the draft can be long: only the open task (GET /api/chats/:id) carries it
+  if (rest.quality?.blockedSig) rest.quality = { ...rest.quality, blockedSig: undefined };
   return { ...rest, agents: agentsLite(agents), running: runtime.has(c.id), chromeOn: chromeOn(c), extIdle: extIdle(c), hasDraft: !!draft };
 }
 
@@ -846,6 +888,7 @@ function startRuntime(chat) {
       });
     });
 
+  const brief = qualityBriefing(chat);
   const q = query({
     prompt: input.iter(),
     options: {
@@ -853,7 +896,9 @@ function startRuntime(chat) {
       resume: chat.sdkSessionId || undefined,
       canUseTool,
       settingSources: ["user", "project", "local"],
-      systemPrompt: { type: "preset", preset: "claude_code" },
+      systemPrompt: { type: "preset", preset: "claude_code", ...(brief && { append: brief }) },
+      // Quality standards: when Claude ends a turn that changed files, the panel checks them and may send it back to work.
+      hooks: { Stop: [{ timeout: 3600, hooks: [(input, _id, { signal }) => qualityStop(chat, input, signal)] }] },
       pathToClaudeCodeExecutable: CLAUDE,
       permissionMode: MODES.has(chat.mode) ? chat.mode : undefined,
       // Subagents: their text too (not only their tool calls), and a one-line summary of what each is doing every ~30 s.
@@ -957,6 +1002,7 @@ function handleMessage(chat, msg) {
       for (const b of msg.message?.content || []) {
         if (b.type === "tool_use") {
           noteExt(chat, b.name, b.input, b.id, true);
+          noteTouched(chat, b.name, b.input);
           const d = describeTool(b.name, b.input);
           a.last = d.text; a.seen = (a.seen || 0) + 1; a.tools = Math.max(a.tools, a.seen);
           agentStep(chat, a, { k: "tool", icon: d.icon, text: d.text });
@@ -982,6 +1028,7 @@ function handleMessage(chat, msg) {
       } else if (b.type === "tool_use" && b.name !== "AskUserQuestion") {
         const d = describeTool(b.name, b.input);
         noteExt(chat, b.name, b.input, b.id);
+        noteTouched(chat, b.name, b.input);
         chat.activity = d.text;
         chat.activityIcon = d.icon;
         const entry = { t: "tool", id: b.id, name: b.name, icon: d.icon, text: d.text, ...toolDetail(b.name, b.input) };
@@ -1210,6 +1257,282 @@ function applyMcpOff(chat, q) {
     .catch(() => {});
 }
 
+// ---------- quality standards (see quality.mjs) ----------
+// The person's own standards (every project) and the hashes of repo files whose commands they trusted.
+const QUALITY_FILE = path.join(DATA, "quality.json");
+const qualityPrefs = readJSON(QUALITY_FILE, {});
+qualityPrefs.standards ||= [];
+qualityPrefs.trusted ||= [];
+const saveQualityPrefs = () => writeJSON(QUALITY_FILE, qualityPrefs);
+const qualityRuns = new Map(); // chat id -> AbortController of the check running now
+
+// Files the task changed (its own edits and its subagents'), relative to its folder: what decides which standards apply.
+// Edits made through Bash are not seen; the hook still runs whenever an Edit/Write happened in the turn.
+const EDIT_TOOLS = /^(Edit|MultiEdit|Write|NotebookEdit)$/;
+function noteTouched(chat, name, inp) {
+  if (!EDIT_TOOLS.test(name)) return;
+  const abs = inp?.file_path || inp?.notebook_path;
+  if (typeof abs !== "string" || !abs) return;
+  const rel = path.relative(chat.cwd, path.resolve(chat.cwd, abs)).split(path.sep).join("/");
+  if (!rel || rel.startsWith("../") || path.isAbsolute(rel)) return;
+  chat.qualityDirty = true;
+  chat.qualityEdited = true; // changed something since it was last sent back
+  const list = (chat.touched ||= []);
+  if (!list.includes(rel)) { list.push(rel); if (list.length > 500) list.shift(); }
+}
+
+function qualityState(chat) {
+  const { repo, all } = quality.standardsFor(chat.cwd, qualityPrefs.standards);
+  const hasCommands = repo.standards.some((s) => s.kind === "command");
+  const trusted = !hasCommands || qualityPrefs.trusted.includes(repo.hash);
+  return { repo, all, trusted, hasCommands, applies: all.filter((s) => quality.matches(s, chat.touched || [])) };
+}
+
+function qualityBriefing(chat) {
+  try { return quality.briefing(qualityState(chat).all); } catch { return ""; }
+}
+
+// Checks the standards that apply to what the task changed. Manual ones go back to "to confirm" when there are new changes.
+// Returns the failed blocking commands, or null when there was nothing to check.
+async function runQuality(chat, { force = false, signal } = {}) {
+  if (!force && !chat.qualityDirty) return null;
+  if (qualityRuns.has(chat.id)) return null;
+  const st = qualityState(chat);
+  const prev = new Map((chat.quality?.items || []).map((i) => [i.key, i]));
+  const off = new Set(chat.qualityOff || []);
+  const fresh = chat.qualityDirty;
+  if (!st.applies.length) {
+    chat.qualityDirty = false;
+    if (chat.quality) { chat.quality.items = []; chat.quality.at = Date.now(); }
+    return null;
+  }
+  const ac = new AbortController();
+  signal?.addEventListener("abort", () => ac.abort());
+  qualityRuns.set(chat.id, ac);
+  const items = st.applies.map((s) => ({
+    key: s.key, scope: s.scope, name: s.name, kind: s.kind, run: s.run, note: s.note, blocking: s.blocking !== false,
+    state: off.has(s.key) ? "skip"
+      : s.kind === "manual" ? (!fresh && prev.get(s.key)?.state === "pass" ? "pass" : "todo")
+      : s.scope === "repo" && !st.trusted ? "untrusted" : "queued",
+    ...(s.kind === "manual" && !fresh && prev.get(s.key)?.by && { by: prev.get(s.key).by }),
+  }));
+  chat.quality = { ...(chat.quality || {}), items, at: Date.now(), running: true };
+  const failed = [];
+  const activity = chat.activity, icon = chat.activityIcon;
+  try {
+    for (const it of items) {
+      if (it.state !== "queued" || ac.signal.aborted) continue;
+      it.state = "running";
+      chat.activity = L("Comprobando calidad: {x}", { x: it.name }); chat.activityIcon = "checklist";
+      touch(chat);
+      const std = st.applies.find((s) => s.key === it.key);
+      const res = await quality.runCommand(std, chat.cwd, ac.signal);
+      if (ac.signal.aborted) { it.state = "queued"; break; }
+      Object.assign(it, { state: res.ok ? "pass" : "fail", out: res.out, code: res.code, ms: res.ms });
+      if (!res.ok && it.blocking) failed.push({ std, res });
+      touch(chat);
+    }
+  } finally {
+    qualityRuns.delete(chat.id);
+    chat.quality.running = false;
+    if (chat.activity?.startsWith(L("Comprobando calidad: {x}", { x: "" }))) { chat.activity = activity; chat.activityIcon = icon; }
+  }
+  if (!ac.signal.aborted) chat.qualityDirty = false;
+  return failed;
+}
+
+const qualityTally = (items) => {
+  const n = (s) => items.filter((i) => i.state === s).length;
+  return { pass: n("pass"), fail: n("fail"), todo: n("todo"), untrusted: n("untrusted"), total: items.filter((i) => i.state !== "skip").length };
+};
+
+// Stop hook: Claude wants to end its turn. Failing blocking commands send it back, up to MAX_ATTEMPTS times per message.
+async function qualityStop(chat, input, signal) {
+  // Background work still running: Claude is not done yet; the turn that picks it up ends with its own Stop.
+  if (input?.background_tasks?.length) return {};
+  let failed;
+  try { failed = await runQuality(chat, { signal }); }
+  catch (e) { touch(chat, { t: "error", text: L("No se pudo comprobar la calidad: ") + short(e.message, 300) }); return {}; }
+  if (!failed || !chat.quality) return {};
+  const q = chat.quality, t = qualityTally(q.items);
+  if (!failed.length) {
+    touch(chat, { t: "system", icon: t.fail ? "alert" : "checklist", text: t.fail ? L("Calidad: {p} de {n} cumplidos (lo que falla no bloquea)", { p: t.pass, n: t.total })
+      : t.todo ? L("Calidad: {p} de {n} cumplidos; {m} te toca confirmarlo a ti", { p: t.pass, n: t.total, m: t.todo }) : L("Calidad: {p} de {n} cumplidos", { p: t.pass, n: t.total }) });
+    return {};
+  }
+  // Sent back, it changed nothing and the failure is the same: it has explained why it won't fix it. Your call, not another loop.
+  const sig = failed.map((f) => f.std.key + "\n" + f.res.out).join("\n");
+  if (q.blockedSig === sig && !chat.qualityEdited) {
+    q.gaveUp = true;
+    touch(chat, { t: "system", icon: "alert", text: L("Calidad: falla {x}. Claude no ha cambiado nada y explica por qué; decide tú.", { x: failed.map((f) => f.std.name).join(", ") }) });
+    return {};
+  }
+  if ((q.attempts || 0) >= quality.MAX_ATTEMPTS) {
+    q.gaveUp = true;
+    touch(chat, { t: "error", text: L("Calidad: sigue fallando {x} tras {n} intentos. Revísalo tú.", { x: failed.map((f) => f.std.name).join(", "), n: quality.MAX_ATTEMPTS }) });
+    return {};
+  }
+  q.attempts = (q.attempts || 0) + 1;
+  q.blockedSig = sig; chat.qualityEdited = false;
+  chat.qualityDirty = true; // the fix may come through Bash, which we don't see: check again at the next stop
+  touch(chat, { t: "system", icon: "alert", text: L("Calidad: falla {x}. Claude sigue para arreglarlo ({a} de {n}).", { x: failed.map((f) => f.std.name).join(", "), a: q.attempts, n: quality.MAX_ATTEMPTS }) });
+  return { decision: "block", reason: quality.failReason(failed, q.attempts) };
+}
+
+// Ready-made proposals for this folder, read from its build files: each with why it is proposed.
+function qualitySuggestions(cwd) {
+  const out = [];
+  const has = (f) => fs.existsSync(path.join(cwd, f));
+  const add = (name, run, why, extra = {}) => { if (!out.some((x) => x.run && x.run === run)) out.push({ name, kind: run ? "command" : "manual", ...(run && { run }), why, ...extra }); };
+  const pkg = readJSON(path.join(cwd, "package.json"), null);
+  const deps = { ...(pkg?.dependencies || {}), ...(pkg?.devDependencies || {}) };
+  if (pkg?.scripts) {
+    const pm = has("pnpm-lock.yaml") ? "pnpm" : has("yarn.lock") ? "yarn" : has("bun.lockb") || has("bun.lock") ? "bun" : "npm";
+    const cmd = (k) => k === "test" ? `${pm} test` : pm === "npm" ? `npm run ${k}` : `${pm} run ${k}`;
+    const NAMES = { test: "Tests en verde", lint: "Lint sin errores", typecheck: "Tipos correctos", "type-check": "Tipos correctos", check: "Comprobaciones del proyecto", build: "Compila", "format:check": "Formato correcto", e2e: "Tests end-to-end", "test:e2e": "Tests end-to-end" };
+    for (const [k, name] of Object.entries(NAMES)) if (pkg.scripts[k]) add(L(name), cmd(k), L("El script «{k}» de package.json", { k }), k === "build" || k.includes("e2e") ? { blocking: false } : {});
+    if (!pkg.scripts.typecheck && !pkg.scripts["type-check"] && deps.typescript && has("tsconfig.json")) add(L("Tipos correctos"), `${pm === "npm" ? "npx" : pm + " exec"} tsc --noEmit`, L("Usa TypeScript y no hay script de tipos"));
+    if (deps["@playwright/test"] && !pkg.scripts.e2e && !pkg.scripts["test:e2e"]) add(L("Tests end-to-end"), `${pm === "npm" ? "npx" : pm + " exec"} playwright test`, L("Tiene Playwright instalado"), { blocking: false });
+  }
+  if (has("Cargo.toml")) { add(L("Tests en verde"), "cargo test", L("Proyecto Rust")); add(L("Lint sin errores"), "cargo clippy -- -D warnings", L("Proyecto Rust")); }
+  if (has("go.mod")) { add(L("Tests en verde"), "go test ./...", L("Proyecto Go")); add(L("Sin avisos de go vet"), "go vet ./...", L("Proyecto Go")); }
+  if (has("pyproject.toml") || has("pytest.ini") || has("setup.py")) add(L("Tests en verde"), "pytest -q", L("Proyecto Python"));
+  try {
+    const mk = fs.readFileSync(path.join(cwd, "Makefile"), "utf8");
+    for (const k of ["test", "lint", "check"]) if (new RegExp(`^${k}:`, "m").test(mk)) add(`make ${k}`, `make ${k}`, L("Objetivo «{k}» del Makefile", { k }));
+  } catch {}
+  // Something a person sees: a visual check nobody can run as a command (yet).
+  const ui = ["react", "vue", "svelte", "@angular/core", "next", "nuxt", "solid-js", "astro"].some((d) => deps[d]) || fs.existsSync(path.join(cwd, "index.html"));
+  if (ui) add(L("Revisión visual en el navegador"), "", L("Tiene interfaz: alguien mira el cambio en pantalla (claro y oscuro, móvil y escritorio)"),
+    { note: L("Si cambias la interfaz, di qué pantallas tocaste y cómo verlas, y prueba claro/oscuro y una ventana estrecha.") });
+  if (has(".github/CODEOWNERS") || has("CODEOWNERS")) add(L("Aprobado por el responsable del código"), "", L("El repo tiene CODEOWNERS: hay dueños por zona"));
+  return out.slice(0, 12);
+}
+
+// Proposals tailored by Claude: it reads what the repo says about itself (no tools, nothing runs) plus what the
+// person tells about their team, and answers with standards for them to review. Nothing is saved here.
+async function qualityPropose(chat, about) {
+  const cwd = chat.cwd;
+  const read = (f, n = 3000) => { try { return fs.readFileSync(path.join(cwd, f), "utf8").slice(0, n); } catch { return ""; } };
+  const pkg = readJSON(path.join(cwd, "package.json"), null);
+  let root = [];
+  try { root = fs.readdirSync(cwd).filter((f) => !/^(node_modules|\.git)$/.test(f)).slice(0, 80); } catch {}
+  let workflows = [];
+  try { workflows = fs.readdirSync(path.join(cwd, ".github/workflows")).filter((f) => /\.ya?ml$/.test(f)).slice(0, 3); } catch {}
+  // Team size only (names stay here): how many people committed in the last year.
+  const authors = await git(cwd, "shortlog", "-sne", "--no-merges", "--since=1.year", "HEAD");
+  const people = authors.ok ? authors.out.split("\n").filter(Boolean).length : 0;
+  const parts = [
+    ["Archivos en la raíz", root.join("  ")],
+    ["package.json", pkg ? JSON.stringify({ name: pkg.name, scripts: pkg.scripts, dependencies: Object.keys(pkg.dependencies || {}), devDependencies: Object.keys(pkg.devDependencies || {}) }).slice(0, 3000) : ""],
+    ...["README.md", "PRODUCT.md", "CLAUDE.md", "CONTRIBUTING.md", "AGENTS.md"].map((f) => [f, read(f)]),
+    ...workflows.map((f) => [".github/workflows/" + f, read(".github/workflows/" + f, 2000)]),
+    ["CODEOWNERS", read(".github/CODEOWNERS", 800) || read("CODEOWNERS", 800)],
+    ["Equipo", people ? `${people} personas han hecho commits en el último año` : ""],
+    ["Estándares que ya tiene", JSON.stringify(qualityState(chat).all.map(({ name, kind, run }) => ({ name, kind, run })))],
+    ["Lo que cuenta la persona de su app, equipo o empresa", String(about || "").slice(0, 2000)],
+  ].filter(([, v]) => v);
+  const prompt = parts.map(([k, v]) => `## ${k}\n${v}`).join("\n\n") + `
+
+Propón entre 3 y 8 estándares de calidad para las tareas que Claude Code hace en este repo: lo que este equipo debería exigir antes de dar un cambio por terminado.
+- "command": lo comprueba un comando que ya existe en el repo (un script, un objetivo de make, lo que corre en CI). Sin tuberías, redirecciones ni &&. Código de salida 0 = cumple. No inventes scripts que no existen.
+- "manual": lo confirma una persona (revisión visual, QA, aprobación de alguien concreto, capturas…).
+- "files": patrones glob cuando solo aplica a una parte (p. ej. ["src/ui/**"]); vacío = cualquier cambio.
+- "blocking": false para lo lento o lo que solo debe avisar.
+- "note": instrucción breve para Claude (cómo cumplirlo, qué mirar).
+- "why": por qué se lo propones a este equipo, en una frase.
+Escribe en el idioma de la persona (${uiLang === "en" ? "English" : "español"}). Responde SOLO con JSON: {"standards":[{"name","kind","run","files","blocking","note","why"}]}`;
+  let out = "";
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), 120_000);
+  try {
+    const q = query({
+      prompt,
+      options: {
+        cwd: os.tmpdir(), model: PROPOSE_MODEL, tools: [], maxTurns: 1, settingSources: [], persistSession: false,
+        systemPrompt: "Ayudas a equipos de software a definir estándares de calidad concretos y comprobables. Respondes solo con JSON válido.",
+        pathToClaudeCodeExecutable: CLAUDE, abortController: ac,
+      },
+    });
+    for await (const m of q) {
+      if (m.type === "result") {
+        if (m.subtype === "success") out = String(m.result || "");
+        const cost = Number(m.total_cost_usd) || 0;
+        if (cost) addSpend(cost);
+      }
+    }
+  } finally { clearTimeout(timer); }
+  let list = [];
+  try { list = JSON.parse(out.slice(out.indexOf("{"), out.lastIndexOf("}") + 1)).standards || []; } catch {}
+  const ok = list.slice(0, 10).flatMap((x) => { try { return [{ ...quality.clean(x, L), why: String(x.why || "").slice(0, 300) }]; } catch { return []; } });
+  if (!ok.length) throw new Error(L("Claude no ha devuelto propuestas válidas. Prueba otra vez."));
+  return ok;
+}
+const PROPOSE_MODEL = process.env.CLAUDE_PANEL_PROPOSE_MODEL || "sonnet";
+
+function qualityPayload(chat) {
+  const st = qualityState(chat);
+  return {
+    repo: { file: quality.REPO_FILE, exists: st.repo.exists, hash: st.repo.hash, error: st.repo.error || null, standards: st.repo.standards, trusted: st.trusted, hasCommands: st.hasCommands },
+    mine: qualityPrefs.standards,
+    applies: st.applies.map((s) => s.key),
+    touched: (chat.touched || []).length,
+    off: chat.qualityOff || [],
+    quality: chat.quality || null,
+    running: qualityRuns.has(chat.id),
+    busy: chat.status !== "idle",
+    suggestions: qualitySuggestions(chat.cwd),
+  };
+}
+
+// POST /api/chats/:id/quality/<what>
+async function qualityAction(chat, what, body) {
+  if (what === "save") {
+    const list = quality.cleanList(body.standards, L);
+    if (body.scope === "repo") {
+      // Saved from the panel by the person: those commands are theirs, so trusted.
+      const hash = quality.writeRepo(chat.cwd, list);
+      qualityPrefs.trusted = [...new Set([...qualityPrefs.trusted, hash])].slice(-200);
+    } else if (body.scope === "me") qualityPrefs.standards = list;
+    else throw new Error(L("Tipo no válido"));
+    saveQualityPrefs();
+  } else if (what === "propose") {
+    return { proposals: await qualityPropose(chat, body.about) };
+  } else if (what === "trust") {
+    const { repo } = qualityState(chat);
+    if (!repo.exists || repo.hash !== body.hash) throw new Error(L("El archivo ha cambiado: vuelve a mirarlo"));
+    qualityPrefs.trusted = [...new Set([...qualityPrefs.trusted, repo.hash])].slice(-200);
+    saveQualityPrefs();
+  } else if (what === "check") {
+    if (chat.status !== "idle") throw new Error(L("Está trabajando: se comprobará al terminar"));
+    if (qualityRuns.has(chat.id)) throw new Error(L("Ya se está comprobando"));
+    runQuality(chat, { force: true }).then(() => touch(chat)).catch((e) => touch(chat, { t: "error", text: L("No se pudo comprobar la calidad: ") + short(e.message, 300) }));
+  } else if (what === "stop") {
+    qualityRuns.get(chat.id)?.abort();
+  } else if (what === "item") {
+    const key = String(body.key || "");
+    if (!/^(repo|me):[a-z0-9-]{1,40}$/.test(key)) throw new Error(L("Nombre no válido"));
+    const it = chat.quality?.items?.find((i) => i.key === key);
+    if (body.action === "skip" || body.action === "unskip") {
+      const off = new Set(chat.qualityOff || []);
+      body.action === "skip" ? off.add(key) : off.delete(key);
+      chat.qualityOff = [...off];
+      if (it) it.state = body.action === "skip" ? "skip" : it.kind === "manual" ? "todo" : "queued";
+    } else if ((body.action === "done" || body.action === "undo") && it?.kind === "manual") {
+      it.state = body.action === "done" ? "pass" : "todo";
+      it.by = body.action === "done" ? Date.now() : undefined;
+    } else throw new Error(L("Tipo no válido"));
+    touch(chat);
+  } else if (what === "fix") {
+    const failed = (chat.quality?.items || []).filter((i) => i.state === "fail");
+    if (!failed.length) throw new Error(L("No hay nada que arreglar"));
+    send(chat, "Arregla lo que falla de los estándares de calidad del proyecto:\n\n" +
+      failed.map((i) => `✗ ${i.name} (\`${i.run}\`, código ${i.code ?? "?"}):\n\`\`\`\n${i.out || ""}\n\`\`\`` + (i.note ? `\nNota: ${i.note}` : "")).join("\n\n"));
+    chat.qualityDirty = true;
+  } else throw new Error("not found");
+  return qualityPayload(chat);
+}
+
 // ---------- automatic titles ----------
 // After each turn a small one-shot call (no tools, nothing saved to disk) checks whether the
 // title still says what the conversation is about now, and replaces it if not.
@@ -1338,6 +1661,8 @@ function send(chat, text, files = []) {
     autoPicks.set(chat.id, pickModel(chat, text, files).finally(() => autoPicks.delete(chat.id)));
   }
   chat.asks.push({ ts: Date.now(), text });
+  // A new message from the person: Claude gets its full number of tries at the quality standards again.
+  if (chat.quality) { chat.quality.attempts = 0; chat.quality.gaveUp = false; chat.quality.blockedSig = null; }
   if (!chat.title) chat.title = short(text || files.map((f) => f.name).join(", "), 70);
   chat.status = chat.pending ? "waiting" : "working";
   if (!chat.activity || chat.awaitingAgents) { chat.activity = L("Pensando"); chat.activityIcon = "sync"; }
@@ -1385,6 +1710,13 @@ let chromeDefault = { t: 0, on: false };
 
 // The Jira issue a task works on ("Dar a Claude"): shown in the list, the header and the Jira tab.
 const jiraOf = (body) => (JIRA_ISSUE_RE.test(String(body.jiraKey || "")) ? { jiraKey: String(body.jiraKey) } : {});
+// What a task was opened for from the right panel ("Que lo arregle Claude" on a PR, a failed run, an alert…):
+// keys like "gh:owner/repo#12". The panel finds the task again from that row, archived or not.
+const SOURCE_RE = /^[\w.\/#:@-]{1,200}$/;
+const sourcesOf = (body) => {
+  const list = [...new Set((Array.isArray(body.sources) ? body.sources : []).map(String).filter((x) => SOURCE_RE.test(x)))].slice(0, 50);
+  return list.length ? { sources: list } : {};
+};
 // Model and effort chosen for a task: kept on the chat, used when its session starts, changed live while it runs.
 const EFFORTS = new Set(["low", "medium", "high", "xhigh", "max"]);
 const MODEL_RE = /^[\w.\-\[\]]{1,80}$/;
@@ -2463,7 +2795,10 @@ const server = http.createServer(async (req, res) => {
       const list = await Promise.all([...chats.values()].filter((c) => !c.archived).map(async (c) => ({ ...summary(c), ...(await chatGit(c)) })));
       const total = Object.values(spend).reduce((a, b) => a + b, 0);
       const archivedCount = [...chats.values()].filter((c) => c.archived).length;
-      return sendJSON(res, 200, { chats: list, projects: projs, spendToday: spend[today()] || 0, spendTotal: total, chromeDefault: chromeOn({}), archivedCount, jiraSite: jiraConfig()?.site || "", root: tilde(DEV), rootLocked: ROOT_FROM_ENV, onboarded: !!panelConfig.onboarded, started: BOOT, updatePending: update.pending ? { commits: update.pending.commits } : null });
+      // Archived tasks opened from the right panel, so its rows can still link to them.
+      const archivedLinks = [...chats.values()].filter((c) => c.archived && (c.sources?.length || c.jiraKey))
+        .map((c) => ({ id: c.id, title: c.title, project: c.project, repo: c.repo || "", updated: c.updated, archived: true, sources: c.sources || [], jiraKey: c.jiraKey || "" }));
+      return sendJSON(res, 200, { chats: list, projects: projs, spendToday: spend[today()] || 0, spendTotal: total, chromeDefault: chromeOn({}), archivedCount, archivedLinks, jiraSite: jiraConfig()?.site || "", root: tilde(DEV), rootLocked: ROOT_FROM_ENV, onboarded: !!panelConfig.onboarded, started: BOOT, updatePending: update.pending ? { commits: update.pending.commits } : null });
     }
     if (parts[0] === "api" && parts[1] === "chats" && parts[2] && parts.length === 3) {
       const c = chats.get(parts[2]);
@@ -2570,6 +2905,12 @@ const server = http.createServer(async (req, res) => {
       if (!f || parts.length !== 2) return sendJSON(res, 404, { error: "not found" });
       res.writeHead(200, { "Content-Type": f[1] + "; charset=utf-8", "Cache-Control": "max-age=3600" });
       return res.end(fs.readFileSync(path.join(HERE, "node_modules", f[0])));
+    }
+    if (parts[0] === "api" && parts[1] === "chats" && parts[3] === "quality" && parts.length === 4) {
+      const chat = chats.get(parts[2]);
+      if (!chat) return sendJSON(res, 404, { error: L("Tarea no encontrada") });
+      try { return sendJSON(res, 200, qualityPayload(chat)); }
+      catch (e) { return sendJSON(res, 500, { error: short(e.message, 300) }); }
     }
     if (parts[0] === "api" && parts[1] === "chats" && parts[3] === "term" && parts.length === 4) {
       const c = chats.get(parts[2]);
@@ -2698,7 +3039,7 @@ const server = http.createServer(async (req, res) => {
     // Workspace root: Claude sees every repo, but there is no git there to branch or copy.
     if (!proj) {
       if (body.worktree || branch) return sendJSON(res, 400, { error: L("En la raíz de {p} no hay git: elige un repo para trabajar en una rama o copia aparte.", { p: ws.name }) });
-      const chat = createChat(ws, short(body.title, 80), body.mode, { ...jiraOf(body), ...modelOf(body), ...draftOf(body), ...(typeof body.chrome === "boolean" && { chrome: body.chrome }) });
+      const chat = createChat(ws, short(body.title, 80), body.mode, { ...jiraOf(body), ...sourcesOf(body), ...modelOf(body), ...draftOf(body), ...(typeof body.chrome === "boolean" && { chrome: body.chrome }) });
       startWith(chat, body);
       return sendJSON(res, 200, { id: chat.id });
     }
@@ -2732,7 +3073,7 @@ const server = http.createServer(async (req, res) => {
           fs.appendFileSync(abs, (cur && !cur.endsWith("\n") ? "\n" : "") + "/.claude/worktrees/\n");
         }
       } catch {}
-      const chat = createChat(where, short(body.title, 80), body.mode, { cwd: dir, worktree: { path: dir, branch }, ...jiraOf(body), ...modelOf(body), ...draftOf(body), ...(typeof body.chrome === "boolean" && { chrome: body.chrome }) });
+      const chat = createChat(where, short(body.title, 80), body.mode, { cwd: dir, worktree: { path: dir, branch }, ...jiraOf(body), ...sourcesOf(body), ...modelOf(body), ...draftOf(body), ...(typeof body.chrome === "boolean" && { chrome: body.chrome }) });
       startWith(chat, body);
       return sendJSON(res, 200, { id: chat.id });
     }
@@ -2745,7 +3086,7 @@ const server = http.createServer(async (req, res) => {
       if (!r.ok) return sendJSON(res, 409, { error: "git: " + r.out });
       invalidateGit();
     }
-    const chat = createChat(where, short(body.title, 80), body.mode, { ...jiraOf(body), ...modelOf(body), ...draftOf(body), ...(typeof body.chrome === "boolean" && { chrome: body.chrome }) });
+    const chat = createChat(where, short(body.title, 80), body.mode, { ...jiraOf(body), ...sourcesOf(body), ...modelOf(body), ...draftOf(body), ...(typeof body.chrome === "boolean" && { chrome: body.chrome }) });
     startWith(chat, body);
     return sendJSON(res, 200, { id: chat.id });
   }
@@ -2990,6 +3331,11 @@ const server = http.createServer(async (req, res) => {
     const args = inside && abs !== chat.cwd ? [chat.cwd, "-g", target] : st.isFile() ? ["-g", target] : [abs];
     spawn(bin, args, { detached: true, stdio: "ignore" }).on("error", () => {}).unref();
     return sendJSON(res, 200, { ok: true });
+  }
+
+  if (action === "quality" && parts.length === 5) {
+    try { return sendJSON(res, 200, await qualityAction(chat, parts[4], body)); }
+    catch (e) { return sendJSON(res, e.message === "not found" ? 404 : 400, { error: short(e.message, 300) }); }
   }
 
   if (action === "send") {

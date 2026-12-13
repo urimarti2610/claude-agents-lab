@@ -5,7 +5,7 @@
   "main": "index.js",
   "scripts": {
     "test": "pnpm run check",
-    "check": "node --check server.mjs && node -e \"const s = require('fs').readFileSync('index.html', 'utf8'); new (require('vm').Script)(s.match(/<script>([\\s\\S]*?)<\\/script>/g).pop().slice(8, -9))\""
+    "check": "node --check server.mjs && node --check quality.mjs && node --check usage.mjs && node -e \"const s = require('fs').readFileSync('index.html', 'utf8'); new (require('vm').Script)(s.match(/<script>([\\s\\S]*?)<\\/script>/g).pop().slice(8, -9))\""
   },
   "keywords": [],
   "license": "MIT",
