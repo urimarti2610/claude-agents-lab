@@ -605,22 +605,51 @@
   #sbDetails:not([hidden]) { display: flex; flex-direction: column; min-height: calc(100% - 56px); }
   #sbPorts { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--border-muted); }
   #sbPorts > summary .counter { margin-left: 4px; }
-  #portsRefresh { margin: 0 0 0 auto; color: var(--fg-muted); display: inline-flex; }
+  #portsRefresh { margin: 0 0 0 auto; color: var(--fg-muted); display: inline-flex; padding: 2px; border-radius: var(--radius); }
+  #portsRefresh:hover { color: var(--fg); background: var(--row-hover); }
   #portsRefresh.busy .oct { animation: spin .8s linear infinite; }
-  .pgroup { margin: 0 0 10px; }
-  .pgroup > header { display: flex; align-items: center; gap: 6px; font-weight: 600; margin: 0 0 4px; min-width: 0; }
-  .pgroup > header > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .pgroup > header .btn { margin-left: auto; flex: none; }
-  .pgroup ul { list-style: none; margin: 0; padding: 0; }
-  .prow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0 8px; align-items: center; padding: 4px 0; border-top: 1px solid var(--border-muted); }
-  .prow:first-child { border-top: 0; }
-  .prow .pnum { font: 12px var(--mono); font-weight: 600; color: var(--accent); text-decoration: none; min-width: 44px; }
-  .prow .pnum:hover { text-decoration: underline; }
-  .prow .pwhat { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .prow .psub { grid-column: 2 / 4; color: var(--fg-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
-  .prow .ptag { font-size: 11px; color: var(--fg-muted); border: 1px solid var(--border); border-radius: 2em; padding: 0 6px; margin-left: 4px; }
-  .prow .ptag.warn { color: var(--attention-fg, #9a6700); border-color: currentColor; }
-  .prow .btn.sm { padding: 0 8px; height: 22px; font-size: 11px; }
+  #sbPortList { display: grid; gap: 12px; }
+  .ptgrp > header { display: flex; align-items: center; gap: 6px; min-width: 0; margin: 0 0 4px; padding: 0 2px; color: var(--fg-muted); font-size: 11px; font-weight: 600; letter-spacing: .02em; }
+  .ptgrp > header .oct { width: 12px; height: 12px; flex: none; }
+  .ptgrp > header .gname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg); }
+  .ptgrp > header .gcount { font-weight: 400; }
+  .ptgrp > header .linkbtn { margin-left: auto; flex: none; font-size: 11px; font-weight: 500; color: var(--fg-muted); }
+  .ptgrp > header .linkbtn:hover { color: var(--danger); }
+  .ptlist { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border-muted); border-radius: var(--radius); overflow: hidden; }
+  .sb .ptrow { display: grid; -webkit-line-clamp: unset; overflow: visible; font-size: 12px; grid-template-columns: 58px minmax(0, 1fr) auto; gap: 1px 10px; align-items: center; padding: 7px 8px; border-top: 1px solid var(--border-muted); }
+  .ptrow:first-child { border-top: 0; }
+  .ptrow:hover, .ptrow:focus-within { background: var(--row-hover); }
+  .ptnum { grid-row: 1 / 3; justify-self: start; display: inline-flex; align-items: center; gap: 5px; font: 600 12px var(--mono); color: var(--accent);
+    text-decoration: none; padding: 2px 7px; border-radius: 999px; background: var(--accent-subtle); white-space: nowrap; }
+  .ptnum::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--success); flex: none; }
+  .ptnum:hover { text-decoration: none; filter: brightness(1.15); }
+  .ptrow.sys .ptnum { color: var(--fg-muted); background: var(--canvas-subtle); }
+  .ptrow.sys .ptnum::before { background: var(--fg-muted); }
+  .ptname { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 13px; font-weight: 500; color: var(--fg); }
+  .ptname > b { font-weight: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .ptsub { grid-column: 2; display: flex; align-items: center; gap: 4px; min-width: 0; font-size: 11px; color: var(--fg-muted); }
+  .ptsub .oct { width: 12px; height: 12px; flex: none; }
+  .ptsub > span, .ptsub > button { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .ptsub > .mono { font-family: var(--mono); }
+  .ptsub > button { all: unset; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg-muted); }
+  .ptsub > button:hover, .ptsub > button:focus-visible { color: var(--accent); text-decoration: underline; }
+  .pttag { flex: none; display: inline-flex; align-items: center; gap: 3px; font-size: 10px; font-weight: 500; line-height: 16px; padding: 0 6px; border-radius: 999px; color: var(--fg-muted); border: 1px solid var(--border); }
+  .pttag .oct { width: 10px; height: 10px; }
+  .pttag.warn { color: var(--attention); background: var(--attention-subtle); border-color: transparent; }
+  .pttag.self { color: var(--done); background: var(--agent-subtle); border-color: transparent; }
+  .ptact { grid-row: 1 / 3; grid-column: 3; display: inline-flex; align-items: center; justify-content: center; gap: 4px; height: 24px; min-width: 24px; padding: 0 5px; box-sizing: border-box;
+    border: 1px solid transparent; border-radius: var(--radius); background: none; color: var(--fg-muted); font-family: inherit; font-size: 11px; font-weight: 600; cursor: pointer; opacity: 0; transition: opacity .12s, background .12s, color .12s; }
+  .ptrow:hover .ptact, .ptrow:focus-within .ptact, .ptact.armed, .ptact.force { opacity: 1; }
+  @media (hover: none) { .ptact { opacity: 1; } }
+  .ptact:hover { color: var(--danger); background: var(--danger-subtle); }
+  .ptact.armed, .ptact.force { color: var(--danger); background: var(--danger-subtle); border-color: currentColor; padding: 0 8px; }
+  .ptact:disabled { opacity: .6; cursor: progress; }
+  .ptact .oct { width: 14px; height: 14px; }
+  .ptsys { display: flex; flex-wrap: wrap; gap: 4px; }
+  .ptsys > span { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--fg-muted); padding: 2px 7px; border: 1px solid var(--border-muted); border-radius: 999px; }
+  .ptsys > span > b { font: 600 11px var(--mono); color: var(--fg); }
+  .ptsys > span.warn { border-color: var(--attention); }
+  .ptempty { display: flex; align-items: center; gap: 8px; color: var(--fg-muted); font-size: 12px; padding: 10px; border: 1px dashed var(--border-muted); border-radius: var(--radius); }
   .sb .ext li { display: grid; grid-template-columns: auto 1fr auto; gap: 0 6px; align-items: center; }
   .sb .ext .ename { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .sb .ext .bar { grid-column: 2 / 4; margin: 4px 0 2px; height: 6px; }
@@ -1228,7 +1257,6 @@ if (LANG === "en") document.documentElement.style.setProperty("--mine-label", '"
 document.documentElement.lang = LANG;
 const EN = {
   "Puertos abiertos": "Open ports",
-  "¿Seguro?": "Sure?",
   "Volver a leer los puertos": "Read the ports again",
   "Refrescar puertos": "Refresh ports",
   "No hay nada escuchando.": "Nothing is listening.",
@@ -1250,6 +1278,12 @@ const EN = {
   "El proceso sigue en el puerto {p}": "The process is still on port {p}",
   "{n} parado": "{n} stopped",
   "Puerto {p} cerrado": "Port {p} closed",
+  "impresoras": "printers",
+  "Ninguno de tus proyectos tiene puertos abiertos.": "None of your projects has open ports.",
+  "Abrir la tarea": "Open the task",
+  "raíz del proyecto": "project root",
+  "¿Parar?": "Stop?",
+  "¿Cerrar?": "Close?",
   "Estimación a precios de la API con el historial de Claude Code de este ordenador. Con el plan Max no pagas por uso: muestra en qué se van tus límites.": "Estimate at API prices from this computer's Claude Code history. On the Max plan you don't pay per use: it shows where your limits go.",
   "{q} preguntas en {s} sesiones": "{q} questions in {s} sessions",
   "Parte fija que va en cada petición": "Fixed part sent with every request",
@@ -3731,74 +3765,128 @@ async function loadPorts() {
   catch (e) { $("#sbPortList").replaceChildren(el("div", "jnote", e.message)); }
   finally { portsBusy = false; $("#portsRefresh").classList.remove("busy"); }
 }
+// Well-known services of the system ports (another user's processes, so no name of their own).
+const SYS_PORTS = { 22: "SSH", 25: "SMTP", 53: "DNS", 111: "rpcbind", 631: L("impresoras"), 3306: "MySQL", 3389: "RDP", 5353: "mDNS", 5355: "LLMNR",
+  5432: "PostgreSQL", 6379: "Redis", 9090: "Cockpit", 11434: "Ollama", 27017: "MongoDB" };
+// "node …/node_modules/vite/bin/vite.js" → "vite", "python3 -m http.server 8000" → "http.server", "node server.mjs" → "server.mjs".
+const RUNTIMES = /^(node|nodejs|bun|deno|python[\d.]*|ruby|php|java|npx|pnpm|npm|yarn|uv|uvx|tsx|ts-node)$/;
+function progName(p) {
+  const args = String(p.cmd || "").split(/\s+/).filter(Boolean);
+  const base = (x) => x.replace(/\/+$/, "").split("/").pop();
+  if (!args.length) return p.name || "?";
+  const bin = base(args[0]);
+  if (!RUNTIMES.test(bin)) return bin;
+  for (let i = 1; i < args.length; i++) {
+    const a = args[i];
+    if (a === "-m" && args[i + 1]) return args[i + 1];
+    if (a === "run" || a === "exec" || a === "x") continue;
+    if (a.startsWith("-")) continue;
+    const pkg = a.match(/node_modules\/(?:\.bin\/([^/]+)|(@[^/]+\/[^/]+|[^/]+))/);
+    const name = pkg ? pkg[1] || pkg[2].replace(/^@[^/]+\//, "") : base(a);
+    const sub = args[i + 1];
+    return sub && /^(dev|start|serve|preview|watch|server|run)$/.test(sub) ? `${name} ${sub}` : name;
+  }
+  return bin;
+}
 function renderPorts({ ports }) {
   const box = $("#sbPortList");
   const mine = ports.filter((p) => p.kind !== "system");
   const cnt = $("#cntPorts"); cnt.textContent = mine.length; cnt.hidden = !mine.length;
-  if (!ports.length) { box.replaceChildren(el("div", "jnote", L("No hay nada escuchando."))); return; }
+  if (!ports.length) { box.replaceChildren(el("div", "ptempty", L("No hay nada escuchando."))); return; }
   const groups = new Map();
-  for (const p of ports) {
-    const k = p.kind === "system" ? "\u0001sys" : p.project || "\u0000other";
+  for (const p of mine) {
+    const k = p.project || "\u0000other";
     if (!groups.has(k)) groups.set(k, []);
     groups.get(k).push(p);
   }
   const out = [];
+  if (!mine.length) out.push(el("div", "ptempty", L("Ninguno de tus proyectos tiene puertos abiertos.")));
   for (const [k, rows] of groups) {
-    const g = el("section", "pgroup"), h = el("header");
-    const name = k === "\u0001sys" ? L("Del sistema") : k === "\u0000other" ? L("Fuera de ~/dev") : k;
-    h.append(oct(k === "\u0001sys" ? "lock" : k === "\u0000other" ? "terminal" : "repo"), el("span", "", name));
+    const g = el("section", "ptgrp"), h = el("header");
+    const other = k === "\u0000other";
+    h.append(oct(other ? "terminal" : "repo"), el("span", "gname", other ? L("Fuera de ~/dev") : k), el("span", "gcount", String(rows.length)));
     // A compose project: stop all of it (its database and other containers too), not just one port.
     const compose = [...new Set(rows.map((p) => p.container?.compose).filter(Boolean))];
     if (compose.length === 1 && rows.filter((p) => p.kind === "container").length > 1) {
-      const b = armedButton(L("Parar todo"), L("¿Parar {n}?", { n: compose[0] }), () => closePort({ port: rows[0].port, compose: compose[0] }), "btn sm danger");
+      const b = armedButton(L("Parar todo"), L("¿Parar {n}?", { n: compose[0] }), () => closePort({ port: rows[0].port, compose: compose[0] }), "linkbtn");
       b.title = L("Para todos los contenedores de {n} (docker compose)", { n: compose[0] });
       h.append(b);
     }
-    const ul = el("ul");
+    const ul = el("ul", "ptlist");
     for (const p of rows) ul.append(portRow(p));
     g.append(h, ul); out.push(g);
+  }
+  // System ports: not yours to close, so just a compact line of what they are.
+  const sys = ports.filter((p) => p.kind === "system");
+  if (sys.length) {
+    const g = el("section", "ptgrp"), h = el("header"), line = el("div", "ptsys");
+    h.append(oct("lock"), el("span", "gname", L("Del sistema")), el("span", "gcount", String(sys.length)));
+    for (const p of sys) {
+      const c = el("span", p.exposed ? "warn" : "");
+      c.append(el("b", "", String(p.port)), SYS_PORTS[p.port] || "");
+      c.title = [L("Proceso de otro usuario (root): ciérralo tú con sudo"), p.exposed && L("Escucha en todas las interfaces: otros equipos de tu red pueden conectarse")].filter(Boolean).join("\n");
+      line.append(c);
+    }
+    g.append(h, line); out.push(g);
   }
   box.replaceChildren(...out);
 }
 function portRow(p) {
-  const li = el("li", "prow");
-  const a = el("a", "pnum", ":" + p.port);
-  a.href = `http://localhost:${p.port}/`; a.title = L("Abrir en el navegador");
-  const what = el("span", "pwhat");
-  if (p.kind === "container") what.textContent = p.container.service || p.container.name;
-  else what.textContent = p.self ? L("este panel") : p.name || "?";
-  if (p.exposed) { const t = el("span", "ptag warn", L("red")); t.title = L("Escucha en todas las interfaces: otros equipos de tu red pueden conectarse"); what.append(t); }
-  let act;
-  if (p.kind === "system") { act = el("span"); li.title = L("Proceso de otro usuario (root): ciérralo tú con sudo"); }
-  else if (p.self) act = el("span");
-  else act = closeButton(p);
-  const sub = el("span", "psub");
+  const li = el("li", "ptrow");
+  const a = el("a", "ptnum", String(p.port));
+  a.href = `http://localhost:${p.port}/`; a.target = "_blank"; a.rel = "noopener noreferrer"; a.title = L("Abrir en el navegador");
+  const name = el("span", "ptname");
+  name.append(el("b", "", p.kind === "container" ? p.container.service || p.container.name : progName(p)));
+  if (p.self) name.append(el("span", "pttag self", L("este panel")));
+  if (p.exposed) { const t = el("span", "pttag warn"); t.append(oct("globe"), L("red")); t.title = L("Escucha en todas las interfaces: otros equipos de tu red pueden conectarse"); name.append(t); }
+  const sub = el("span", "ptsub");
   if (p.kind === "container") {
-    sub.textContent = [p.container.image.replace(/^.*\//, ""), p.container.inner !== p.port && "→ :" + p.container.inner].filter(Boolean).join(" ");
+    const img = p.container.image.replace(/^.*\//, "");
+    sub.append(oct("cpu"), el("span", "mono", img + (p.container.inner !== p.port ? " → :" + p.container.inner : "")));
     li.title = `${p.container.name} (${p.container.id})\n${p.container.image}`;
-  } else if (p.kind === "process") {
-    sub.textContent = [p.task ? "▸ " + p.task.title : "", p.worktree && !p.task ? p.worktree : "", p.repo, !p.task && !p.project ? p.cwd : ""].filter(Boolean).join(" · ") || p.cwd;
+  } else {
+    if (p.task) {
+      const t = el("button", "", p.task.title); t.type = "button"; t.title = L("Abrir la tarea");
+      t.onclick = () => { openChat(p.task.id); location.hash = p.task.id; };
+      sub.append(oct("comment-discussion"), t);
+    } else if (p.worktree) sub.append(oct("git-branch"), el("span", "mono", p.worktree));
+    else {
+      const root = p.project ? `~/dev/${p.project}` : "";
+      const rel = root && p.cwd.startsWith(root) ? p.cwd.slice(root.length).replace(/^\//, "") : p.cwd;
+      sub.append(oct("file-directory"), el("span", "mono", rel ? rel + "/" : L("raíz del proyecto")));
+    }
     li.title = `pid ${p.pid} · ${p.cwd}\n${p.cmd}`;
   }
-  li.append(a, what, act);
-  if (sub.textContent) li.append(sub);
+  li.append(a, name);
+  if (!p.self) li.append(closeButton(p));
+  li.append(sub);
   return li;
 }
+// Icon button that asks once ("¿Cerrar?") before acting, like armedButton.
+function ptAction(icon, confirm, fn, title) {
+  const b = el("button", "ptact"); b.type = "button"; b.title = title; b.setAttribute("aria-label", title); b.append(oct(icon));
+  let t;
+  const reset = () => { b.classList.remove("armed"); b.replaceChildren(oct(icon)); };
+  b.onclick = async () => {
+    if (!b.classList.contains("armed")) { b.classList.add("armed"); b.textContent = confirm; clearTimeout(t); t = setTimeout(reset, 4000); return; }
+    clearTimeout(t); b.disabled = true;
+    if ((await fn(b)) === false) { b.disabled = false; reset(); }
+  };
+  return b;
+}
 function closeButton(p) {
-  const label = p.kind === "container" ? L("Parar") : L("Cerrar");
-  const b = armedButton(label, L("¿Seguro?"), async () => {
-    const r = await closePort(p.kind === "container" ? { port: p.port, container: p.container.id } : { port: p.port, pid: p.pid });
+  const ct = p.kind === "container";
+  return ptAction(ct ? "square" : "x", ct ? L("¿Parar?") : L("¿Cerrar?"), async (b) => {
+    const r = await closePort(ct ? { port: p.port, container: p.container.id } : { port: p.port, pid: p.pid });
     if (r === "still") {
       // It ignored SIGTERM: offer kill -9 in the same place.
-      const f = armedButton(L("Forzar"), L("¿kill -9?"), () => closePort({ port: p.port, pid: p.pid, force: true }), "btn sm danger");
+      const f = armedButton(L("Forzar"), L("¿kill -9?"), () => closePort({ port: p.port, pid: p.pid, force: true }), "ptact force");
       f.title = L("No se ha cerrado por las buenas. Forzar lo mata sin dejarle guardar nada.");
       b.replaceWith(f);
       return;
     }
-    if (r === false) return false;
-  }, "btn sm");
-  b.title = p.kind === "container" ? L("Para el contenedor {n}", { n: p.container.name }) : L("Cierra el proceso {n} (pid {pid})", { n: p.name, pid: p.pid });
-  return b;
+    return r;
+  }, ct ? L("Para el contenedor {n}", { n: p.container.name }) : L("Cierra el proceso {n} (pid {pid})", { n: progName(p), pid: p.pid }));
 }
 async function closePort(body) {
   try {
