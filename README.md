@@ -1,28 +1,50 @@
-# claude-agents-lab
+# Claude Panel
 
-A local web panel to run many Claude Code agents across the projects on your computer, and to drive the work around
-them, GitHub and Jira, from the same place.
+**All your Claude Code projects on one screen.** A page on your own computer to run several Claude Code agents at once,
+with GitHub and Jira in the same place. Free and open source.
+
+[![Claude Panel in 50 seconds](https://img.youtube.com/vi/ZmcA91_SEFU/maxresdefault.jpg)](https://www.youtube.com/watch?v=ZmcA91_SEFU)
+
+<sub>▶ 50-second video · [Read the story](https://urimarti.com/en/blog/claude-panel/) · [Project page](https://urimarti.com/en/projects/claude-panel/)</sub>
+
+## Why
+
+Claude Code is great. Using it on five projects at once is not: a terminal per project, GitHub in one tab, Jira in
+another, and the constant question of *which agent is waiting for me?*
+
+Claude Panel puts every agent, and the work around them, in a single page.
 
 ![A task: Claude's work, a diff, test output and a summary table, with context and token use on the right](docs/screenshots/chat.png)
 
-## Three blocks
+## What you get
+
+- **See who needs you.** Every folder in your projects folder is a project, every task a real Claude Code session
+  (your own login and settings). The sidebar shows who is *working*, who *needs you* and what is *ready*. Permission
+  requests and questions arrive as cards: one click and you are back to what you were doing.
+- **No stepping on each other.** Run several agents on the same repo: each gets its own copy (a git worktree) and its own
+  branch.
+- **GitHub next to the chat.** PRs with their checks and reviews, and why one can't be merged. Merge, update or close one
+  or many at once. Actions, Dependabot alerts. Anything that needs thinking ("fix this PR", "fix this vulnerability")
+  becomes a new agent.
+- **Jira to merge without leaving the page.** Pick an issue, click **Give to Claude**: it works on its own branch and
+  ends in a PR. Merge it and the issue moves to Done.
+- **Know what it costs.** Context and plan usage per task, and a view of where your credits went, by project, model, tool
+  and skill.
+- **Done means done.** Quality standards (tests, lint, a visual review) a task must pass before Claude may call it done.
 
 ```mermaid
 flowchart LR
-  J["<b>3 · Jira</b><br/>pick · create · assign"] -- "Give to Claude" --> A["<b>1 · Agents</b><br/>one per folder,<br/>own branch each"]
-  A -- "push + PR" --> G["<b>2 · GitHub</b><br/>PRs · Actions · Security"]
+  J["<b>Jira</b><br/>pick · create · assign"] -- "Give to Claude" --> A["<b>Agents</b><br/>one per folder,<br/>own branch each"]
+  A -- "push + PR" --> G["<b>GitHub</b><br/>PRs · Actions · Security"]
   G -- "Let Claude fix it" --> A
   G -- "Merge → issue Done" --> J
 ```
 
-| | Block | What you get | Docs |
-| --- | --- | --- | --- |
-| 1 | **Many agents, one per folder of your PC** | Every folder in your projects folder (`~/dev` or the one you pick) is a project. Run several Claude Code agents per project, each in its own git worktree and branch so they never touch each other's files. Live status (working / needs you / ready), permission and question cards, permission mode per task, context and plan usage, git and a console per task, sessions brought in from the terminal and back. | [docs/agents.md](docs/agents.md) |
-| 2 | **GitHub** | Open PRs with checks, reviews and why they can't be merged; merge, update, close, one or many at once. Actions runs, re-run failed. Dependabot alerts with background notifications. Anything that needs thinking (fix this PR, review these, combine the Dependabot PRs, fix this vulnerability) becomes a new agent. | [docs/github.md](docs/github.md) |
-| 3 | **Jira** | Link each folder to its Jira project. List mine / all / current sprint, create issues, assign, move status. *Give to Claude* starts an agent on its own branch that ends in a PR; merging that PR moves the issue to Done. | [docs/jira.md](docs/jira.md) |
-
-## Panel (`panel/`)
-Local web page (127.0.0.1 only). See `PRODUCT.md` for who it is for and its constraints.
+| | | Learn more |
+| --- | --- | --- |
+| **Agents** | One per folder of your PC, live status, permission modes, git and a console per task, terminal sessions brought in. | [docs/agents.md](docs/agents.md) |
+| **GitHub** | PRs, Actions, Dependabot, bulk actions, "Let Claude fix it". | [docs/github.md](docs/github.md) |
+| **Jira** | Link a folder to its project, list, create, assign, *Give to Claude*. | [docs/jira.md](docs/jira.md) |
 
 | New task | Dark theme | Focus mode |
 |---|---|---|
@@ -30,54 +52,53 @@ Local web page (127.0.0.1 only). See `PRODUCT.md` for who it is for and its cons
 
 <sub>Screenshots use a demo folder with made-up projects.</sub>
 
-Requirements: Node 18+, pnpm, `claude` in `PATH`, `python3` (terminal view), optional `gh`.
+## Private by design
+
+Everything runs on your computer (`127.0.0.1` only). It uses your own `claude`, your `gh` session and your Jira token,
+which never goes through Claude. Nothing is sent anywhere else. See [PRODUCT.md](PRODUCT.md) for who it is for and its
+constraints.
+
+## Get started
+
+You need Node 18+, [pnpm](https://pnpm.io), the [`claude`](https://claude.com/claude-code) command, and `python3`
+(for the terminal view). [`gh`](https://cli.github.com) signed in is optional, for GitHub.
 
 ```sh
-panel/start.sh   # installs deps if missing, starts the server if not running, opens the browser
+git clone https://github.com/urimarti2610/claude-agents-lab
+cd claude-agents-lab
+panel/start.sh
 ```
-- URL: http://127.0.0.1:4777 (change with `CLAUDE_PANEL_PORT`).
-- Projects folder: any folder of your PC, `~/dev` by default. Pick it in the setup wizard shown on first run, from New task → "Cambiar carpeta" or in Preferences; it is saved in `~/.config/claude-panel/config.json`. `CLAUDE_PANEL_DEV` fixes it and hides the choice.
-- Setup wizard (first run, and again from Preferences): projects folder, GitHub (`gh` installed and signed in) and Jira (optional).
-- Language: Spanish or English, in Preferences (gear icon). Defaults to the browser language.
-- Updates itself: when the page opens, if this folder is on `main`, with no local changes or commits, and `origin/main` has something new, it pulls it (fast-forward only), reinstalls dependencies if the lockfile changed and restarts the server, showing "Actualizando Claude Panel…" meanwhile. Also restarts when the folder moved without it (a pull by hand), and restarts a server too old to update itself. It also updates as soon as the server starts (at login). If tasks are working it downloads the new version anyway and restarts by itself when the last one finishes; a bar says so, with a "Reiniciar ahora" button. On another branch it only says why it did not update. Turn it off with `CLAUDE_PANEL_NO_UPDATE=1`.
-- Archiving a task deletes its files: its separate copy (git worktree) and the files attached in it. A copy with uncommitted or untracked changes is left alone (the toast says so), one an open task still uses (a fork) is not touched, and the branch stays, so no commit is lost. Reopening a task makes its copy again from its branch; its attachments don't come back. At start the server does the same for tasks archived before, and New task → Archivadas → "Borrar copias" retries the copies left behind.
-- Files and images: paste them (Ctrl+V), drop them on the message box or pick them with the clip (up to 30 MB each). They are saved in `~/.local/share/claude-panel/uploads/`, never in the repo, and Claude may read that folder without asking. PNG, JPEG, GIF and WebP up to 5 MB reach Claude as images; every file also goes with its path.
-- Where the credits go (chart icon in the top bar): reads Claude Code's own history on this machine (`~/.claude/projects/`, terminal sessions included) and estimates, at API prices, what went to each folder, model, MCP connector (its replies and just being connected), skill, tool, agent launched by Claude, the context and the most expensive questions, for the last 7, 30 or 90 days, with tips to spend less. Nothing leaves the machine; the first read takes a few seconds and is then cached in `usage-cache.json`.
-- Quality standards (Detalles → Calidad, or ⋯ → Estándares de calidad): checks a task must pass before Claude may call it done. A command (exit code 0 = met, run by the panel in the task's folder, no shell) or something a person confirms (QA, visual review); optionally only when certain files change (globs). When Claude ends a turn that changed files, a `Stop` hook runs them: a failing blocking command sends Claude back to fix it, up to 3 times per message, or until it changes nothing and explains why. The repo's standards live in `.claude/quality.json` (commit it so the whole team shares them; the panel runs a repo's commands only once you trust that exact file); your own apply to every project and live in `quality.json` in the data folder. With none yet, the dialog proposes some from the repo (package.json scripts, Cargo, Go, pytest, Makefile, a UI, CODEOWNERS) and can ask Claude (`CLAUDE_PANEL_PROPOSE_MODEL`, `sonnet` by default) for ones tailored to the repo's docs, CI, team size and what you tell it about your team. Edits made through Bash are not seen as changes.
-- Data: `~/.local/share/claude-panel/`. Log: `$TMPDIR/claude-panel-$USER.log`.
-- Stop: `kill $(lsof -ti tcp:4777 -sTCP:LISTEN)`.
-- Dependabot (GitHub → Security, only in repos of your GitHub account with a `pnpm-lock.yaml` (at the root, or in a folder up to two levels down, like this repo's `panel/`)): installs the setup kept in a templates repo (`templates/dependabot`; `urimarti2610/platform` by default, change it with `CLAUDE_PANEL_DEPENDABOT_TEMPLATES=owner/repo`): repo settings now, the two files in a PR on `chore/dependabot-platform`. Hidden when the templates repo can't be read.
-- Install as an app: in Chrome/Edge, the install icon in the address bar (or ⋮ → Cast, save and share → Install page as app). The server must be running for the app to load.
-- Install as a desktop app that starts the server if it isn't running and opens the panel in its own Chrome window (the one Preferences → Stop closes): `make start-mac` (creates `~/Applications/Claude Panel.app`) or `make start-linux` (a `claude-panel` systemd user service, enabled at login, and a menu entry; with GTK 4, libadwaita and WebKitGTK 6 installed — Fedora `gtk4 libadwaita webkitgtk6.0 python3-gobject` — the entry opens `panel/desktop.py`, a native window with no browser, whose links to other sites open in your browser). Both open it when done; re-run after moving the repo. Not available on Windows: the terminal needs a Unix pty.
-- macOS, start the server at login: a LaunchAgent in `~/Library/LaunchAgents/claude-panel.plist` (below; replace `/path/to/claude-agents-lab`, `/Users/you` and `$TMPDIR` with absolute paths), then `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/claude-panel.plist`. It restarts the server after a crash but not after the stop command above; start it again with `launchctl kickstart gui/$(id -u)/claude-panel`, remove it with `launchctl bootout gui/$(id -u)/claude-panel` and delete the file. launchd doesn't read your shell profile: `PATH` must reach `node`, `claude` and `gh`, and other variables (`CLAUDE_PANEL_*`) go in `EnvironmentVariables`.
-  <details><summary>claude-panel.plist</summary>
 
-  ```xml
-  <?xml version="1.0" encoding="UTF-8"?>
-  <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-  <plist version="1.0">
-  <dict>
-    <key>Label</key><string>claude-panel</string>
-    <key>ProgramArguments</key>
-    <array><string>/usr/bin/env</string><string>node</string><string>server.mjs</string></array>
-    <key>WorkingDirectory</key><string>/path/to/claude-agents-lab/panel</string>
-    <key>EnvironmentVariables</key>
-    <dict>
-      <key>PATH</key><string>/Users/you/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
-      <key>SHELL</key><string>/bin/zsh</string>
-    </dict>
-    <key>RunAtLoad</key><true/>
-    <key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>
-    <key>ThrottleInterval</key><integer>10</integer>
-    <key>StandardOutPath</key><string>$TMPDIR/claude-panel-$USER.log</string>
-    <key>StandardErrorPath</key><string>$TMPDIR/claude-panel-$USER.log</string>
-  </dict>
-  </plist>
-  ```
-  </details>
+That installs what is missing, starts the server and opens <http://127.0.0.1:4777>. A setup wizard on first run asks for
+your projects folder (`~/dev` by default), checks GitHub and, optionally, connects Jira. Spanish or English, in
+Preferences (it follows your browser).
+
+**Rather let your AI do it?** Paste this into Claude Code:
+
+> Install Claude Panel (https://github.com/urimarti2610/claude-agents-lab) on my computer and get it ready to use with my projects. First check what it needs: Node 18 or later, pnpm, the `claude` command in PATH, python3 and, optionally, `gh` signed in. Clone the repo and start it with `panel/start.sh`. My projects live in the folder I tell you (`~/dev` by default; if it is another one, use `CLAUDE_PANEL_DEV`). On Linux, offer `make start-linux` so it starts at login; on macOS, `make start-mac`. If I use Jira, explain how to connect it from the Jira tab and how to link each folder to its project. Don't change anything in my projects. When you are done, open http://127.0.0.1:4777 and tell me which projects it found.
+
+### Every day
+
+| I want to… | Do this |
+| --- | --- |
+| Open it | `panel/start.sh` |
+| Have it start at login, in its own window | `make start-linux` or `make start-mac` |
+| Install it as an app from the browser | Chrome/Edge install icon in the address bar |
+| Stop it | `kill $(lsof -ti tcp:4777 -sTCP:LISTEN)` |
+| Change the port | `CLAUDE_PANEL_PORT=4800 panel/start.sh` |
+
+It keeps itself up to date: when you open the page and this folder is on `main` with no local changes, it pulls the new
+version and restarts. Turn that off with `CLAUDE_PANEL_NO_UPDATE=1`.
+
+**More:** the [panel reference](docs/panel.md) has every detail: files and images, archiving, usage, quality standards,
+Dependabot setup, the desktop app and starting at login on macOS.
 
 ## Contributing
-Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for how to run the panel, the rules the code keeps and what to check before a PR.
+
+Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for how to run the panel, the rules the code
+keeps and what to check before a PR.
 
 ## License
-[MIT](LICENSE). The panel inlines [Octicons](https://primer.style/octicons) (© GitHub, Inc., MIT License) and serves [xterm.js](https://xtermjs.org) (MIT) from its dependencies.
+
+[MIT](LICENSE). The panel inlines [Octicons](https://primer.style/octicons) (© GitHub, Inc., MIT License) and serves
+[xterm.js](https://xtermjs.org) (MIT) from its dependencies.
