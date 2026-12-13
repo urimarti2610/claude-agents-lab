@@ -571,7 +571,7 @@
   .asklist .txt { font: 13px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 
   /* sidebar */
-  .sidebar { padding: 0 0 16px; font-size: 12px; position: sticky; top: 0; align-self: start; height: var(--sc-h, 70vh); overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+  .sidebar { padding: 0 10px 16px 0; font-size: 12px; position: sticky; top: 0; align-self: start; height: var(--sc-h, 70vh); overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
   .sb { padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px solid var(--border-muted); }
   details.sb > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 4px; margin: 0 0 8px; border-radius: var(--radius); }
   details.sb > summary::-webkit-details-marker { display: none; }
@@ -608,7 +608,7 @@
     .content:not(.noside) ~ #composer .composer-inner { width: auto; }
     /* contain: size so the list never makes the composer taller: it fills the composer's height and scrolls. */
     .content:not(.noside) ~ #composer #sbPorts { display: block; grid-column: 2; grid-row: 1; contain: size; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin;
-      margin: 0; padding: 0 2px 0 0; border: 0; font-size: 12px; }
+      margin: 0; padding: 0 10px 0 0; border: 0; font-size: 12px; }
   }
   #sbPorts > summary { position: sticky; top: 0; z-index: 1; background: var(--canvas); padding-bottom: 4px; }
   #sbPorts > summary .counter { margin-left: 4px; }
