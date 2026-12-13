@@ -607,8 +607,8 @@ function restartSelf() {
     setTimeout(() => process.exit(0), 5000); // in case systemd doesn't stop us
     return;
   }
-  const cmd = `sleep 1; exec ${JSON.stringify(process.execPath)} ${process.argv.slice(1).map((a) => JSON.stringify(a)).join(" ")}`;
-  spawn("/bin/sh", ["-c", cmd], { cwd: process.cwd(), env: process.env, detached: true, stdio: "inherit" }).unref();
+  // The script is fixed; node's path and arguments go in as $0 "$@" so the shell never parses them.
+  spawn("/bin/sh", ["-c", 'sleep 1; exec "$0" "$@"', process.execPath, ...process.argv.slice(1)], { cwd: process.cwd(), env: process.env, detached: true, stdio: "inherit" }).unref();
   process.exit(0);
 }
 
