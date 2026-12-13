@@ -113,6 +113,41 @@
   .iconbtn { font: inherit; display: inline-grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 1px solid transparent; border-radius: var(--radius); background: none; color: var(--fg-muted); cursor: pointer; }
   .iconbtn:hover { background: var(--btn-hover); color: var(--fg); }
   .iconbtn.sm { width: 28px; height: 28px; }
+  /* ---- mascot: a little Claude walking on the top bar's bottom edge. It shows the most urgent state of all tasks:
+     runs while something works (faster with more tasks), hops with "!" when a task needs you (click opens it),
+     celebrates when one finishes, sleeps when nothing is going on. Off in Preferences or with reduced motion. ---- */
+  .topbar { position: relative; }
+  .topbar.mascot-on { padding-bottom: 18px; }
+  #mascot { position: absolute; left: 0; bottom: 0; width: 22px; height: 20px; pointer-events: none; z-index: 2; will-change: transform; }
+  #mascot svg { display: block; width: 22px; height: 20px; overflow: visible; }
+  #mascot .bodyc { fill: #C96442; } #mascot .eyes { fill: #1f2328; }
+  #mascot .legs path { stroke: #C96442; stroke-width: 2.2; stroke-linecap: round; fill: none; }
+  #mascot .flip, #mascot .bob, #mascot .eyes, #mascot .legs path, #mascot .bub { transform-box: fill-box; transform-origin: 50% 0; }
+  #mascot .flip { transform-origin: 50% 50%; }
+  #mascot.left .flip { transform: scaleX(-1); }
+  #mascot .bub text { font: 700 10px/1 var(--sans); text-anchor: middle; }
+  #mascot.run .legA { animation: mLeg .28s ease-in-out infinite alternate; }
+  #mascot.run .legB { animation: mLeg .28s ease-in-out infinite alternate-reverse; }
+  #mascot.run .bob { animation: mBob .14s ease-in-out infinite alternate; }
+  @keyframes mLeg { from { transform: rotate(-32deg); } to { transform: rotate(32deg); } }
+  @keyframes mBob { to { transform: translateY(-1px); } }
+  #mascot.wait { pointer-events: auto; cursor: pointer; }
+  #mascot.wait .bob, #mascot.wait .legs { animation: mHop .7s cubic-bezier(.3,0,.3,1) infinite; }
+  #mascot.wait .bub text { fill: var(--attention); }
+  #mascot.wait .bub { animation: mHop .7s cubic-bezier(.3,0,.3,1) infinite; }
+  @keyframes mHop { 0%, 55%, 100% { transform: translateY(0); } 28% { transform: translateY(-6px); } }
+  #mascot.party .flip { animation: mFlip .9s cubic-bezier(.3,0,.3,1) 2; }
+  #mascot.party .bub text { fill: var(--success); }
+  #mascot.party .bub { animation: mRise 1.8s ease-out forwards; }
+  @keyframes mFlip { 0% { transform: translateY(0) rotate(0); } 45% { transform: translateY(-8px) rotate(180deg); } 90%, 100% { transform: translateY(0) rotate(360deg); } }
+  @keyframes mRise { from { transform: translateY(2px); opacity: 0; } 20% { opacity: 1; } to { transform: translateY(-4px); opacity: 1; } }
+  #mascot.sleep .legs { opacity: 0; }
+  #mascot.sleep .bob { transform: translateY(4px); }
+  #mascot.sleep .eyes { transform: translateY(2px) scaleY(.3); }
+  #mascot.sleep .bub text { fill: var(--fg-muted); font-size: 8px; }
+  #mascot.sleep .bub { animation: mZz 2.4s ease-in-out infinite; }
+  @keyframes mZz { 0% { transform: translate(0, 4px); opacity: 0; } 30% { opacity: 1; } 100% { transform: translate(4px, -4px); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { #mascot { display: none; } .topbar.mascot-on { padding-bottom: 12px; } }
   .iconbtn[aria-pressed="true"] { color: var(--fg); }
   .btn[aria-pressed="true"] { background: var(--accent-subtle); border-color: color-mix(in srgb, var(--accent) 35%, var(--btn-border)); color: var(--accent); }
   .btn[aria-pressed="true"] .oct { color: var(--accent); }
@@ -1035,6 +1070,12 @@
     <span class="sep" aria-hidden="true"></span>
     <button id="newBtn" class="btn primary sm" type="button" title="Nueva tarea"><span data-oct="plus"></span>Nueva tarea</button>
   </div>
+  <div id="mascot" hidden aria-hidden="true"><svg viewBox="0 0 22 20">
+    <g class="bub"><text x="11" y="-2"></text></g>
+    <g class="flip"><g class="legs"><path class="legA" d="M8 13.5v5"/><path class="legB" d="M14 13.5v5"/></g>
+      <g class="bob"><rect class="bodyc" x="3" y="3" width="16" height="11.5" rx="5"/><rect class="bodyc" x="0" y="8" width="4" height="2.4" rx="1.2"/><rect class="bodyc" x="18" y="8" width="4" height="2.4" rx="1.2"/>
+        <g class="eyes"><rect x="11.5" y="6" width="2" height="3.4" rx="1"/><rect x="15.5" y="6" width="2" height="3.4" rx="1"/></g></g></g>
+  </svg></div>
 </header>
 
 <div class="layout">
@@ -1302,6 +1343,11 @@
         <select id="pPlus" class="input">
           <option value="direct">Crea la tarea al momento con estas opciones</option>
           <option value="dialog">Abre el formulario de tarea nueva</option>
+        </select></label>
+      <label class="field">Mascota <small>Un pequeño Claude en la barra de arriba: corre mientras trabaja, salta cuando te necesita y duerme cuando no hay nada en marcha.</small>
+        <select id="pMascot" class="input">
+          <option value="on">Activada</option>
+          <option value="off">Desactivada</option>
         </select></label>
       <label class="field">Merge por defecto en GitHub
         <select id="pMerge" class="input">
@@ -1847,6 +1893,15 @@ const EN = {
   "Crea la tarea al momento con estas opciones": "Creates the task right away with these options",
   "Abre el formulario de tarea nueva": "Opens the new task form",
   "Merge por defecto en GitHub": "Default merge on GitHub",
+  "Mascota": "Mascot",
+  "Un pequeño Claude en la barra de arriba: corre mientras trabaja, salta cuando te necesita y duerme cuando no hay nada en marcha.": "A little Claude on the top bar: it runs while Claude works, hops when a task needs you and sleeps when nothing is going on.",
+  "Activada": "On",
+  "Desactivada": "Off",
+  "Claude está trabajando en una tarea": "Claude is working on one task",
+  "Claude está trabajando en {n} tareas": "Claude is working on {n} tasks",
+  "{p} te necesita · pulsa para abrirla": "{p} needs you · click to open it",
+  "{p} ha terminado": "{p} is done",
+  "Nada en marcha": "Nothing going on",
   "Guardar": "Save",
   "Herramientas": "Tools",
   "Filtrar…": "Filter…",
@@ -2451,8 +2506,54 @@ if (LANG !== "es") {
   for (let n; (n = w.nextNode());) { const k = n.nodeValue.trim(); if (EN[k]) n.nodeValue = n.nodeValue.replace(k, EN[k]); }
   for (const a of ["title", "placeholder", "aria-label"]) document.querySelectorAll(`[${a}]`).forEach((e) => { const k = e.getAttribute(a); if (EN[k]) e.setAttribute(a, EN[k]); });
 }
-const PREFS_DEFAULT = { model: "", autoModel: "", autoAccept: false, effort: "", mode: localStorage.getItem("panelMode") || "default", worktree: "busy", plus: "direct", merge: "squash" };
+const PREFS_DEFAULT = { model: "", autoModel: "", autoAccept: false, effort: "", mode: localStorage.getItem("panelMode") || "default", worktree: "busy", plus: "direct", merge: "squash", mascot: true };
 let prefs = { ...PREFS_DEFAULT, ...JSON.parse(localStorage.getItem("panelPrefs") || "{}") };
+// ---------- mascot (see the CSS): one global state, the most urgent of all tasks ----------
+const mascotEl = $("#mascot"), mascotText = mascotEl.querySelector("text"), mascotReduce = matchMedia("(prefers-reduced-motion: reduce)");
+const mascot = { x: 64, dir: 1, speed: 0, mode: "", last: 0, raf: 0, partyUntil: 0, partyTitle: "", waitId: null };
+function mascotOn() { return prefs.mascot !== false && !mascotReduce.matches; }
+function updateMascot() {
+  const on = mascotOn();
+  mascotEl.hidden = !on; $(".topbar").classList.toggle("mascot-on", prefs.mascot !== false);
+  if (!on) { cancelAnimationFrame(mascot.raf); mascot.raf = 0; mascot.mode = ""; return; }
+  const chats = state?.chats || [], waiting = chats.find((c) => c.status === "waiting"), working = chats.filter((c) => c.status === "working").length;
+  let mode, bubble = "", title;
+  if (waiting) { mode = "wait"; bubble = "!"; mascot.waitId = waiting.id; title = L("{p} te necesita · pulsa para abrirla", { p: waiting.project }); }
+  else if (Date.now() < mascot.partyUntil) { mode = "party"; bubble = "✓"; title = L("{p} ha terminado", { p: mascot.partyTitle }); }
+  else if (working) { mode = "run"; title = L(working > 1 ? "Claude está trabajando en {n} tareas" : "Claude está trabajando en una tarea", { n: working }); }
+  else { mode = "sleep"; bubble = "z"; title = L("Nada en marcha"); }
+  mascot.speed = Math.min(110, 45 + 18 * (working - 1));
+  mascotEl.title = title;
+  if (mode !== mascot.mode) {
+    mascot.mode = mode; mascotEl.className = mode; mascotEl.classList.toggle("left", mascot.dir < 0); mascotText.textContent = bubble;
+  }
+  mascotPlace();
+  if (mode === "run" && !mascot.raf) { mascot.last = 0; mascot.raf = requestAnimationFrame(mascotStep); }
+}
+function mascotPlace() {
+  const max = Math.max(8, $(".topbar").clientWidth - 30);
+  mascot.x = Math.min(Math.max(8, mascot.x), max);
+  mascotEl.style.transform = `translateX(${mascot.x}px)`;
+  return max;
+}
+function mascotStep(t) {
+  if (mascot.mode !== "run") { mascot.raf = 0; return; }
+  const dt = mascot.last ? Math.min(50, t - mascot.last) / 1000 : 0; mascot.last = t;
+  mascot.x += mascot.dir * mascot.speed * dt;
+  const max = mascotPlace();
+  // Turn at the edges, and now and then on its own so it doesn't look like a screensaver.
+  if ((mascot.x <= 8 && mascot.dir < 0) || (mascot.x >= max && mascot.dir > 0) || Math.random() < dt * 0.04) {
+    mascot.dir *= -1; mascotEl.classList.toggle("left", mascot.dir < 0);
+  }
+  mascot.raf = requestAnimationFrame(mascotStep);
+}
+function mascotParty(chat) {
+  mascot.partyUntil = Date.now() + 1900; mascot.partyTitle = chat.project; mascot.mode = "";
+  updateMascot(); setTimeout(updateMascot, 2000);
+}
+mascotEl.onclick = () => { if (mascot.mode === "wait" && mascot.waitId) { openChat(mascot.waitId); location.hash = mascot.waitId; } };
+mascotReduce.addEventListener("change", updateMascot);
+addEventListener("resize", () => { if (mascotOn()) mascotPlace(); });
 // Tasks that sent a notice and have not been opened since: they pulse in the left list.
 const attention = new Set();
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -2718,6 +2819,7 @@ async function refreshUsage() {
 const FILTERS = [["all", L("Todas"), null], ["waiting", L("Esperan"), "waiting"], ["working", L("En curso"), "working"], ["idle", L("Listas"), "idle"]];
 const openFolders = new Set(JSON.parse(localStorage.getItem("panelOpenFolders") || "[]"));
 function renderSide() {
+  updateMascot();
   const counts = { all: state.chats.length, waiting: 0, working: 0, idle: 0 };
   for (const c of state.chats) counts[c.status]++;
   const fbox = $("#filters"); fbox.replaceChildren();
@@ -4630,7 +4732,7 @@ $("#spendDays").onchange = loadSpend;
 $("#prefsBtn").onclick = () => {
   if (!$("#pMode").options.length) for (const [v, label, help] of MODES) { const o = el("option", null, label); o.value = v; o.title = help; $("#pMode").append(o); }
   fillModels($("#pModel"), prefs.model); fillEfforts($("#pEffort"), prefs.model, prefs.effort); fillAuto($("#pAuto"), prefs.autoModel); $("#pAutoAccept").value = prefs.autoAccept ? "auto" : "ask";
-  $("#pLang").value = LANG; $("#pMode").value = prefs.mode; $("#pWorktree").value = prefs.worktree; $("#pPlus").value = prefs.plus; $("#pMerge").value = prefs.merge;
+  $("#pLang").value = LANG; $("#pMode").value = prefs.mode; $("#pWorktree").value = prefs.worktree; $("#pPlus").value = prefs.plus; $("#pMerge").value = prefs.merge; $("#pMascot").value = prefs.mascot === false ? "off" : "on";
   keysDraft = JSON.parse(JSON.stringify(keys)); recording = null; renderKeys();
   chatTextControls(chatText);
   $("#prefsDlg").showModal();
@@ -4638,7 +4740,7 @@ $("#prefsBtn").onclick = () => {
 $("#pRootBtn").onclick = () => pickRoot();
 $("#pSetup").onclick = () => { $("#prefsDlg").close(); openSetup(); };
 $("#pSave").onclick = () => {
-  prefs = { model: $("#pModel").value, autoModel: $("#pAuto").value, autoAccept: $("#pAutoAccept").value === "auto", effort: $("#pEffort").value, mode: $("#pMode").value, worktree: $("#pWorktree").value, plus: $("#pPlus").value, merge: $("#pMerge").value };
+  prefs = { model: $("#pModel").value, autoModel: $("#pAuto").value, autoAccept: $("#pAutoAccept").value === "auto", effort: $("#pEffort").value, mode: $("#pMode").value, worktree: $("#pWorktree").value, plus: $("#pPlus").value, merge: $("#pMerge").value, mascot: $("#pMascot").value === "on" };
   localStorage.setItem("panelPrefs", JSON.stringify(prefs));
   chatText = readChatText(); localStorage.setItem("panelChatText", JSON.stringify(chatText));
   if (keysDraft) { keys = keysDraft; localStorage.setItem("panelKeys", JSON.stringify(keys)); keyHints(); }
@@ -6287,7 +6389,7 @@ es.onmessage = (ev) => {
     if (chat.status === "waiting") alertUser(L("{p} te necesita", { p: chat.project }), noEmoji(chat.pending?.title) || chat.title, chat.id);
     else if (chat.status === "idle" && prev === "working") alertUser(L("{p} ha terminado", { p: chat.project }), chat.title, chat.id);
   }
-  if (prev === "working" && chat.status === "idle") { refreshUsage(); if (current?.id === chat.id) refreshBranch(); }
+  if (prev === "working" && chat.status === "idle") { mascotParty(chat); refreshUsage(); if (current?.id === chat.id) refreshBranch(); }
   if (current?.id === chat.id) {
     // Chat updates carry the subagents without their steps: keep the ones already here.
     const agents = chat.agents && Object.fromEntries(Object.entries(chat.agents).map(([k, a]) => [k, { ...a, steps: current.agents?.[k]?.steps || [] }]));
