@@ -329,7 +329,7 @@
   .repopop .glist .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
   .repopop .glist small { margin-left: auto; color: var(--fg-muted); font: 11px var(--sans); flex: none; }
   .repopop .gnone { padding: 8px; color: var(--fg-muted); font-size: 12px; }
-  .gtabs { display: flex; gap: 2px; border-bottom: 1px solid var(--border); margin-bottom: 4px; position: sticky; top: var(--sbtabs-h, 0px); background: var(--canvas); z-index: 3; }
+  .gtabs { display: flex; flex-wrap: wrap; gap: 2px; border-bottom: 1px solid var(--border); margin-bottom: 4px; position: sticky; top: var(--sbtabs-h, 0px); background: var(--canvas); z-index: 3; }
   .gtabs [role="tab"] { font: inherit; font-size: 13px; background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; padding: 6px 10px; color: var(--fg-muted); cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
   .gtabs [role="tab"]:hover { color: var(--fg); }
   .gtabs [role="tab"][aria-selected="true"] { color: var(--fg); font-weight: 600; border-bottom-color: var(--accent); }
@@ -370,6 +370,12 @@
   .gpr .gdetail pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; font: 12px var(--mono); max-height: 160px; overflow: auto; }
   .glabel { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; padding: 0 7px; border: 1px solid var(--border-muted); border-radius: 2em; line-height: 18px; white-space: nowrap; color: var(--fg-muted); }
   .glabel i { width: 8px; height: 8px; border-radius: 50%; background: var(--fg-muted); }
+  .gthread { border-left: 2px solid var(--border); padding-left: 8px; display: grid; gap: 2px; }
+  .gthread .gq { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .gcommits { margin: 4px 0 0; padding: 0; list-style: none; display: grid; gap: 2px; font-size: 12px; max-height: 220px; overflow: auto; }
+  .gcommits li { display: flex; gap: 6px; min-width: 0; }
+  .gcommits li a { font: 11px var(--mono); color: var(--accent); text-decoration: none; }
+  .gcommits li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
   .gnew { display: grid; gap: 6px; margin: 6px 0; }
   .gst { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; white-space: nowrap; }
   .gst.ok { color: var(--success); } .gst.fail { color: var(--danger); } .gst.pend { color: var(--attention); } .gst.muted { color: var(--fg-muted); }
@@ -1891,6 +1897,65 @@ const EN = {
   "Reintentar fallidos": "Re-run failed",
   "Relanzado": "Re-run started",
   "Que lo mire Claude": "Let Claude look at it",
+  "1 comentario sin resolver": "1 unresolved comment",
+  "{n} comentarios sin resolver": "{n} unresolved comments",
+  "Que Claude atienda los comentarios": "Let Claude address the comments",
+  "Le pasa los comentarios de revisión sin resolver a la tarea de esa rama (o a una nueva) para que los arregle y haga push": "Sends the unresolved review comments to the task on that branch (or a new one) to fix and push",
+  "Ya no quedan comentarios sin resolver": "No unresolved comments left",
+  "Comentarios del PR #{n}: {t}": "PR #{n} comments: {t}",
+  "Comentarios sin resolver ({n})": "Unresolved comments ({n})",
+  "(sobre código que ya ha cambiado)": "(on code that has changed since)",
+  "Te piden revisión": "Review requested",
+  "Que Claude lo revise": "Let Claude review it",
+  "Abre una tarea nueva que lee el PR y te dice qué ve; no publica nada en GitHub": "Opens a new task that reads the PR and tells you what it sees; it posts nothing on GitHub",
+  "Revisar PR #{n}: {t}": "Review PR #{n}: {t}",
+  "PR abiertos en {r}": "Open PRs in {r}",
+  "Code scanning no está disponible.": "Code scanning is not available.",
+  "Activar CodeQL": "Turn on CodeQL",
+  "Activa la configuración por defecto de CodeQL: GitHub analiza el código en cada push y PR (hace falta ser admin del repo)": "Turns on CodeQL default setup: GitHub analyses the code on every push and PR (needs repo admin)",
+  "CodeQL activado: el primer análisis tarda unos minutos": "CodeQL on: the first analysis takes a few minutes",
+  "Sin problemas de seguridad en el código.": "No security problems in the code.",
+  "Abre una tarea nueva, en una copia aparte, que lo arregla y abre un PR": "Opens a new task, in a separate copy, that fixes it and opens a PR",
+  "Arreglar {r} en {p}": "Fix {r} in {p}",
+  "Secret scanning no está disponible.": "Secret scanning is not available.",
+  "Activar secret scanning": "Turn on secret scanning",
+  "Activa secret scanning y la protección al hacer push (hace falta ser admin del repo)": "Turns on secret scanning and push protection (needs repo admin)",
+  "Secret scanning activado": "Secret scanning on",
+  "No se han encontrado secretos en el repo.": "No secrets found in the repo.",
+  "activo": "active",
+  "se saltó la protección al hacer push": "push protection was bypassed",
+  "Abre una tarea nueva que lo quita del código; la credencial la tienes que rotar tú": "Opens a new task that removes it from the code; you have to rotate the credential",
+  "Secreto expuesto: {t}": "Exposed secret: {t}",
+  "Release de {r}": "Release of {r}",
+  "La última es {t}.": "The latest is {t}.",
+  "Es la primera.": "It is the first one.",
+  ", con el mismo estilo que la anterior (`gh release view {t}`)": ", in the same style as the previous one (`gh release view {t}`)",
+  "Última: ": "Latest: ",
+  "1 commit nuevo en {b}": "1 new commit on {b}",
+  "{n} commits nuevos en {b}": "{n} new commits on {b}",
+  "{b} no tiene nada nuevo": "nothing new on {b}",
+  "Aún no hay ninguna release.": "No releases yet.",
+  "Que Claude prepare la release": "Let Claude prepare the release",
+  "Que Claude prepare la primera release": "Let Claude prepare the first release",
+  "Abre una tarea nueva que propone versión y notas; no publica nada hasta que le digas que sí": "Opens a new task that proposes version and notes; it publishes nothing until you say yes",
+  "Ramas para limpiar": "Branches to clean up",
+  "Borrar": "Delete",
+  "Borradas {n}; fallan: {f}": "Deleted {n}; failed: {f}",
+  "Rama borrada": "Branch deleted",
+  "{n} ramas borradas": "{n} branches deleted",
+  "No hay ramas viejas en GitHub.": "No old branches on GitHub.",
+  "Borrar las {n} ya mergeadas": "Delete the {n} already merged",
+  "¿Borrar {n} ramas en GitHub?": "Delete {n} branches on GitHub?",
+  "PR #{n} mergeado": "PR #{n} merged",
+  "PR #{n} cerrado sin merge": "PR #{n} closed unmerged",
+  "sin PR": "no PR",
+  "último commit {t}": "last commit {t}",
+  "¿Borrar en GitHub?": "Delete on GitHub?",
+  "¿Seguro? Tiene trabajo sin mergear": "Sure? It has unmerged work",
+  "Sus commits no están en {b}: si no los tienes en otro sitio, se pierden": "Its commits are not on {b}: if you don't have them elsewhere, they are lost",
+  ", {n} esperan tu revisión": ", {n} waiting for your review",
+  "Te piden revisar {n} PR": "{n} PRs need your review",
+  "Te piden revisar un PR": "A PR needs your review",
   "Este repo tiene los issues desactivados.": "This repo has issues turned off.",
   "+ Nuevo issue": "+ New issue",
   "Título del issue": "Issue title",
@@ -4049,6 +4114,22 @@ async function ghFixTask(project, repo, btn, title, text) {
     await refreshState(); openChat(id); location.hash = id;
   } catch (e) { toast(e.message, 6000, "error"); btn.disabled = false; }
 }
+// Hard to undo: first click arms (label changes for 5 s), second runs fn. fn returns false to re-arm after a failure.
+function armedButton(label, confirmLabel, fn, cls = "btn sm") {
+  const b = el("button", cls, label); b.type = "button";
+  let armed = false, t;
+  b.onclick = async () => {
+    if (!armed) { armed = true; b.textContent = confirmLabel; clearTimeout(t); t = setTimeout(() => { armed = false; b.textContent = label; }, 5000); return; }
+    clearTimeout(t); b.disabled = true;
+    if ((await fn()) === false) { b.disabled = false; armed = false; b.textContent = label; }
+  };
+  return b;
+}
+// Unresolved review threads as text Claude can work from.
+function threadsText(threads) {
+  return threads.map((t, k) => `${k + 1}. ${t.path}${t.line ? ":" + t.line : ""}${t.outdated ? " (outdated)" : ""}\n` +
+    t.comments.map((c) => `   ${c.author}: ${c.body.replace(/\n/g, "\n   ")}`).join("\n")).join("\n\n");
+}
 // GitHub issue -> its own agent on branch issue-<n>-<slug> (git worktree) -> PR with "Closes #n". The merge stays a human click.
 const ISSUE_BRANCH = /^issue-(\d+)(?:-|$)/;
 function ghIssueOf(c) { const m = (c.worktree?.branch || c.branch || "").match(ISSUE_BRANCH); return m ? Number(m[1]) : 0; }
@@ -4299,7 +4380,7 @@ async function refreshGh(fresh) {
   const alerts = g.security?.alerts || [];
   const failing = g.prs.filter((p) => p.checks.fail).length;
   $("#cntGh").hidden = false; $("#cntGh").textContent = String(g.prs.length);
-  $("#cntGh").title = L("{n} PR abiertos", { n: g.prs.length }) + (failing ? L(", {n} con checks en rojo", { n: failing }) : "") + (g.issues?.length ? L(", {n} issues abiertos", { n: g.issues.length }) : "") + (alerts.length ? L(", {n} alertas de seguridad", { n: alerts.length }) : "");
+  $("#cntGh").title = L("{n} PR abiertos", { n: g.prs.length }) + (failing ? L(", {n} con checks en rojo", { n: failing }) : "") + (g.issues?.length ? L(", {n} issues abiertos", { n: g.issues.length }) : "") + (g.reviews?.length ? L(", {n} esperan tu revisión", { n: g.reviews.length }) : "") + (g.security?.code?.alerts?.length || g.security?.secrets?.alerts?.length || alerts.length ? L(", {n} alertas de seguridad", { n: alerts.length + (g.security?.code?.alerts?.length || 0) + (g.security?.secrets?.alerts?.length || 0) }) : "");
 
   // Pull requests
   if (prSelFor !== ghFor) { prSel.clear(); prSelFor = ghFor; }
@@ -4330,6 +4411,7 @@ async function refreshGh(fresh) {
     if (p.review === "APPROVED") meta.append(gst("ok", "check", L("aprobado")));
     else if (p.review === "CHANGES_REQUESTED") meta.append(gst("fail", "comment", L("piden cambios")));
     if (p.draft) meta.append(gst("muted", "pencil", L("borrador")));
+    if (p.unresolved) meta.append(gst("pend", "comment", L(p.unresolved === 1 ? "1 comentario sin resolver" : "{n} comentarios sin resolver", { n: p.unresolved })));
     const note = STATE_NOTE[p.state] && p.state !== "DRAFT" ? el("div", "jnote", STATE_NOTE[p.state]) : null;
 
     const btns = el("div", "gbtns");
@@ -4380,6 +4462,24 @@ async function refreshGh(fresh) {
           "Esta carpeta es una copia aparte: ponte en la rama del PR con `gh pr checkout {n}` (si dice que ya está en otra carpeta, parte de `origin/{b}` y sube con `git push origin HEAD:{b}`), arréglalo, pruébalo y haz push. No hagas merge.", { n: p.number, b: p.branch, repo: g.repo, why }));
       btns.append(fix);
     }
+    if (p.unresolved) {
+      const ans = el("button", "btn sm"); ans.type = "button"; ans.append(oct("comment"), document.createTextNode(L("Que Claude atienda los comentarios")));
+      ans.title = L("Le pasa los comentarios de revisión sin resolver a la tarea de esa rama (o a una nueva) para que los arregle y haga push");
+      ans.onclick = async () => {
+        ans.disabled = true;
+        let d;
+        try { d = await api(`/api/gh/pr?project=${encodeURIComponent(project)}&repo=${encodeURIComponent(repo)}&number=${p.number}`); }
+        catch (e) { toast(e.message, 6000, "error"); ans.disabled = false; return; }
+        if (!d.threads.length) { toast(L("Ya no quedan comentarios sin resolver")); refreshGh(true); return; }
+        const msg = L("Comentarios de revisión sin resolver en el PR #{n} ({b}) de {repo}:\n\n{threads}\n\n" +
+          "Atiende cada uno: cambia el código o, si no estás de acuerdo, explícame por qué. Prueba, haz commit y push a {b}. " +
+          "No contestes ni resuelvas los hilos en GitHub: dime qué has hecho con cada uno. No hagas merge.", { n: p.number, b: p.branch, repo: g.repo, threads: threadsText(d.threads) });
+        if (chatForBranch(p.branch)) { await sendToAgent(p.branch, msg); ans.disabled = false; }
+        else ghFixTask(project, repo, ans, L("Comentarios del PR #{n}: {t}", { n: p.number, t: p.title }),
+          msg + "\n\n" + L("Esta carpeta es una copia aparte: ponte en la rama del PR con `gh pr checkout {n}` (si dice que ya está en otra carpeta, parte de `origin/{b}` y sube con `git push origin HEAD:{b}`).", { n: p.number, b: p.branch }));
+      };
+      btns.append(ans);
+    }
     const more = el("button", "linkbtn", L(ghOpen.has(p.number) ? "Ocultar" : "Ver cambios")); more.type = "button"; more.style.marginTop = "0";
     btns.append(more);
     const detail = el("div", "gdetail"); detail.hidden = !ghOpen.has(p.number);
@@ -4401,6 +4501,17 @@ async function refreshGh(fresh) {
         for (const f of d.files) { const li = el("li"); li.append(el("span", "p", f.path), el("span", "add", `+${f.additions}`), el("span", "del", `−${f.deletions}`)); fl.append(li); }
         parts.push(el("b", null, L("Archivos ({n})", { n: d.files.length }) + ` · ${d.commits} commit${d.commits === 1 ? "" : "s"}`), fl);
         if (d.body) { parts.push(el("b", null, L("Descripción")), el("pre", null, d.body)); }
+        if (d.threads?.length) {
+          parts.push(el("b", null, L("Comentarios sin resolver ({n})", { n: d.threads.length })));
+          for (const t of d.threads) {
+            const th = el("div", "gthread");
+            const where = `${t.path}${t.line ? ":" + t.line : ""}`;
+            th.append(t.url ? extLink(t.url, where, "p") : el("span", "p", where));
+            if (t.outdated) th.append(el("span", "jnote", L("(sobre código que ya ha cambiado)")));
+            for (const c of t.comments) { const q = el("div", "gq"); q.append(el("b", null, c.author + ": "), document.createTextNode(c.body)); th.append(q); }
+            parts.push(th);
+          }
+        }
         if (d.reviews.length) parts.push(el("div", "jnote", L("Revisiones: ") + d.reviews.map((r) => `${r.author} (${r.state.toLowerCase()})`).join(", ")));
         detail.replaceChildren(...parts);
       } catch (e) { detail.replaceChildren(el("div", "jnote", e.message)); }
@@ -4435,6 +4546,28 @@ async function refreshGh(fresh) {
   }
   if (multi) prBox.unshift(bulkBox);
   renderBulk();
+  // PRs waiting for your review, in any of your repos.
+  const reviews = g.reviews || [];
+  if (reviews.length) {
+    const rv = [el("h3", "ghsec", L("Te piden revisión"))];
+    rv[0].append(el("span", "counter num alert", String(reviews.length)));
+    for (const x of reviews) {
+      const row = el("div", "gpr");
+      const top = el("div", "gtop"); top.append(oct("eye"), extLink(x.url, x.repo === g.repo ? "#" + x.number : `${x.repo}#${x.number}`), el("span", null, `${x.author || ""} · ${ago(x.updated)}`));
+      row.append(top, el("div", "gtitle", x.title));
+      if (x.repo === g.repo) {
+        const b = el("div", "gbtns");
+        const rev = el("button", "btn sm"); rev.type = "button"; rev.append(oct("sparkle-fill"), document.createTextNode(L("Que Claude lo revise")));
+        rev.title = L("Abre una tarea nueva que lee el PR y te dice qué ve; no publica nada en GitHub");
+        rev.onclick = () => ghFixTask(project, repo, rev, L("Revisar PR #{n}: {t}", { n: x.number, t: x.title }),
+          L("Me han pedido revisar el PR #{n} de {repo} ({url}). Esta carpeta es una copia aparte: tráelo con `gh pr checkout {n}`, lee la descripción y el diff (`gh pr diff {n}`), y pruébalo si hace falta.\n" +
+            "Dime qué está bien, qué cambiarías y qué es un bloqueo, con archivo y línea. No publiques la revisión ni comentes en GitHub: lo decido yo.", { n: x.number, repo: g.repo, url: x.url }));
+        b.append(rev); row.append(b);
+      }
+      rv.push(row);
+    }
+    prBox.unshift(...rv, el("h3", "ghsec", L("PR abiertos en {r}", { r: g.repo })));
+  }
 
   // Issues: each one can become its own Claude task on its own branch; the PR it opens closes the issue on merge.
   const issueBox = [];
@@ -4600,12 +4733,141 @@ async function refreshGh(fresh) {
   }
 
   if (card.childNodes.length) secBox.unshift(el("h3", "ghsec", "Dependabot"), card);
+
+  // Code scanning
+  const cs = sec.code || {}, csAlerts = cs.alerts || [];
+  const csH = el("h3", "ghsec", "Code scanning"); if (csAlerts.length) csH.append(el("span", "counter num alert", String(csAlerts.length)));
+  secBox.push(csH);
+  if (!cs.enabled) {
+    const note = el("div", "jnote", cs.error || L("Code scanning no está disponible."));
+    if (cs.notSetUp) {
+      const on = el("button", "btn sm"); on.type = "button"; on.append(oct("shield-check"), document.createTextNode(L("Activar CodeQL")));
+      on.title = L("Activa la configuración por defecto de CodeQL: GitHub analiza el código en cada push y PR (hace falta ser admin del repo)");
+      on.style.marginLeft = "8px";
+      on.onclick = async () => { on.disabled = true; try { await api("/api/gh/codeql", { project, repo }); toast(L("CodeQL activado: el primer análisis tarda unos minutos")); refreshGh(true); } catch (e) { toast(e.message, 8000, "error"); on.disabled = false; } };
+      note.append(on);
+    }
+    secBox.push(note);
+  } else if (!csAlerts.length) secBox.push(gempty("shield-check", L("Sin problemas de seguridad en el código.")));
+  for (const a of csAlerts) {
+    const row = el("div", "gpr");
+    const top = el("div", "gtop"); top.append(el("span", "sev " + a.severity, a.severity), extLink(a.url, a.rule || "#" + a.number), el("span", null, a.tool || ""));
+    const meta = el("div", "gmeta"); meta.append(el("code", null, `${a.path || ""}${a.line ? ":" + a.line : ""}`));
+    const b = el("div", "gbtns");
+    const fix = el("button", "btn sm"); fix.type = "button"; fix.append(oct("sparkle-fill"), document.createTextNode(L("Que lo arregle Claude")));
+    fix.title = L("Abre una tarea nueva, en una copia aparte, que lo arregla y abre un PR");
+    fix.onclick = () => ghFixTask(project, repo, fix, L("Arreglar {r} en {p}", { r: a.rule || "#" + a.number, p: a.path || "" }),
+      L("{tool} avisa ({sev}) en {p}: {rule}, \"{msg}\". {url}\nArréglalo en el código partiendo de `origin/{base}`, comprueba que compila y pasan los tests, y abre un PR. Si crees que es un falso positivo, explícame por qué y no cambies nada. No hagas merge.",
+        { tool: a.tool || "Code scanning", sev: a.severity, p: `${a.path || ""}${a.line ? ":" + a.line : ""}`, rule: a.rule || "", msg: a.message || a.description || "", url: a.url, base: g.defaultBranch }));
+    b.append(fix);
+    row.append(top, el("div", "gtitle", a.description || a.message || ""), meta, b);
+    secBox.push(row);
+  }
+
+  // Secret scanning (the page only gets the type of secret, never its value)
+  const ss = sec.secrets || {}, ssAlerts = ss.alerts || [];
+  const ssH = el("h3", "ghsec", "Secret scanning"); if (ssAlerts.length) ssH.append(el("span", "counter num alert", String(ssAlerts.length)));
+  secBox.push(ssH);
+  if (!ss.enabled) {
+    const note = el("div", "jnote", ss.error || L("Secret scanning no está disponible."));
+    if (ss.disabled) {
+      const on = el("button", "btn sm"); on.type = "button"; on.append(oct("shield-check"), document.createTextNode(L("Activar secret scanning")));
+      on.title = L("Activa secret scanning y la protección al hacer push (hace falta ser admin del repo)");
+      on.style.marginLeft = "8px";
+      on.onclick = async () => { on.disabled = true; try { await api("/api/gh/secret-scanning", { project, repo }); toast(L("Secret scanning activado")); refreshGh(true); } catch (e) { toast(e.message, 8000, "error"); on.disabled = false; } };
+      note.append(on);
+    }
+    secBox.push(note);
+  } else if (!ssAlerts.length) secBox.push(gempty("shield-check", L("No se han encontrado secretos en el repo.")));
+  for (const a of ssAlerts) {
+    const row = el("div", "gpr");
+    const top = el("div", "gtop"); top.append(el("span", "sev " + (a.validity === "active" ? "critical" : "high"), a.validity === "active" ? L("activo") : "secret"), extLink(a.url, "#" + a.number), el("span", null, ago(a.created)));
+    const meta = el("div", "gmeta");
+    if (a.bypassed) meta.append(gst("fail", "alert", L("se saltó la protección al hacer push")));
+    const b = el("div", "gbtns");
+    const fix = el("button", "btn sm"); fix.type = "button"; fix.append(oct("sparkle-fill"), document.createTextNode(L("Que lo mire Claude")));
+    fix.title = L("Abre una tarea nueva que lo quita del código; la credencial la tienes que rotar tú");
+    fix.onclick = () => ghFixTask(project, repo, fix, L("Secreto expuesto: {t}", { t: a.type }),
+      L("GitHub ha encontrado un secreto ({t}) en {repo}: {url}. Mira dónde está con `gh api repos/{repo}/secret-scanning/alerts/{n}/locations` (no me enseñes el valor).\n" +
+        "Partiendo de `origin/{base}`, quítalo del código y léelo de una variable de entorno o de los secretos del despliegue, y abre un PR. No hagas merge.\n" +
+        "Dime qué credencial tengo que rotar y dónde: quitarlo del código no basta, sigue en el historial de git.", { t: a.type, repo: g.repo, url: a.url, n: a.number, base: g.defaultBranch }));
+    b.append(fix);
+    row.append(top, el("div", "gtitle", a.type), ...(meta.childElementCount ? [meta] : []), b);
+    secBox.push(row);
+  }
+  const secCount = alerts.length + csAlerts.length + ssAlerts.length;
+
+  // Repo: releases and branches to clean up
+  const repoBox = [];
+  const rel = g.release || {};
+  repoBox.push(el("h3", "ghsec", "Releases"));
+  const relTask = (btn) => ghFixTask(project, repo, btn, L("Release de {r}", { r: g.repo }),
+    L("Prepara una release de {repo}. {last}\n" +
+      "1. Mira los commits nuevos en `origin/{base}` ({range}).\n" +
+      "2. Propón la versión siguiente (semver: feat → minor, fix → patch, cambios incompatibles → major) y escribe las notas agrupadas (novedades, arreglos, otros){style}.\n" +
+      "3. Enséñame la versión y las notas y espera a que te diga que sí antes de publicar con `gh release create <tag> --target {base} --notes-file <archivo>`. No cambies código.",
+      { repo: g.repo, base: g.defaultBranch, last: rel.latest ? L("La última es {t}.", { t: rel.latest.tag }) : L("Es la primera."), range: rel.latest ? `git log ${rel.latest.tag}..origin/${g.defaultBranch} --oneline` : `git log origin/${g.defaultBranch} --oneline`, style: rel.latest ? L(", con el mismo estilo que la anterior (`gh release view {t}`)", { t: rel.latest.tag }) : "" }));
+  if (rel.error) repoBox.push(el("div", "jnote", rel.error));
+  else {
+    const card = el("div", "jnote");
+    if (rel.latest) {
+      card.append(document.createTextNode(L("Última: ")), extLink(rel.latest.url, rel.latest.tag), document.createTextNode(` · ${ago(rel.latest.published)}`));
+      if (rel.ahead != null) card.append(document.createTextNode(" · " + (rel.ahead ? L(rel.ahead === 1 ? "1 commit nuevo en {b}" : "{n} commits nuevos en {b}", { n: rel.ahead, b: g.defaultBranch }) : L("{b} no tiene nada nuevo", { b: g.defaultBranch }))));
+    } else card.append(document.createTextNode(L("Aún no hay ninguna release.")));
+    repoBox.push(card);
+    if (rel.commits?.length) {
+      const ul = el("ul", "gcommits");
+      for (const c of rel.commits) { const li = el("li"); li.append(extLink(c.url, c.sha), el("span", null, c.title)); li.title = c.title; ul.append(li); }
+      repoBox.push(ul);
+    }
+    if (!rel.latest || rel.ahead) {
+      const b = el("div", "gbtns"); b.style.margin = "6px 0";
+      const mk = el("button", "btn sm"); mk.type = "button"; mk.append(oct("sparkle-fill"), document.createTextNode(L(rel.latest ? "Que Claude prepare la release" : "Que Claude prepare la primera release")));
+      mk.title = L("Abre una tarea nueva que propone versión y notas; no publica nada hasta que le digas que sí");
+      mk.onclick = () => relTask(mk);
+      b.append(mk); repoBox.push(b);
+    }
+  }
+  // Branches: skip the ones a task of this panel is using.
+  const stale = (g.branches || []).filter((b) => !chatForBranch(b.name));
+  const brH = el("h3", "ghsec", L("Ramas para limpiar")); if (stale.length) brH.append(el("span", "counter num", String(stale.length)));
+  repoBox.push(brH);
+  const delBranches = async (names) => {
+    try {
+      const r = await api("/api/gh/branch-delete", { project, repo, branches: names });
+      toast(r.failed.length ? L("Borradas {n}; fallan: {f}", { n: r.deleted, f: r.failed.join(" · ") }) : L(r.deleted === 1 ? "Rama borrada" : "{n} ramas borradas", { n: r.deleted }), r.failed.length ? 10_000 : 5000, r.failed.length ? "warning" : "success");
+      refreshGh(true);
+    } catch (e) { toast(e.message, 6000, "error"); return false; }
+  };
+  if (!stale.length) repoBox.push(gempty("git-branch", L("No hay ramas viejas en GitHub.")));
+  const merged = stale.filter((b) => b.why === "merged");
+  if (merged.length > 1) {
+    const w = el("div", "gbtns"); w.style.margin = "6px 0";
+    w.append(armedButton(L("Borrar las {n} ya mergeadas", { n: merged.length }), L("¿Borrar {n} ramas en GitHub?", { n: merged.length }), () => delBranches(merged.map((b) => b.name))));
+    repoBox.push(w);
+  }
+  const WHY = { merged: L("PR #{n} mergeado"), closed: L("PR #{n} cerrado sin merge"), old: L("sin PR") };
+  for (const b of stale) {
+    const row = el("div", "gpr");
+    const top = el("div", "gtop"); top.append(oct("git-branch"), el("code", null, b.name));
+    const meta = el("div", "gmeta");
+    const why = WHY[b.why].replace("{n}", b.pr?.number ?? "");
+    meta.append(b.pr ? extLink(b.pr.url, why) : el("span", null, why));
+    if (b.date) meta.append(el("span", null, L("último commit {t}", { t: ago(b.date) })));
+    const btns = el("div", "gbtns");
+    const del = armedButton(L("Borrar"), b.why === "merged" ? L("¿Borrar en GitHub?") : L("¿Seguro? Tiene trabajo sin mergear"), () => delBranches([b.name]));
+    if (b.why !== "merged") del.title = L("Sus commits no están en {b}: si no los tienes en otro sitio, se pierden", { b: g.defaultBranch });
+    btns.append(del);
+    row.append(top, meta, btns);
+    repoBox.push(row);
+  }
   const runsFailing = g.runs.filter((x) => x.status === "completed" && !["success", "skipped", "neutral"].includes(x.conclusion)).length;
   box.replaceChildren(ghTabs([
     { k: "prs", title: "PRs", count: g.prs.length, alert: failing, children: prBox },
     ...(g.issues === null ? [] : [{ k: "issues", title: "Issues", count: g.issues.length, children: issueBox }]),
     { k: "runs", title: "Actions", count: runsFailing || null, alert: runsFailing, children: runBox },
-    { k: "sec", title: "Security", count: alerts.length || null, alert: alerts.length, children: secBox },
+    { k: "repo", title: "Repo", count: stale.length || null, children: repoBox },
+    { k: "sec", title: "Security", count: secCount || null, alert: secCount, children: secBox },
   ]));
 }
 // Right panel bars that stay on top while it scrolls: each one sticks under the one above.
@@ -5023,6 +5285,12 @@ es.onmessage = (ev) => {
     const s = msg.security;
     alertUser(L(s.count > 1 ? "{p}: {n} vulnerabilidades nuevas" : "{p}: {n} vulnerabilidad nueva", { p: s.project, n: s.count }), `${s.top.severity} · ${s.top.package}: ${s.top.summary || ""}`, null);
     if (sideChat()?.project === s.project) refreshGh(true);
+    return;
+  }
+  if (msg.reviews) {
+    const r = msg.reviews;
+    alertUser(L(r.count > 1 ? "Te piden revisar {n} PR" : "Te piden revisar un PR", { n: r.count }), `${r.top.repo}#${r.top.number} · ${r.top.title}`, null);
+    if (sideChat()) refreshGh(true);
     return;
   }
   if (msg.type === "agentStep") {
