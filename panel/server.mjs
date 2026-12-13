@@ -641,8 +641,8 @@ function purgeUploads() {
 }
 
 function summary(c) {
-  const { log, agents, ...rest } = c;
-  return { ...rest, agents: agentsLite(agents), running: runtime.has(c.id), chromeOn: chromeOn(c), extIdle: extIdle(c) };
+  const { log, agents, draft, ...rest } = c; // the draft can be long: only the open task (GET /api/chats/:id) carries it
+  return { ...rest, agents: agentsLite(agents), running: runtime.has(c.id), chromeOn: chromeOn(c), extIdle: extIdle(c), hasDraft: !!draft };
 }
 
 // ---------- subagents ----------
@@ -1211,6 +1211,7 @@ function deliver(chat, content, uuid) {
 }
 
 function send(chat, text, files = []) {
+  chat.draft = null; // a draft left by a link (see draftOf) is gone once something is sent
   if (chat.autoModel && !chat.sdkSessionId && !runtime.has(chat.id) && !autoPicks.has(chat.id)) {
     autoPicks.set(chat.id, pickModel(chat, text, files).finally(() => autoPicks.delete(chat.id)));
   }
@@ -1238,6 +1239,13 @@ function send(chat, text, files = []) {
 }
 
 // A new task's first message (with whatever was pasted), or nothing yet.
+// Unsent text for a new task, left in its message box for the person to read, change and send. Nothing is sent.
+// Comes from the "#drafts=" link the page confirms first (importDrafts in index.html).
+const DRAFT_MAX = 150_000;
+function draftOf(body) {
+  return typeof body.draft === "string" && body.draft.trim() ? { draft: body.draft.slice(0, DRAFT_MAX) } : {};
+}
+
 function startWith(chat, body) {
   const text = String(body.text || "").trim(), files = attachmentsOf(body.files);
   if (text || files.length) send(chat, text, files);
@@ -1993,7 +2001,7 @@ const server = http.createServer(async (req, res) => {
       const tail = Number(url.searchParams.get("tail")) || 0;
       const log = tail > 0 ? c.log.slice(-tail) : c.log;
       const msgCount = c.log.reduce((n, e) => n + (e.t === "user" || e.t === "claude" ? 1 : 0), 0);
-      return sendJSON(res, 200, { ...summary(c), agents: c.agents, ...(await chatGit(c)), log, logTotal: c.log.length, msgCount });
+      return sendJSON(res, 200, { ...summary(c), draft: c.draft || null, agents: c.agents, ...(await chatGit(c)), log, logTotal: c.log.length, msgCount });
     }
     if (url.pathname === "/api/sessions") {
       try {
@@ -2197,7 +2205,7 @@ const server = http.createServer(async (req, res) => {
     // Workspace root: Claude sees every repo, but there is no git there to branch or copy.
     if (!proj) {
       if (body.worktree || branch) return sendJSON(res, 400, { error: L("En la raíz de {p} no hay git: elige un repo para trabajar en una rama o copia aparte.", { p: ws.name }) });
-      const chat = createChat(ws, short(body.title, 80), body.mode, { ...jiraOf(body), ...modelOf(body), ...(typeof body.chrome === "boolean" && { chrome: body.chrome }) });
+      const chat = createChat(ws, short(body.title, 80), body.mode, { ...jiraOf(body), ...modelOf(body), ...draftOf(body), ...(typeof body.chrome === "boolean" && { chrome: body.chrome }) });
       startWith(chat, body);
       return sendJSON(res, 200, { id: chat.id });
     }
@@ -2226,7 +2234,7 @@ const server = http.createServer(async (req, res) => {
           fs.appendFileSync(abs, (cur && !cur.endsWith("\n") ? "\n" : "") + "/.claude/worktrees/\n");
         }
       } catch {}
-      const chat = createChat(where, short(body.title, 80), body.mode, { cwd: dir, worktree: { path: dir, branch }, ...jiraOf(body), ...modelOf(body), ...(typeof body.chrome === "boolean" && { chrome: body.chrome }) });
+      const chat = createChat(where, short(body.title, 80), body.mode, { cwd: dir, worktree: { path: dir, branch }, ...jiraOf(body), ...modelOf(body), ...draftOf(body), ...(typeof body.chrome === "boolean" && { chrome: body.chrome }) });
       startWith(chat, body);
       return sendJSON(res, 200, { id: chat.id });
     }
@@ -2239,7 +2247,7 @@ const server = http.createServer(async (req, res) => {
       if (!r.ok) return sendJSON(res, 409, { error: "git: " + r.out });
       invalidateGit();
     }
-    const chat = createChat(where, short(body.title, 80), body.mode, { ...jiraOf(body), ...modelOf(body), ...(typeof body.chrome === "boolean" && { chrome: body.chrome }) });
+    const chat = createChat(where, short(body.title, 80), body.mode, { ...jiraOf(body), ...modelOf(body), ...draftOf(body), ...(typeof body.chrome === "boolean" && { chrome: body.chrome }) });
     startWith(chat, body);
     return sendJSON(res, 200, { id: chat.id });
   }

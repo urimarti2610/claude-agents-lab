@@ -484,6 +484,11 @@
   .msgacts .linkbtn:hover { color: var(--accent); }
   .msgacts .oct { width: 12px; height: 12px; }
   #undoFiles { margin: 0; padding: 0 0 0 18px; font: 12px/1.6 var(--mono); max-height: 240px; overflow: auto; }
+  #draftsList { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; max-height: 50vh; overflow: auto; }
+  #draftsList li { border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; display: grid; gap: 2px; min-width: 0; }
+  #draftsList li b { font-size: 13px; }
+  #draftsList li span { font-size: 12px; color: var(--fg-muted); overflow-wrap: anywhere; }
+  #draftsList li.skip { opacity: .6; }
   .prompt { border: 1px solid var(--border); border-radius: var(--radius); background: var(--canvas-subtle); padding: 8px 12px;
     font: calc(var(--chat-size, 14px) - 1px)/var(--chat-lh, 1.5) var(--mine-font, var(--mono)); white-space: pre-wrap; overflow-wrap: anywhere; display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 8px; }
   .prompt .oct { color: var(--accent); margin-top: 2px; }
@@ -1155,6 +1160,20 @@
     </footer>
   </form>
 </dialog>
+<dialog id="draftsDlg" aria-labelledby="draftsTitle">
+  <form class="dlg" method="dialog">
+    <header><h2 id="draftsTitle">Borradores para tareas nuevas</h2></header>
+    <div class="main">
+      <p id="draftsWhat" style="margin:0"></p>
+      <ul id="draftsList"></ul>
+      <p class="muted" style="margin:0;font-size:13px">Se crea una tarea nueva por proyecto con el texto escrito en su caja de mensaje. No se envía nada: lo revisas y lo mandas tú.</p>
+    </div>
+    <footer>
+      <button class="btn" value="cancel" formnovalidate>Cancelar</button>
+      <button class="btn primary" id="draftsGo" value="ok"><span data-oct="plus"></span>Crear las tareas</button>
+    </footer>
+  </form>
+</dialog>
 <div class="toasts" id="toasts"></div>
 <div class="updating" id="updating" hidden role="status" aria-live="polite"><div><span id="updatingIcon"></span><b>Actualizando Claude Panel…</b><span id="updatingMsg"></span></div></div>
 
@@ -1294,6 +1313,16 @@ const EN = {
   "Bifurcar la tarea": "Fork the task",
   "La conversación no se borra: Claude seguirá recordando lo que hizo. Si quieres que lo intente de otra forma, díselo o usa «Bifurcar desde aquí».": "The conversation is not erased: Claude will still remember what it did. If you want it to try another way, tell it or use “Fork from here”.",
   "Deshacer": "Undo",
+  "Borradores para tareas nuevas": "Drafts for new tasks",
+  "Se crea una tarea nueva por proyecto con el texto escrito en su caja de mensaje. No se envía nada: lo revisas y lo mandas tú.": "One new task per project is created with the text written in its message box. Nothing is sent: you review it and send it yourself.",
+  "Crear las tareas": "Create the tasks",
+  "{from} quiere dejar {n} borradores. Revisa que los reconoces antes de crearlos.": "{from} wants to leave {n} drafts. Check that you recognize them before creating them.",
+  "Un enlace quiere dejar {n} borradores. Revisa que los reconoces antes de crearlos.": "A link wants to leave {n} drafts. Check that you recognize them before creating them.",
+  "{n} caracteres": "{n} characters",
+  "No está en ~/dev: se omite": "Not in ~/dev: skipped",
+  "El enlace de borradores no se puede leer": "The drafts link cannot be read",
+  "{n} tareas creadas con su borrador. No se ha enviado nada.": "{n} tasks created with their draft. Nothing was sent.",
+  "1 tarea creada con su borrador. No se ha enviado nada.": "1 task created with its draft. Nothing was sent.",
   "Desde ese mensaje no ha cambiado ningún archivo": "No file has changed since that message",
   "Volverán a como estaban antes de «{m}» ({n} archivos, +{a} −{d}):": "These go back to how they were before “{m}” ({n} files, +{a} −{d}):",
   "Deshecho: {n} archivos como estaban": "Undone: {n} files restored",
@@ -2263,7 +2292,14 @@ function saveDraft() {
   const v = $("#text").value;
   if (v.trim()) localStorage.setItem(draftKey(current.id), v); else localStorage.removeItem(draftKey(current.id));
 }
-function loadDraft() { $("#text").value = (current && localStorage.getItem(draftKey(current.id))) || ""; autosize(); histReset(); }
+function loadDraft() {
+  let v = current ? localStorage.getItem(draftKey(current.id)) : null;
+  // A draft left by a link (importDrafts) lives on the task: copy it here once, then this window's own draft rules.
+  if (v == null && current?.draft && !localStorage.getItem("panelDraftUsed:" + current.id)) {
+    v = current.draft; localStorage.setItem(draftKey(current.id), v); localStorage.setItem("panelDraftUsed:" + current.id, "1");
+  }
+  $("#text").value = v || ""; autosize(); histReset();
+}
 
 // Undo/redo for the box you write to Claude. The page also changes its text (send, a / command, a suggestion,
 // another task's draft), and the browser's own undo forgets everything at each of those; this history doesn't,
@@ -4926,7 +4962,57 @@ setInterval(() => sideChat() && !document.hidden && refreshGh(), 60_000);
 setInterval(() => { renderSide(); if (current) { renderHeader(); refreshBranch(); } }, 30_000);
 addEventListener("focus", refreshBranch);
 
+// ---------- drafts from a link ----------
+// Another local tool (e.g. an analytics dashboard) opens /#drafts=<base64url of UTF-8 JSON> to leave one new task per
+// project with its text written but not sent: { from, items: [{ project, title, text }] }. Any page can build such a
+// link, so nothing happens until the person reads the list here and confirms; even then nothing is sent to Claude.
+const DRAFT_LINK = "#drafts=", DRAFT_ITEMS = 30;
+function readDraftLink() {
+  if (!location.hash.startsWith(DRAFT_LINK)) return null;
+  const raw = location.hash.slice(DRAFT_LINK.length);
+  history.replaceState(null, "", location.pathname + location.search);
+  try {
+    const bin = atob(raw.replace(/-/g, "+").replace(/_/g, "/"));
+    const data = JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, (ch) => ch.charCodeAt(0))));
+    const items = (Array.isArray(data.items) ? data.items : []).slice(0, DRAFT_ITEMS)
+      .filter((it) => it && typeof it.project === "string" && typeof it.text === "string" && it.text.trim())
+      .map((it) => ({ project: it.project, title: String(it.title || "").slice(0, 80), text: it.text.slice(0, 150_000) }));
+    return items.length ? { from: String(data.from || "").slice(0, 80), items } : null;
+  } catch { toast(L("El enlace de borradores no se puede leer"), "error"); return null; }
+}
+async function importDrafts() {
+  const d = readDraftLink();
+  if (!d) return;
+  const known = new Set(state.projects.map((p) => p.name));
+  const ok = d.items.filter((it) => known.has(it.project));
+  $("#draftsWhat").textContent = d.from ? L("{from} quiere dejar {n} borradores. Revisa que los reconoces antes de crearlos.", { from: d.from, n: d.items.length })
+    : L("Un enlace quiere dejar {n} borradores. Revisa que los reconoces antes de crearlos.", { n: d.items.length });
+  $("#draftsList").replaceChildren(...d.items.map((it) => {
+    const li = el("li", known.has(it.project) ? "" : "skip");
+    li.append(el("b", null, it.project + (it.title ? " · " + it.title : "")),
+      el("span", null, known.has(it.project) ? short1(it.text, 220) + " · " + L("{n} caracteres", { n: it.text.length }) : L("No está en ~/dev: se omite")));
+    return li;
+  }));
+  $("#draftsGo").disabled = !ok.length;
+  const dlg = $("#draftsDlg");
+  dlg.returnValue = "";
+  dlg.showModal();
+  await new Promise((r) => dlg.addEventListener("close", r, { once: true }));
+  if (dlg.returnValue !== "ok") return;
+  const ids = [];
+  for (const it of ok) {
+    try { ids.push((await api("/api/chats", { project: it.project, title: it.title, draft: it.text })).id); }
+    catch (e) { toast(`${it.project}: ${e.message}`, "error"); }
+  }
+  if (!ids.length) return;
+  await refreshState();
+  openChat(ids[0]);
+  toast(ids.length === 1 ? L("1 tarea creada con su borrador. No se ha enviado nada.") : L("{n} tareas creadas con su borrador. No se ha enviado nada.", { n: ids.length }), 6000, "success");
+}
+const short1 = (s, n) => { const t = s.replace(/\s+/g, " ").trim(); return t.length > n ? t.slice(0, n - 1) + "…" : t; };
+
 window.addEventListener("hashchange", () => {
+  if (location.hash.startsWith(DRAFT_LINK)) return void importDrafts();
   const id = location.hash.slice(1);
   if (id && id !== current?.id && state.chats.some((c) => c.id === id)) openChat(id);
 });
@@ -5003,6 +5089,7 @@ selfUpdate();
 
 refreshState().then(() => {
   for (const c of state.chats) lastStatus[c.id] = c.status;
+  if (location.hash.startsWith(DRAFT_LINK)) return void importDrafts();
   const id = location.hash.slice(1);
   if (id && state.chats.some((c) => c.id === id)) openChat(id);
 });
