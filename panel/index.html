@@ -445,6 +445,7 @@
   .jowner:hover { filter: brightness(.97); }
   .jowner b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
   .jowner .st { margin-left: auto; color: var(--fg-muted); white-space: nowrap; }
+  .jowner.arch { border-color: var(--border); background: var(--canvas-subtle); color: var(--fg-muted); }
   .branch { display: inline-flex; align-items: center; gap: 4px; font: 12px var(--mono); color: var(--accent); background: var(--accent-subtle); padding: 2px 6px; border-radius: var(--radius); }
   #activity { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; display: inline-flex; gap: 6px; align-items: center; font: 12px var(--mono); }
   .tabnav { display: flex; gap: 8px; padding: 0 24px; border-bottom: 1px solid var(--border); }
@@ -1993,6 +1994,8 @@ const EN = {
   "Esta tarea trabaja en {k}": "This task works on {k}",
   "Claude:": "Claude:",
   "Abrir la tarea de Claude que trabaja en {k}": "Open the Claude task working on {k}",
+  "Reabrir la tarea archivada de Claude que trabajó en {k}": "Reopen the archived Claude task that worked on {k}",
+  "Archivada": "Archived",
   "Empezar": "Start",
   "Solo la marca en curso y te la asigna": "Only marks it in progress and assigns it to you",
   "+ Nueva incidencia": "+ New issue",
@@ -4321,15 +4324,11 @@ async function refreshJira(fresh) {
     give.title = L("La marca en curso, te la asigna y abre una tarea nueva de Claude para ella, en su propia rama");
     give.onclick = () => giveToClaude(i, give);
     // Already with a Claude task: say so and open it, instead of offering to start another.
-    const owner = state.chats.find((c) => !c.archived && c.project === project && jiraKeyOf(c) === i.key);
-    let own = null;
-    if (owner) {
-      own = el("button", "jowner"); own.type = "button";
-      own.append(statusIcon(owner), el("span", null, L("Claude:")), el("b", null, (owner.title || "").replace(JIRA_IN_TITLE, "") || i.key), el("span", "st", STATUS[owner.status]));
-      own.title = L("Abrir la tarea de Claude que trabaja en {k}", { k: i.key });
-      own.onclick = () => { openChat(owner.id); location.hash = owner.id; };
-      row.classList.add("owned");
-    } else if (i.category !== "done") btns.append(give);
+    // Archived: still linked, and "Dar a Claude" stays to start a new one.
+    const owner = linkedTask(project, (c) => jiraKeyOf(c) === i.key);
+    const own = owner && ownerButton(owner, i.key, i.key);
+    if (owner && !owner.archived) row.classList.add("owned");
+    else if (i.category !== "done") btns.append(give);
     if (i.category === "new") {
       const start = el("button", "btn sm", L("Empezar")); start.type = "button"; start.title = L("Solo la marca en curso y te la asigna");
       start.onclick = () => startIssue(i, start).then(() => refreshJira(true));
@@ -4453,11 +4452,35 @@ function ghRepoOf(c) {
 function chatForBranch(branch) {
   return state.chats.find((c) => c.project === sideChat()?.project && (!ghRepoName || ghRepoOf(c) === ghRepoName) && (c.worktree?.branch === branch || c.branch === branch));
 }
+// Tasks opened from a row of the right panel keep that row's key (c.sources): the row links back to the newest one,
+// open or archived (state.archivedLinks). An archived one is reopened on click.
+const ghKey = (g, what) => `gh:${g.repo}${what}`;
+const bySource = (key) => (c) => (c.sources || []).includes(key);
+function linkedTask(project, match) {
+  return [...state.chats, ...(state.archivedLinks || [])].filter((c) => c.project === project && match(c))
+    .sort((a, b) => !!a.archived - !!b.archived || (b.updated || 0) - (a.updated || 0))[0] || null;
+}
+async function openLinked(t) {
+  if (t.archived) {
+    try { await api(`/api/chats/${t.id}/unarchive`, {}); await refreshState(); toast(L("Tarea reabierta")); }
+    catch (e) { return toast(e.message, 6000, "error"); }
+  }
+  openChat(t.id); location.hash = t.id;
+}
+function ownerButton(t, fallback, what) {
+  const own = el("button", "jowner" + (t.archived ? " arch" : "")); own.type = "button";
+  own.append(t.archived ? oct("archive") : statusIcon(t), el("span", null, L("Claude:")), el("b", null, (t.title || "").replace(JIRA_IN_TITLE, "") || fallback),
+    el("span", "st", t.archived ? L("Archivada") : STATUS[t.status]));
+  own.title = t.archived ? L("Reabrir la tarea archivada de Claude que trabajó en {k}", { k: what }) : L("Abrir la tarea de Claude que trabaja en {k}", { k: what });
+  own.onclick = () => openLinked(t);
+  return own;
+}
 // "Que lo arregle Claude" from GitHub: like a Jira issue, always its own new task in its own git worktree.
-async function ghFixTask(project, repo, btn, title, text) {
+// `sources`: the keys of the rows it comes from, so they link to it.
+async function ghFixTask(project, repo, btn, title, text, sources = []) {
   btn.disabled = true;
   try {
-    const { id } = await api("/api/chats", { project, repo: state.projects.find((x) => x.name === project)?.workspace ? repo : "", title: title.slice(0, 80), text, mode: prefs.mode, ...newModel(), worktree: true });
+    const { id } = await api("/api/chats", { project, repo: state.projects.find((x) => x.name === project)?.workspace ? repo : "", title: title.slice(0, 80), text, sources, mode: prefs.mode, ...newModel(), worktree: true });
     toast(L("Tarea creada"));
     await refreshState(); openChat(id); location.hash = id;
   } catch (e) { toast(e.message, 6000, "error"); btn.disabled = false; }
@@ -4493,7 +4516,7 @@ async function ghIssueToClaude(project, repo, g, i, btn) {
     "3. No hagas merge: lo hago yo desde el panel.", { n: i.number, repo: g.repo, t: i.title, url: i.url || "" });
   try {
     const ws = state.projects.find((x) => x.name === project)?.workspace;
-    const { id } = await api("/api/chats", { project, repo: ws ? repo : "", title: `#${i.number} · ${i.title}`.slice(0, 80), text, mode: prefs.mode, ...newModel(), worktree: true, branch });
+    const { id } = await api("/api/chats", { project, repo: ws ? repo : "", title: `#${i.number} · ${i.title}`.slice(0, 80), text, sources: [ghKey(g, "#" + i.number)], mode: prefs.mode, ...newModel(), worktree: true, branch });
     toast(L("#{n}: agente nuevo en su rama {b}", { n: i.number, b: branch }));
     await refreshState(); openChat(id); location.hash = id;
   } catch (e) { toast(e.message, 6000, "error"); btn.disabled = false; }
@@ -4619,7 +4642,7 @@ async function bulkClaude(kind, sel) {
     },
   }[kind];
   try {
-    const { id } = await api("/api/chats", { project, repo: state.projects.find((x) => x.name === project)?.workspace ? repo : "", title: T.title.slice(0, 80), text: T.text, mode: T.mode, worktree: T.worktree });
+    const { id } = await api("/api/chats", { project, repo: state.projects.find((x) => x.name === project)?.workspace ? repo : "", title: T.title.slice(0, 80), text: T.text, sources: sel.map((p) => ghKey(g, "#" + p.number)), mode: T.mode, worktree: T.worktree });
     toast(L(kind === "merge" ? "Tarea creada: primero te propondrá el plan, y cada merge te pedirá permiso" : "Tarea creada"), 6000);
     prSel.clear();
     await refreshState(); openChat(id); location.hash = id;
@@ -4799,7 +4822,11 @@ async function refreshGh(fresh) {
       };
       btns.append(sel, merge);
     }
-    if (c.fail || p.state === "DIRTY" || p.state === "BEHIND" || p.review === "CHANGES_REQUESTED") {
+    // The newest task sent to this PR from here (fix, comments, several at once): open or archived.
+    // The buttons stay: a PR can need a different kind of help later.
+    const prKey = ghKey(g, "#" + p.number), prTask = linkedTask(project, bySource(prKey));
+    const prOwn = prTask && ownerButton(prTask, "#" + p.number, "#" + p.number);
+    if ((c.fail || p.state === "DIRTY" || p.state === "BEHIND" || p.review === "CHANGES_REQUESTED")) {
       const fix = el("button", "btn sm"); fix.type = "button"; fix.append(oct("sparkle-fill"), document.createTextNode(L("Que lo arregle Claude")));
       fix.title = L("Abre una tarea nueva, en una copia aparte, que lo arregla en la rama del PR");
       const why = [c.fail && L("fallan los checks {x} (mira `gh pr checks {n}` y `gh run view --log-failed`)", { x: c.failed.join(", "), n: p.number }),
@@ -4807,7 +4834,7 @@ async function refreshGh(fresh) {
         p.review === "CHANGES_REQUESTED" && L("han pedido cambios en la revisión (mira `gh pr view {n} --comments`)", { n: p.number })].filter(Boolean).join("; ");
       fix.onclick = () => ghFixTask(project, repo, fix, L("Arreglar PR #{n}: {t}", { n: p.number, t: p.title }),
         L("El PR #{n} ({b}) de {repo} no se puede mergear: {why}.\n" +
-          "Esta carpeta es una copia aparte: ponte en la rama del PR con `gh pr checkout {n}` (si dice que ya está en otra carpeta, parte de `origin/{b}` y sube con `git push origin HEAD:{b}`), arréglalo, pruébalo y haz push. No hagas merge.", { n: p.number, b: p.branch, repo: g.repo, why }));
+          "Esta carpeta es una copia aparte: ponte en la rama del PR con `gh pr checkout {n}` (si dice que ya está en otra carpeta, parte de `origin/{b}` y sube con `git push origin HEAD:{b}`), arréglalo, pruébalo y haz push. No hagas merge.", { n: p.number, b: p.branch, repo: g.repo, why }), [prKey]);
       btns.append(fix);
     }
     if (p.unresolved) {
@@ -4824,7 +4851,7 @@ async function refreshGh(fresh) {
           "No contestes ni resuelvas los hilos en GitHub: dime qué has hecho con cada uno. No hagas merge.", { n: p.number, b: p.branch, repo: g.repo, threads: threadsText(d.threads) });
         if (chatForBranch(p.branch)) { await sendToAgent(p.branch, msg); ans.disabled = false; }
         else ghFixTask(project, repo, ans, L("Comentarios del PR #{n}: {t}", { n: p.number, t: p.title }),
-          msg + "\n\n" + L("Esta carpeta es una copia aparte: ponte en la rama del PR con `gh pr checkout {n}` (si dice que ya está en otra carpeta, parte de `origin/{b}` y sube con `git push origin HEAD:{b}`).", { n: p.number, b: p.branch }));
+          msg + "\n\n" + L("Esta carpeta es una copia aparte: ponte en la rama del PR con `gh pr checkout {n}` (si dice que ya está en otra carpeta, parte de `origin/{b}` y sube con `git push origin HEAD:{b}`).", { n: p.number, b: p.branch }), [prKey]);
       };
       btns.append(ans);
     }
@@ -4869,7 +4896,7 @@ async function refreshGh(fresh) {
       detail.hidden = !detail.hidden; more.textContent = L(detail.hidden ? "Ver cambios" : "Ocultar");
       detail.hidden ? ghOpen.delete(p.number) : (ghOpen.add(p.number), loadDetail());
     };
-    row.append(top, title, meta, ...(note ? [note] : []), btns, detail);
+    row.append(top, title, meta, ...(note ? [note] : []), ...(prOwn ? [prOwn] : []), btns, detail);
     prBox.push(row);
   }
   // A branch with work but no PR yet: one click asks its agent to open it.
@@ -4888,9 +4915,14 @@ async function refreshGh(fresh) {
     comb.onclick = () => {
       const br = `deps/combinado-${new Date().toISOString().slice(0, 10)}`;
       const lines = deps.map((p) => `- #${p.number} ${p.title} (${p.branch})`).join("\n");
-      ghFixTask(project, repo, comb, L("Unir {n} PR de Dependabot", { n: deps.length }), L("Une en un solo PR los {n} PR de Dependabot abiertos en {repo}:\n{lines}\n\n1. Esta carpeta es una copia aparte. Crea la rama `{br}` desde `origin/{base}` (`git fetch origin` y `git switch -c {br} origin/{base}`).\n2. Trae los PR uno a uno (`git fetch origin <rama>` y `git merge --no-edit FETCH_HEAD`). Si chocan los lockfiles, no los edites a mano: deja bien los manifiestos y regenera el lockfile con el gestor del proyecto.\n3. Instala, compila y pasa lint y tests: lo mismo que hace la CI (mira .github/workflows). Si una actualización rompe algo, arréglalo en el código. Si es una versión mayor que no se puede arreglar con seguridad, déjala fuera y dime por qué.\n4. Haz push y abre un solo PR contra {base} con `gh pr create`, con el título \"chore(deps): actualizaciones de Dependabot\" y, en la descripción, los PR incluidos (#n), los que has dejado fuera y qué has tenido que cambiar.\n5. Espera a los checks del PR (`gh pr checks --watch`) y arregla lo que falle hasta que estén en verde.\n6. Comenta en cada PR de Dependabot incluido \"Incluido en #<nuevo>\". No los cierres (Dependabot los cierra solo cuando se mergee el tuyo). No hagas merge.", { n: deps.length, repo: g.repo, lines, br, base }));
+      ghFixTask(project, repo, comb, L("Unir {n} PR de Dependabot", { n: deps.length }), L("Une en un solo PR los {n} PR de Dependabot abiertos en {repo}:\n{lines}\n\n1. Esta carpeta es una copia aparte. Crea la rama `{br}` desde `origin/{base}` (`git fetch origin` y `git switch -c {br} origin/{base}`).\n2. Trae los PR uno a uno (`git fetch origin <rama>` y `git merge --no-edit FETCH_HEAD`). Si chocan los lockfiles, no los edites a mano: deja bien los manifiestos y regenera el lockfile con el gestor del proyecto.\n3. Instala, compila y pasa lint y tests: lo mismo que hace la CI (mira .github/workflows). Si una actualización rompe algo, arréglalo en el código. Si es una versión mayor que no se puede arreglar con seguridad, déjala fuera y dime por qué.\n4. Haz push y abre un solo PR contra {base} con `gh pr create`, con el título \"chore(deps): actualizaciones de Dependabot\" y, en la descripción, los PR incluidos (#n), los que has dejado fuera y qué has tenido que cambiar.\n5. Espera a los checks del PR (`gh pr checks --watch`) y arregla lo que falle hasta que estén en verde.\n6. Comenta en cada PR de Dependabot incluido \"Incluido en #<nuevo>\". No los cierres (Dependabot los cierra solo cuando se mergee el tuyo). No hagas merge.", { n: deps.length, repo: g.repo, lines, br, base }), [ghKey(g, ":dependabot-prs")]);
     };
-    const wrap = el("div", "gbtns"); wrap.style.margin = "6px 0"; wrap.append(comb); prBox.unshift(wrap);
+    const wrap = el("div", "gbtns"); wrap.style.margin = "6px 0";
+    const depTask = linkedTask(project, bySource(ghKey(g, ":dependabot-prs")));
+    if (!depTask || depTask.archived) wrap.append(comb);
+    const depOwn = depTask && ownerButton(depTask, "Dependabot", "Dependabot");
+    if (depOwn) depOwn.style.marginTop = "0";
+    prBox.unshift(...(depOwn ? [depOwn] : []), wrap);
   }
   if (multi) prBox.unshift(bulkBox);
   renderBulk();
@@ -4903,13 +4935,15 @@ async function refreshGh(fresh) {
       const row = el("div", "gpr");
       const top = el("div", "gtop"); top.append(oct("eye"), extLink(x.url, x.repo === g.repo ? "#" + x.number : `${x.repo}#${x.number}`), el("span", null, `${x.author || ""} · ${ago(x.updated)}`));
       row.append(top, el("div", "gtitle", x.title));
-      if (x.repo === g.repo) {
+      const revTask = x.repo === g.repo && linkedTask(project, bySource(ghKey(g, ":review#" + x.number)));
+      if (revTask) row.append(ownerButton(revTask, "#" + x.number, "#" + x.number));
+      if (x.repo === g.repo && !(revTask && !revTask.archived)) {
         const b = el("div", "gbtns");
         const rev = el("button", "btn sm"); rev.type = "button"; rev.append(oct("sparkle-fill"), document.createTextNode(L("Que Claude lo revise")));
         rev.title = L("Abre una tarea nueva que lee el PR y te dice qué ve; no publica nada en GitHub");
         rev.onclick = () => ghFixTask(project, repo, rev, L("Revisar PR #{n}: {t}", { n: x.number, t: x.title }),
           L("Me han pedido revisar el PR #{n} de {repo} ({url}). Esta carpeta es una copia aparte: tráelo con `gh pr checkout {n}`, lee la descripción y el diff (`gh pr diff {n}`), y pruébalo si hace falta.\n" +
-            "Dime qué está bien, qué cambiarías y qué es un bloqueo, con archivo y línea. No publiques la revisión ni comentes en GitHub: lo decido yo.", { n: x.number, repo: g.repo, url: x.url }));
+            "Dime qué está bien, qué cambiarías y qué es un bloqueo, con archivo y línea. No publiques la revisión ni comentes en GitHub: lo decido yo.", { n: x.number, repo: g.repo, url: x.url }), [ghKey(g, ":review#" + x.number)]);
         b.append(rev); row.append(b);
       }
       rv.push(row);
@@ -4951,14 +4985,9 @@ async function refreshGh(fresh) {
       for (const lb of i.labels) { const t = el("span", "glabel"); const dot = el("i"); if (lb.color) dot.style.background = "#" + lb.color; t.append(dot, document.createTextNode(lb.name)); meta.append(t); }
       if (i.assignees.length) meta.append(gst("muted", "person", i.assignees.join(", ")));
       const btns = el("div", "gbtns");
-      const owner = state.chats.find((c) => !c.archived && c.project === project && (!ghRepoName || ghRepoOf(c) === ghRepoName) && ghIssueOf(c) === i.number);
-      let own = null;
-      if (owner) {
-        own = el("button", "jowner"); own.type = "button";
-        own.append(statusIcon(owner), el("span", null, L("Claude:")), el("b", null, owner.title || "#" + i.number), el("span", "st", STATUS[owner.status]));
-        own.title = L("Abrir la tarea de Claude que trabaja en #{n}", { n: i.number });
-        own.onclick = () => { openChat(owner.id); location.hash = owner.id; };
-      } else {
+      const owner = linkedTask(project, (c) => bySource(ghKey(g, "#" + i.number))(c) || (!c.archived && (!ghRepoName || ghRepoOf(c) === ghRepoName) && ghIssueOf(c) === i.number));
+      const own = owner && ownerButton(owner, "#" + i.number, "#" + i.number);
+      if (!owner || owner.archived) {
         const give = el("button", "btn sm"); give.type = "button"; give.append(oct("play"), document.createTextNode(L("Dar a Claude")));
         give.title = L("Te lo asigna y abre una tarea nueva de Claude para él, en su propia rama; el PR lo cerrará al mergearse");
         give.onclick = () => ghIssueToClaude(project, repo, g, i, give);
@@ -4989,6 +5018,8 @@ async function refreshGh(fresh) {
     top.append(gst(kind, kind === "ok" ? "check-circle-fill" : kind === "fail" ? "x-circle-fill" : kind === "pend" ? "clock" : "skip", ""), extLink(r.url, r.workflow), el("span", null, `${r.event} · ${ago(r.created)}`));
     const meta = el("div", "gmeta"); meta.append(el("code", null, r.branch), el("span", null, done ? r.conclusion : r.status));
     row.append(top, el("div", "gtitle", r.title), meta);
+    const runTask = linkedTask(project, bySource(ghKey(g, ":run:" + r.id)));
+    if (runTask) row.append(ownerButton(runTask, r.workflow, r.workflow));
     if (done && kind === "fail") {
       const b = el("div", "gbtns");
       const again = el("button", "btn sm", L("Reintentar fallidos")); again.type = "button";
@@ -4997,8 +5028,8 @@ async function refreshGh(fresh) {
       fix.title = L("Abre una tarea nueva, en una copia aparte, que mira por qué ha fallado");
       fix.onclick = () => ghFixTask(project, repo, fix, L("Workflow «{w}» falla en {b}", { w: r.workflow, b: r.branch }),
         L("Ha fallado el workflow \"{w}\" en la rama {b} de {repo} ({url}). Mira `gh run view {id} --log-failed` y explica la causa.\n" +
-          "Si es del código, arréglalo en esta carpeta (es una copia aparte) partiendo de `origin/{b}`: si {b} es la rama de un PR, súbelo con `git push origin HEAD:{b}`; si es la rama principal, abre un PR nuevo. No hagas merge.", { w: r.workflow, b: r.branch, url: r.url, id: r.id, repo: g.repo }));
-      b.append(again, fix); row.append(b);
+          "Si es del código, arréglalo en esta carpeta (es una copia aparte) partiendo de `origin/{b}`: si {b} es la rama de un PR, súbelo con `git push origin HEAD:{b}`; si es la rama principal, abre un PR nuevo. No hagas merge.", { w: r.workflow, b: r.branch, url: r.url, id: r.id, repo: g.repo }), [ghKey(g, ":run:" + r.id)]);
+      b.append(again); if (!runTask || runTask.archived) b.append(fix); row.append(b);
     }
     runBox.push(row);
   }
@@ -5073,9 +5104,10 @@ async function refreshGh(fresh) {
       fix.title = L("Abre una tarea nueva, en una copia aparte, que actualiza la dependencia y abre un PR");
       fix.onclick = () => ghFixTask(project, repo, fix, L("Arreglar {pkg} ({sev})", { pkg: a.package, sev: a.severity }), L("Dependabot avisa ({sev}) de {pkg} en {man}: \"{sum}\". {url}\n", { sev: a.severity, pkg: a.package + (a.cve ? " " + a.cve : ""), man: a.manifest, sum: a.summary, url: a.url }) +
         (a.fixedIn ? L("Actualiza la dependencia a {v} o superior", { v: a.fixedIn }) : L("Actualiza la dependencia")) +
-        L(" (si es transitiva, con override/resolution), comprueba que compila y pasan los tests, y abre un PR. No hagas merge."));
-      b.append(fix);
-      row.append(top, el("div", "gtitle", a.summary || ""), meta, b);
+        L(" (si es transitiva, con override/resolution), comprueba que compila y pasan los tests, y abre un PR. No hagas merge."), [ghKey(g, ":dependabot#" + a.number)]);
+      const t = linkedTask(project, bySource(ghKey(g, ":dependabot#" + a.number)));
+      if (!t || t.archived) b.append(fix);
+      row.append(top, el("div", "gtitle", a.summary || ""), meta, ...(t ? [ownerButton(t, a.package, a.package)] : []), ...(b.childElementCount ? [b] : []));
       secBox.push(row);
     }
   }
@@ -5106,9 +5138,10 @@ async function refreshGh(fresh) {
     fix.title = L("Abre una tarea nueva, en una copia aparte, que lo arregla y abre un PR");
     fix.onclick = () => ghFixTask(project, repo, fix, L("Arreglar {r} en {p}", { r: a.rule || "#" + a.number, p: a.path || "" }),
       L("{tool} avisa ({sev}) en {p}: {rule}, \"{msg}\". {url}\nArréglalo en el código partiendo de `origin/{base}`, comprueba que compila y pasan los tests, y abre un PR. Si crees que es un falso positivo, explícame por qué y no cambies nada. No hagas merge.",
-        { tool: a.tool || "Code scanning", sev: a.severity, p: `${a.path || ""}${a.line ? ":" + a.line : ""}`, rule: a.rule || "", msg: a.message || a.description || "", url: a.url, base: g.defaultBranch }));
-    b.append(fix);
-    row.append(top, el("div", "gtitle", a.description || a.message || ""), meta, b);
+        { tool: a.tool || "Code scanning", sev: a.severity, p: `${a.path || ""}${a.line ? ":" + a.line : ""}`, rule: a.rule || "", msg: a.message || a.description || "", url: a.url, base: g.defaultBranch }), [ghKey(g, ":code-scanning#" + a.number)]);
+    const t = linkedTask(project, bySource(ghKey(g, ":code-scanning#" + a.number)));
+    if (!t || t.archived) b.append(fix);
+    row.append(top, el("div", "gtitle", a.description || a.message || ""), meta, ...(t ? [ownerButton(t, a.rule || "#" + a.number, a.rule || "#" + a.number)] : []), ...(b.childElementCount ? [b] : []));
     secBox.push(row);
   }
 
@@ -5138,9 +5171,10 @@ async function refreshGh(fresh) {
     fix.onclick = () => ghFixTask(project, repo, fix, L("Secreto expuesto: {t}", { t: a.type }),
       L("GitHub ha encontrado un secreto ({t}) en {repo}: {url}. Mira dónde está con `gh api repos/{repo}/secret-scanning/alerts/{n}/locations` (no me enseñes el valor).\n" +
         "Partiendo de `origin/{base}`, quítalo del código y léelo de una variable de entorno o de los secretos del despliegue, y abre un PR. No hagas merge.\n" +
-        "Dime qué credencial tengo que rotar y dónde: quitarlo del código no basta, sigue en el historial de git.", { t: a.type, repo: g.repo, url: a.url, n: a.number, base: g.defaultBranch }));
-    b.append(fix);
-    row.append(top, el("div", "gtitle", a.type), ...(meta.childElementCount ? [meta] : []), b);
+        "Dime qué credencial tengo que rotar y dónde: quitarlo del código no basta, sigue en el historial de git.", { t: a.type, repo: g.repo, url: a.url, n: a.number, base: g.defaultBranch }), [ghKey(g, ":secret-scanning#" + a.number)]);
+    const t = linkedTask(project, bySource(ghKey(g, ":secret-scanning#" + a.number)));
+    if (!t || t.archived) b.append(fix);
+    row.append(top, el("div", "gtitle", a.type), ...(meta.childElementCount ? [meta] : []), ...(t ? [ownerButton(t, a.type, "#" + a.number)] : []), ...(b.childElementCount ? [b] : []));
     secBox.push(row);
   }
   const secCount = alerts.length + csAlerts.length + ssAlerts.length;
@@ -5154,7 +5188,7 @@ async function refreshGh(fresh) {
       "1. Mira los commits nuevos en `origin/{base}` ({range}).\n" +
       "2. Propón la versión siguiente (semver: feat → minor, fix → patch, cambios incompatibles → major) y escribe las notas agrupadas (novedades, arreglos, otros){style}.\n" +
       "3. Enséñame la versión y las notas y espera a que te diga que sí antes de publicar con `gh release create <tag> --target {base} --notes-file <archivo>`. No cambies código.",
-      { repo: g.repo, base: g.defaultBranch, last: rel.latest ? L("La última es {t}.", { t: rel.latest.tag }) : L("Es la primera."), range: rel.latest ? `git log ${rel.latest.tag}..origin/${g.defaultBranch} --oneline` : `git log origin/${g.defaultBranch} --oneline`, style: rel.latest ? L(", con el mismo estilo que la anterior (`gh release view {t}`)", { t: rel.latest.tag }) : "" }));
+      { repo: g.repo, base: g.defaultBranch, last: rel.latest ? L("La última es {t}.", { t: rel.latest.tag }) : L("Es la primera."), range: rel.latest ? `git log ${rel.latest.tag}..origin/${g.defaultBranch} --oneline` : `git log origin/${g.defaultBranch} --oneline`, style: rel.latest ? L(", con el mismo estilo que la anterior (`gh release view {t}`)", { t: rel.latest.tag }) : "" }), [ghKey(g, ":release")]);
   if (rel.error) repoBox.push(el("div", "jnote", rel.error));
   else {
     const card = el("div", "jnote");
@@ -5168,7 +5202,9 @@ async function refreshGh(fresh) {
       for (const c of rel.commits) { const li = el("li"); li.append(extLink(c.url, c.sha), el("span", null, c.title)); li.title = c.title; ul.append(li); }
       repoBox.push(ul);
     }
-    if (!rel.latest || rel.ahead) {
+    const relOwn = linkedTask(project, bySource(ghKey(g, ":release")));
+    if (relOwn) repoBox.push(ownerButton(relOwn, "Release", "Release"));
+    if ((!rel.latest || rel.ahead) && !(relOwn && !relOwn.archived)) {
       const b = el("div", "gbtns"); b.style.margin = "6px 0";
       const mk = el("button", "btn sm"); mk.type = "button"; mk.append(oct("sparkle-fill"), document.createTextNode(L(rel.latest ? "Que Claude prepare la release" : "Que Claude prepare la primera release")));
       mk.title = L("Abre una tarea nueva que propone versión y notas; no publica nada hasta que le digas que sí");
