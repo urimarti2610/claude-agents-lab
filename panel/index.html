@@ -795,6 +795,36 @@
   .proj .mono { color: var(--fg-muted); display: inline-flex; gap: 4px; align-items: center; }
   .proj .sel { margin-left: auto; color: var(--accent); }
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  /* projects folder: the row in New task / Preferences, the folder picker and the setup wizard */
+  .rootrow { display: flex; align-items: center; gap: 6px; font-weight: 400; font-size: 13px; color: var(--fg-muted); min-width: 0; }
+  .rootrow .mono { color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .rootrow .linkbtn { margin: 0 0 0 auto; flex: none; }
+  .rootrow .rootlbl { color: var(--fg); font-weight: 600; font-size: 14px; margin-right: 6px; }
+  .dlg > header p { margin: 4px 0 0; color: var(--fg-muted); font-size: 13px; }
+  .dirpath { display: flex; gap: 8px; align-items: center; }
+  .dirpath .input { flex: 1; min-width: 0; }
+  .dirlist { max-height: 320px; }
+  /* icon | name | count | check: same columns on every row, with or without the check */
+  .dirlist .proj { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto 16px; gap: 8px; }
+  .dirlist .proj > :nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dirlist .proj .mono { font-size: 12px; justify-self: end; }
+  .dirlist .proj .sel { margin: 0; }
+  .dirlist .proj > .oct:first-child { color: var(--fg-muted); }
+  .dirnote { margin: 0; font-size: 13px; color: var(--fg-muted); }
+  .steps { display: flex; gap: 8px; list-style: none; margin: 0; padding: 12px 16px 0; counter-reset: st; font-size: 13px; }
+  .steps li { flex: 1; display: flex; align-items: center; gap: 8px; padding-bottom: 8px; border-bottom: 2px solid var(--border); color: var(--fg-muted); counter-increment: st; }
+  .steps li::before { content: counter(st); display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--border); font-size: 12px; flex: none; }
+  .steps li.ok::before { content: "✓"; background: var(--success); border-color: var(--success); color: #fff; }
+  .steps li.warn::before { content: "!"; background: var(--attention); border-color: var(--attention); color: #fff; }
+  .steps li[aria-current="step"] { color: var(--fg); font-weight: 600; border-color: var(--accent); }
+  .chk { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; }
+  .chk > .oct { flex: none; margin-top: 2px; }
+  .chk.ok > .oct { color: var(--success); } .chk.warn > .oct { color: var(--attention); }
+  .chk b { display: block; } .chk p { margin: 2px 0 0; color: var(--fg-muted); }
+  .chk code, .cmdrow code { font: 12px var(--mono, ui-monospace, monospace); }
+  .cmdrow { display: flex; gap: 8px; align-items: center; border: 1px solid var(--border); border-radius: var(--radius); padding: 6px 10px; background: var(--canvas-subtle); }
+  .cmdrow code { flex: 1; }
+  .setupacts { display: flex; gap: 8px; flex-wrap: wrap; }
   .dlg > footer { display: flex; justify-content: flex-end; gap: 8px; padding: 16px; border-top: 1px solid var(--border); }
   .dlgtabs { padding: 0 16px; }
   .archwt { display: grid; gap: 8px; border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; font-size: 13px; background: var(--canvas-subtle); }
@@ -929,7 +959,7 @@
     <div id="welcome" class="blank" style="align-self:center">
       <span data-oct="comment-discussion"></span>
       <h2>Elige una tarea o empieza una nueva</h2>
-      <p>Cada tarea es una sesión de Claude Code dentro de un proyecto de ~/dev.</p>
+      <p id="welcomeText">Cada tarea es una sesión de Claude Code dentro de un proyecto de ~/dev.</p>
       <button class="btn primary" type="button" id="welcomeNew"><span data-oct="plus"></span>Nueva tarea</button>
     </div>
 
@@ -1048,13 +1078,15 @@
       <div id="archList" class="importlist"></div>
     </div>
     <div class="main" id="importPane" hidden>
-      <p class="muted" style="margin:0">Sesiones de Claude Code en ~/dev, de la más reciente a la más antigua. Al traerla verás su historial y seguirás la misma conversación aquí.</p>
+      <p class="muted" style="margin:0" id="importText">Sesiones de Claude Code en ~/dev, de la más reciente a la más antigua. Al traerla verás su historial y seguirás la misma conversación aquí.</p>
       <div id="importList" class="importlist"></div>
     </div>
     <div class="main" id="newPane">
-      <label class="field">Proyecto
-        <input id="projFilter" class="input" placeholder="Buscar en ~/dev…" autocomplete="off">
-      </label>
+      <div class="field">
+        <div class="rootrow"><span class="rootlbl">Proyecto</span><span data-oct="file-directory"></span><span class="mono" id="newRoot"></span>
+          <button class="linkbtn" type="button" id="newRootBtn" title="Elige la carpeta del ordenador donde están tus proyectos">Cambiar carpeta</button></div>
+        <input id="projFilter" class="input" placeholder="Buscar en ~/dev…" autocomplete="off" aria-label="Proyecto">
+      </div>
       <div id="projList" role="listbox" aria-label="Proyectos"></div>
       <label class="field" id="repoField" hidden>Repo <small id="repoHint">Dónde trabaja Claude dentro del workspace.</small><select id="newRepo" class="input"></select></label>
       <label class="wtopt"><input type="checkbox" id="newChrome"><span>Claude in Chrome<small>Puede usar tu Chrome (con la extensión de Claude) para navegar, rellenar formularios y probar webs.</small></span></label>
@@ -1069,6 +1101,38 @@
     <footer id="dlgFooter">
       <button class="btn" value="cancel" formnovalidate>Cancelar</button>
       <button id="createBtn" class="btn primary" value="ok">Empezar tarea</button>
+    </footer>
+  </form>
+</dialog>
+<dialog id="dirDlg" aria-labelledby="dirTitle">
+  <form class="dlg" method="dialog" id="dirForm">
+    <header><h2 id="dirTitle">Carpeta de proyectos</h2><p>Cada carpeta que haya dentro es un proyecto. Elige la carpeta donde guardas tus repos, no un repo suelto.</p></header>
+    <div class="main">
+      <div class="dirpath">
+        <button class="btn sm" type="button" id="dirUp" title="Subir un nivel">Subir</button>
+        <button class="btn sm" type="button" id="dirHome" title="Carpeta personal" aria-label="Carpeta personal"><span data-oct="person"></span></button>
+        <input id="dirPath" class="input mono" autocomplete="off" spellcheck="false" aria-label="Ruta de la carpeta">
+        <button class="btn sm" type="button" id="dirGo">Ir</button>
+      </div>
+      <div id="dirList" class="importlist dirlist"></div>
+      <p id="dirNote" class="dirnote"></p>
+    </div>
+    <footer>
+      <button class="btn" value="cancel" formnovalidate>Cancelar</button>
+      <button class="btn primary" id="dirUse" value="ok">Usar esta carpeta</button>
+    </footer>
+  </form>
+</dialog>
+<dialog id="setupDlg" aria-labelledby="setupTitle">
+  <form class="dlg" method="dialog" id="setupForm">
+    <header><h2 id="setupTitle">Pongamos el panel a punto</h2><p>Tres comprobaciones rápidas. Todo se puede cambiar luego en Preferencias.</p></header>
+    <ol class="steps" id="setupSteps"><li>Carpeta de proyectos</li><li>GitHub</li><li>Jira</li></ol>
+    <div class="main" id="setupBody"></div>
+    <footer>
+      <button class="btn" type="button" id="setupSkip">Ahora no</button>
+      <span style="flex:1"></span>
+      <button class="btn" type="button" id="setupBack">Atrás</button>
+      <button class="btn primary" type="button" id="setupNext">Siguiente</button>
     </footer>
   </form>
 </dialog>
@@ -1113,6 +1177,10 @@
   <form class="dlg" method="dialog" id="prefsForm">
     <header><h2 id="prefsTitle">Preferencias</h2></header>
     <div class="main">
+      <div class="field">Carpeta de proyectos <small>Cada carpeta que haya dentro es un proyecto.</small>
+        <div class="rootrow"><span data-oct="file-directory"></span><span class="mono" id="pRoot"></span>
+          <button class="linkbtn" type="button" id="pRootBtn">Cambiar…</button></div>
+        <button class="linkbtn" type="button" id="pSetup" style="justify-self:start">Repasar la configuración (carpeta, GitHub y Jira)</button></div>
       <label class="field">Idioma
         <select id="pLang" class="input">
           <option value="es">Español</option>
@@ -1261,7 +1329,7 @@ const EN = {
   "Refrescar puertos": "Refresh ports",
   "No hay nada escuchando.": "Nothing is listening.",
   "Del sistema": "System",
-  "Fuera de ~/dev": "Outside ~/dev",
+  "Fuera de {d}": "Outside {d}",
   "Parar todo": "Stop all",
   "¿Parar {n}?": "Stop {n}?",
   "Para todos los contenedores de {n} (docker compose)": "Stops every container of {n} (docker compose)",
@@ -1406,7 +1474,7 @@ const EN = {
   "{from} quiere dejar {n} borradores. Revisa que los reconoces antes de crearlos.": "{from} wants to leave {n} drafts. Check that you recognize them before creating them.",
   "Un enlace quiere dejar {n} borradores. Revisa que los reconoces antes de crearlos.": "A link wants to leave {n} drafts. Check that you recognize them before creating them.",
   "{n} caracteres": "{n} characters",
-  "No está en ~/dev: se omite": "Not in ~/dev: skipped",
+  "No está en {d}: se omite": "Not in {d}: skipped",
   "El enlace de borradores no se puede leer": "The drafts link cannot be read",
   "{n} tareas creadas con su borrador. No se ha enviado nada.": "{n} tasks created with their draft. Nothing was sent.",
   "1 tarea creada con su borrador. No se ha enviado nada.": "1 task created with its draft. Nothing was sent.",
@@ -1494,7 +1562,7 @@ const EN = {
   "Ocultar (la consola sigue viva)": "Hide (the console keeps running)",
   "Ocultar consola": "Hide console",
   "Elige una tarea o empieza una nueva": "Pick a task or start a new one",
-  "Cada tarea es una sesión de Claude Code dentro de un proyecto de ~/dev.": "Each task is a Claude Code session inside a project in ~/dev.",
+  "Cada tarea es una sesión de Claude Code dentro de un proyecto de {d}.": "Each task is a Claude Code session inside a project in {d}.",
   "Nombre de la tarea": "Task name",
   "Ponle nombre a esta tarea": "Name this task",
   "Parar": "Stop",
@@ -1618,9 +1686,9 @@ const EN = {
   "Enviar": "Send",
   "Empezar nueva": "Start new",
   "Traer de la terminal": "Bring from the terminal",
-  "Sesiones de Claude Code en ~/dev, de la más reciente a la más antigua. Al traerla verás su historial y seguirás la misma conversación aquí.": "Claude Code sessions in ~/dev, newest first. Bring one in to see its history and continue the same conversation here.",
+  "Sesiones de Claude Code en {d}, de la más reciente a la más antigua. Al traerla verás su historial y seguirás la misma conversación aquí.": "Claude Code sessions in {d}, newest first. Bring one in to see its history and continue the same conversation here.",
   "Proyecto": "Project",
-  "Buscar en ~/dev…": "Search ~/dev…",
+  "Buscar en {d}…": "Search {d}…",
   "Proyectos": "Projects",
   "Dónde trabaja Claude dentro del workspace.": "Where Claude works inside the workspace.",
   "Copia aparte (git worktree)": "Separate copy (git worktree)",
@@ -1842,7 +1910,54 @@ const EN = {
   "Para el servidor del panel y lo vuelve a arrancar (kill + start). Las tareas que estén trabajando se cortan; las conversaciones no se pierden.": "Stops the panel's server and starts it again (kill + start). Working tasks are cut off; conversations are kept.",
   "Tarea nueva en su propia copia": "New task in its own copy",
   "Tarea nueva": "New task",
-  "Ningún repo de ~/dev coincide.": "No repo in ~/dev matches.",
+  "Ningún repo de {d} coincide.": "No repo in {d} matches.",
+  "Cambiar carpeta": "Change folder",
+  "Elige la carpeta del ordenador donde están tus proyectos": "Pick the folder on this computer where your projects are",
+  "Carpeta de proyectos": "Projects folder",
+  "Cada carpeta que haya dentro es un proyecto. Elige la carpeta donde guardas tus repos, no un repo suelto.": "Every folder inside it is a project. Pick the folder where you keep your repos, not a single repo.",
+  "Subir": "Up",
+  "Subir un nivel": "Up one level",
+  "Carpeta personal": "Home folder",
+  "Ruta de la carpeta": "Folder path",
+  "Ir": "Go",
+  "Usar esta carpeta": "Use this folder",
+  "Pongamos el panel a punto": "Let's set up the panel",
+  "Tres comprobaciones rápidas. Todo se puede cambiar luego en Preferencias.": "Three quick checks. You can change everything later in Preferences.",
+  "Ahora no": "Not now",
+  "Atrás": "Back",
+  "Siguiente": "Next",
+  "Terminar": "Finish",
+  "Cada carpeta que haya dentro es un proyecto.": "Every folder inside it is a project.",
+  "Cambiar…": "Change…",
+  "Repasar la configuración (carpeta, GitHub y Jira)": "Go over the setup again (folder, GitHub and Jira)",
+  "No hay carpetas dentro.": "No folders inside.",
+  "{n} repos de git dentro: cada uno será un proyecto.": "{n} git repos inside: each one will be a project.",
+  "1 repo de git dentro: será un proyecto.": "1 git repo inside: it will be a project.",
+  "Ningún repo de git justo dentro. Las carpetas con varios repos también cuentan (workspaces).": "No git repo right inside. Folders holding several repos count too (workspaces).",
+  "Esta carpeta es un repo. Normalmente se elige la de arriba, la que guarda todos tus repos.": "This folder is a repo. You usually pick the one above it, the one holding all your repos.",
+  "Carpeta de proyectos: {d}": "Projects folder: {d}",
+  "{n} proyectos": "{n} projects",
+  "Otra carpeta…": "Another folder…",
+  "Usando {d} · {n} proyectos": "Using {d} · {n} projects",
+  "{d} no existe o no se puede leer": "{d} doesn't exist or can't be read",
+  "Elige dónde guardas tus proyectos. Estas carpetas parecen tener código:": "Pick where you keep your projects. These folders look like they hold code:",
+  "No encuentro carpetas típicas de código (~/dev, ~/code, ~/projects…). Elige la tuya:": "No usual code folders found (~/dev, ~/code, ~/projects…). Pick yours:",
+  "La fija CLAUDE_PANEL_DEV al arrancar el panel.": "Fixed by CLAUDE_PANEL_DEV when the panel starts.",
+  "Conectado como {u}": "Signed in as {u}",
+  "La pestaña GitHub de cada tarea usa tu sesión de gh: PRs, checks, issues y revisiones.": "Each task's GitHub tab uses your gh login: PRs, checks, issues and reviews.",
+  "No encuentro gh (GitHub CLI)": "Can't find gh (GitHub CLI)",
+  "Instálalo desde cli.github.com y vuelve a comprobar. Sin él el panel funciona, pero sin la pestaña GitHub.": "Install it from cli.github.com and check again. The panel works without it, just without the GitHub tab.",
+  "gh está instalado, pero sin sesión": "gh is installed but not signed in",
+  "Inicia sesión desde una terminal y vuelve a comprobar:": "Sign in from a terminal and check again:",
+  "Comprobar otra vez": "Check again",
+  "Comprobando…": "Checking…",
+  "Abrir cli.github.com": "Open cli.github.com",
+  "Conectado a {s} como {e}": "Connected to {s} as {e}",
+  "Cada proyecto se vincula a su proyecto de Jira desde la pestaña Jira de una tarea.": "Each project is linked to its Jira project from a task's Jira tab.",
+  "Jira (opcional)": "Jira (optional)",
+  "Conéctalo para ver el sprint y crear incidencias desde cada proyecto. Usa un token de API tuyo, que se queda en este ordenador.": "Connect it to see the sprint and create issues from each project. It uses your own API token, which stays on this computer.",
+  "Carpeta de proyectos cambiada: {d}": "Projects folder changed: {d}",
+  "Todo listo": "All set",
   "Todo el workspace (raíz, sin git)": "The whole workspace (root, no git)",
   "{x} · worktree de {of} ({b})": "{x} · worktree of {of} ({b})",
   "En la raíz Claude ve todos los repos: útil para cambios que cruzan frontend, backend y app. Sin ramas ni copias aparte.": "At the root Claude sees every repo: useful for changes across frontend, backend and app. No branches or separate copies.",
@@ -3804,7 +3919,7 @@ function renderPorts({ ports }) {
   for (const [k, rows] of groups) {
     const g = el("section", "ptgrp"), h = el("header");
     const other = k === "\u0000other";
-    h.append(oct(other ? "terminal" : "repo"), el("span", "gname", other ? L("Fuera de ~/dev") : k), el("span", "gcount", String(rows.length)));
+    h.append(oct(other ? "terminal" : "repo"), el("span", "gname", other ? L("Fuera de {d}", { d: state.root || "~/dev" }) : k), el("span", "gcount", String(rows.length)));
     // A compose project: stop all of it (its database and other containers too), not just one port.
     const compose = [...new Set(rows.map((p) => p.container?.compose).filter(Boolean))];
     if (compose.length === 1 && rows.filter((p) => p.kind === "container").length > 1) {
@@ -3851,7 +3966,7 @@ function portRow(p) {
       sub.append(oct("comment-discussion"), t);
     } else if (p.worktree) sub.append(oct("git-branch"), el("span", "mono", p.worktree));
     else {
-      const root = p.project ? `~/dev/${p.project}` : "";
+      const root = p.project ? `${state.root || "~/dev"}/${p.project}` : "";
       const rel = root && p.cwd.startsWith(root) ? p.cwd.slice(root.length).replace(/^\//, "") : p.cwd;
       sub.append(oct("file-directory"), el("span", "mono", rel ? rel + "/" : L("raíz del proyecto")));
     }
@@ -3911,6 +4026,8 @@ $("#prefsBtn").onclick = () => {
   chatTextControls(chatText);
   $("#prefsDlg").showModal();
 };
+$("#pRootBtn").onclick = () => pickRoot();
+$("#pSetup").onclick = () => { $("#prefsDlg").close(); openSetup(); };
 $("#pSave").onclick = () => {
   prefs = { model: $("#pModel").value, autoModel: $("#pAuto").value, autoAccept: $("#pAutoAccept").value === "auto", effort: $("#pEffort").value, mode: $("#pMode").value, worktree: $("#pWorktree").value, plus: $("#pPlus").value, merge: $("#pMerge").value };
   localStorage.setItem("panelPrefs", JSON.stringify(prefs));
@@ -3938,7 +4055,7 @@ function renderProjects() {
   const f = $("#projFilter").value.trim().toLowerCase();
   const box = $("#projList"); box.replaceChildren();
   const list = state.projects.filter((p) => p.name.toLowerCase().includes(f));
-  if (!list.length) box.append(el("div", "blank", L("Ningún repo de ~/dev coincide.")));
+  if (!list.length) box.append(el("div", "blank", L("Ningún repo de {d} coincide.", { d: state.root || "~/dev" })));
   for (const p of list) {
     const b = el("button", "proj"); b.type = "button"; b.setAttribute("aria-pressed", String(selectedProject === p.name));
     const ic = el("span", "identicon"); identicon(ic, p.name);
@@ -4099,6 +4216,7 @@ function updBranchHint() {
   $("#newBranch").placeholder = !p && selectedProject ? L("sin git en la raíz") : $("#newWorktree").checked ? L("automática: agent/…") : p ? L("rama actual: ") + p.branch : L("rama actual");
 }
 $("#newWorktree").addEventListener("change", updBranchHint);
+$("#newRootBtn").onclick = () => pickRoot(() => { selectedProject = null; renderRepos(); updWorktree(true); renderProjects(); $("#projFilter").focus(); });
 $("#newBtn").onclick = openNew; $("#welcomeNew").onclick = openNew;
 $("#projFilter").addEventListener("input", renderProjects);
 $("#projFilter").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("#projList .proj")?.click(); } });
@@ -5500,7 +5618,7 @@ $("#pStop").onclick = async (e) => {
   window.webkit?.messageHandlers?.panel?.postMessage("quit"); // native Linux app (desktop.py)
   window.close();
 };
-async function refreshState() { state = await api("/api/state"); renderSide(); }
+async function refreshState() { state = await api("/api/state"); applyRoot(); renderSide(); }
 
 const es = new EventSource("/api/events");
 es.onmessage = (ev) => {
@@ -5584,7 +5702,7 @@ async function importDrafts() {
   $("#draftsList").replaceChildren(...d.items.map((it) => {
     const li = el("li", known.has(it.project) ? "" : "skip");
     li.append(el("b", null, it.project + (it.title ? " · " + it.title : "")),
-      el("span", null, known.has(it.project) ? short1(it.text, 220) + " · " + L("{n} caracteres", { n: it.text.length }) : L("No está en ~/dev: se omite")));
+      el("span", null, known.has(it.project) ? short1(it.text, 220) + " · " + L("{n} caracteres", { n: it.text.length }) : L("No está en {d}: se omite", { d: state.root || "~/dev" })));
     return li;
   }));
   $("#draftsGo").disabled = !ok.length;
@@ -5682,9 +5800,157 @@ async function restartOldServer() {
 }
 selfUpdate();
 
+// ---------- projects folder (any folder of the PC) and first-run setup ----------
+// Texts that name the projects folder, from what the server says it is.
+function applyRoot() {
+  const d = state.root || "~/dev";
+  $("#welcomeText").textContent = L("Cada tarea es una sesión de Claude Code dentro de un proyecto de {d}.", { d });
+  $("#importText").textContent = L("Sesiones de Claude Code en {d}, de la más reciente a la más antigua. Al traerla verás su historial y seguirás la misma conversación aquí.", { d });
+  $("#projFilter").placeholder = L("Buscar en {d}…", { d });
+  $("#newRoot").textContent = d; $("#newRoot").title = d; $("#pRoot").textContent = d;
+  for (const b of [$("#newRootBtn"), $("#pRootBtn")]) {
+    b.hidden = !!state.rootLocked;
+  }
+  $("#pRoot").title = state.rootLocked ? L("La fija CLAUDE_PANEL_DEV al arrancar el panel.") : d;
+}
+// Folder picker: walk the PC's folders from the current projects folder and pick one.
+let dirAt = null, dirDone = null;
+async function dirOpen(p) {
+  try {
+    const r = await api("/api/dirs" + (p ? "?path=" + encodeURIComponent(p) : ""));
+    dirAt = r; $("#dirPath").value = r.label; $("#dirUp").disabled = !r.parent;
+    const box = $("#dirList"); box.replaceChildren();
+    if (!r.dirs.length) box.append(el("div", "blank", L("No hay carpetas dentro.")));
+    for (const d of r.dirs) {
+      const b = el("button", "proj"); b.type = "button";
+      b.append(oct(d.git ? "repo" : "file-directory"), el("span", null, d.name));
+      if (d.git) b.append(el("span", "mono", "git"));
+      b.onclick = () => dirOpen(d.path);
+      box.append(b);
+    }
+    box.scrollTop = 0;
+    $("#dirNote").textContent = r.git ? L("Esta carpeta es un repo. Normalmente se elige la de arriba, la que guarda todos tus repos.")
+      : r.repos === 1 ? L("1 repo de git dentro: será un proyecto.")
+      : r.repos ? L("{n} repos de git dentro: cada uno será un proyecto.", { n: r.repos })
+      : L("Ningún repo de git justo dentro. Las carpetas con varios repos también cuentan (workspaces).");
+  } catch (e) { toast(e.message, "error"); }
+}
+function pickRoot(done) {
+  dirDone = done || null;
+  $("#dirDlg").showModal();
+  dirOpen("");
+}
+async function useRoot(p) {
+  const r = await api("/api/setup/root", { path: p });
+  await refreshState();
+  toast(L("Carpeta de proyectos cambiada: {d}", { d: r.root }) + " · " + L("{n} proyectos", { n: r.projects }));
+  return r;
+}
+$("#dirUp").onclick = () => dirAt?.parent && dirOpen(dirAt.parent);
+$("#dirHome").onclick = () => dirOpen("~");
+$("#dirGo").onclick = () => dirOpen($("#dirPath").value.trim());
+$("#dirPath").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); dirOpen($("#dirPath").value.trim()); } });
+$("#dirUse").onclick = async (e) => {
+  e.preventDefault();
+  if (!dirAt) return;
+  $("#dirUse").disabled = true;
+  try { await useRoot(dirAt.path); $("#dirDlg").close(); dirDone?.(); }
+  catch (err) { toast(err.message, "error"); }
+  finally { $("#dirUse").disabled = false; }
+};
+
+// Setup wizard: projects folder, GitHub (gh) and Jira. Shown once on first run; again from Preferences.
+let setup = null, setupStep = 0;
+async function loadSetup() { setup = await api("/api/setup"); return setup; }
+async function openSetup() {
+  setupStep = 0;
+  try { await loadSetup(); } catch (e) { return toast(e.message, "error"); }
+  renderSetup();
+  if (!$("#setupDlg").open) $("#setupDlg").showModal();
+}
+const stepOk = (i) => i === 0 ? setup.rootOk && state.projects.length > 0 : i === 1 ? setup.gh.loggedIn : setup.jira.configured;
+function chk(ok, title, text) {
+  const d = el("div", "chk " + (ok ? "ok" : "warn"));
+  const t = el("div"); t.append(el("b", null, title)); if (text) t.append(el("p", null, text));
+  d.append(oct(ok ? "check-circle-fill" : "alert-fill"), t);
+  return d;
+}
+function recheck() {
+  const b = el("button", "btn sm"); b.type = "button"; b.append(oct("sync"), document.createTextNode(L("Comprobar otra vez")));
+  b.onclick = async () => { b.disabled = true; b.lastChild.textContent = L("Comprobando…"); try { await loadSetup(); } catch {} renderSetup(); };
+  return b;
+}
+function renderSetup() {
+  [...$("#setupSteps").children].forEach((li, i) => {
+    li.className = stepOk(i) ? "ok" : i < setupStep && i < 2 ? "warn" : "";
+    if (i === setupStep) li.setAttribute("aria-current", "step"); else li.removeAttribute("aria-current");
+  });
+  $("#setupBack").hidden = setupStep === 0;
+  $("#setupNext").textContent = setupStep === 2 ? L("Terminar") : L("Siguiente");
+  const body = $("#setupBody"); body.replaceChildren();
+  if (setupStep === 0) {
+    const n = state.projects.length;
+    body.append(setup.rootOk ? chk(n > 0, L("Usando {d} · {n} proyectos", { d: setup.rootLabel, n }), L("Cada carpeta que haya dentro es un proyecto."))
+      : chk(false, L("{d} no existe o no se puede leer", { d: setup.rootLabel })));
+    if (setup.rootLocked) { body.append(el("p", "dirnote", L("La fija CLAUDE_PANEL_DEV al arrancar el panel."))); return; }
+    const sugg = setup.suggestions.filter((x) => x.repos > 0 || x.current);
+    body.append(el("p", "dirnote", sugg.length ? L("Elige dónde guardas tus proyectos. Estas carpetas parecen tener código:") : L("No encuentro carpetas típicas de código (~/dev, ~/code, ~/projects…). Elige la tuya:")));
+    const list = el("div", "importlist dirlist");
+    for (const x of sugg) {
+      const b = el("button", "proj"); b.type = "button"; b.setAttribute("aria-pressed", String(x.current));
+      b.append(oct("file-directory"), el("b", null, x.label), el("span", "mono", x.repos === 1 ? "1 repo" : L("{n} repos", { n: x.repos })));
+      if (x.current) b.append(oct("check", "sel"));
+      b.onclick = async () => { if (x.current) return; try { await useRoot(x.path); await loadSetup(); renderSetup(); } catch (e) { toast(e.message, "error"); } };
+      list.append(b);
+    }
+    const other = el("button", "proj"); other.type = "button"; other.append(oct("search"), el("span", null, L("Otra carpeta…")));
+    other.onclick = () => pickRoot(async () => { await loadSetup(); renderSetup(); });
+    list.append(other);
+    body.append(list);
+  } else if (setupStep === 1) {
+    const g = setup.gh;
+    if (g.loggedIn) body.append(chk(true, L("Conectado como {u}", { u: g.user }), L("La pestaña GitHub de cada tarea usa tu sesión de gh: PRs, checks, issues y revisiones.")));
+    else if (!g.installed) {
+      body.append(chk(false, L("No encuentro gh (GitHub CLI)"), L("Instálalo desde cli.github.com y vuelve a comprobar. Sin él el panel funciona, pero sin la pestaña GitHub.")));
+      const a = el("a", "btn sm", L("Abrir cli.github.com")); a.href = "https://cli.github.com"; a.target = "_blank"; a.rel = "noopener noreferrer";
+      const row = el("div", "setupacts"); row.append(a, recheck()); body.append(row);
+    } else {
+      body.append(chk(false, L("gh está instalado, pero sin sesión"), L("Inicia sesión desde una terminal y vuelve a comprobar:")));
+      const cmd = el("div", "cmdrow"), c = el("code", null, "gh auth login");
+      const cp = el("button", "btn sm", L("Copiar")); cp.type = "button";
+      cp.onclick = () => navigator.clipboard.writeText("gh auth login").then(() => toast(L("Copiado")), () => toast(L("No pude copiar"), "error"));
+      cmd.append(c, cp); body.append(cmd);
+      const row = el("div", "setupacts"); row.append(recheck()); body.append(row);
+    }
+  } else {
+    const j = setup.jira;
+    if (j.configured) body.append(chk(true, L("Conectado a {s} como {e}", { s: j.site, e: j.email }), L("Cada proyecto se vincula a su proyecto de Jira desde la pestaña Jira de una tarea.")));
+    else {
+      const d = el("div", "chk"); const t = el("div");
+      t.append(el("b", null, L("Jira (opcional)")), el("p", null, L("Conéctalo para ver el sprint y crear incidencias desde cada proyecto. Usa un token de API tuyo, que se queda en este ordenador.")));
+      d.append(oct("issue-opened"), t); body.append(d);
+      const b = el("button", "btn sm", L("Conectar Jira")); b.type = "button";
+      b.onclick = () => { $("#jiraBtn").click(); $("#jiraDlg").addEventListener("close", async () => { await loadSetup(); renderSetup(); }, { once: true }); };
+      const row = el("div", "setupacts"); row.append(b); body.append(row);
+    }
+  }
+}
+async function finishSetup() {
+  try { await api("/api/setup/done", {}); state.onboarded = true; } catch {}
+  $("#setupDlg").close();
+}
+$("#setupBack").onclick = () => { setupStep = Math.max(0, setupStep - 1); renderSetup(); };
+$("#setupNext").onclick = () => {
+  if (setupStep < 2) { setupStep++; renderSetup(); return; }
+  finishSetup(); toast(L("Todo listo"));
+};
+$("#setupSkip").onclick = finishSetup;
+$("#setupDlg").addEventListener("cancel", () => { api("/api/setup/done", {}).catch(() => {}); });
+
 refreshState().then(() => {
   for (const c of state.chats) lastStatus[c.id] = c.status;
   if (location.hash.startsWith(DRAFT_LINK)) return void importDrafts();
+  if (!state.onboarded) openSetup();
   const id = location.hash.slice(1);
   if (id && state.chats.some((c) => c.id === id)) openChat(id);
 });

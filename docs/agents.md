@@ -28,7 +28,7 @@ flowchart LR
 
 ## Projects = folders
 
-- Every folder directly under `~/dev` (change it with `CLAUDE_PANEL_DEV`) is a project in the left sidebar, newest
+- Every folder directly under the projects folder (`~/dev` by default; pick another in the setup wizard, New task → "Cambiar carpeta" or Preferences) is a project in the left sidebar, newest
   commit first.
 - A **git repo** is a normal project. A folder that holds several repos is a **workspace**: Claude can work at its root
   (seeing every repo) or inside one repo. A sub-folder that is a git worktree of a sibling repo is shown as such, not as

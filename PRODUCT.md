@@ -15,7 +15,7 @@ A local web panel (127.0.0.1 only) to talk to Claude Code per project: start a t
 - Live status per task (working / needs you / ready), current activity, history of what the owner asked, on-demand summary.
 - Permission and question cards answered with buttons; permission mode per task (Preguntar, Aceptar ediciones, Auto, Solo planificar).
 - Spend per task, today and total (estimate at API prices).
-- New task on any git repo in ~/dev, optionally on a new branch.
+- New task on any git repo in the projects folder (~/dev by default, or any folder the person picks), optionally on a new branch.
 
 ## Constraints
 - UI copy in Spanish and English (Preferences → Language; defaults to the browser language). Spanish text is the key, English lives in the `EN` maps of index.html and server.mjs.

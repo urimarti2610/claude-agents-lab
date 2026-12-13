@@ -325,8 +325,9 @@ export function createUsage({ projectsDir, cacheFile, dev }) {
 
   const projectOf = (cwd) => {
     if (!cwd) return "?";
-    const rel = path.relative(dev, cwd);
-    if (!rel.startsWith("..") && !path.isAbsolute(rel)) return rel.split(path.sep)[0] || path.basename(dev);
+    const root = typeof dev === "function" ? dev() : dev; // the projects folder can change while running
+    const rel = path.relative(root, cwd);
+    if (!rel.startsWith("..") && !path.isAbsolute(rel)) return rel.split(path.sep)[0] || path.basename(root);
     return path.basename(cwd) || cwd;
   };
 
