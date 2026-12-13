@@ -70,6 +70,11 @@ const MODE_LABEL = { default: "Preguntar", acceptEdits: "Aceptar ediciones", pla
 const LANGS = new Set(["es", "en"]);
 let uiLang = "es";
 const EN = {
+  "Comparando con el diseño: {x}": "Comparing with the design: {x}",
+  "Pega el token completo": "Paste the whole token",
+  "Ese enlace de Figma no apunta a un frame: cópialo con clic derecho en el frame → Copiar enlace (lleva node-id)": "That Figma link doesn't point to a frame: copy it with right-click on the frame → Copy link to selection (it has node-id)",
+  "La referencia es un enlace de Figma o un PNG dentro del repo (p. ej. design/checkout-375.png)": "The reference is a Figma link or a PNG inside the repo (e.g. design/checkout-375.png)",
+  "Cada frame necesita un ancho entre {a} y {b} px": "Each frame needs a width between {a} and {b} px",
   "Preguntar": "Ask",
   "Puerto no válido": "Invalid port",
   "Ese proyecto ya no tiene contenedores abiertos": "That project has no running containers any more",
@@ -1331,8 +1336,9 @@ async function runQuality(chat, { force = false, signal } = {}) {
   signal?.addEventListener("abort", () => ac.abort());
   qualityRuns.set(chat.id, ac);
   const items = st.applies.map((s) => ({
-    key: s.key, scope: s.scope, name: s.name, kind: s.kind, run: s.kind === "screens" ? `${s.url}${s.pages.length === 1 ? s.pages[0] : ""}` : s.run, note: s.note, blocking: s.blocking !== false,
-    ...(s.kind === "screens" && prev.get(s.key)?.shots && { prev: { dir: prev.get(s.key).dir, shots: prev.get(s.key).shots } }),
+    key: s.key, scope: s.scope, name: s.name, kind: s.kind, run: s.kind === "screens" ? `${s.url}${s.pages.length === 1 ? s.pages[0] : ""}` : s.kind === "design" ? s.url : s.run, note: s.note, blocking: s.blocking !== false,
+    ...((s.kind === "screens" || s.kind === "design") && prev.get(s.key)?.shots && { prev: { dir: prev.get(s.key).dir, shots: prev.get(s.key).shots } }),
+    ...(s.kind === "design" && { maxDiff: s.maxDiff }),
     state: off.has(s.key) ? "skip"
       : s.kind === "manual" ? (!fresh && prev.get(s.key)?.state === "pass" ? "pass" : "todo")
       : s.scope === "repo" && !st.trusted ? "untrusted" : "queued",
@@ -1355,8 +1361,17 @@ async function runQuality(chat, { force = false, signal } = {}) {
         res = await quality.runScreens(std, chat.cwd, path.join(EVIDENCE, chat.id, dir), ac.signal);
         res.dir = path.join(EVIDENCE, chat.id, dir);
         Object.assign(it, { dir, shots: res.shots.map(({ page, vp, scheme, file, status, errors, overflow, failed }) => ({ page, vp, scheme, file: failed ? null : file, status, errors: errors.slice(0, 5), overflow, failed })) });
+      } else if (std.kind === "design") {
+        chat.activity = L("Comparando con el diseño: {x}", { x: it.name });
+        touch(chat);
+        const dir = `${Date.now().toString(36)}-${std.id}`;
+        res = await quality.runDesign(std, chat.cwd, path.join(EVIDENCE, chat.id, dir), ac.signal, { figmaToken: figmaConfig()?.token, review: designReview });
+        res.dir = path.join(EVIDENCE, chat.id, dir);
+        Object.assign(it, { dir, shots: res.shots.map(({ page, vp, scheme, file, ref, diff, pct, size, review, source, status, errors, failed }) =>
+          ({ page, vp, scheme, file, ref, diff, pct, size, review, source, status, errors: errors.slice(0, 5), failed })) });
       } else res = await quality.runCommand(std, chat.cwd, ac.signal);
       if (ac.signal.aborted) { it.state = "queued"; break; }
+      if (res.setup) { Object.assign(it, { state: "setup", out: res.out, figma: !!res.figma, ms: res.ms }); touch(chat); continue; }
       Object.assign(it, { state: res.ok ? "pass" : "fail", out: res.out, code: res.code, ms: res.ms });
       if (!res.ok && it.blocking) failed.push({ std, res });
       touch(chat);
@@ -1377,6 +1392,35 @@ function pruneEvidence(chat) {
   let names = [];
   try { names = fs.readdirSync(path.join(EVIDENCE, chat.id)); } catch { return; }
   for (const n of names) if (!keep.has(n)) { try { fs.rmSync(path.join(EVIDENCE, chat.id, n), { recursive: true, force: true }); } catch {} }
+}
+
+// ---------- Figma (REST API with the person's own token) and the design reviewer ----------
+// {"token":"figd_…","handle":"…"}; kept out of the repo, chmod 600. Never sent to the page or to Claude.
+const FIGMA_CONFIG = path.join(os.homedir(), ".config/claude-panel/figma.json");
+const figmaConfig = () => { const c = readJSON(FIGMA_CONFIG, null); return c?.token ? c : null; };
+const REVIEW_MODEL = process.env.CLAUDE_PANEL_REVIEW_MODEL || "sonnet";
+
+// An AI reviewer that only looks: the design and the page, side by side, and lists what a person would notice.
+async function designReview(refPath, shotPath, frame) {
+  const img = (f) => ({ type: "image", source: { type: "base64", media_type: "image/png", data: quality.reviewImage(f) } });
+  const text = `Imagen 1: el diseño (frame de ${frame.vp} px de ancho${frame.scheme === "dark" ? ", modo oscuro" : ""}). Imagen 2: la página real, ${frame.page}, al mismo ancho.
+Compáralas como lo haría una diseñadora exigente con el "pixel perfect": espaciados, márgenes, tamaños, alineación, colores, tipografía (familia, tamaño, peso), bordes y radios, iconos, textos que faltan o sobran, orden de los elementos.
+Ignora diferencias de suavizado de fuentes y el contenido que es claramente de ejemplo (nombres, cifras) si la forma coincide.
+Responde SOLO con JSON: {"ok": true|false, "issues": [{"what": "qué difiere, concreto y con valores si los ves (p. ej. 'el botón tiene ~6 px de padding vertical; en el diseño ~16 px')", "where": "elemento", "severity": "alta|media|baja"}]}. "alta" = se nota a simple vista. Máximo 8 issues, en ${uiLang === "en" ? "English" : "español"}.`;
+  const msg = { type: "user", message: { role: "user", content: [img(refPath), img(shotPath), { type: "text", text }] }, parent_tool_use_id: null };
+  let out = "";
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), 120_000);
+  try {
+    const q = query({
+      prompt: (async function* () { yield msg; })(),
+      options: { cwd: os.tmpdir(), model: REVIEW_MODEL, tools: [], maxTurns: 1, settingSources: [], persistSession: false, pathToClaudeCodeExecutable: CLAUDE, abortController: ac,
+        systemPrompt: "Revisas implementaciones de interfaz contra su diseño. Solo miras las dos imágenes y respondes con JSON válido." },
+    });
+    for await (const m of q) if (m.type === "result") { if (m.subtype === "success") out = String(m.result || ""); const cost = Number(m.total_cost_usd) || 0; if (cost) addSpend(cost); }
+  } finally { clearTimeout(timer); }
+  const j = JSON.parse(out.slice(out.indexOf("{"), out.lastIndexOf("}") + 1));
+  return { ok: !!j.ok, issues: (Array.isArray(j.issues) ? j.issues : []).slice(0, 8).map((x) => ({ what: short(String(x.what || ""), 300), where: short(String(x.where || ""), 80), severity: ["alta", "media", "baja"].includes(x.severity) ? x.severity : "media" })) };
 }
 
 const qualityTally = (items) => {
@@ -1487,12 +1531,13 @@ async function qualityPropose(chat, about) {
 Propón entre 3 y 8 estándares de calidad para las tareas que Claude Code hace en este repo: lo que este equipo debería exigir antes de dar un cambio por terminado.
 - "command": lo comprueba un comando que ya existe en el repo (un script, un objetivo de make, lo que corre en CI). Sin tuberías, redirecciones ni &&. Código de salida 0 = cumple. No inventes scripts que no existen.
 - "screens": el panel abre la app en Chrome y guarda capturas como prueba (para personas y para Claude); falla si una página no carga, con errores de JavaScript o con scroll horizontal. Campos: "url" (dirección local donde se sirve, p. ej. http://localhost:5173), "pages" (rutas, p. ej. ["/", "/checkout"]), "viewports" (anchos en px, p. ej. [375, 1440]), "dark" (true para capturar también en modo oscuro), "start" (comando que sirve la app si no está arrancada, p. ej. "pnpm run dev"). Proponlo solo si el repo tiene interfaz web.
-- "manual": lo confirma una persona (revisión visual, QA, aprobación de alguien concreto, comparar con Figma…).
+- "design": como "screens", pero compara cada frame con su diseño (un frame de Figma o un PNG del repo) y falla si difiere más de "maxDiff" % de píxeles o si un revisor con IA ve diferencias claras. Campos: "url", "start", "frames" ([] si aún no se conocen los enlaces: la persona los añadirá), "maxDiff" (p. ej. 3). Proponlo si la persona habla de Figma, diseño o "pixel perfect".
+- "manual": lo confirma una persona (revisión visual, QA, aprobación de alguien concreto…).
 - "files": patrones glob cuando solo aplica a una parte (p. ej. ["src/ui/**"]); vacío = cualquier cambio.
 - "blocking": false para lo lento o lo que solo debe avisar.
 - "note": instrucción breve para Claude (cómo cumplirlo, qué mirar).
 - "why": por qué se lo propones a este equipo, en una frase.
-Escribe en el idioma de la persona (${uiLang === "en" ? "English" : "español"}). Responde SOLO con JSON: {"standards":[{"name","kind","run","url","pages","viewports","dark","start","files","blocking","note","why"}]}`;
+Escribe en el idioma de la persona (${uiLang === "en" ? "English" : "español"}). Responde SOLO con JSON: {"standards":[{"name","kind","run","url","pages","viewports","dark","start","frames","maxDiff","files","blocking","note","why"}]}`;
   let out = "";
   const ac = new AbortController();
   const timer = setTimeout(() => ac.abort(), 120_000);
@@ -1531,6 +1576,7 @@ function qualityPayload(chat) {
     off: chat.qualityOff || [],
     quality: chat.quality || null,
     running: qualityRuns.has(chat.id),
+    figma: figmaConfig() ? { configured: true, handle: figmaConfig().handle || "" } : { configured: false },
     busy: chat.status !== "idle",
     suggestions: qualitySuggestions(chat.cwd),
   };
@@ -1578,7 +1624,9 @@ async function qualityAction(chat, what, body) {
     const failed = (chat.quality?.items || []).filter((i) => i.state === "fail");
     if (!failed.length) throw new Error(L("No hay nada que arreglar"));
     send(chat, "Arregla lo que falla de los estándares de calidad del proyecto:\n\n" +
-      failed.map((i) => (i.kind === "screens"
+      failed.map((i) => (i.kind === "design"
+        ? `✗ ${i.name} (comparado con el diseño):\n\`\`\`\n${i.out || ""}\n\`\`\`` + (i.shots?.length ? "\nImágenes (míralas con Read; en la de diferencias, lo rojo es distinto):\n" + i.shots.filter((x) => x.file && x.ref).map((x) => `- ${x.page} ${x.vp} px: diseño ${path.join(EVIDENCE, chat.id, i.dir, x.ref)}, página ${path.join(EVIDENCE, chat.id, i.dir, x.file)}, diferencias ${path.join(EVIDENCE, chat.id, i.dir, x.diff)}`).join("\n") : "")
+        : i.kind === "screens"
         ? `✗ ${i.name} (capturas de ${i.run}):\n\`\`\`\n${i.out || ""}\n\`\`\`` + (i.shots?.length ? `\nCapturas (míralas con Read): ${i.shots.filter((x) => x.file).map((x) => path.join(EVIDENCE, chat.id, i.dir, x.file)).join(", ")}` : "")
         : `✗ ${i.name} (\`${i.run}\`, código ${i.code ?? "?"}):\n\`\`\`\n${i.out || ""}\n\`\`\``) + (i.note ? `\nNota: ${i.note}` : "")).join("\n\n"));
     chat.qualityDirty = true;
@@ -2890,6 +2938,10 @@ const server = http.createServer(async (req, res) => {
         return sendJSON(res, 400, { error: e.message });
       }
     }
+    if (url.pathname === "/api/figma/status") {
+      const c = figmaConfig();
+      return sendJSON(res, 200, c ? { configured: true, handle: c.handle || "" } : { configured: false });
+    }
     if (url.pathname === "/api/jira/status") {
       const cfg = jiraConfig();
       return sendJSON(res, 200, cfg ? { configured: true, site: cfg.site, email: cfg.email } : { configured: false });
@@ -3316,6 +3368,21 @@ const server = http.createServer(async (req, res) => {
     return sendJSON(res, 404, { error: "not found" });
   }
 
+  // Figma: the token goes from the form to a 0600 file, checked against Figma first.
+  if (url.pathname === "/api/figma/config") {
+    const token = String(body.token || "").trim();
+    if (!token || token.length > 500 || /\s/.test(token)) return sendJSON(res, 400, { error: L("Pega el token completo") });
+    let me;
+    try { me = await quality.figmaMe(token); } catch (e) { return sendJSON(res, 400, { error: short(e.message, 300) }); }
+    fs.mkdirSync(path.dirname(FIGMA_CONFIG), { recursive: true, mode: 0o700 });
+    fs.writeFileSync(FIGMA_CONFIG, JSON.stringify({ token, handle: me.handle || me.email || "" }), { mode: 0o600 });
+    fs.chmodSync(FIGMA_CONFIG, 0o600);
+    return sendJSON(res, 200, { ok: true, handle: me.handle || me.email || "" });
+  }
+  if (url.pathname === "/api/figma/disconnect") {
+    fs.rmSync(FIGMA_CONFIG, { force: true });
+    return sendJSON(res, 200, { ok: true });
+  }
   if (parts[0] === "api" && parts[1] === "jira") {
     try {
       const project = String(body.project || "");
