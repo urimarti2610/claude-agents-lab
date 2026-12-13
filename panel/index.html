@@ -267,7 +267,9 @@
   .taskrow .arch { position: absolute; right: 8px; top: 8px; opacity: 0; background: var(--canvas); }
   .taskrow:hover .arch, .taskrow .arch:focus-visible { opacity: 1; }
   .taskrow:hover .task .meta .mono:last-child { visibility: hidden; }
-  .task.active { background: var(--row-active); }
+  /* The open task has to stand out among rows that blink: a solid accent bar + stronger tint + bold title, and it never blinks. */
+  .task.active, .task.active.notify { background: color-mix(in srgb, var(--accent) 22%, var(--canvas)); box-shadow: inset 4px 0 0 var(--accent); animation: none; }
+  .task.active .what, .task.active .who { font-weight: 700; }
   .task > .oct { margin-top: 2px; }
   .task .who { font-weight: 600; display: flex; align-items: center; gap: 6px; min-width: 0; }
   .task .who span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -2773,6 +2775,7 @@ function renderSide() {
     }
     if (!isFolded) for (const c of cs) {
       const row = el("button", "task" + (current?.id === c.id ? " active" : "") + (attention.has(c.id) ? " notify" : "")); row.type = "button"; row.title = STATUS[c.status];
+      if (current?.id === c.id) row.setAttribute("aria-current", "true");
       const mid = el("div");
       const meta = el("div", "meta"); meta.append(document.createTextNode(STATUS[c.status] + " · "), timeEl(c.updated));
       if (c.repo) meta.append(el("span", "mono", c.repo));
