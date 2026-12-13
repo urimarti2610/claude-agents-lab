@@ -34,6 +34,10 @@ const tilde = (p) => p === os.homedir() ? "~" : p.startsWith(os.homedir() + path
 const DATA = path.join(os.homedir(), ".local/share/claude-panel");
 // Files and images pasted or dropped into the message box. Outside every repo, so they never end up in a commit.
 const UPLOADS = path.join(DATA, "uploads");
+// Screenshots taken by the quality standards: one folder per task, one per check inside (the last few).
+const EVIDENCE = path.join(DATA, "evidence");
+// It has to exist when a session starts: Claude gets it as an extra folder it may read without asking.
+fs.mkdirSync(EVIDENCE, { recursive: true });
 const UPLOAD_MAX = 30 * 1024 * 1024;
 // Images Claude can see as images (the API takes these four, up to ~5 MB each); any other file goes by its path.
 const IMAGE_TYPES = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp" };
@@ -298,7 +302,13 @@ const EN = {
   "Sin tuberías, redirecciones ni &&: pon un script (p. ej. pnpm run check) y llámalo": "No pipes, redirections or &&: put it in a script (e.g. pnpm run check) and call that",
   "Compila": "Builds",
   "Comprobaciones del proyecto": "Project checks",
-  "Formato correcto": "Formatting is correct"
+  "Formato correcto": "Formatting is correct",
+  "Haciendo capturas: {x}": "Taking screenshots: {x}",
+  "Esa captura ya no existe": "That screenshot no longer exists",
+  "Capturas de la app en móvil y escritorio": "App screenshots on mobile and desktop",
+  "Tiene interfaz y el script «{k}»: el panel la abre en Chrome, guarda capturas y falla con errores de JavaScript o scroll horizontal": "It has a UI and a “{k}” script: the panel opens it in Chrome, saves screenshots and fails on JavaScript errors or horizontal scroll",
+  "Pon la dirección de la app, p. ej. http://localhost:5173": "Enter the app's address, e.g. http://localhost:5173",
+  "Solo direcciones de tu equipo (localhost, 127.0.0.1, *.localhost, *.test)": "Only addresses on your computer (localhost, 127.0.0.1, *.localhost, *.test)"
 };
 function L(es, vars) {
   const s = uiLang === "en" ? EN[es] ?? es : es;
@@ -757,7 +767,18 @@ function purgeUploads() {
       fs.rmSync(dir, { recursive: true, force: true }); n++;
     } catch {}
   }
+  purgeEvidence();
   return n;
+}
+// Screenshots of archived (or gone) tasks.
+function purgeEvidence() {
+  let names = [];
+  try { names = fs.readdirSync(EVIDENCE); } catch { return; }
+  for (const id of names) {
+    const c = chats.get(id);
+    if (c && !c.archived) continue;
+    try { fs.rmSync(path.join(EVIDENCE, id), { recursive: true, force: true }); } catch {}
+  }
 }
 
 function summary(c) {
@@ -906,7 +927,7 @@ function startRuntime(chat) {
       // Backups of the files Claude changes, so a message's changes can be undone (rewindFiles).
       enableFileCheckpointing: true,
       // Pasted files live in the panel's own folder: Claude may read them without asking.
-      additionalDirectories: [UPLOADS],
+      additionalDirectories: [UPLOADS, EVIDENCE],
       // After each turn, a guess of what you'll ask next (rides on the prompt cache, so nearly free).
       promptSuggestions: true,
       agentProgressSummaries: true,
@@ -1283,7 +1304,7 @@ function noteTouched(chat, name, inp) {
 
 function qualityState(chat) {
   const { repo, all } = quality.standardsFor(chat.cwd, qualityPrefs.standards);
-  const hasCommands = repo.standards.some((s) => s.kind === "command");
+  const hasCommands = repo.standards.some((s) => s.kind !== "manual"); // commands, and screenshots (they start the app)
   const trusted = !hasCommands || qualityPrefs.trusted.includes(repo.hash);
   return { repo, all, trusted, hasCommands, applies: all.filter((s) => quality.matches(s, chat.touched || [])) };
 }
@@ -1310,7 +1331,8 @@ async function runQuality(chat, { force = false, signal } = {}) {
   signal?.addEventListener("abort", () => ac.abort());
   qualityRuns.set(chat.id, ac);
   const items = st.applies.map((s) => ({
-    key: s.key, scope: s.scope, name: s.name, kind: s.kind, run: s.run, note: s.note, blocking: s.blocking !== false,
+    key: s.key, scope: s.scope, name: s.name, kind: s.kind, run: s.kind === "screens" ? `${s.url}${s.pages.length === 1 ? s.pages[0] : ""}` : s.run, note: s.note, blocking: s.blocking !== false,
+    ...(s.kind === "screens" && prev.get(s.key)?.shots && { prev: { dir: prev.get(s.key).dir, shots: prev.get(s.key).shots } }),
     state: off.has(s.key) ? "skip"
       : s.kind === "manual" ? (!fresh && prev.get(s.key)?.state === "pass" ? "pass" : "todo")
       : s.scope === "repo" && !st.trusted ? "untrusted" : "queued",
@@ -1326,7 +1348,14 @@ async function runQuality(chat, { force = false, signal } = {}) {
       chat.activity = L("Comprobando calidad: {x}", { x: it.name }); chat.activityIcon = "checklist";
       touch(chat);
       const std = st.applies.find((s) => s.key === it.key);
-      const res = await quality.runCommand(std, chat.cwd, ac.signal);
+      let res;
+      if (std.kind === "screens") {
+        chat.activity = L("Haciendo capturas: {x}", { x: it.name });
+        const dir = `${Date.now().toString(36)}-${std.id}`;
+        res = await quality.runScreens(std, chat.cwd, path.join(EVIDENCE, chat.id, dir), ac.signal);
+        res.dir = path.join(EVIDENCE, chat.id, dir);
+        Object.assign(it, { dir, shots: res.shots.map(({ page, vp, scheme, file, status, errors, overflow, failed }) => ({ page, vp, scheme, file: failed ? null : file, status, errors: errors.slice(0, 5), overflow, failed })) });
+      } else res = await quality.runCommand(std, chat.cwd, ac.signal);
       if (ac.signal.aborted) { it.state = "queued"; break; }
       Object.assign(it, { state: res.ok ? "pass" : "fail", out: res.out, code: res.code, ms: res.ms });
       if (!res.ok && it.blocking) failed.push({ std, res });
@@ -1338,7 +1367,16 @@ async function runQuality(chat, { force = false, signal } = {}) {
     if (chat.activity?.startsWith(L("Comprobando calidad: {x}", { x: "" }))) { chat.activity = activity; chat.activityIcon = icon; }
   }
   if (!ac.signal.aborted) chat.qualityDirty = false;
+  pruneEvidence(chat);
   return failed;
+}
+
+// Keep only the screenshots the task still shows: each standard's last check and the one before (to compare).
+function pruneEvidence(chat) {
+  const keep = new Set((chat.quality?.items || []).flatMap((i) => [i.dir, i.prev?.dir]).filter(Boolean));
+  let names = [];
+  try { names = fs.readdirSync(path.join(EVIDENCE, chat.id)); } catch { return; }
+  for (const n of names) if (!keep.has(n)) { try { fs.rmSync(path.join(EVIDENCE, chat.id, n), { recursive: true, force: true }); } catch {} }
 }
 
 const qualityTally = (items) => {
@@ -1349,7 +1387,8 @@ const qualityTally = (items) => {
 // Stop hook: Claude wants to end its turn. Failing blocking commands send it back, up to MAX_ATTEMPTS times per message.
 async function qualityStop(chat, input, signal) {
   // Background work still running: Claude is not done yet; the turn that picks it up ends with its own Stop.
-  if (input?.background_tasks?.length) return {};
+  // A dev server or monitor left running does not count: the check may even need it.
+  if ((input?.background_tasks || []).some((t) => !/^(shell|monitor|local_bash)$/.test(t.type))) return {};
   let failed;
   try { failed = await runQuality(chat, { signal }); }
   catch (e) { touch(chat, { t: "error", text: L("No se pudo comprobar la calidad: ") + short(e.message, 300) }); return {}; }
@@ -1403,6 +1442,17 @@ function qualitySuggestions(cwd) {
   } catch {}
   // Something a person sees: a visual check nobody can run as a command (yet).
   const ui = ["react", "vue", "svelte", "@angular/core", "next", "nuxt", "solid-js", "astro"].some((d) => deps[d]) || fs.existsSync(path.join(cwd, "index.html"));
+  // Screenshots of the app: when there is a UI and a script that serves it, guess its address from the framework.
+  const devScript = pkg?.scripts && ["dev", "start", "serve"].find((k) => pkg.scripts[k]);
+  if (ui && devScript && !out.some((x) => x.kind === "screens")) {
+    const sc = pkg.scripts[devScript];
+    const port = /--port[ =](\d{2,5})|-p[ =](\d{2,5})/.exec(sc)?.slice(1).find(Boolean) || /(?:^|[\s:=])(\d{4,5})(?=\s|$)/.exec(sc)?.[1]
+      || (deps.next || deps.nuxt || deps["react-scripts"] || deps["@remix-run/dev"] ? 3000 : deps.astro ? 4321 : deps["@angular/core"] ? 4200 : deps.vite || deps["@sveltejs/kit"] ? 5173 : 3000);
+    const pm = has("pnpm-lock.yaml") ? "pnpm" : has("yarn.lock") ? "yarn" : has("bun.lockb") || has("bun.lock") ? "bun" : "npm";
+    out.push({ name: L("Capturas de la app en móvil y escritorio"), kind: "screens", url: `http://localhost:${port}`, pages: ["/"], viewports: [375, 1440], dark: false,
+      start: `${pm} run ${devScript}`, files: ["**/*.{tsx,jsx,vue,svelte,astro,html,css,scss}"],
+      why: L("Tiene interfaz y el script «{k}»: el panel la abre en Chrome, guarda capturas y falla con errores de JavaScript o scroll horizontal", { k: devScript }) });
+  }
   if (ui) add(L("Revisión visual en el navegador"), "", L("Tiene interfaz: alguien mira el cambio en pantalla (claro y oscuro, móvil y escritorio)"),
     { note: L("Si cambias la interfaz, di qué pantallas tocaste y cómo verlas, y prueba claro/oscuro y una ventana estrecha.") });
   if (has(".github/CODEOWNERS") || has("CODEOWNERS")) add(L("Aprobado por el responsable del código"), "", L("El repo tiene CODEOWNERS: hay dueños por zona"));
@@ -1436,12 +1486,13 @@ async function qualityPropose(chat, about) {
 
 Propón entre 3 y 8 estándares de calidad para las tareas que Claude Code hace en este repo: lo que este equipo debería exigir antes de dar un cambio por terminado.
 - "command": lo comprueba un comando que ya existe en el repo (un script, un objetivo de make, lo que corre en CI). Sin tuberías, redirecciones ni &&. Código de salida 0 = cumple. No inventes scripts que no existen.
-- "manual": lo confirma una persona (revisión visual, QA, aprobación de alguien concreto, capturas…).
+- "screens": el panel abre la app en Chrome y guarda capturas como prueba (para personas y para Claude); falla si una página no carga, con errores de JavaScript o con scroll horizontal. Campos: "url" (dirección local donde se sirve, p. ej. http://localhost:5173), "pages" (rutas, p. ej. ["/", "/checkout"]), "viewports" (anchos en px, p. ej. [375, 1440]), "dark" (true para capturar también en modo oscuro), "start" (comando que sirve la app si no está arrancada, p. ej. "pnpm run dev"). Proponlo solo si el repo tiene interfaz web.
+- "manual": lo confirma una persona (revisión visual, QA, aprobación de alguien concreto, comparar con Figma…).
 - "files": patrones glob cuando solo aplica a una parte (p. ej. ["src/ui/**"]); vacío = cualquier cambio.
 - "blocking": false para lo lento o lo que solo debe avisar.
 - "note": instrucción breve para Claude (cómo cumplirlo, qué mirar).
 - "why": por qué se lo propones a este equipo, en una frase.
-Escribe en el idioma de la persona (${uiLang === "en" ? "English" : "español"}). Responde SOLO con JSON: {"standards":[{"name","kind","run","files","blocking","note","why"}]}`;
+Escribe en el idioma de la persona (${uiLang === "en" ? "English" : "español"}). Responde SOLO con JSON: {"standards":[{"name","kind","run","url","pages","viewports","dark","start","files","blocking","note","why"}]}`;
   let out = "";
   const ac = new AbortController();
   const timer = setTimeout(() => ac.abort(), 120_000);
@@ -1527,7 +1578,9 @@ async function qualityAction(chat, what, body) {
     const failed = (chat.quality?.items || []).filter((i) => i.state === "fail");
     if (!failed.length) throw new Error(L("No hay nada que arreglar"));
     send(chat, "Arregla lo que falla de los estándares de calidad del proyecto:\n\n" +
-      failed.map((i) => `✗ ${i.name} (\`${i.run}\`, código ${i.code ?? "?"}):\n\`\`\`\n${i.out || ""}\n\`\`\`` + (i.note ? `\nNota: ${i.note}` : "")).join("\n\n"));
+      failed.map((i) => (i.kind === "screens"
+        ? `✗ ${i.name} (capturas de ${i.run}):\n\`\`\`\n${i.out || ""}\n\`\`\`` + (i.shots?.length ? `\nCapturas (míralas con Read): ${i.shots.filter((x) => x.file).map((x) => path.join(EVIDENCE, chat.id, i.dir, x.file)).join(", ")}` : "")
+        : `✗ ${i.name} (\`${i.run}\`, código ${i.code ?? "?"}):\n\`\`\`\n${i.out || ""}\n\`\`\``) + (i.note ? `\nNota: ${i.note}` : "")).join("\n\n"));
     chat.qualityDirty = true;
   } else throw new Error("not found");
   return qualityPayload(chat);
@@ -2905,6 +2958,17 @@ const server = http.createServer(async (req, res) => {
       if (!f || parts.length !== 2) return sendJSON(res, 404, { error: "not found" });
       res.writeHead(200, { "Content-Type": f[1] + "; charset=utf-8", "Cache-Control": "max-age=3600" });
       return res.end(fs.readFileSync(path.join(HERE, "node_modules", f[0])));
+    }
+    // A screenshot of a quality check: only files the panel itself wrote, by strict names.
+    if (parts[0] === "api" && parts[1] === "chats" && parts[3] === "evidence" && parts.length === 6) {
+      const chat = chats.get(parts[2]);
+      if (!chat || !/^[a-z0-9]+-[a-z0-9-]{1,40}$/.test(parts[4]) || !/^[a-zA-Z0-9-]{1,80}\.png$/.test(parts[5])) return sendJSON(res, 404, { error: "not found" });
+      const file = path.join(EVIDENCE, chat.id, parts[4], parts[5]);
+      let st;
+      try { st = fs.statSync(file); } catch { return sendJSON(res, 404, { error: L("Esa captura ya no existe") }); }
+      res.writeHead(200, { "Content-Type": "image/png", "Content-Length": st.size, "Cache-Control": "private, max-age=86400, immutable", "X-Content-Type-Options": "nosniff" });
+      fs.createReadStream(file).pipe(res);
+      return;
     }
     if (parts[0] === "api" && parts[1] === "chats" && parts[3] === "quality" && parts.length === 4) {
       const chat = chats.get(parts[2]);
