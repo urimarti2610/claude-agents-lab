@@ -70,6 +70,33 @@ const MODE_LABEL = { default: "Preguntar", acceptEdits: "Aceptar ediciones", pla
 const LANGS = new Set(["es", "en"]);
 let uiLang = "es";
 const EN = {
+  "No se pudo actualizar el informe en la PR: ": "Couldn't update the report on the PR: ",
+  "Aún no hay resultados que adjuntar": "There are no results to attach yet",
+  "Ya se está adjuntando": "Already attaching",
+  "Esta rama aún no tiene PR: ábrela y vuelve a intentarlo": "This branch has no PR yet: open it and try again",
+  "Estándares de calidad: {p} de {n} cumplidos": "Quality standards: {p} of {n} met",
+  "Estándares de calidad: 1 falla": "Quality standards: 1 failing",
+  "Estándares de calidad: {n} fallan": "Quality standards: {n} failing",
+  "Comprobado en {sha}": "Checked at {sha}",
+  "con cambios sin commit": "with uncommitted changes",
+  "la PR va por {sha}: puede no incluir lo comprobado": "the PR is at {sha}: it may not include what was checked",
+  "desde el panel de Claude": "from the Claude panel",
+  "Estándar": "Standard",
+  "Resultado": "Result",
+  "saltado en esta tarea": "skipped in this task",
+  "comandos del repo sin aprobar": "repo commands not approved",
+  "falta configurarlo": "needs setting up",
+  "confirmado por una persona": "confirmed by a person",
+  "pendiente de que lo confirme una persona": "waiting for a person to confirm it",
+  "hasta {p} % distinto (máx {m} %)": "up to {p} % off (max {m} %)",
+  "{n} capturas": "{n} screenshots",
+  "código {c}": "exit code {c}",
+  "solo avisa": "warning only",
+  "salida": "output",
+  "oscuro": "dark",
+  "Diseño": "Design",
+  "Página": "Page",
+  "Diferencias": "Differences",
   "Comparando con el diseño: {x}": "Comparing with the design: {x}",
   "Pega el token completo": "Paste the whole token",
   "Ese enlace de Figma no apunta a un frame: cópialo con clic derecho en el frame → Copiar enlace (lleva node-id)": "That Figma link doesn't point to a frame: copy it with right-click on the frame → Copy link to selection (it has node-id)",
@@ -1382,6 +1409,9 @@ async function runQuality(chat, { force = false, signal } = {}) {
     if (chat.activity?.startsWith(L("Comprobando calidad: {x}", { x: "" }))) { chat.activity = activity; chat.activityIcon = icon; }
   }
   if (!ac.signal.aborted) chat.qualityDirty = false;
+  // Attached to its PR once: the comment follows each later check (same comment, new images).
+  if (!ac.signal.aborted && chat.quality.pr?.commentId)
+    qualityToPr(chat).catch((e) => touch(chat, { t: "error", text: L("No se pudo actualizar el informe en la PR: ") + short(e.message, 300) }));
   pruneEvidence(chat);
   return failed;
 }
@@ -1392,6 +1422,82 @@ function pruneEvidence(chat) {
   let names = [];
   try { names = fs.readdirSync(path.join(EVIDENCE, chat.id)); } catch { return; }
   for (const n of names) if (!keep.has(n)) { try { fs.rmSync(path.join(EVIDENCE, chat.id, n), { recursive: true, force: true }); } catch {} }
+}
+
+// ---------- the quality report on the task's PR ----------
+// The images go to an orphan branch of the repo through GitHub's git data API (blobs, tree, commit, ref),
+// so the task's folder and branch are never touched; the comment links them by commit, so they stay valid
+// when the branch moves on. One comment per PR, edited after each later check.
+const EVIDENCE_BRANCH = "claude-panel-evidence";
+const PR_IMG_MAX = 8 << 20, PR_IMG_COUNT = 40;
+function ghInput(args, input, { cwd = DEV, timeout = 60_000 } = {}) {
+  return new Promise((resolve, reject) => {
+    const child = execFile("gh", args, { cwd, timeout, maxBuffer: 8 << 20, env: { ...process.env, GH_PROMPT_DISABLED: "1", NO_COLOR: "1" } }, (err, stdout, stderr) => {
+      if (err) return reject(new Error(short(stderr || err.message, 400).replace(/^gh: /, "")));
+      resolve(stdout ? JSON.parse(stdout) : null);
+    });
+    child.stdin.end(JSON.stringify(input));
+  });
+}
+const prAttaching = new Set();
+async function qualityToPr(chat) {
+  const items = chat.quality?.items || [];
+  if (!items.length) throw new Error(L("Aún no hay resultados que adjuntar"));
+  if (qualityRuns.has(chat.id)) throw new Error(L("Ya se está comprobando"));
+  if (prAttaching.has(chat.id)) throw new Error(L("Ya se está adjuntando"));
+  prAttaching.add(chat.id);
+  try {
+    let pr;
+    try { pr = await ghJSON(["pr", "view", "--json", "number,url,state,headRefOid"], { cwd: chat.cwd }); }
+    catch (e) { throw new Error(/no pull requests? found/i.test(e.message) ? L("Esta rama aún no tiene PR: ábrela y vuelve a intentarlo") : e.message); }
+    const m = /github\.com\/([^/]+\/[^/]+)\/pull\/(\d+)/.exec(pr?.url || "");
+    if (!m) throw new Error(L("Esta rama aún no tiene PR: ábrela y vuelve a intentarlo"));
+    const repo = m[1], number = Number(m[2]);
+    const [head, status] = await Promise.all([git(chat.cwd, "rev-parse", "HEAD"), git(chat.cwd, "status", "--porcelain")]);
+    // Upload this check's images (not the previous check's), each once.
+    const seen = new Map();
+    for (const [it, f] of quality.reportFiles(items)) {
+      const abs = path.join(EVIDENCE, chat.id, it.dir, f);
+      if (seen.size >= PR_IMG_COUNT || seen.has(abs)) continue;
+      try { if (fs.statSync(abs).size <= PR_IMG_MAX) seen.set(abs, `pr-${number}/${it.dir}/${f}`); } catch {}
+    }
+    let commit = null;
+    if (seen.size) {
+      const tree = [];
+      const list = [...seen];
+      for (let i = 0; i < list.length; i += 4) {
+        await Promise.all(list.slice(i, i + 4).map(async ([abs, p]) => {
+          const b = await ghInput(["api", "-X", "POST", `repos/${repo}/git/blobs`, "--input", "-"], { content: fs.readFileSync(abs).toString("base64"), encoding: "base64" });
+          tree.push({ path: p, mode: "100644", type: "blob", sha: b.sha });
+        }));
+      }
+      const parent = await ghJSON(["api", `repos/${repo}/git/ref/heads/${EVIDENCE_BRANCH}`]).then((r) => r.object.sha).catch(() => null);
+      const t = await ghInput(["api", "-X", "POST", `repos/${repo}/git/trees`, "--input", "-"], { tree });
+      const c = await ghInput(["api", "-X", "POST", `repos/${repo}/git/commits`, "--input", "-"],
+        { message: `Quality evidence for #${number}`, tree: t.sha, parents: parent ? [parent] : [] });
+      if (parent) await ghInput(["api", "-X", "PATCH", `repos/${repo}/git/refs/heads/${EVIDENCE_BRANCH}`, "--input", "-"], { sha: c.sha, force: false });
+      else await ghInput(["api", "-X", "POST", `repos/${repo}/git/refs`, "--input", "-"], { ref: `refs/heads/${EVIDENCE_BRANCH}`, sha: c.sha });
+      commit = c.sha;
+    }
+    const body = quality.prReport(items, {
+      img: (it, f) => { const p = seen.get(path.join(EVIDENCE, chat.id, it.dir, f)); return p && commit ? `https://github.com/${repo}/blob/${commit}/${p}?raw=true` : null; },
+      sha: head.ok ? head.out.slice(0, 7) : "?", prSha: pr.headRefOid || "", dirty: status.ok && !!status.out,
+      when: new Date().toLocaleString(uiLang === "en" ? "en-GB" : "es-ES", { dateStyle: "medium", timeStyle: "short" }), L,
+    });
+    // The comment we wrote before: remembered, or found again by its marker among the person's own comments.
+    const prev = chat.quality.pr?.number === number && chat.quality.pr.repo === repo ? chat.quality.pr.commentId : null;
+    let id = prev;
+    if (!id) {
+      const me = await ghJSON(["api", "user", "--jq", "{login: .login}"]).catch(() => null);
+      const found = await gh(["api", "--paginate", `repos/${repo}/issues/${number}/comments`, "--jq", `.[] | select(.user.login == "${String(me?.login || "").replace(/[^A-Za-z0-9-]/g, "")}" and (.body | startswith("${quality.PR_MARKER}"))) | .id`]).catch(() => "");
+      id = Number(found.trim().split("\n").pop()) || null;
+    }
+    let cm = id ? await ghInput(["api", "-X", "PATCH", `repos/${repo}/issues/comments/${id}`, "--input", "-"], { body }).catch(() => null) : null;
+    if (!cm) cm = await ghInput(["api", "-X", "POST", `repos/${repo}/issues/${number}/comments`, "--input", "-"], { body });
+    chat.quality.pr = { repo, number, url: pr.url, commentId: cm.id, commentUrl: cm.html_url, at: Date.now(), sha: head.ok ? head.out.slice(0, 7) : "" };
+    touch(chat);
+    return chat.quality.pr;
+  } finally { prAttaching.delete(chat.id); }
 }
 
 // ---------- Figma (REST API with the person's own token) and the design reviewer ----------
@@ -1606,6 +1712,9 @@ async function qualityAction(chat, what, body) {
     runQuality(chat, { force: true }).then(() => touch(chat)).catch((e) => touch(chat, { t: "error", text: L("No se pudo comprobar la calidad: ") + short(e.message, 300) }));
   } else if (what === "stop") {
     qualityRuns.get(chat.id)?.abort();
+  } else if (what === "pr") {
+    if (body.action === "forget") { if (chat.quality) delete chat.quality.pr; touch(chat); }
+    else await qualityToPr(chat);
   } else if (what === "item") {
     const key = String(body.key || "");
     if (!/^(repo|me):[a-z0-9-]{1,40}$/.test(key)) throw new Error(L("Nombre no válido"));
@@ -2263,7 +2372,7 @@ async function staleBranches(r) {
   const d = await ghGraphQL(`query($owner:String!,$name:String!){repository(owner:$owner,name:$name){refs(refPrefix:"refs/heads/",first:100){nodes{name branchProtectionRule{id} target{... on Commit{committedDate}} associatedPullRequests(first:1,orderBy:{field:UPDATED_AT,direction:DESC}){nodes{number state url}}}}}}`, ownerName(r.repo));
   const out = [];
   for (const b of d?.repository?.refs?.nodes || []) {
-    if (b.name === r.defaultBranch || b.branchProtectionRule) continue;
+    if (b.name === r.defaultBranch || b.branchProtectionRule || b.name === EVIDENCE_BRANCH) continue; // the quality images the PR comments show
     const pr = b.associatedPullRequests.nodes[0];
     const date = b.target?.committedDate || null;
     const days = date ? (Date.now() - new Date(date)) / 86_400_000 : 0;
