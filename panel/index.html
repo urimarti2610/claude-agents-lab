@@ -1448,6 +1448,7 @@
         <button type="button" role="tab" id="ptGeneral" aria-controls="ppGeneral" aria-selected="true"><span data-oct="gear"></span><span>General</span></button>
         <button type="button" role="tab" id="ptModel" aria-controls="ppModel" aria-selected="false" tabindex="-1"><span data-oct="cpu"></span><span>Modelo</span></button>
         <button type="button" role="tab" id="ptTasks" aria-controls="ppTasks" aria-selected="false" tabindex="-1"><span data-oct="tasklist"></span><span>Tareas</span></button>
+        <button type="button" role="tab" id="ptProjects" aria-controls="ppProjects" aria-selected="false" tabindex="-1"><span data-oct="repo"></span><span>Proyectos</span></button>
         <button type="button" role="tab" id="ptLook" aria-controls="ppLook" aria-selected="false" tabindex="-1"><span data-oct="eye"></span><span>Apariencia</span></button>
         <button type="button" role="tab" id="ptKeys" aria-controls="ppKeys" aria-selected="false" tabindex="-1"><span data-oct="zap"></span><span>Atajos</span></button>
       </nav>
@@ -1510,6 +1511,10 @@
                 <option value="rebase">Rebase and merge</option>
               </select></div></div>
           </div>
+        </section>
+        <section role="tabpanel" id="ppProjects" aria-labelledby="ptProjects" hidden>
+          <div class="psec"><h3>Proyectos</h3><p>En qué idioma escribe Claude lo que publica en cada proyecto: títulos y descripciones de PR, comentarios en GitHub y Jira y mensajes de commit. Puedes hablarle en tu idioma y que publique en otro. Se aplica a las tareas nuevas y a las que se reanudan.</p></div>
+          <div class="pcard" id="pProjLang"></div>
         </section>
         <section role="tabpanel" id="ppLook" aria-labelledby="ptLook" hidden>
           <div class="psec"><h3>Apariencia</h3><p>Cómo se ven la conversación y la barra de arriba.</p></div>
@@ -1959,6 +1964,13 @@ const EN = {
   "Añade un export a CSV en la página de pedidos.": "Add a CSV export to the orders page.",
   "Volver al texto de siempre": "Back to the usual text",
   "Atajos de teclado": "Keyboard shortcuts",
+  "Proyectos": "Projects",
+  "En qué idioma escribe Claude lo que publica en cada proyecto: títulos y descripciones de PR, comentarios en GitHub y Jira y mensajes de commit. Puedes hablarle en tu idioma y que publique en otro. Se aplica a las tareas nuevas y a las que se reanudan.": "The language Claude uses for what it publishes in each project: PR titles and descriptions, GitHub and Jira comments, and commit messages. You can talk to it in your language and have it publish in another. Applies to new tasks and to tasks that resume.",
+  "Idioma de la app ({l})": "App language ({l})",
+  "Idioma de PR y comentarios en {p}": "Language of PRs and comments in {p}",
+  "PR y comentarios": "PRs and comments",
+  "Aún no hay proyectos en la carpeta.": "There are no projects in the folder yet.",
+  "No se pudo guardar el idioma de {p}: {e}": "Couldn't save the language for {p}: {e}",
   "Siguiente tarea de la lista": "Next task in the list",
   "Tarea anterior": "Previous task",
   "Ir a la tarea 1 a 9 de la lista": "Go to task 1 to 9 in the list",
@@ -5527,6 +5539,7 @@ $("#prefsBtn").onclick = () => {
   keysDraft = JSON.parse(JSON.stringify(keys)); recording = null; renderKeys();
   chatTextControls(chatText);
   renderVersion(); $("#pUpdMsg").textContent = "";
+  renderProjLang();
   $("#prefsDlg").showModal();
 };
 // Preferences tabs: click, or arrows / Home / End on the list (vertical, and horizontal when the window is narrow).
@@ -5547,9 +5560,37 @@ $("#prefsNav").addEventListener("keydown", (e) => {
   if (j === undefined) return;
   e.preventDefault(); prefsTab(prefTabs[(j + n) % n], true);
 });
+// Preferences → Proyectos: the language of what Claude publishes, one row per project. Empty = the app's language.
+function renderProjLang() {
+  const box = $("#pProjLang"), map = state.publishLang || {};
+  if (!state.projects.length) { box.replaceChildren(el("div", "prow", L("Aún no hay proyectos en la carpeta."))); return; }
+  const appName = LANG === "en" ? "English" : "Español";
+  box.replaceChildren(...state.projects.map((p) => {
+    const row = el("div", "prow"), lbl = el("div", "plbl"), ctl = el("div", "pctl");
+    const id = "pPL-" + p.name.replace(/[^A-Za-z0-9_-]/g, "_");
+    const label = el("label", null, p.name); label.htmlFor = id;
+    lbl.append(label, el("small", null, L("PR y comentarios")));
+    const sel = el("select", "input"); sel.id = id; sel.dataset.project = p.name;
+    sel.setAttribute("aria-label", L("Idioma de PR y comentarios en {p}", { p: p.name }));
+    for (const [v, t] of [["", L("Idioma de la app ({l})", { l: appName })], ["es", "Español"], ["en", "English"]]) { const o = el("option", null, t); o.value = v; sel.append(o); }
+    sel.value = map[p.name] || "";
+    ctl.append(sel); row.append(lbl, ctl);
+    return row;
+  }));
+}
+async function saveProjLang() {
+  const map = state.publishLang || {};
+  const changed = [...document.querySelectorAll("#pProjLang select")].filter((s) => s.value !== (map[s.dataset.project] || ""));
+  for (const s of changed) {
+    try { await api("/api/projects/lang", { project: s.dataset.project, lang: s.value }); }
+    catch (e) { toast(L("No se pudo guardar el idioma de {p}: {e}", { p: s.dataset.project, e: e.message }), 6000, "error"); }
+  }
+  if (changed.length) await refreshState().catch(() => {});
+}
 $("#pRootBtn").onclick = () => pickRoot();
 $("#pSetup").onclick = () => { $("#prefsDlg").close(); openSetup(); };
-$("#pSave").onclick = () => {
+$("#pSave").onclick = async () => {
+  await saveProjLang();
   prefs = { model: $("#pModel").value, autoModel: $("#pAuto").value, autoAccept: $("#pAutoAccept").value === "auto", effort: $("#pEffort").value, mode: $("#pMode").value, worktree: $("#pWorktree").value, plus: $("#pPlus").value, merge: $("#pMerge").value, mascot: $("#pMascot").value === "on" };
   localStorage.setItem("panelPrefs", JSON.stringify(prefs));
   chatText = readChatText(); localStorage.setItem("panelChatText", JSON.stringify(chatText));
