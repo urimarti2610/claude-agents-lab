@@ -186,12 +186,16 @@
   /* ---- task list ---- */
   #side { border-right: 1px solid var(--border); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; grid-template-columns: minmax(0, 1fr); min-height: 0; min-width: 0; }
   #side > * { min-width: 0; }
-  .filters { display: flex; gap: 0; border-bottom: 1px solid var(--border); padding: 0 8px; overflow-x: auto; scrollbar-width: none; }
-  .filters::-webkit-scrollbar { display: none; }
-  .filters button { font: inherit; font-size: 13px; background: none; border: 0; padding: 10px 6px 9px; color: var(--fg-muted); cursor: pointer;
-    display: inline-flex; gap: 6px; align-items: center; border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; }
-  .filters button:hover { color: var(--fg); }
-  .filters button[aria-selected="true"] { color: var(--fg); font-weight: 600; border-bottom-color: #fd8c73; }
+  /* Tab bar shared by the task list (left) and the right panel. Too many tabs: it scrolls sideways, never up and down.
+     The bottom line is an inset shadow so the selected tab's underline covers it without sticking out of the bar. */
+  .tabbar { display: flex; align-items: center; gap: 0; box-shadow: inset 0 -1px var(--border); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+  .tabbar::-webkit-scrollbar { display: none; }
+  .tabbar > * { flex: none; }
+  .tabbar [role="tab"] { font: inherit; font-size: 13px; background: none; border: 0; padding: 10px 6px 8px; color: var(--fg-muted); cursor: pointer;
+    display: inline-flex; gap: 6px; align-items: center; border-bottom: 2px solid transparent; white-space: nowrap; }
+  .tabbar [role="tab"]:hover { color: var(--fg); }
+  .tabbar [role="tab"][aria-selected="true"] { color: var(--fg); font-weight: 600; border-bottom-color: #fd8c73; }
+  .filters { padding: 0 8px; }
   #tasks { overflow: auto; overflow-x: hidden; }
   #sideFoot { border-top: 1px solid var(--border-muted); padding: 8px 16px; background: var(--canvas); }
   #sideFoot .archlink { display: inline-flex; gap: 6px; align-items: center; margin: 0; font-size: 12px; color: var(--fg-muted); }
@@ -731,9 +735,7 @@
   details.sb:not([open]) > summary { margin-bottom: 0; }
   details.sb:not([open]) > summary .oct { transform: rotate(-90deg); }
   details.sb > summary:hover h2 { color: var(--fg); }
-  .sbtabs { display: flex; align-items: center; gap: 4px; margin-bottom: 12px; border-bottom: 1px solid var(--border); position: sticky; top: 0; background: var(--canvas); z-index: 4; padding-top: 12px; }
-  .sbtabs [role="tab"] { font: inherit; font-size: 13px; background: none; border: 0; padding: 6px 6px 8px; color: var(--fg-muted); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; display: inline-flex; gap: 6px; align-items: center; }
-  .sbtabs [role="tab"]:hover { color: var(--fg); }
+  .sbtabs { margin-bottom: 12px; position: sticky; top: 0; background: var(--canvas); z-index: 4; }
   /* GitHub tab: always there; greyed out while it loads (with a spinner) or when the project has no GitHub repo. */
   .sbtabs [role="tab"]:disabled { cursor: default; color: var(--fg-muted); opacity: .5; }
   .sbtabs [role="tab"]:disabled:hover { color: var(--fg-muted); }
@@ -741,7 +743,6 @@
   .sbtabs [role="tab"].loading > .tablbl { animation: pulse 1.4s ease-in-out infinite; }
   .sbtabs [role="tab"].loading::after { content: ""; width: 10px; height: 10px; box-sizing: border-box; border: 1.5px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin .8s linear infinite; }
   @media (prefers-reduced-motion: reduce) { .sbtabs [role="tab"].loading > .tablbl, .sbtabs [role="tab"].loading::after { animation: none; } }
-  .sbtabs [role="tab"][aria-selected="true"] { color: var(--fg); font-weight: 600; border-bottom-color: #fd8c73; }
   .sbtabs .iconbtn { margin-left: auto; }
   .sbtabs .iconbtn + .iconbtn { margin-left: 0; }
   .sb:last-child { border-bottom: 0; }
@@ -1101,7 +1102,7 @@
 
 <div class="layout">
   <aside id="side" aria-label="Tareas">
-    <div class="filters" role="tablist" id="filters"></div>
+    <div class="filters tabbar" role="tablist" id="filters"></div>
     <div id="tasks"></div>
     <div id="sideFoot" hidden></div>
   </aside>
@@ -1165,7 +1166,7 @@
           <ol class="asklist" id="askTab" hidden></ol>
         </div>
         <aside class="sidebar" id="memory" aria-label="Detalles">
-          <div class="sbtabs" role="tablist">
+          <div class="sbtabs tabbar" role="tablist">
             <button type="button" role="tab" id="sbtDet" aria-selected="true">Detalles</button>
             <button type="button" role="tab" id="sbtJira" aria-selected="false" hidden>Jira <span class="counter num" id="cntJira" hidden></span></button>
             <button type="button" role="tab" id="sbtGh" aria-selected="false" disabled title="Abre una tarea para ver su repo de GitHub"><span class="tablbl">GitHub</span> <span class="counter num" id="cntGh" hidden></span></button>
