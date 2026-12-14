@@ -2302,6 +2302,25 @@ async function reviewRequests() {
   const list = await ghJSON(["search", "prs", "--review-requested=@me", "--state=open", "--limit", "30", "--json", "number,title,repository,url,author,updatedAt,isDraft"]);
   return (list || []).map((p) => ({ number: p.number, title: p.title, repo: p.repository?.nameWithOwner, url: p.url, author: p.author?.login, updated: p.updatedAt, draft: p.isDraft }));
 }
+// Every GitHub repo with a folder here: [project, workspace sub-repo or "", repo info]. Worktrees share their repo's.
+async function localRepos() {
+  const out = [], done = new Set();
+  const targets = projects().flatMap((p) => p.workspace ? p.repos.filter((x) => !x.worktreeOf).map((x) => [p.name, x.name]) : [[p.name, ""]]);
+  for (const [name, repo] of targets) {
+    let r;
+    try { r = await projectRepo(name, repo); } catch { continue; }
+    if (!r || done.has(r.repo)) continue;
+    done.add(r.repo);
+    out.push([name, repo, r]);
+  }
+  return out;
+}
+// Review requests, each with the local project that holds its repo (if any), so Claude can review it there.
+async function reviewsWithProjects() {
+  const [list, local] = await Promise.all([ghCached("reviews", 60_000, () => reviewRequests()), localRepos()]);
+  const where = new Map(local.map(([project, repo, r]) => [r.repo, { project, localRepo: repo }]));
+  return list.map((x) => ({ ...x, ...where.get(x.repo) }));
+}
 
 // Unresolved review threads per open PR (number -> count). One query for the whole list.
 async function unresolvedThreads(repo) {
@@ -2510,7 +2529,7 @@ async function githubForProject(projectName, repoName, fresh) {
   }
   const r = await projectRepo(projectName, repoName);
   if (!r) return { repo: null, ...(choices && { repos: choices, repoName }) };
-  const [prs, issues, runs, sec, autoFix, dependabot, threads, reviews, codeScan, secrets, release, branches] = await Promise.all([
+  const [prs, issues, runs, sec, autoFix, dependabot, threads, codeScan, secrets, release, branches] = await Promise.all([
     ghCached("prs:" + r.repo, 20_000, () => ghJSON(["pr", "list", "-R", r.repo, "--state", "open", "--limit", "30", "--json",
       "number,title,headRefName,baseRefName,author,isDraft,url,reviewDecision,mergeStateStatus,statusCheckRollup,additions,deletions,changedFiles,updatedAt"])),
     ghCached("issues:" + r.repo, 20_000, () => openIssues(r.repo)),
@@ -2520,7 +2539,6 @@ async function githubForProject(projectName, repoName, fresh) {
     ghCached("fix:" + r.repo, 600_000, () => securityFixesOn(r.repo)),
     dependabotSetup(r).catch(() => ({ mine: false })),
     ghCached("threads:" + r.repo, 20_000, () => unresolvedThreads(r.repo)),
-    ghCached("reviews", 60_000, () => reviewRequests()).catch(() => []),
     ghCached("cs:" + r.repo, 300_000, () => codeScanning(r.repo)),
     ghCached("ss:" + r.repo, 300_000, () => secretScanning(r.repo)),
     ghCached("rel:" + r.repo, 120_000, () => releaseInfo(r)).catch((e) => ({ error: short(e.message, 200) })),
@@ -2542,7 +2560,7 @@ async function githubForProject(projectName, repoName, fresh) {
     issues,
     runs: runs.map((x) => ({ id: x.databaseId, workflow: x.workflowName, title: x.displayTitle, status: x.status, conclusion: x.conclusion, branch: x.headBranch, event: x.event, url: x.url, created: x.createdAt })),
     security: { ...sec, autoFix, code: codeScan, secrets },
-    reviews, release, branches,
+    release, branches,
     dependabot,
   };
 }
@@ -2566,14 +2584,8 @@ async function prDetail(repo, number) {
 const SEC_SEEN_FILE = path.join(DATA, "security-seen.json");
 const secSeen = readJSON(SEC_SEEN_FILE, {}); // repo -> [alert numbers already shown]
 async function securitySweep() {
-  const done = new Set();
-  const targets = projects().flatMap((p) => p.workspace ? p.repos.filter((x) => !x.worktreeOf).map((x) => [p.name, x.name]) : [[p.name, ""]]);
-  for (const [name, repo] of targets) {
+  for (const [name, , r] of await localRepos()) {
     const p = { name };
-    let r;
-    try { r = await projectRepo(name, repo); } catch { continue; }
-    if (!r || done.has(r.repo)) continue;
-    done.add(r.repo);
     const sec = await dependabotAlerts(r.repo);
     ghCache.set("sec:" + r.repo, { t: Date.now(), data: sec });
     if (!sec.enabled) continue;
@@ -3062,6 +3074,10 @@ const server = http.createServer(async (req, res) => {
       } catch (e) {
         return sendJSON(res, 200, { error: short(e.message, 300) });
       }
+    }
+    if (url.pathname === "/api/reviews") {
+      try { return sendJSON(res, 200, { reviews: await reviewsWithProjects() }); }
+      catch (e) { return sendJSON(res, 200, { reviews: [], error: short(e.message, 300) }); }
     }
     if (url.pathname === "/api/gh/pr") {
       const number = Number(url.searchParams.get("number"));

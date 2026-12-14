@@ -752,19 +752,15 @@
   .sb dl { margin: 0; display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; }
   .sb .ext { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
   .sb .ext { gap: 10px; }
-  /* Open ports: beside the composer, under the right panel (same column). Only there when the panel is. */
-  #sbPorts { display: none; }
-  @media (min-width: 1181px) {
-    .content:not(.noside) ~ #composer { display: grid; grid-template-columns: minmax(0, 1fr) var(--right-w); column-gap: 24px; }
-    .content:not(.noside) ~ #composer .composer-inner { width: auto; }
-    /* contain: size so the list never makes the composer taller: it fills the composer's height and scrolls. */
-    .content:not(.noside) ~ #composer #sbPorts { display: block; grid-column: 2; grid-row: 1; contain: size; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin;
-      margin: 0; padding: 0 10px 0 0; border: 0; font-size: 12px; }
-  }
-  #sbPorts > summary { position: sticky; top: 0; z-index: 1; background: var(--canvas); padding-bottom: 4px; }
-  #sbPorts > summary .counter { margin-left: 4px; }
-  #portsRefresh { margin: 0 0 0 auto; color: var(--fg-muted); display: inline-flex; padding: 2px; border-radius: var(--radius); }
-  #portsRefresh:hover { color: var(--fg); background: var(--row-hover); }
+  /* Open ports and review requests: topbar buttons with a count, each opening its own dialog. */
+  #revBtn, #portsBtn { position: relative; }
+  #revBtn > .counter, #portsBtn > .counter { position: absolute; top: -3px; right: -5px; min-width: 16px; padding: 0 4px; font-size: 10px; line-height: 16px; }
+  #revBtn > .counter.alert { background: var(--danger-fg, #d1242f); color: #fff; }
+  #revDlg, #portsDlg { width: min(640px, 96vw); }
+  #portsDlg .dlg > header { display: flex; align-items: center; gap: 12px; }
+  #portsDlg .dlg > header h2 { margin-right: auto; }
+  #revDlg .main, #portsDlg .main { max-height: min(70vh, 720px); overflow: auto; }
+  #revDlg .main { gap: 0; padding-top: 6px; }
   #portsRefresh.busy .oct { animation: spin .8s linear infinite; }
   #sbPortList { display: grid; gap: 12px; }
   .ptgrp > header { display: flex; align-items: center; gap: 6px; min-width: 0; margin: 0 0 4px; padding: 0 2px; color: var(--fg-muted); font-size: 11px; font-weight: 600; letter-spacing: .02em; }
@@ -774,7 +770,7 @@
   .ptgrp > header .linkbtn { margin-left: auto; flex: none; font-size: 11px; font-weight: 500; color: var(--fg-muted); }
   .ptgrp > header .linkbtn:hover { color: var(--danger); }
   .ptlist { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border-muted); border-radius: var(--radius); overflow: hidden; }
-  .sb .ptrow { display: grid; -webkit-line-clamp: unset; overflow: visible; font-size: 12px; grid-template-columns: 58px minmax(0, 1fr) auto; gap: 1px 10px; align-items: center; padding: 7px 8px; border-top: 1px solid var(--border-muted); }
+  .ptrow { display: grid; -webkit-line-clamp: unset; overflow: visible; font-size: 12px; grid-template-columns: 58px minmax(0, 1fr) auto; gap: 1px 10px; align-items: center; padding: 7px 8px; border-top: 1px solid var(--border-muted); }
   .ptrow:first-child { border-top: 0; }
   .ptrow:hover, .ptrow:focus-within { background: var(--row-hover); }
   .ptnum { grid-row: 1 / 3; justify-self: start; display: inline-flex; align-items: center; gap: 5px; font: 600 12px var(--mono); color: var(--accent);
@@ -1086,6 +1082,8 @@
   <div class="usage" id="usage" aria-label="Uso de tu plan"></div>
   <div class="topTools">
     <button id="jiraBtn" class="btn sm" type="button" title="Conexión con Jira"><span class="jdot" id="jiraDot"></span><span id="jiraBtnLabel">Conectar Jira</span></button>
+    <button id="revBtn" class="iconbtn" type="button" aria-label="Te piden revisión" title="PR en los que te piden revisión, en cualquier repo"><span data-oct="eye"></span><span class="counter num alert" id="cntRev" hidden></span></button>
+    <button id="portsBtn" class="iconbtn" type="button" aria-label="Puertos abiertos" title="Lo que escucha en este ordenador y puedes cerrar"><span data-oct="server"></span><span class="counter num" id="cntPorts" hidden></span></button>
     <button id="spendBtn" class="iconbtn" type="button" aria-label="Consumo" title="En qué se van tus créditos"><span data-oct="graph"></span></button>
     <button id="prefsBtn" class="iconbtn" type="button" aria-label="Preferencias" title="Preferencias"><span data-oct="gear"></span></button>
     <button id="notifBtn" class="btn sm" type="button" title="Avisos del sistema cuando la ventana no está delante"><span data-oct="bell"></span>Activar avisos</button>
@@ -1219,7 +1217,6 @@
             </footer>
           </div>
         </div>
-        <details class="sb" data-k="ports" open id="sbPorts"><summary><span data-oct="chevron-down"></span><h2>Puertos abiertos</h2><span class="counter num" id="cntPorts" hidden></span><button class="linkbtn" type="button" id="portsRefresh" title="Volver a leer los puertos" aria-label="Refrescar puertos"><span data-oct="sync"></span></button></summary><div id="sbPortList"><div class="jnote">Cargando…</div></div></details>
       </div>
     </div>
   </div>
@@ -1332,6 +1329,20 @@
     <footer>
       <button class="btn primary" value="ok">Hecho</button>
     </footer>
+  </form>
+</dialog>
+<dialog id="revDlg" aria-labelledby="revTitle">
+  <form class="dlg" method="dialog">
+    <header><h2 id="revTitle">Te piden revisión</h2><p>PR abiertos en los que te han pedido revisión, en cualquier repo.</p></header>
+    <div class="main" id="revList"><div class="jnote">Cargando…</div></div>
+    <footer><button class="btn primary" value="ok">Hecho</button></footer>
+  </form>
+</dialog>
+<dialog id="portsDlg" aria-labelledby="portsTitle">
+  <form class="dlg" method="dialog">
+    <header><h2 id="portsTitle">Puertos abiertos</h2><button class="iconbtn sm" type="button" id="portsRefresh" title="Volver a leer los puertos" aria-label="Refrescar puertos"><span data-oct="sync"></span></button></header>
+    <div class="main" id="sbPortList"><div class="jnote">Cargando…</div></div>
+    <footer><button class="btn primary" value="ok">Hecho</button></footer>
   </form>
 </dialog>
 <dialog id="prefsDlg" aria-labelledby="prefsTitle">
@@ -1589,6 +1600,10 @@ const EN = {
   "{n} parado": "{n} stopped",
   "Puerto {p} cerrado": "Port {p} closed",
   "Nada abierto que puedas cerrar.": "Nothing open that you can close.",
+  "Lo que escucha en este ordenador y puedes cerrar": "What listens on this computer and you can close",
+  "PR en los que te piden revisión, en cualquier repo": "PRs where your review is requested, in any repo",
+  "PR abiertos en los que te han pedido revisión, en cualquier repo.": "Open PRs where your review was requested, in any repo.",
+  "Nadie te ha pedido revisión.": "Nobody has asked for your review.",
   "Abrir la tarea": "Open the task",
   "raíz del proyecto": "project root",
   "¿Parar?": "Stop?",
@@ -2355,7 +2370,6 @@ const EN = {
   "Que Claude lo revise": "Let Claude review it",
   "Abre una tarea nueva que lee el PR y te dice qué ve; no publica nada en GitHub": "Opens a new task that reads the PR and tells you what it sees; it posts nothing on GitHub",
   "Revisar PR #{n}: {t}": "Review PR #{n}: {t}",
-  "PR abiertos en {r}": "Open PRs in {r}",
   "Code scanning no está disponible.": "Code scanning is not available.",
   "Activar CodeQL": "Turn on CodeQL",
   "Activa la configuración por defecto de CodeQL: GitHub analiza el código en cada push y PR (hace falta ser admin del repo)": "Turns on CodeQL default setup: GitHub analyses the code on every push and PR (needs repo admin)",
@@ -2399,7 +2413,6 @@ const EN = {
   "¿Borrar en GitHub?": "Delete on GitHub?",
   "¿Seguro? Tiene trabajo sin mergear": "Sure? It has unmerged work",
   "Sus commits no están en {b}: si no los tienes en otro sitio, se pierden": "Its commits are not on {b}: if you don't have them elsewhere, they are lost",
-  ", {n} esperan tu revisión": ", {n} waiting for your review",
   "Te piden revisar {n} PR": "{n} PRs need your review",
   "Te piden revisar un PR": "A PR needs your review",
   "Este repo tiene los issues desactivados.": "This repo has issues turned off.",
@@ -4802,7 +4815,7 @@ async function loadSpend() {
   body.replaceChildren(...out);
   body.scrollTop = 0;
 }
-// ---------- Open ports (beside the composer, under the right panel) ----------
+// ---------- Open ports (topbar button, in a dialog) ----------
 // What listens on this machine, grouped by ~/dev project, with a button to close each one.
 let portsBusy = false;
 async function loadPorts() {
@@ -4924,11 +4937,48 @@ async function closePort(body) {
   } catch (e) { toast(e.message, "error"); loadPorts(); return false; }
   loadPorts();
 }
-$("#portsRefresh").onclick = (e) => { e.preventDefault(); e.stopPropagation(); loadPorts(); };
-$("#sbPorts").addEventListener("toggle", () => { if ($("#sbPorts").open) loadPorts(); });
-// Keep it fresh while it is on screen: open, right panel showing, window in front.
-setInterval(() => { if ($("#sbPorts").open && $("#sbPorts").offsetParent && !document.hidden) loadPorts(); }, 15_000);
-document.addEventListener("visibilitychange", () => { if (!document.hidden && $("#sbPorts").open && $("#sbPorts").offsetParent) loadPorts(); });
+$("#portsRefresh").onclick = loadPorts;
+$("#portsBtn").onclick = () => { $("#portsDlg").showModal(); loadPorts(); };
+// The count on the button stays fresh while the window is in front.
+loadPorts();
+setInterval(() => { if (!document.hidden) loadPorts(); }, 15_000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) loadPorts(); });
+
+// ---------- Review requests (topbar button, in a dialog): PRs in any repo, not only the open task's ----------
+async function loadReviews() {
+  let r;
+  try { r = await api("/api/reviews"); } catch (e) { r = { reviews: [], error: e.message }; }
+  const list = r.reviews;
+  const cnt = $("#cntRev"); cnt.textContent = list.length; cnt.hidden = !list.length;
+  $("#revBtn").title = list.length ? L(list.length > 1 ? "Te piden revisar {n} PR" : "Te piden revisar un PR", { n: list.length }) : L("PR en los que te piden revisión, en cualquier repo");
+  if (!list.length) { $("#revList").replaceChildren(el("div", "ptempty", r.error || L("Nadie te ha pedido revisión."))); return; }
+  $("#revList").replaceChildren(...list.map((x) => {
+    const row = el("div", "gpr");
+    const top = el("div", "gtop"); top.append(oct("eye"), extLink(x.url, `${x.repo}#${x.number}`), el("span", null, `${x.author || ""} · ${ago(x.updated)}`));
+    row.append(top, el("div", "gtitle", x.title));
+    // Claude can only review it in a local copy of the repo: a project here that holds it.
+    if (x.project) {
+      const key = `gh:${x.repo}:review#${x.number}`;
+      const revTask = linkedTask(x.project, bySource(key));
+      if (revTask) row.append(ownerButton(revTask, "#" + x.number, "#" + x.number));
+      if (!(revTask && !revTask.archived)) {
+        const b = el("div", "gbtns");
+        const rev = el("button", "btn sm"); rev.type = "button"; rev.append(oct("sparkle-fill"), document.createTextNode(L("Que Claude lo revise")));
+        rev.title = L("Abre una tarea nueva que lee el PR y te dice qué ve; no publica nada en GitHub");
+        rev.onclick = () => {
+          $("#revDlg").close();
+          ghFixTask(x.project, x.localRepo, rev, L("Revisar PR #{n}: {t}", { n: x.number, t: x.title }),
+            L("Me han pedido revisar el PR #{n} de {repo} ({url}). Esta carpeta es una copia aparte: tráelo con `gh pr checkout {n}`, lee la descripción y el diff (`gh pr diff {n}`), y pruébalo si hace falta.\n" +
+              "Dime qué está bien, qué cambiarías y qué es un bloqueo, con archivo y línea. No publiques la revisión ni comentes en GitHub: lo decido yo.", { n: x.number, repo: x.repo, url: x.url }), [key]);
+        };
+        b.append(rev); row.append(b);
+      }
+    }
+    return row;
+  }));
+}
+$("#revBtn").onclick = () => { $("#revDlg").showModal(); loadReviews(); };
+loadReviews();
 $("#spendBtn").onclick = () => { $("#spendDlg").showModal(); loadSpend(); };
 $("#spendDays").onchange = loadSpend;
 $("#prefsBtn").onclick = () => {
@@ -5674,7 +5724,7 @@ async function refreshGh(fresh) {
   const alerts = g.security?.alerts || [];
   const failing = g.prs.filter((p) => p.checks.fail).length;
   $("#cntGh").hidden = false; $("#cntGh").textContent = String(g.prs.length);
-  $("#cntGh").title = L("{n} PR abiertos", { n: g.prs.length }) + (failing ? L(", {n} con checks en rojo", { n: failing }) : "") + (g.issues?.length ? L(", {n} issues abiertos", { n: g.issues.length }) : "") + (g.reviews?.length ? L(", {n} esperan tu revisión", { n: g.reviews.length }) : "") + (g.security?.code?.alerts?.length || g.security?.secrets?.alerts?.length || alerts.length ? L(", {n} alertas de seguridad", { n: alerts.length + (g.security?.code?.alerts?.length || 0) + (g.security?.secrets?.alerts?.length || 0) }) : "");
+  $("#cntGh").title = L("{n} PR abiertos", { n: g.prs.length }) + (failing ? L(", {n} con checks en rojo", { n: failing }) : "") + (g.issues?.length ? L(", {n} issues abiertos", { n: g.issues.length }) : "") + (g.security?.code?.alerts?.length || g.security?.secrets?.alerts?.length || alerts.length ? L(", {n} alertas de seguridad", { n: alerts.length + (g.security?.code?.alerts?.length || 0) + (g.security?.secrets?.alerts?.length || 0) }) : "");
 
   // Pull requests
   if (prSelFor !== ghFor) { prSel.clear(); prSelFor = ghFor; }
@@ -5849,30 +5899,6 @@ async function refreshGh(fresh) {
   }
   if (multi) prBox.unshift(bulkBox);
   renderBulk();
-  // PRs waiting for your review, in any of your repos.
-  const reviews = g.reviews || [];
-  if (reviews.length) {
-    const rv = [el("h3", "ghsec", L("Te piden revisión"))];
-    rv[0].append(el("span", "counter num alert", String(reviews.length)));
-    for (const x of reviews) {
-      const row = el("div", "gpr");
-      const top = el("div", "gtop"); top.append(oct("eye"), extLink(x.url, x.repo === g.repo ? "#" + x.number : `${x.repo}#${x.number}`), el("span", null, `${x.author || ""} · ${ago(x.updated)}`));
-      row.append(top, el("div", "gtitle", x.title));
-      const revTask = x.repo === g.repo && linkedTask(project, bySource(ghKey(g, ":review#" + x.number)));
-      if (revTask) row.append(ownerButton(revTask, "#" + x.number, "#" + x.number));
-      if (x.repo === g.repo && !(revTask && !revTask.archived)) {
-        const b = el("div", "gbtns");
-        const rev = el("button", "btn sm"); rev.type = "button"; rev.append(oct("sparkle-fill"), document.createTextNode(L("Que Claude lo revise")));
-        rev.title = L("Abre una tarea nueva que lee el PR y te dice qué ve; no publica nada en GitHub");
-        rev.onclick = () => ghFixTask(project, repo, rev, L("Revisar PR #{n}: {t}", { n: x.number, t: x.title }),
-          L("Me han pedido revisar el PR #{n} de {repo} ({url}). Esta carpeta es una copia aparte: tráelo con `gh pr checkout {n}`, lee la descripción y el diff (`gh pr diff {n}`), y pruébalo si hace falta.\n" +
-            "Dime qué está bien, qué cambiarías y qué es un bloqueo, con archivo y línea. No publiques la revisión ni comentes en GitHub: lo decido yo.", { n: x.number, repo: g.repo, url: x.url }), [ghKey(g, ":review#" + x.number)]);
-        b.append(rev); row.append(b);
-      }
-      rv.push(row);
-    }
-    prBox.unshift(...rv, el("h3", "ghsec", L("PR abiertos en {r}", { r: g.repo })));
-  }
 
   // Issues: each one can become its own Claude task on its own branch; the PR it opens closes the issue on merge.
   const issueBox = [];
@@ -6301,7 +6327,6 @@ function setRight(open) {
   localStorage.setItem("panelRight", open ? "1" : "0");
   $("#scroller").classList.toggle("noside", !open);
   $("#panelBtn").setAttribute("aria-pressed", String(open));
-  if (open && $("#sbPorts").open) loadPorts();
 }
 $("#sideToggle").onclick = () => setSide(!pref("panelSide", "1"));
 $("#panelBtn").onclick = () => setRight(narrow.matches ? !$("#scroller").classList.contains("drawer") : !pref("panelRight", "1"));
@@ -6573,7 +6598,7 @@ es.onmessage = (ev) => {
   if (msg.reviews) {
     const r = msg.reviews;
     alertUser(L(r.count > 1 ? "Te piden revisar {n} PR" : "Te piden revisar un PR", { n: r.count }), `${r.top.repo}#${r.top.number} · ${r.top.title}`, null);
-    if (sideChat()) refreshGh(true);
+    loadReviews();
     return;
   }
   if (msg.type === "agentStep") {
