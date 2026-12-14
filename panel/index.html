@@ -110,6 +110,22 @@
   .usage { margin: 0 auto; display: flex; gap: 24px; align-items: center; }
   .topTools { display: flex; align-items: center; gap: 8px; }
   .topTools .sep { width: 1px; height: 20px; background: var(--border); margin: 0 4px; }
+  .topbar.nousage .topTools { margin-left: auto; }
+  /* Narrow windows: labels go first, then the less used buttons move into ⋯ (#topMore), then the plan meters. */
+  #topMore { display: none; }
+  #topMore > summary { position: relative; }
+  #topMore > summary.warn::after, #topMore > summary.crit::after { content: ""; position: absolute; top: 4px; right: 4px; width: 8px; height: 8px; border-radius: 50%; background: var(--attention); box-shadow: 0 0 0 2px var(--canvas-subtle); }
+  #topMore > summary.crit::after { background: var(--danger); }
+  #topMore .pop { min-width: 240px; }
+  #topMore .pop .counter { margin-left: auto; }
+  #topMore .pop .jdot { margin: 0 4px; flex: none; }
+  #topMore .usage { margin: 0; padding: 8px 10px 10px; flex-direction: column; align-items: stretch; gap: 10px; border-bottom: 1px solid var(--border-muted); margin-bottom: 4px; }
+  #topMore .usage .meter { grid-template-columns: auto minmax(80px, 1fr) auto; }
+  #topMore .usage .meter .reset { display: block; }
+  #topMore .usage .plan { display: inline-block; align-self: flex-start; }
+  @media (max-width: 1240px) { .topTools .lbl { display: none; } #notifBtn, #newBtn { padding-left: 8px; padding-right: 8px; } }
+  @media (max-width: 860px) { .topTools .tbx { display: none; } #topMore { display: block; } }
+  @media (max-width: 640px) { .topbar { gap: 8px; padding-left: 12px; padding-right: 12px; } .topTools { gap: 6px; } }
   .iconbtn { font: inherit; display: inline-grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 1px solid transparent; border-radius: var(--radius); background: none; color: var(--fg-muted); cursor: pointer; }
   .iconbtn:hover { background: var(--btn-hover); color: var(--fg); }
   .iconbtn.sm { width: 28px; height: 28px; }
@@ -644,7 +660,7 @@
     .content.drawer > .sidebar { transform: none; opacity: 1; visibility: visible; pointer-events: auto; overflow: auto; animation: drawerIn .22s cubic-bezier(.2, .8, .2, 1); }
     @keyframes drawerIn { from { transform: translateX(100%); } }
   }
-  @media (max-width: 1280px) { .brand .name { display: none; } }
+  @media (max-width: 1360px) { .brand .name { display: none; } }
 
   /* ---- transcript ---- */
   #log { padding: 16px 0 24px; width: 100%; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--chat-gap, 14px); align-content: start; }
@@ -1138,7 +1154,7 @@
   @keyframes toastIn { from { opacity: 0; transform: translateX(24px); } }
   @media (prefers-reduced-motion: reduce) { .toast { animation: none; transition: none; } }
 
-  @media (max-width: 1000px) { .meter { grid-template-columns: auto 64px auto; } .meter .reset, .plan { display: none; } }
+  @media (max-width: 1080px) { .meter { grid-template-columns: auto 64px auto; } .meter .reset, .plan { display: none; } }
   @media (max-width: 820px) {
     .layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
     #side { border-right: 0; border-bottom: 1px solid var(--border); max-height: 38vh; }
@@ -1213,14 +1229,17 @@
   <div class="brand"><img class="mark" src="/icon.svg?v=2" alt="" width="28" height="28"><span class="name">Claude · Panel</span></div>
   <div class="usage" id="usage" aria-label="Uso de tu plan"></div>
   <div class="topTools">
-    <button id="jiraBtn" class="btn sm" type="button" title="Conexión con Jira"><span class="jdot" id="jiraDot"></span><span id="jiraBtnLabel">Conectar Jira</span></button>
+    <button id="jiraBtn" class="btn sm tbx" type="button" title="Conexión con Jira"><span class="jdot" id="jiraDot"></span><span id="jiraBtnLabel">Conectar Jira</span></button>
     <button id="revBtn" class="iconbtn" type="button" aria-label="Te piden revisión" title="PR en los que te piden revisión, en cualquier repo"><span data-oct="eye"></span><span class="counter num alert" id="cntRev" hidden></span></button>
-    <button id="portsBtn" class="iconbtn" type="button" aria-label="Puertos abiertos" title="Lo que escucha en este ordenador y puedes cerrar"><span data-oct="server"></span><span class="counter num" id="cntPorts" hidden></span></button>
-    <button id="spendBtn" class="iconbtn" type="button" aria-label="Consumo" title="En qué se van tus créditos"><span data-oct="graph"></span></button>
-    <button id="prefsBtn" class="iconbtn" type="button" aria-label="Preferencias" title="Preferencias"><span data-oct="gear"></span></button>
-    <button id="notifBtn" class="btn sm" type="button" title="Avisos del sistema cuando la ventana no está delante"><span data-oct="bell"></span>Activar avisos</button>
+    <button id="portsBtn" class="iconbtn tbx" type="button" aria-label="Puertos abiertos" title="Lo que escucha en este ordenador y puedes cerrar"><span data-oct="server"></span><span class="counter num" id="cntPorts" hidden></span></button>
+    <button id="spendBtn" class="iconbtn tbx" type="button" aria-label="Consumo" title="En qué se van tus créditos"><span data-oct="graph"></span></button>
+    <button id="prefsBtn" class="iconbtn tbx" type="button" aria-label="Preferencias" title="Preferencias"><span data-oct="gear"></span></button>
+    <button id="notifBtn" class="btn sm tbx" type="button" aria-label="Activar avisos" title="Avisos del sistema cuando la ventana no está delante"><span data-oct="bell"></span><span class="lbl">Activar avisos</span></button>
+    <!-- Narrow windows: the buttons marked tbx (and the plan meters, narrower still) move into this menu. -->
+    <details class="menu" id="topMore"><summary class="iconbtn" aria-label="Más opciones" title="Más opciones"><span data-oct="kebab-horizontal"></span></summary>
+      <div class="pop" role="menu"></div></details>
     <span class="sep" aria-hidden="true"></span>
-    <button id="newBtn" class="btn primary sm" type="button" title="Nueva tarea"><span data-oct="plus"></span>Nueva tarea</button>
+    <button id="newBtn" class="btn primary sm" type="button" aria-label="Nueva tarea" title="Nueva tarea"><span data-oct="plus"></span><span class="lbl">Nueva tarea</span></button>
   </div>
   <div id="mascot" hidden aria-hidden="true"><svg viewBox="0 0 22 20">
     <g class="bub"><text x="11" y="-2"></text></g>
@@ -2082,6 +2101,7 @@ const EN = {
   "Parar": "Stop",
   "Detalles": "Details",
   "Más acciones": "More actions",
+  "Más opciones": "More options",
   "¿Dónde estábamos?": "Where were we?",
   "Abrir la sesión en una terminal": "Open the session in a terminal",
   "MCP, plugins y skills del proyecto": "Project MCP, plugins and skills",
@@ -3421,6 +3441,7 @@ async function refreshUsage() {
     if (u.fiveHour) box.append(meter(L("Sesión 5 h"), u.fiveHour, u.meter));
     if (u.sevenDay) box.append(meter(L("Semana"), u.sevenDay, u.meter));
     if (u.plan) box.append(el("span", "plan", u.plan));
+    usageFlag();
   } catch { /* keep the last values */ }
 }
 
@@ -7406,6 +7427,39 @@ function setSbTab(t, remember = true) {
 $("#sbtDet").onclick = () => setSbTab("det");
 $("#sbtJira").onclick = () => setSbTab("jira");
 $("#sbtGh").onclick = () => setSbTab("gh");
+
+// Top bar on narrow windows: ⋯ lists the buttons CSS hid (marked tbx) and, narrower still, holds the plan meters.
+const usageMq = matchMedia("(max-width: 640px)");
+function placeUsage() {
+  const u = $("#usage"), pop = $("#topMore .pop");
+  if (usageMq.matches) pop.prepend(u); else $(".topTools").before(u);
+  $(".topbar").classList.toggle("nousage", usageMq.matches);
+  usageFlag();
+}
+// The ⋯ button shows a dot when a meter hidden inside it is close to the limit.
+function usageFlag() {
+  const s = $("#topMore > summary"), inMenu = usageMq.matches;
+  s.classList.toggle("crit", inMenu && !!$("#usage .bar.crit"));
+  s.classList.toggle("warn", inMenu && !$("#usage .bar.crit") && !!$("#usage .bar.warn"));
+}
+usageMq.addEventListener("change", placeUsage);
+placeUsage();
+$("#topMore").addEventListener("toggle", () => {
+  const pop = $("#topMore .pop");
+  if (!$("#topMore").open) return;
+  pop.querySelectorAll(":scope > button").forEach((b) => b.remove());
+  for (const src of document.querySelectorAll(".topTools .tbx")) {
+    if (src.hidden || getComputedStyle(src).display !== "none") continue;
+    const b = el("button"); b.type = "button"; b.setAttribute("role", "menuitem"); b.title = src.title;
+    if (src.id === "jiraBtn") b.append($("#jiraDot").cloneNode(), el("span", null, $("#jiraBtnLabel").textContent));
+    else b.append(src.querySelector("svg").cloneNode(true), el("span", null, src.getAttribute("aria-label")));
+    const cnt = src.querySelector(".counter"); if (cnt && !cnt.hidden) b.append(el("span", "counter num", cnt.textContent));
+    b.querySelectorAll("[id]").forEach((n) => n.removeAttribute("id"));
+    b.onclick = () => { $("#topMore").open = false; src.click(); };
+    pop.append(b);
+  }
+});
+document.addEventListener("click", (ev) => { const m = $("#topMore"); if (m.open && !m.contains(ev.target)) m.open = false; });
 
 // More-actions menu: close after a pick or a click elsewhere.
 $("#moreMenu .pop").addEventListener("click", () => { $("#moreMenu").open = false; });
