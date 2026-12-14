@@ -2126,6 +2126,7 @@ const EN = {
   "Lecturas y búsquedas (Read, Grep, Glob)": "Reads and searches (Read, Grep, Glob)",
   "Conectores (MCP)": "Connectors (MCP)",
   "Subagentes": "Subagents",
+  "Salida de los estándares que fallan": "Output of failing standards",
   "{n} líneas leídas · ver": "{n} lines read · show",
   "+{n} líneas": "+{n} lines",
   " · {n} tokens leídos y escritos (caché incluida)": " · {n} tokens read and written (cache included)",
@@ -3605,13 +3606,17 @@ const FOLD_KINDS = [
   ["web", "Web (Fetch, Search)", (n) => /^(WebFetch|WebSearch)$/.test(n)],
   ["mcp", L("Conectores (MCP)"), (n) => n.startsWith("mcp__")],
   ["agent", L("Subagentes"), (n) => n === "Agent" || n === "Task"],
+  ["qual", L("Salida de los estándares que fallan"), () => false], // Detalles → Calidad, not a tool
 ];
-const foldKinds = new Set(JSON.parse(localStorage.getItem("panelFoldKinds") || '["bash"]'));
+const foldKinds = new Set(JSON.parse(localStorage.getItem("panelFoldKinds") || '["bash","qual"]'));
+// Folded quality output arrived after people had saved their choices: fold it once for them too.
+if (!localStorage.getItem("panelFoldQualSeen")) { foldKinds.add("qual"); localStorage.setItem("panelFoldKinds", JSON.stringify([...foldKinds])); localStorage.setItem("panelFoldQualSeen", "1"); }
+const qualOutOpen = new Map(); // "chat:standard:state" → open, for quality outputs the person toggled
 const foldedByDefault = (name) => !!name && FOLD_KINDS.some(([k, , m]) => foldKinds.has(k) && m(name));
 function renderFoldOpts() {
   $("#foldOpts").replaceChildren(...FOLD_KINDS.map(([k, label]) => {
     const l = el("label"); const cb = el("input"); cb.type = "checkbox"; cb.checked = foldKinds.has(k);
-    cb.onchange = () => { cb.checked ? foldKinds.add(k) : foldKinds.delete(k); localStorage.setItem("panelFoldKinds", JSON.stringify([...foldKinds])); if (current) renderLog(false); };
+    cb.onchange = () => { cb.checked ? foldKinds.add(k) : foldKinds.delete(k); localStorage.setItem("panelFoldKinds", JSON.stringify([...foldKinds])); if (current) { renderLog(false); if (k === "qual") renderQuality(current); } };
     l.append(cb, document.createTextNode(label)); return l;
   }));
 }
@@ -4397,7 +4402,11 @@ function renderQuality(c) {
     if ((it.kind === "screens" || it.kind === "design") && it.shots?.length && it.state !== "running") li.append(shotStrip(c, it));
     if (it.out && it.state === "setup") li.append(el("div", "qnote", it.out));
     if (it.out && (it.state === "fail" || it.state === "pass")) {
-      const det = el("details"); det.open = it.state === "fail";
+      // A failing standard's output follows Plegado; what you open or close yourself stays so across re-renders.
+      const det = el("details"), ok = `${c.id}:${it.key}:${it.state}`;
+      const dflt = it.state === "fail" && !foldKinds.has("qual");
+      det.open = qualOutOpen.has(ok) ? qualOutOpen.get(ok) : dflt;
+      det.ontoggle = () => { if (det.open === dflt) qualOutOpen.delete(ok); else qualOutOpen.set(ok, det.open); };
       det.append(el("summary", null, L("Salida")), el("pre", null, it.out));
       li.append(det);
     }
