@@ -494,6 +494,8 @@
   #ghBody details.gsec > summary::-webkit-details-marker { display: none; }
   #ghBody details.gsec > summary .octicon:first-child { transition: transform .12s; }
   #ghBody details.gsec:not([open]) > summary .octicon:first-child { transform: rotate(-90deg); }
+  .gpr.revhidden { opacity: .6; }
+  .gpr .gbtns { gap: 6px; }
   .gpr { padding: 10px 0; border-top: 1px solid var(--border-muted); display: grid; gap: 5px; }
   /* PRs: the checkbox in its own column, so number, title, details and buttons share one left edge. */
   .gpr.pick { position: relative; padding-left: 26px; }
@@ -2419,6 +2421,12 @@ const EN = {
   "(sobre código que ya ha cambiado)": "(on code that has changed since)",
   "Te piden revisión": "Review requested",
   "Que Claude lo revise": "Let Claude review it",
+  "Ocultar": "Hide",
+  "Volver a mostrar": "Show again",
+  "No lo vuelve a mostrar ni avisar hasta que el PR cambie (commits, comentarios o te vuelvan a pedir revisión). No toca nada en GitHub": "Won't show it or alert you again until the PR changes (commits, comments or a new review request). Changes nothing on GitHub",
+  "Mostrar ocultos ({n})": "Show hidden ({n})",
+  "Esconder los ocultos": "Hide the hidden ones",
+  "No te queda ninguna revisión a la vista.": "No review requests left in view.",
   "Abre una tarea nueva que lee el PR y te dice qué ve; no publica nada en GitHub": "Opens a new task that reads the PR and tells you what it sees; it posts nothing on GitHub",
   "Revisar PR #{n}: {t}": "Review PR #{n}: {t}",
   "Code scanning no está disponible.": "Code scanning is not available.",
@@ -5205,17 +5213,43 @@ setInterval(() => { if (!document.hidden) loadPorts(); }, 15_000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) loadPorts(); });
 
 // ---------- Review requests (topbar button, in a dialog): PRs in any repo, not only the open task's ----------
+let revShowHidden = false;
+// Hide a review request until the PR changes (the server keeps it), or show it again.
+async function hideReview(x, hide, btn) {
+  btn.disabled = true;
+  try { await api("/api/reviews/hide", { url: x.url, updated: x.updated, hide }); await loadReviews(); }
+  catch (e) { btn.disabled = false; toast(e.message, 6000, "error"); }
+}
 async function loadReviews() {
   let r;
   try { r = await api("/api/reviews"); } catch (e) { r = { reviews: [], error: e.message }; }
-  const list = r.reviews;
+  const all = r.reviews, list = all.filter((x) => !x.hidden), hidden = all.filter((x) => x.hidden);
   const cnt = $("#cntRev"); cnt.textContent = list.length; cnt.hidden = !list.length;
   $("#revBtn").title = list.length ? L(list.length > 1 ? "Te piden revisar {n} PR" : "Te piden revisar un PR", { n: list.length }) : L("PR en los que te piden revisión, en cualquier repo");
-  if (!list.length) { $("#revList").replaceChildren(el("div", "ptempty", r.error || L("Nadie te ha pedido revisión."))); return; }
-  $("#revList").replaceChildren(...list.map((x) => {
+  if (!hidden.length) revShowHidden = false;
+  const tail = [];
+  if (hidden.length) {
+    const t = el("button", "btn sm"); t.type = "button";
+    t.textContent = L(revShowHidden ? "Esconder los ocultos" : "Mostrar ocultos ({n})", { n: hidden.length });
+    t.onclick = () => { revShowHidden = !revShowHidden; loadReviews(); };
+    const b = el("div", "gbtns"); b.append(t); tail.push(b);
+  }
+  const shown = revShowHidden ? [...list, ...hidden] : list;
+  if (!shown.length) { $("#revList").replaceChildren(el("div", "ptempty", r.error || L(hidden.length ? "No te queda ninguna revisión a la vista." : "Nadie te ha pedido revisión.")), ...tail); return; }
+  $("#revList").replaceChildren(...shown.map((x) => {
     const row = el("div", "gpr");
     const top = el("div", "gtop"); top.append(oct("eye"), extLink(x.url, `${x.repo}#${x.number}`), el("span", null, `${x.author || ""} · ${ago(x.updated)}`));
     row.append(top, el("div", "gtitle", x.title));
+    const hb = el("button", "btn sm"); hb.type = "button";
+    if (x.hidden) {
+      row.classList.add("revhidden");
+      hb.append(oct("eye"), document.createTextNode(L("Volver a mostrar")));
+      hb.onclick = () => hideReview(x, false, hb);
+    } else {
+      hb.append(oct("x"), document.createTextNode(L("Ocultar")));
+      hb.title = L("No lo vuelve a mostrar ni avisar hasta que el PR cambie (commits, comentarios o te vuelvan a pedir revisión). No toca nada en GitHub");
+      hb.onclick = () => hideReview(x, true, hb);
+    }
     // Claude can only review it in a local copy of the repo: a project here that holds it.
     if (x.project) {
       const key = `gh:${x.repo}:review#${x.number}`;
@@ -5231,11 +5265,13 @@ async function loadReviews() {
             L("Me han pedido revisar el PR #{n} de {repo} ({url}). Esta carpeta es una copia aparte: tráelo con `gh pr checkout {n}`, lee la descripción y el diff (`gh pr diff {n}`), y pruébalo si hace falta.\n" +
               "Dime qué está bien, qué cambiarías y qué es un bloqueo, con archivo y línea. No publiques la revisión ni comentes en GitHub: lo decido yo.", { n: x.number, repo: x.repo, url: x.url }), [key]);
         };
-        b.append(rev); row.append(b);
+        b.append(rev, hb); row.append(b);
+        return row;
       }
     }
+    const b = el("div", "gbtns"); b.append(hb); row.append(b);
     return row;
-  }));
+  }), ...tail);
 }
 $("#revBtn").onclick = () => { $("#revDlg").showModal(); loadReviews(); };
 loadReviews();

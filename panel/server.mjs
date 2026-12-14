@@ -2511,11 +2511,20 @@ async function localRepos() {
   }
   return out;
 }
+// Review requests you hid: url -> the PR's updatedAt when hidden. Any later change to the PR
+// (commits, comments, a new request) moves updatedAt, so it shows up again by itself.
+const REV_HIDDEN_FILE = path.join(DATA, "reviews-hidden.json");
+const revHidden = readJSON(REV_HIDDEN_FILE, {});
+const isHiddenReview = (p) => revHidden[p.url] === p.updated;
+function hideReview(url, updated, hide) {
+  if (hide) revHidden[url] = updated; else delete revHidden[url];
+  writeJSON(REV_HIDDEN_FILE, revHidden);
+}
 // Review requests, each with the local project that holds its repo (if any), so Claude can review it there.
 async function reviewsWithProjects() {
   const [list, local] = await Promise.all([ghCached("reviews", 60_000, () => reviewRequests()), localRepos()]);
   const where = new Map(local.map(([project, repo, r]) => [r.repo, { project, localRepo: repo }]));
-  return list.map((x) => ({ ...x, ...where.get(x.repo) }));
+  return list.map((x) => ({ ...x, ...where.get(x.repo), hidden: isHiddenReview(x) }));
 }
 
 // Unresolved review threads per open PR (number -> count). One query for the whole list.
@@ -2800,10 +2809,19 @@ async function reviewSweep() {
   const list = await reviewRequests();
   ghCache.set("reviews", { t: Date.now(), data: list });
   const seen = new Set(revSeen || []);
-  const fresh = list.filter((p) => !seen.has(p.url));
+  // A hidden PR that changed since counts as new again; hidden PRs no longer requested are forgotten.
+  const changed = list.filter((p) => revHidden[p.url] && !isHiddenReview(p));
+  const fresh = list.filter((p) => !seen.has(p.url) && !isHiddenReview(p)).concat(changed.filter((p) => seen.has(p.url)));
   if (revSeen && fresh.length) broadcast({ reviews: { count: fresh.length, top: fresh[0] } });
   revSeen = list.map((p) => p.url);
   writeJSON(REV_SEEN_FILE, revSeen);
+  const open = new Set(revSeen);
+  const stale = Object.keys(revHidden).filter((u) => !open.has(u));
+  if (changed.length || stale.length) {
+    for (const p of changed) delete revHidden[p.url];
+    for (const u of stale) delete revHidden[u];
+    writeJSON(REV_HIDDEN_FILE, revHidden);
+  }
 }
 setTimeout(() => reviewSweep().catch(() => {}), 45_000);
 setInterval(() => reviewSweep().catch(() => {}), 5 * 60_000);
@@ -3433,6 +3451,12 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === "/api/setup/root") {
     try { setRoot(body.path); await refreshProjects(); return sendJSON(res, 200, { ok: true, root: tilde(DEV), projects: projectsCache.data.length }); }
     catch (e) { return sendJSON(res, 400, { error: e.message }); }
+  }
+  if (url.pathname === "/api/reviews/hide") {
+    const u = String(body.url || ""), updated = String(body.updated || "");
+    if (!/^https:\/\/github\.com\/[^/]+\/[^/]+\/pull\/\d+$/.test(u) || (body.hide !== false && !updated)) return sendJSON(res, 400, { error: L("PR no válido") });
+    hideReview(u, updated, body.hide !== false);
+    return sendJSON(res, 200, { ok: true });
   }
   if (url.pathname === "/api/setup/done") {
     saveConfig({ onboarded: true });
