@@ -807,6 +807,7 @@
   .sb .ext .bar { grid-column: 2 / 4; margin: 4px 0 2px; height: 6px; }
   .sb .ext .emeta { grid-column: 2 / 4; font-size: 12px; }
   .sb .ext .etot { display: block; font-size: 12px; }
+  .sb .ext .eacts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
   .sb .ext .eadv { grid-column: 2 / 4; margin-top: 6px; padding: 6px 8px; border: 1px solid var(--attention, var(--border-muted)); border-radius: 6px; font-size: 12px; display: grid; gap: 6px; justify-items: start; }
   .sb .ext details.emeta > summary { cursor: pointer; }
   .sb .ext .eq { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 2px; }
@@ -1023,7 +1024,7 @@
   #inbox li.success > .oct { color: var(--success); }
   #inbox .itxt { overflow-wrap: anywhere; white-space: pre-line; }
   #inbox .imeta { grid-column: 2; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; color: var(--fg-muted); }
-  #inbox .imeta .btn { margin-left: auto; }
+  #inbox .iacts { margin-left: auto; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
   #inbox .iempty { display: block; padding: 24px 16px; text-align: center; color: var(--fg-muted); }
   .toast.out { opacity: 0; transform: translateX(16px); }
   .toast > .oct { color: var(--tc); flex: none; margin-top: 1px; }
@@ -2154,8 +2155,6 @@ const EN = {
   "argumentos": "arguments",
   "Gestionar": "Manage",
   "Activar o apagar MCP, plugins y skills en este proyecto": "Turn MCP, plugins and skills on or off in this project",
-  "No se ha usado en las últimas {n} tareas de {p}. ¿Desactivarlo en este proyecto?": "Not used in the last {n} tasks of {p}. Turn it off in this project?",
-  "Desactivar": "Turn off",
   "Deja de cargarse en las tareas de {p}; lo vuelves a activar desde 🔌 del proyecto": "It stops loading in {p}'s tasks; turn it back on from the project's 🔌",
   "Desactivado: deja de cargarse a partir de tu próximo mensaje.": "Turned off: it stops loading from your next message.",
   "ayudante": "subagent",
@@ -2642,7 +2641,22 @@ const EN = {
   "Ver consumo": "See spend",
   "Nada por aquí. Aquí quedan los avisos de gasto, los errores y las tareas que terminan.": "Nothing here. Spend alerts, errors and finished tasks stay here.",
   "Gasto en MCP": "MCP spend",
-  "{s} te ha costado {x} esta semana solo por estar conectado ({n} llamadas). Si no lo usas, desconéctalo (claude.ai → Ajustes → Conectores, o /mcp) o desactívalo en el proyecto (🔌).": "{s} cost you {x} this week just by being connected ({n} calls). If you don't use it, disconnect it (claude.ai → Settings → Connectors, or /mcp) or turn it off in the project (🔌).",
+  "No se ha usado en las últimas {n} tareas de {p}. ¿Apagarlo?": "Not used in the last {n} tasks of {p}. Turn it off?",
+  "Solo aquí": "Only here",
+  "Apagado en todo": "Off everywhere",
+  "Encender": "Turn on",
+  "Apagar en todo": "Off everywhere",
+  "¿Apagarlo en todos los proyectos?": "Turn it off in every project?",
+  "Deja de cargarse en todos los proyectos y en claude del terminal (se guarda en ~/.claude/settings.json). Se puede volver a encender.": "Stops loading in every project and in claude in the terminal (saved in ~/.claude/settings.json). It can be turned back on.",
+  "Desinstalar": "Uninstall",
+  "¿Seguro? Se borra su configuración": "Sure? Its configuration is deleted",
+  "claude mcp remove -s user: lo quita de tu configuración; para volver a tenerlo hay que añadirlo otra vez": "claude mcp remove -s user: removes it from your configuration; to have it again you have to add it again",
+  "Quitar en claude.ai": "Remove on claude.ai",
+  "Los conectores de claude.ai se desconectan en tu cuenta de claude.ai: abre Ajustes → Conectores": "claude.ai connectors are disconnected in your claude.ai account: opens Settings → Connectors",
+  "{x} apagado en todos los proyectos. Lo vuelves a encender desde las notificaciones.": "{x} turned off in every project. Turn it back on from the notifications.",
+  "{x} encendido otra vez": "{x} turned on again",
+  "{x} desinstalado": "{x} uninstalled",
+  "{s} te ha costado {x} esta semana solo por estar conectado ({n} llamadas). Si no lo usas, apágalo en todos los proyectos o desinstálalo.": "{s} cost you {x} this week just by being connected ({n} calls). If you don't use it, turn it off in every project or uninstall it.",
   "Las respuestas de {s} han costado {x} esta semana ({p} del total): ocupan mucho contexto.": "{s}'s answers cost {x} this week ({p} of the total): they take up a lot of context.",
   "Los conectores MCP te han costado {x} esta semana ({p} del total) solo por estar conectados.": "MCP connectors cost you {x} this week ({p} of the total) just by being connected."
 };
@@ -2958,10 +2972,51 @@ function inboxAdd(it, toastToo = true) {
   inbox = inbox.slice(0, INBOX_MAX); inboxSave(); renderInbox();
   if (toastToo) showToast(it.text, it.ms || 0, it.kind || "info");
 }
+const sbtn = (label, fn, title) => { const b = el("button", "btn sm", label); b.type = "button"; b.onclick = fn; if (title) b.title = title; return b; };
 function inboxAct(x) {
-  if (x.act?.chat) return [L("Abrir"), () => { closeInbox(); openChat(x.act.chat); }];
-  if (x.act?.spend) return [L("Ver consumo"), () => { closeInbox(); $("#spendBtn").click(); }];
-  return null;
+  const out = [];
+  if (x.act?.chat) out.push(sbtn(L("Abrir"), () => { closeInbox(); openChat(x.act.chat); }));
+  if (x.act?.mcp) out.push(...mcpGlobalButtons(x.act.mcp));
+  if (x.act?.spend) out.push(sbtn(L("Ver consumo"), () => { closeInbox(); $("#spendBtn").click(); }));
+  return out;
+}
+
+// ---------- an MCP server for the whole account: off in every folder (and the terminal), or uninstalled ----------
+let mcpGlobalList = null, mcpGlobalLoading = null;
+function loadMcpGlobal(fresh) {
+  mcpGlobalLoading ||= api("/api/mcp/global" + (fresh ? "?fresh=1" : ""))
+    .then((d) => { mcpGlobalList = d.mcp || []; }, () => { mcpGlobalList ||= []; })
+    .finally(() => { mcpGlobalLoading = null; renderInbox(); if (current?.id) renderDetails(current); });
+  return mcpGlobalLoading;
+}
+const mcpKeyNorm = (k) => String(k).replace(/[^A-Za-z0-9]+/g, "_").replace(/^_|_$/g, "");
+const mcpFind = (key) => mcpGlobalList?.find((m) => m.key === mcpKeyNorm(key));
+async function mcpGlobalSet(key, action) {
+  try {
+    const r = await api("/api/mcp/global", { name: key, action });
+    toast(action === "off" ? L("{x} apagado en todos los proyectos. Lo vuelves a encender desde las notificaciones.", { x: r.name })
+      : action === "on" ? L("{x} encendido otra vez", { x: r.name }) : L("{x} desinstalado", { x: r.name }));
+    await loadMcpGlobal(true);
+  } catch (e) { toast(e.message, 6000, "error"); return false; }
+}
+// The buttons for one server, by where it comes from. Loads the list the first time (then redraws).
+function mcpGlobalButtons(key) {
+  if (!mcpGlobalList) { loadMcpGlobal(); return []; }
+  const m = mcpFind(key);
+  if (!m) return [];
+  if (m.off) return [el("span", null, L("Apagado en todo")), sbtn(L("Encender"), (ev) => { ev.currentTarget.disabled = true; mcpGlobalSet(key, "on"); })];
+  const out = [armedButton(L("Apagar en todo"), L("¿Apagarlo en todos los proyectos?"), () => mcpGlobalSet(key, "off"))];
+  out[0].title = L("Deja de cargarse en todos los proyectos y en claude del terminal (se guarda en ~/.claude/settings.json). Se puede volver a encender.");
+  if (m.source === "user") {
+    const b = armedButton(L("Desinstalar"), L("¿Seguro? Se borra su configuración"), () => mcpGlobalSet(key, "remove"));
+    b.title = L("claude mcp remove -s user: lo quita de tu configuración; para volver a tenerlo hay que añadirlo otra vez");
+    out.push(b);
+  } else if (m.source === "claudeai") {
+    const b = sbtn(L("Quitar en claude.ai"), () => api("/api/open", { url: "https://claude.ai/settings/connectors" }).catch(() => {}),
+      L("Los conectores de claude.ai se desconectan en tu cuenta de claude.ai: abre Ajustes → Conectores"));
+    out.push(b);
+  }
+  return out;
 }
 function renderInbox() {
   renderInboxBtn();
@@ -2985,8 +3040,8 @@ function renderInboxList() {
     li.append(oct(TOAST_ICON[x.kind] || "info"), el("div", "itxt", x.text));
     const meta = el("div", "imeta", ago(x.ts) + (x.n > 1 ? " · ×" + x.n : ""));
     meta.title = new Date(x.ts).toLocaleString(LANG);
-    const a = inboxAct(x);
-    if (a) { const btn = el("button", "btn sm", a[0]); btn.type = "button"; btn.onclick = a[1]; meta.append(btn); }
+    const acts = inboxAct(x);
+    if (acts.length) { const w = el("span", "iacts"); w.append(...acts); meta.append(w); }
     li.append(meta); ol.append(li);
   }
 }
@@ -3018,21 +3073,21 @@ async function spendWatch() {
   try { const r = await fetch("/api/spend?days=7"); if (!r.ok) return; d = await r.json(); } catch { return; }
   if (!d?.mcp || !d.totals) return;
   const seen = JSON.parse(localStorage.getItem(SPEND_SEEN_KEY) || "{}"), tot = d.totals.cost || 1e-9, now = Date.now();
-  const warn = (key, cost, text) => {
+  const warn = (key, cost, act, text) => {
     const s = seen[key];
     if (s && cost < s.cost * 2 && now - s.ts < 7 * 86400_000) return;
     seen[key] = { cost, ts: now };
-    inboxAdd({ kind: "warning", text, act: { spend: true }, ms: 9000 });
+    inboxAdd({ kind: "warning", text, act, ms: 9000 });
     if (document.visibilityState !== "visible" && "Notification" in window && Notification.permission === "granted") new Notification(L("Gasto en MCP"), { body: text, tag: key });
   };
   for (const m of d.mcp) {
     if (m.fixedCost >= Math.max(2, tot * 0.003) && m.calls < 10)
-      warn("idle:" + m.name, m.fixedCost, L("{s} te ha costado {x} esta semana solo por estar conectado ({n} llamadas). Si no lo usas, desconéctalo (claude.ai → Ajustes → Conectores, o /mcp) o desactívalo en el proyecto (🔌).", { s: mcpName(m.name), x: usd(m.fixedCost), n: m.calls }));
+      warn("idle:" + m.name, m.fixedCost, { mcp: m.name, spend: true }, L("{s} te ha costado {x} esta semana solo por estar conectado ({n} llamadas). Si no lo usas, apágalo en todos los proyectos o desinstálalo.", { s: mcpName(m.name), x: usd(m.fixedCost), n: m.calls }));
     if (m.resCost >= Math.max(2, tot * 0.05))
-      warn("heavy:" + m.name, m.resCost, L("Las respuestas de {s} han costado {x} esta semana ({p} del total): ocupan mucho contexto.", { s: mcpName(m.name), x: usd(m.resCost), p: pct(m.resCost, tot) }));
+      warn("heavy:" + m.name, m.resCost, { spend: true }, L("Las respuestas de {s} han costado {x} esta semana ({p} del total): ocupan mucho contexto.", { s: mcpName(m.name), x: usd(m.resCost), p: pct(m.resCost, tot) }));
   }
   const fixed = d.mcp.reduce((a, m) => a + m.fixedCost, 0);
-  if (fixed >= Math.max(5, tot * 0.03)) warn("fixed", fixed, L("Los conectores MCP te han costado {x} esta semana ({p} del total) solo por estar conectados.", { x: usd(fixed), p: pct(fixed, tot) }));
+  if (fixed >= Math.max(5, tot * 0.03)) warn("fixed", fixed, { spend: true }, L("Los conectores MCP te han costado {x} esta semana ({p} del total) solo por estar conectados.", { x: usd(fixed), p: pct(fixed, tot) }));
   localStorage.setItem(SPEND_SEEN_KEY, JSON.stringify(seen));
 }
 setTimeout(spendWatch, 15_000); setInterval(spendWatch, 3600_000);
@@ -3462,8 +3517,8 @@ function renderDetails(c) {
     const idle = c.extIdle?.[k];
     if (idle) {
       const box = el("div", "eadv");
-      box.append(el("span", null, L("No se ha usado en las últimas {n} tareas de {p}. ¿Desactivarlo en este proyecto?", { n: idle, p: c.project })));
-      const b = el("button", "btn sm"); b.type = "button"; b.textContent = L("Desactivar");
+      box.append(el("span", null, L("No se ha usado en las últimas {n} tareas de {p}. ¿Apagarlo?", { n: idle, p: c.project })));
+      const b = el("button", "btn sm"); b.type = "button"; b.textContent = L("Solo aquí");
       b.title = L("Deja de cargarse en las tareas de {p}; lo vuelves a activar desde 🔌 del proyecto", { p: c.project });
       b.onclick = async () => {
         b.disabled = true;
@@ -3473,7 +3528,9 @@ function renderDetails(c) {
           box.replaceChildren(el("span", "muted", L("Desactivado: deja de cargarse a partir de tu próximo mensaje.")));
         } catch (e) { b.disabled = false; toast(e.message, 6000, "error"); }
       };
-      box.append(b); li.append(box);
+      // Or for the whole account: every project and claude in the terminal.
+      const row = el("div", "eacts"); row.append(b, ...mcpGlobalButtons(k.slice(4)));
+      box.append(row); li.append(box);
     }
     ul.append(li);
   }
