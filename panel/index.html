@@ -129,41 +129,52 @@
   .iconbtn { font: inherit; display: inline-grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 1px solid transparent; border-radius: var(--radius); background: none; color: var(--fg-muted); cursor: pointer; }
   .iconbtn:hover { background: var(--btn-hover); color: var(--fg); }
   .iconbtn.sm { width: 28px; height: 28px; }
-  /* ---- mascot: a little Claude walking on the top bar's bottom edge. It shows the most urgent state of all tasks:
-     runs while something works (faster with more tasks), hops with "!" when a task needs you (click opens it),
-     celebrates when one finishes, sleeps when nothing is going on. Off in Preferences or with reduced motion. ---- */
+  /* ---- mascots: one little Claude per task, walking on the top bar's bottom edge. Each task keeps its own look
+     (colour and accessory come from its id), drops in when the task is created and hops away when it is archived.
+     It runs while its task works, hops with "!" when it needs you, celebrates when it finishes and sleeps when idle;
+     a click opens its task. Off in Preferences or with reduced motion. ---- */
   .topbar { position: relative; }
   .topbar.mascot-on { padding-bottom: 18px; }
-  #mascot { position: absolute; left: 0; bottom: 0; width: 22px; height: 20px; pointer-events: none; z-index: 2; will-change: transform; }
-  #mascot svg { display: block; width: 22px; height: 20px; overflow: visible; }
-  #mascot .bodyc { fill: #C96442; } #mascot .eyes { fill: #1f2328; }
-  #mascot .legs path { stroke: #C96442; stroke-width: 2.2; stroke-linecap: round; fill: none; }
-  #mascot .flip, #mascot .bob, #mascot .eyes, #mascot .legs path, #mascot .bub { transform-box: fill-box; transform-origin: 50% 0; }
-  #mascot .flip { transform-origin: 50% 50%; }
-  #mascot.left .flip { transform: scaleX(-1); }
-  #mascot .bub text { font: 700 10px/1 var(--sans); text-anchor: middle; }
-  #mascot.run .legA { animation: mLeg .28s ease-in-out infinite alternate; }
-  #mascot.run .legB { animation: mLeg .28s ease-in-out infinite alternate-reverse; }
-  #mascot.run .bob { animation: mBob .14s ease-in-out infinite alternate; }
+  #mascots { position: absolute; inset: auto 0 0 0; height: 0; pointer-events: none; z-index: 2; }
+  .mascot { position: absolute; left: 0; bottom: 0; width: 22px; height: 20px; pointer-events: auto; cursor: pointer; will-change: transform; --mc: #C96442; }
+  .mascot svg { display: block; width: 22px; height: 20px; overflow: visible; }
+  .mascot .bodyc { fill: var(--mc); } .mascot .eyes { fill: #1f2328; }
+  .mascot .legs path { stroke: var(--mc); stroke-width: 2.2; stroke-linecap: round; fill: none; }
+  .mascot .flip, .mascot .bob, .mascot .eyes, .mascot .legs path, .mascot .bub, .mascot .life { transform-box: fill-box; transform-origin: 50% 0; }
+  .mascot .flip { transform-origin: 50% 50%; } .mascot .life { transform-origin: 50% 100%; }
+  .mascot.left .flip { transform: scaleX(-1); }
+  .mascot .bub text { font: 700 10px/1 var(--sans); text-anchor: middle; }
+  .mascot .acc { display: none; }
+  .mascot[data-acc="1"] .a1, .mascot[data-acc="2"] .a2, .mascot[data-acc="3"] .a3, .mascot[data-acc="4"] .a4 { display: inline; }
+  .mascot .a2 line { stroke: var(--mc); stroke-width: 1.4; stroke-linecap: round; }
+  .mascot .a4 path { stroke: #4E9A51; stroke-width: 1.4; stroke-linecap: round; fill: none; } .mascot .a4 ellipse { fill: #4E9A51; }
+  .mascot.run .legA { animation: mLeg .28s ease-in-out infinite alternate; }
+  .mascot.run .legB { animation: mLeg .28s ease-in-out infinite alternate-reverse; }
+  .mascot.run .bob { animation: mBob .14s ease-in-out infinite alternate; }
   @keyframes mLeg { from { transform: rotate(-32deg); } to { transform: rotate(32deg); } }
   @keyframes mBob { to { transform: translateY(-1px); } }
-  #mascot.wait { pointer-events: auto; cursor: pointer; }
-  #mascot.wait .bob, #mascot.wait .legs { animation: mHop .7s cubic-bezier(.3,0,.3,1) infinite; }
-  #mascot.wait .bub text { fill: var(--attention); }
-  #mascot.wait .bub { animation: mHop .7s cubic-bezier(.3,0,.3,1) infinite; }
+  .mascot.wait .bob, .mascot.wait .legs { animation: mHop .7s cubic-bezier(.3,0,.3,1) infinite; }
+  .mascot.wait .bub text { fill: var(--attention); }
+  .mascot.wait .bub { animation: mHop .7s cubic-bezier(.3,0,.3,1) infinite; }
   @keyframes mHop { 0%, 55%, 100% { transform: translateY(0); } 28% { transform: translateY(-6px); } }
-  #mascot.party .flip { animation: mFlip .9s cubic-bezier(.3,0,.3,1) 2; }
-  #mascot.party .bub text { fill: var(--success); }
-  #mascot.party .bub { animation: mRise 1.8s ease-out forwards; }
+  .mascot.party .flip { animation: mFlip .9s cubic-bezier(.3,0,.3,1) 2; }
+  .mascot.party .bub text { fill: var(--success); }
+  .mascot.party .bub { animation: mRise 1.8s ease-out forwards; }
   @keyframes mFlip { 0% { transform: translateY(0) rotate(0); } 45% { transform: translateY(-8px) rotate(180deg); } 90%, 100% { transform: translateY(0) rotate(360deg); } }
   @keyframes mRise { from { transform: translateY(2px); opacity: 0; } 20% { opacity: 1; } to { transform: translateY(-4px); opacity: 1; } }
-  #mascot.sleep .legs { opacity: 0; }
-  #mascot.sleep .bob { transform: translateY(4px); }
-  #mascot.sleep .eyes { transform: translateY(2px) scaleY(.3); }
-  #mascot.sleep .bub text { fill: var(--fg-muted); font-size: 8px; }
-  #mascot.sleep .bub { animation: mZz 2.4s ease-in-out infinite; }
+  .mascot.sleep .legs { opacity: 0; }
+  .mascot.sleep .bob { transform: translateY(4px); }
+  .mascot.sleep .eyes { transform: translateY(2px) scaleY(.3); }
+  .mascot.sleep .bub text { fill: var(--fg-muted); font-size: 8px; }
+  .mascot.sleep .bub { animation: mZz 2.4s ease-in-out infinite; }
   @keyframes mZz { 0% { transform: translate(0, 4px); opacity: 0; } 30% { opacity: 1; } 100% { transform: translate(4px, -4px); opacity: 0; } }
-  @media (prefers-reduced-motion: reduce) { #mascot { display: none; } .topbar.mascot-on { padding-bottom: 12px; } }
+  /* New task: falls in from above and lands with a squash. Archived: a squash, then a spinning hop that fades out. */
+  .mascot.enter .life { animation: mEnter .75s cubic-bezier(.3,0,.3,1) both; }
+  @keyframes mEnter { 0% { transform: translateY(-34px); opacity: 0; } 20% { opacity: 1; } 62% { transform: translateY(0) scale(1.15, .8); } 80% { transform: translateY(-4px) scale(.95, 1.05); } 100% { transform: none; } }
+  .mascot.exit { pointer-events: none; }
+  .mascot.exit .life { animation: mExit .8s cubic-bezier(.4,0,.6,1) forwards; }
+  @keyframes mExit { 0% { transform: none; opacity: 1; } 30% { transform: translateY(2px) scale(1.15, .8); } 100% { transform: translateY(-30px) rotate(360deg) scale(.4); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { #mascots { display: none; } .topbar.mascot-on { padding-bottom: 12px; } }
   .iconbtn[aria-pressed="true"] { color: var(--fg); }
   .btn[aria-pressed="true"] { background: var(--accent-subtle); border-color: color-mix(in srgb, var(--accent) 35%, var(--btn-border)); color: var(--accent); }
   .btn[aria-pressed="true"] .oct { color: var(--accent); }
@@ -1320,12 +1331,17 @@
     <span class="sep" aria-hidden="true"></span>
     <button id="newBtn" class="btn primary sm" type="button" aria-label="Nueva tarea" title="Nueva tarea"><span data-oct="plus"></span><span class="lbl">Nueva tarea</span></button>
   </div>
-  <div id="mascot" hidden aria-hidden="true"><svg viewBox="0 0 22 20">
-    <g class="bub"><text x="11" y="-2"></text></g>
+  <div id="mascots" hidden aria-hidden="true"></div>
+  <template id="mascotTpl"><div class="mascot"><svg viewBox="0 0 22 20"><g class="life">
+    <g class="bub"><text x="11" y="-4"></text></g>
     <g class="flip"><g class="legs"><path class="legA" d="M8 13.5v5"/><path class="legB" d="M14 13.5v5"/></g>
       <g class="bob"><rect class="bodyc" x="3" y="3" width="16" height="11.5" rx="5"/><rect class="bodyc" x="0" y="8" width="4" height="2.4" rx="1.2"/><rect class="bodyc" x="18" y="8" width="4" height="2.4" rx="1.2"/>
-        <g class="eyes"><rect x="11.5" y="6" width="2" height="3.4" rx="1"/><rect x="15.5" y="6" width="2" height="3.4" rx="1"/></g></g></g>
-  </svg></div>
+        <g class="eyes"><rect x="11.5" y="6" width="2" height="3.4" rx="1"/><rect x="15.5" y="6" width="2" height="3.4" rx="1"/></g>
+        <g class="acc a1"><path d="M7 3.6 10.5 -3.2 14 3.6Z" fill="#E9C46A"/><circle cx="10.5" cy="-3.4" r="1.1" fill="#E76F51"/></g>
+        <g class="acc a2"><line x1="11" y1="3" x2="13" y2="-1.5"/><circle cx="13.2" cy="-2" r="1.4" fill="#F4A261"/></g>
+        <g class="acc a3"><path d="M5 1.5 8.5 3.4 5 5.3Z M12 1.5 8.5 3.4 12 5.3Z" fill="#E56B9F"/><circle cx="8.5" cy="3.4" r="1.1" fill="#C2457A"/></g>
+        <g class="acc a4"><path d="M11 3.2C11 1.5 11.3 .5 12 -.5"/><ellipse cx="13.6" cy="-1" rx="2" ry="1.1" transform="rotate(-25 13.6 -1)"/></g></g></g>
+  </g></svg></div></template>
 </header>
 
 <div class="layout">
@@ -1735,7 +1751,7 @@
               <button class="linkbtn" type="button" id="pTextReset" style="justify-self:start">Volver al texto de siempre</button></div>
           </div>
           <div class="pcard">
-            <div class="prow"><div class="plbl"><label for="pMascot">Mascota</label><small>Un pequeño Claude en la barra de arriba: corre mientras trabaja, salta cuando te necesita y duerme cuando no hay nada en marcha.</small></div>
+            <div class="prow"><div class="plbl"><label for="pMascot">Mascota</label><small>Un pequeño Claude por tarea en la barra de arriba, cada uno con su color: llega al crear la tarea, corre mientras trabaja, salta cuando te necesita, duerme cuando no hay nada en marcha y se despide al archivarla.</small></div>
               <div class="pctl"><select id="pMascot" class="input">
                 <option value="on">Activada</option>
                 <option value="off">Desactivada</option>
@@ -2388,14 +2404,13 @@ const EN = {
   "Abre el formulario de tarea nueva": "Opens the new task form",
   "Merge por defecto en GitHub": "Default merge on GitHub",
   "Mascota": "Mascot",
-  "Un pequeño Claude en la barra de arriba: corre mientras trabaja, salta cuando te necesita y duerme cuando no hay nada en marcha.": "A little Claude on the top bar: it runs while Claude works, hops when a task needs you and sleeps when nothing is going on.",
+  "Un pequeño Claude por tarea en la barra de arriba, cada uno con su color: llega al crear la tarea, corre mientras trabaja, salta cuando te necesita, duerme cuando no hay nada en marcha y se despide al archivarla.": "A little Claude per task on the top bar, each with its own colour: it arrives when the task is created, runs while it works, hops when it needs you, sleeps when nothing is going on and says goodbye when you archive it.",
   "Activada": "On",
   "Desactivada": "Off",
-  "Claude está trabajando en una tarea": "Claude is working on one task",
-  "Claude está trabajando en {n} tareas": "Claude is working on {n} tasks",
+  "{p} está trabajando · pulsa para abrirla": "{p} is working · click to open it",
+  "{p} está en reposo · pulsa para abrirla": "{p} is resting · click to open it",
   "{p} te necesita · pulsa para abrirla": "{p} needs you · click to open it",
   "{p} ha terminado": "{p} is done",
-  "Nada en marcha": "Nothing going on",
   "Guardar": "Save",
   "Herramientas": "Tools",
   "Filtrar…": "Filter…",
@@ -3173,52 +3188,83 @@ if (LANG !== "es") {
 }
 const PREFS_DEFAULT = { model: "", autoModel: "", autoAccept: false, effort: "", mode: localStorage.getItem("panelMode") || "default", worktree: "busy", plus: "direct", merge: "squash", mascot: true };
 let prefs = { ...PREFS_DEFAULT, ...JSON.parse(localStorage.getItem("panelPrefs") || "{}") };
-// ---------- mascot (see the CSS): one global state, the most urgent of all tasks ----------
-const mascotEl = $("#mascot"), mascotText = mascotEl.querySelector("text"), mascotReduce = matchMedia("(prefers-reduced-motion: reduce)");
-const mascot = { x: 64, dir: 1, speed: 0, mode: "", last: 0, raf: 0, partyUntil: 0, partyTitle: "", waitId: null };
+// ---------- mascots (see the CSS): one per task, each with its own look and state ----------
+const mascotBox = $("#mascots"), mascotTpl = $("#mascotTpl"), mascotReduce = matchMedia("(prefers-reduced-motion: reduce)");
+const MASCOT_COLORS = ["#C96442", "#2A9D8F", "#4C7BD9", "#8E6BD8", "#D9609B", "#5BA350", "#D4A017", "#6E8CA0"];
+const mascots = new Map(); // chat id -> { el, text, x, dir, speed, mode, partyUntil }
+let mascotSeen = null, mascotRaf = 0, mascotLast = 0; // ids already in the list (null until the first sync: no entrances on load)
 function mascotOn() { return prefs.mascot !== false && !mascotReduce.matches; }
-function updateMascot() {
-  const on = mascotOn();
-  mascotEl.hidden = !on; $(".topbar").classList.toggle("mascot-on", prefs.mascot !== false);
-  if (!on) { cancelAnimationFrame(mascot.raf); mascot.raf = 0; mascot.mode = ""; return; }
-  const chats = state?.chats || [], waiting = chats.find((c) => c.status === "waiting"), working = chats.filter((c) => c.status === "working").length;
-  let mode, bubble = "", title;
-  if (waiting) { mode = "wait"; bubble = "!"; mascot.waitId = waiting.id; title = L("{p} te necesita · pulsa para abrirla", { p: waiting.project }); }
-  else if (Date.now() < mascot.partyUntil) { mode = "party"; bubble = "✓"; title = L("{p} ha terminado", { p: mascot.partyTitle }); }
-  else if (working) { mode = "run"; title = L(working > 1 ? "Claude está trabajando en {n} tareas" : "Claude está trabajando en una tarea", { n: working }); }
-  else { mode = "sleep"; bubble = "z"; title = L("Nada en marcha"); }
-  mascot.speed = Math.min(110, 45 + 18 * (working - 1));
-  mascotEl.title = title;
-  if (mode !== mascot.mode) {
-    mascot.mode = mode; mascotEl.className = mode; mascotEl.classList.toggle("left", mascot.dir < 0); mascotText.textContent = bubble;
-  }
-  mascotPlace();
-  if (mode === "run" && !mascot.raf) { mascot.last = 0; mascot.raf = requestAnimationFrame(mascotStep); }
+function mascotHash(id) { let h = 2166136261; for (const ch of String(id)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return h >>> 0; }
+function mascotMax() { return Math.max(8, $(".topbar").clientWidth - 30); }
+function mascotMake(chat, enter) {
+  const el = mascotTpl.content.firstElementChild.cloneNode(true), h = mascotHash(chat.id);
+  el.style.setProperty("--mc", MASCOT_COLORS[h % MASCOT_COLORS.length]);
+  el.dataset.acc = String((h >>> 8) % 5);
+  const m = { el, text: el.querySelector("text"), x: 8 + Math.random() * (mascotMax() - 8), dir: h & 1 ? 1 : -1, speed: 0, mode: "", partyUntil: 0 };
+  el.onclick = () => { openChat(chat.id); location.hash = chat.id; };
+  if (enter) { el.classList.add("enter"); setTimeout(() => el.classList.remove("enter"), 800); }
+  mascotBox.append(el); mascots.set(chat.id, m);
+  return m;
 }
-function mascotPlace() {
-  const max = Math.max(8, $(".topbar").clientWidth - 30);
-  mascot.x = Math.min(Math.max(8, mascot.x), max);
-  mascotEl.style.transform = `translateX(${mascot.x}px)`;
-  return max;
+function mascotDrop(id, exit) {
+  const m = mascots.get(id); if (!m) return;
+  mascots.delete(id);
+  if (!exit) { m.el.remove(); return; }
+  m.el.classList.add("exit"); m.text.textContent = "";
+  setTimeout(() => m.el.remove(), 850);
+}
+function updateMascot() {
+  const on = mascotOn(), chats = state?.chats || [];
+  mascotBox.hidden = !on; $(".topbar").classList.toggle("mascot-on", prefs.mascot !== false);
+  const ids = new Set(chats.map((c) => c.id));
+  if (!on) { for (const id of [...mascots.keys()]) mascotDrop(id, false); cancelAnimationFrame(mascotRaf); mascotRaf = 0; if (state?.ready) mascotSeen = ids; return; }
+  // Gone from the list (archived or deleted): it says goodbye.
+  for (const id of [...mascots.keys()]) if (!ids.has(id)) mascotDrop(id, true);
+  // Room for about one every 34 px; the most urgent tasks first, the rest wait off stage.
+  const rank = { waiting: 0, working: 1, idle: 2 }, cap = Math.max(1, Math.min(12, Math.floor(mascotMax() / 34)));
+  const shown = chats.map((c, i) => [c, i]).sort((a, b) => (rank[a[0].status] ?? 3) - (rank[b[0].status] ?? 3) || a[1] - b[1]).slice(0, cap).map(([c]) => c);
+  const keep = new Set(shown.map((c) => c.id));
+  for (const id of [...mascots.keys()]) if (!keep.has(id)) mascotDrop(id, false);
+  const now = Date.now(), working = chats.filter((c) => c.status === "working").length;
+  for (const c of shown) {
+    const m = mascots.get(c.id) || mascotMake(c, mascotSeen && !mascotSeen.has(c.id));
+    const name = c.title || c.project;
+    let mode, bubble = "", title;
+    if (c.status === "waiting") { mode = "wait"; bubble = "!"; title = L("{p} te necesita · pulsa para abrirla", { p: name }); }
+    else if (now < m.partyUntil) { mode = "party"; bubble = "✓"; title = L("{p} ha terminado", { p: name }); }
+    else if (c.status === "working") { mode = "run"; title = L("{p} está trabajando · pulsa para abrirla", { p: name }); }
+    else { mode = "sleep"; bubble = "z"; title = L("{p} está en reposo · pulsa para abrirla", { p: name }); }
+    m.el.title = title;
+    if (mode !== m.mode) { m.mode = mode; m.el.classList.remove("run", "wait", "party", "sleep"); m.el.classList.add(mode); m.text.textContent = bubble; }
+    m.el.classList.toggle("left", m.dir < 0);
+    m.speed = Math.min(80, 40 + 8 * (working - 1)) * (0.85 + (mascotHash(c.id) % 30) / 100);
+    mascotPlace(m);
+  }
+  if (state?.ready) mascotSeen = ids; // before the first load every task is already there: none of them "arrives"
+  if (working && !mascotRaf) { mascotLast = 0; mascotRaf = requestAnimationFrame(mascotStep); }
+}
+function mascotPlace(m, max = mascotMax()) {
+  m.x = Math.min(Math.max(8, m.x), max);
+  m.el.style.transform = `translateX(${m.x}px)`;
 }
 function mascotStep(t) {
-  if (mascot.mode !== "run") { mascot.raf = 0; return; }
-  const dt = mascot.last ? Math.min(50, t - mascot.last) / 1000 : 0; mascot.last = t;
-  mascot.x += mascot.dir * mascot.speed * dt;
-  const max = mascotPlace();
-  // Turn at the edges, and now and then on its own so it doesn't look like a screensaver.
-  if ((mascot.x <= 8 && mascot.dir < 0) || (mascot.x >= max && mascot.dir > 0) || Math.random() < dt * 0.04) {
-    mascot.dir *= -1; mascotEl.classList.toggle("left", mascot.dir < 0);
+  const runners = [...mascots.values()].filter((m) => m.mode === "run");
+  if (!runners.length) { mascotRaf = 0; return; }
+  const dt = mascotLast ? Math.min(50, t - mascotLast) / 1000 : 0; mascotLast = t;
+  const max = mascotMax();
+  for (const m of runners) {
+    m.x += m.dir * m.speed * dt; mascotPlace(m, max);
+    // Turn at the edges, and now and then on its own so it doesn't look like a screensaver.
+    if ((m.x <= 8 && m.dir < 0) || (m.x >= max && m.dir > 0) || Math.random() < dt * 0.04) { m.dir *= -1; m.el.classList.toggle("left", m.dir < 0); }
   }
-  mascot.raf = requestAnimationFrame(mascotStep);
+  mascotRaf = requestAnimationFrame(mascotStep);
 }
 function mascotParty(chat) {
-  mascot.partyUntil = Date.now() + 1900; mascot.partyTitle = chat.project; mascot.mode = "";
-  updateMascot(); setTimeout(updateMascot, 2000);
+  const m = mascots.get(chat.id); if (!m) return;
+  m.partyUntil = Date.now() + 1900; updateMascot(); setTimeout(updateMascot, 2000);
 }
-mascotEl.onclick = () => { if (mascot.mode === "wait" && mascot.waitId) { openChat(mascot.waitId); location.hash = mascot.waitId; } };
 mascotReduce.addEventListener("change", updateMascot);
-addEventListener("resize", () => { if (mascotOn()) mascotPlace(); });
+addEventListener("resize", () => { if (mascotOn()) { const max = mascotMax(); for (const m of mascots.values()) mascotPlace(m, max); } });
 // Tasks that sent a notice and have not been opened since: they pulse in the left list.
 const attention = new Set();
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -8076,7 +8122,7 @@ function alertUser(title, body, id, cat) {
   if ("Notification" in window && Notification.permission === "granted") { const n = new Notification(title, { body, tag: id }); n.onclick = () => { window.focus(); openChat(id); }; }
   beep();
 }
-async function refreshState() { state = await api("/api/state"); applyRoot(); renderSide(); }
+async function refreshState() { state = await api("/api/state"); state.ready = true; applyRoot(); renderSide(); }
 
 const es = new EventSource("/api/events");
 es.onmessage = (ev) => {
