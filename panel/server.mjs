@@ -400,11 +400,29 @@ const EN = {
   "estándares de calidad": "quality standards",
   "Los estándares de calidad del repo, guardados desde el panel. Con esto, todo el equipo comprueba lo mismo:": "The repo's quality standards, saved from the panel. With this, the whole team checks the same things:",
   "Si se vuelven a cambiar antes de fusionarla, esta PR se actualiza sola.": "If they change again before it is merged, this PR updates itself.",
-  "Este repo aún no tiene estándares.": "This repo has no standards yet."
+  "Este repo aún no tiene estándares.": "This repo has no standards yet.",
+  "Ese proyecto no existe": "That project doesn't exist",
+  "Idioma no válido": "Not a valid language"
 };
-function L(es, vars) {
-  const s = uiLang === "en" ? EN[es] ?? es : es;
+function tr(lang, es, vars) {
+  const s = lang === "en" ? EN[es] ?? es : es;
   return vars ? s.replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? "") : s;
+}
+function L(es, vars) { return tr(uiLang, es, vars); }
+// Language for what gets published (PRs, comments, commits): set per project in Preferences → Proyectos.
+// Unset, it is the app's own language, as before.
+const LANG_NAME = { es: "español", en: "English" };
+const publishLang = (project) => (LANGS.has(panelConfig.publishLang?.[project]) ? panelConfig.publishLang[project] : "");
+const pubLang = (chat) => publishLang(chat.project) || uiLang;
+const pubL = (chat) => (es, vars) => tr(pubLang(chat), es, vars);
+// What Claude is told, only when the project has its own publishing language.
+function langBriefing(chat) {
+  const lang = publishLang(chat.project);
+  if (!lang) return "";
+  const name = LANG_NAME[lang];
+  return `# Idioma de publicación\n\nEn este proyecto, todo lo que se publica fuera de esta conversación va en ${name}, aunque la persona te hable en otro idioma: ` +
+    `títulos y descripciones de PR, comentarios en GitHub (PR, issues, revisiones), comentarios en Jira y mensajes de commit. ` +
+    `Con la persona sigue hablando en su idioma.`;
 }
 
 fs.mkdirSync(CHATS, { recursive: true });
@@ -1044,7 +1062,7 @@ function startRuntime(chat) {
       });
     });
 
-  const brief = qualityBriefing(chat);
+  const brief = [qualityBriefing(chat), langBriefing(chat)].filter(Boolean).join("\n\n");
   const q = query({
     prompt: input.iter(),
     options: {
@@ -1655,7 +1673,7 @@ async function qualityToPr(chat) {
     const body = quality.prReport(items, {
       img: (it, f) => { const p = seen.get(path.join(EVIDENCE, chat.id, it.dir, f)); return p && commit ? `https://github.com/${repo}/blob/${commit}/${p}?raw=true` : null; },
       sha: head.ok ? head.out.slice(0, 7) : "?", prSha: pr.headRefOid || "", dirty: status.ok && !!status.out,
-      when: new Date().toLocaleString(uiLang === "en" ? "en-GB" : "es-ES", { dateStyle: "medium", timeStyle: "short" }), L,
+      when: new Date().toLocaleString(pubLang(chat) === "en" ? "en-GB" : "es-ES", { dateStyle: "medium", timeStyle: "short" }), L: pubL(chat),
     });
     // The comment we wrote before: remembered, or found again by its marker among the person's own comments.
     const prev = chat.quality.pr?.number === number && chat.quality.pr.repo === repo ? chat.quality.pr.commentId : null;
@@ -1721,6 +1739,7 @@ async function qualityCatchUp(chat) {
   if (where && !(await git(where.root, "ls-files", "--error-unmatch", "--", where.file)).ok) await qualityPublish(chat).catch(() => {});
 }
 async function publishOnce(chat, { root, file }) {
+  const L = pubL(chat); // what goes to GitHub, in the project's publishing language
   const tracked = await git(root, "ls-files", "--error-unmatch", "--", file);
   if (!tracked.ok) {
     const ex = await git(root, "rev-parse", "--git-path", "info/exclude");
@@ -3353,7 +3372,7 @@ const server = http.createServer(async (req, res) => {
       // Archived tasks opened from the right panel, so its rows can still link to them.
       const archivedLinks = [...chats.values()].filter((c) => c.archived && (c.sources?.length || c.jiraKey))
         .map((c) => ({ id: c.id, title: c.title, project: c.project, repo: c.repo || "", updated: c.updated, archived: true, sources: c.sources || [], jiraKey: c.jiraKey || "" }));
-      return sendJSON(res, 200, { chats: list, projects: projs, spendToday: spend[today()] || 0, spendTotal: total, chromeDefault: chromeOn({}), archivedCount, archivedLinks, jiraSite: jiraConfig()?.site || "", root: tilde(DEV), rootLocked: ROOT_FROM_ENV, onboarded: !!panelConfig.onboarded, started: BOOT, version, updatePending: update.pending ? { commits: update.pending.commits } : null });
+      return sendJSON(res, 200, { chats: list, projects: projs, spendToday: spend[today()] || 0, spendTotal: total, chromeDefault: chromeOn({}), archivedCount, archivedLinks, jiraSite: jiraConfig()?.site || "", root: tilde(DEV), rootLocked: ROOT_FROM_ENV, onboarded: !!panelConfig.onboarded, publishLang: panelConfig.publishLang || {}, started: BOOT, version, updatePending: update.pending ? { commits: update.pending.commits } : null });
     }
     if (parts[0] === "api" && parts[1] === "chats" && parts[2] && parts.length === 3) {
       const c = chats.get(parts[2]);
@@ -3851,6 +3870,16 @@ const server = http.createServer(async (req, res) => {
   }
 
   // Figma: the token goes from the form to a 0600 file, checked against Figma first.
+  if (url.pathname === "/api/projects/lang") {
+    const project = String(body.project || ""), lang = String(body.lang || "");
+    const known = async () => (await projectsNow()).some((p) => p.name === project);
+    if (!(await known()) && !(invalidateGit(), await known())) return sendJSON(res, 404, { error: L("Ese proyecto no existe") });
+    if (lang && !LANGS.has(lang)) return sendJSON(res, 400, { error: L("Idioma no válido") });
+    const map = { ...panelConfig.publishLang };
+    if (lang) map[project] = lang; else delete map[project];
+    saveConfig({ publishLang: map });
+    return sendJSON(res, 200, { ok: true });
+  }
   if (url.pathname === "/api/figma/config") {
     const token = String(body.token || "").trim();
     if (!token || token.length > 500 || /\s/.test(token)) return sendJSON(res, 400, { error: L("Pega el token completo") });
