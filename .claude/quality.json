@@ -1,0 +1,67 @@
+{
+  "standards": [
+    {
+      "id": "tests-y-build-del-panel",
+      "name": "Tests y build del panel",
+      "kind": "command",
+      "run": "pnpm --dir panel run --if-present test",
+      "files": [
+        "panel/**"
+      ],
+      "note": "Es lo mismo que corre CI en el workflow de Dependabot (build y test en panel). Si falla, arregla la causa en el código; no desactives ni borres tests."
+    },
+    {
+      "id": "el-panel-compila-build",
+      "name": "El panel compila (build)",
+      "kind": "command",
+      "run": "pnpm --dir panel run --if-present build",
+      "files": [
+        "panel/**"
+      ],
+      "note": "Ejecútalo después de cambiar dependencias o archivos de panel/. Si el script no existe, el comando termina sin error."
+    },
+    {
+      "id": "capturas-de-la-pagina-claro-y-oscuro-mov",
+      "name": "Capturas de la página (claro y oscuro, móvil y escritorio)",
+      "kind": "screens",
+      "url": "http://127.0.0.1:4777",
+      "pages": [
+        "/"
+      ],
+      "viewports": [
+        375,
+        1440
+      ],
+      "dark": true,
+      "start": "node panel/server.mjs",
+      "files": [
+        "panel/index.html",
+        "panel/server.mjs"
+      ],
+      "note": "Revisa las capturas: sin errores de JavaScript, sin scroll horizontal y sin violaciones de la CSP (nada de recursos ni peticiones externas). Debe verse bien en tema claro y oscuro."
+    },
+    {
+      "id": "textos-en-espanol-e-ingles",
+      "name": "Textos en español e inglés",
+      "kind": "manual",
+      "files": [
+        "panel/index.html",
+        "panel/server.mjs"
+      ],
+      "blocking": false,
+      "note": "Todo texto nuevo de la interfaz debe tener su traducción en los mapas EN de index.html y server.mjs; la clave es el texto en español. Cambia el idioma en Preferencias y verifica que no queda nada sin traducir."
+    },
+    {
+      "id": "revision-de-seguridad-local-del-servidor",
+      "name": "Revisión de seguridad local del servidor",
+      "kind": "manual",
+      "files": [
+        "panel/server.mjs",
+        "panel/quality.mjs",
+        "panel/ptybridge.py"
+      ],
+      "blocking": false,
+      "note": "Confirma que el servidor sigue escuchando solo en 127.0.0.1, que se siguen comprobando Host, Origin y el cuerpo JSON de cada POST, y que los comandos se ejecutan sin shell."
+    }
+  ]
+}
