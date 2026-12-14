@@ -29,6 +29,7 @@ cd panel && pnpm install && node server.mjs
 | `panel/server.mjs` | HTTP server on 127.0.0.1: tasks (Claude Agent SDK), git, GitHub (`gh`), Jira, console, sessions. |
 | `panel/quality.mjs` | Quality standards: reads `.claude/quality.json` and your own, which apply to the files a task changed, runs their commands (no shell), takes the screenshots (`playwright-core` driving the installed Chrome), compares them with Figma frames or repo PNGs (`pixelmatch`, `pngjs`), the report posted on the PR and what Claude is told when one fails. |
 | `panel/usage.mjs` | Reads Claude Code's history (`~/.claude/projects`) and splits the estimated cost by folder, MCP, skill, question and context (`/api/spend`). |
+| `panel/jira.mjs` | Jira REST requests and their short cache, issue creation and the project overview (blockers, epics, QA); tested in `jira.test.mjs` with a fake fetch. |
 | `panel/index.html` | The whole page: markup, CSS and JS in one file, no build step. |
 | `panel/ptybridge.py` | Pseudo-terminal for the console (Python's `pty`, so no native Node module). |
 | `panel/start.sh`, `panel/app.sh` | Start the server and open the page; `app.sh` opens it in its own Chrome window (the fallback when there is no native one). |

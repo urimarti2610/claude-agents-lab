@@ -44,6 +44,25 @@ flowchart LR
 - **Which agent works on what**: an issue that a panel task works on shows *Claude: <task>*; click it to open that
   task. The task, in turn, shows *This task works on ABC-12*.
 
+## Project overview (QA, product, EM)
+
+**Vista del proyecto**, next to the board link, opens one dialog over the linked Jira project for the people around the
+code. A switch at the top, **QA / Producto / EM**, only changes which section comes first (remembered in this browser):
+QA sees *For QA* first, product sees *Epics*, an EM sees *Blockers*. Every section is always there.
+
+![Project overview](screenshots/project-view.png)
+
+| Section | What it shows | Jira requests |
+| --- | --- | --- |
+| **Blockers** | Open issues that are flagged (*Impediment*, `flagged is not EMPTY`) or *is blocked by* an issue that is not done yet (from `issuelinks`; one whose blockers are all done drops out). Who has each one, which issues block it, and since when (from the changelog: when the flag was set or the blocking link added), the longest blocked first. | 1 search with the changelog |
+| **Epics** | Open epics with progress: children done / total, counted from one search `parent in (…)` (paged by 100). The due date, or the *Target end* of Plans when there is no due date. *Overdue* when the date has passed; *At risk* when it is 14 days away or less and under half is done. | 2 searches (or more past 100 children) |
+| **For QA** | Issues in a status whose name looks like QA, testing or review (`QA`, `UAT`, `Test`, `Testing`, `Review`, `En revisión`, `Pruebas`, `Validación`, `Verificar`…; matched in the project's statuses, done ones left out, and asked to Jira by status id), and what was done in the last 14 days. Without such statuses it says so and only lists the done ones. | 1 search |
+| **Create a ticket** | Type (the project's standard types; *Bug* preselected for QA, *Task* otherwise), title, description and an optional open epic as parent. Same path as **+ New issue**: assigned to you. | 1 create |
+
+Searches are cached for 60 seconds, like the rest of the tab; ↻ reads them again. The *Flagged* and *Target end*
+fields have a different id on each site: the panel finds them once a day in `/rest/api/3/field`. Calendars (sprint
+reviews, release dates) are not part of it.
+
 ## Actions
 
 | Action | What it does |

@@ -425,7 +425,8 @@
   #jira .jhead { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
   #jira .jhead .iconbtn { margin-left: auto; }
   #jira .jhead h2 { margin: 0 auto 0 0; display: flex; align-items: center; gap: 6px; }
-  #jira .jlinks { display: flex; gap: 12px; margin-bottom: 8px; font-size: 12px; }
+  #jira .jlinks { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 8px; font-size: 12px; }
+  #jira .jlinks .linkbtn { margin: 0; display: inline-flex; gap: 4px; align-items: center; }
   #jira .jlinks a { color: var(--accent); text-decoration: none; display: inline-flex; gap: 4px; align-items: center; }
   #jira .jlinks a:hover { text-decoration: underline; }
   #jira .jscope, #pDensity .jscope { font: inherit; font-size: 12px; background: none; border: 0; padding: 2px 4px; color: var(--fg-muted); cursor: pointer; border-radius: var(--radius); }
@@ -1161,6 +1162,42 @@
     .pagehead, .tabnav, .content, #composer { padding-left: 16px; padding-right: 16px; }
     .actions .lbl, .brand .name { display: none; }
   }
+  /* Vista del proyecto (Jira): one Box per section, ordered by role */
+  #pvDlg { width: min(880px, 96vw); }
+  #pvDlg .dlg > header { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; }
+  #pvDlg .dlg > header > div:first-child { margin-right: auto; display: grid; gap: 2px; min-width: 0; }
+  #pvDlg .dlg > header p { margin: 0; font-size: 12px; color: var(--fg-muted); overflow-wrap: anywhere; }
+  .pvtools { display: flex; align-items: center; gap: 8px; }
+  .pvroles { display: inline-flex; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+  .pvroles .jscope { font: inherit; font-size: 12px; background: none; border: 0; border-radius: 0; padding: 4px 12px; color: var(--fg-muted); cursor: pointer; }
+  .pvroles .jscope + .jscope { border-left: 1px solid var(--border); }
+  .pvroles .jscope[aria-pressed="true"] { background: var(--accent-subtle); color: var(--accent); font-weight: 600; }
+  #pvDlg .main { max-height: min(72vh, 900px); overflow: auto; gap: 16px; padding: 16px; }
+  #pvDlg .jnote { font-size: 13px; color: var(--fg-muted); }
+  .pvbox { border: 1px solid var(--border); border-radius: 6px; min-width: 0; }
+  .pvbox > h3 { margin: 0; padding: 8px 16px; background: var(--canvas-subtle); border-bottom: 1px solid var(--border); border-radius: 6px 6px 0 0; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .pvbox > h3 .oct { color: var(--fg-muted); }
+  .pvbox > h3 small { margin-left: auto; font-weight: 400; font-size: 12px; color: var(--fg-muted); }
+  .pvbody { padding: 4px 16px 8px; min-width: 0; }
+  .pvbody > .jnote { padding: 8px 0; }
+  .pvbody h4 { margin: 10px 0 0; font-size: 12px; font-weight: 600; color: var(--fg-muted); }
+  .pvbody .jissue:last-child { border-bottom: 0; }
+  .pvbody .jissue .jtop { flex-wrap: wrap; }
+  .pvbody .jissue .jmeta { white-space: normal; }
+  .pvbody .jsum { overflow-wrap: anywhere; }
+  .pvtag { font-size: 11px; font-weight: 500; padding: 0 7px; border-radius: 2em; line-height: 18px; white-space: nowrap; border: 1px solid currentColor; }
+  .pvtag.danger { color: var(--danger); background: var(--danger-subtle); }
+  .pvtag.attention { color: var(--attention); background: var(--attention-subtle); }
+  .pvby { font-size: 12px; color: var(--fg-muted); display: flex; flex-wrap: wrap; gap: 4px 8px; }
+  .pvby a { font-family: var(--mono); color: var(--accent); text-decoration: none; }
+  .pvprog { display: grid; grid-template-columns: minmax(60px, 1fr) auto; gap: 8px; align-items: center; font-size: 12px; color: var(--fg-muted); }
+  .pvprog .bar > i { background: var(--success); }
+  .pvform { padding: 12px 16px 16px; display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pvform .wide { grid-column: 1 / -1; }
+  .pvform .field { min-width: 0; }
+  .pvform .input { width: 100%; min-width: 0; max-width: 100%; }
+  .pvform .jbtns { display: flex; gap: 8px; flex-wrap: wrap; }
+  @media (max-width: 600px) { .pvform { grid-template-columns: minmax(0, 1fr); } #pvDlg .main { padding: 12px; } .pvbody { padding: 4px 12px 8px; } .pvbox > h3 { padding: 8px 12px; } }
   /* Consumo: where the credits went (GitHub Box style) */
   #spendDlg { width: min(1040px, 96vw); }
   #spendDlg .dlg > header { display: flex; align-items: center; gap: 12px; }
@@ -1470,6 +1507,22 @@
       <button class="btn" value="cancel" formnovalidate>Cerrar</button>
       <button class="btn primary" id="jSave" value="ok">Conectar</button>
     </footer>
+  </form>
+</dialog>
+<dialog id="pvDlg" aria-labelledby="pvTitle">
+  <form class="dlg" method="dialog">
+    <header>
+      <div><h2 id="pvTitle">Vista del proyecto</h2><p id="pvSub"></p></div>
+      <div class="pvtools">
+        <div class="pvroles" role="group" aria-label="Qué ves primero">
+          <button type="button" class="jscope" data-role="qa" aria-pressed="false" title="Primero lo que está para probar">QA</button>
+          <button type="button" class="jscope" data-role="pm" aria-pressed="false" title="Primero las épicas y su avance">Producto</button>
+          <button type="button" class="jscope" data-role="em" aria-pressed="false" title="Primero los bloqueos">EM</button></div>
+        <button class="iconbtn sm" type="button" id="pvRefresh" title="Volver a leer Jira" aria-label="Refrescar la vista del proyecto"><span data-oct="sync"></span></button>
+      </div>
+    </header>
+    <div class="main" id="pvBody"><div class="jnote">Cargando…</div></div>
+    <footer><button class="btn primary" value="ok">Hecho</button></footer>
   </form>
 </dialog>
 <dialog id="mountDlg" aria-labelledby="mountTitle">
@@ -2964,7 +3017,48 @@ const EN = {
   "Todas las épicas": "All epics",
   "Nada coincide con la búsqueda y los filtros.": "Nothing matches the search and filters.",
   "Quitar filtros": "Clear filters",
-  "Todo el proyecto, sin mirar el sprint": "The whole project, not only the sprint"
+  "Todo el proyecto, sin mirar el sprint": "The whole project, not only the sprint",
+  "ayer": "yesterday",
+  "hace {n} días": "{n} days ago",
+  "Bloqueos": "Blockers",
+  "marcadas o bloqueadas por otra sin resolver": "flagged, or blocked by an unresolved issue",
+  "Nada bloqueado ahora mismo.": "Nothing is blocked right now.",
+  "Impedimento": "Impediment",
+  "desde el {d} ({a})": "since {d} ({a})",
+  "Bloqueada por": "Blocked by",
+  "Épicas": "Epics",
+  "{n} vencidas o en riesgo": "{n} overdue or at risk",
+  "abiertas, con su avance": "open, with their progress",
+  "No hay épicas abiertas.": "There are no open epics.",
+  "Vencida": "Overdue",
+  "En riesgo": "At risk",
+  "objetivo: {d}": "target: {d}",
+  "vence el {d}": "due {d}",
+  "Avance de {x}": "Progress of {x}",
+  "{d} de {t} hechas · {p} %": "{d} of {t} done · {p} %",
+  "Sin tickets": "No tickets",
+  "Para QA": "For QA",
+  "estados: {s}": "statuses: {s}",
+  "El flujo de {k} no tiene estados de QA, pruebas o revisión.": "The {k} workflow has no QA, testing or review statuses.",
+  "Nada esperando QA.": "Nothing waiting for QA.",
+  "Hechas en los últimos {n} días": "Done in the last {n} days",
+  "Nada terminado estos días.": "Nothing finished these days.",
+  "Crear ticket": "Create a ticket",
+  "en {k}, asignado a ti": "in {k}, assigned to you",
+  "Sin épica": "No epic",
+  "Crear en {k}": "Create in {k}",
+  "Tipo": "Type",
+  "Épica (opcional)": "Epic (optional)",
+  "Jira no está conectado.": "Jira is not connected.",
+  "{p} · proyecto de Jira {k}": "{p} · Jira project {k}",
+  "Vista del proyecto": "Project overview",
+  "Producto": "Product",
+  "Qué ves primero": "What you see first",
+  "Primero lo que está para probar": "What is ready to test first",
+  "Primero las épicas y su avance": "Epics and their progress first",
+  "Primero los bloqueos": "Blockers first",
+  "Refrescar la vista del proyecto": "Refresh the project overview",
+  "Bloqueos, épicas y lo que está para QA de {x}, para QA, producto y EM": "Blockers, epics and what is ready for QA in {x}, for QA, product and EMs"
 };
 function L(es, vars) {
   const s = LANG === "en" ? EN[es] ?? es : es;
@@ -6145,6 +6239,10 @@ async function refreshJira(fresh) {
   const link = (href, icon, text) => { const a = el("a"); a.href = href; a.target = "_blank"; a.rel = "noopener noreferrer"; a.append(oct(icon), document.createTextNode(text)); return a; };
   links.append(link(j.boardUrl, "link-external", L("Tablero {x}", { x: j.linked })));
   if (j.backlogUrl) links.append(link(j.backlogUrl, "checklist", "Backlog"));
+  const view = el("button", "linkbtn"); view.type = "button"; view.append(oct("graph"), document.createTextNode(L("Vista del proyecto")));
+  view.title = L("Bloqueos, épicas y lo que está para QA de {x}, para QA, producto y EM", { x: j.linked });
+  view.onclick = () => openProjectView(project);
+  links.append(view);
   const unlink = el("button", "linkbtn", L("Cambiar")); unlink.type = "button"; unlink.style.marginTop = "0";
   unlink.onclick = async () => { try { await api("/api/jira/link", { project, key: "" }); refreshJira(true); } catch (e) { toast(e.message, "error"); } };
   links.append(unlink);
@@ -6317,6 +6415,156 @@ $("#jiraQ").addEventListener("keydown", (e) => {
   if (e.key === "Escape" && e.target.value) { e.preventDefault(); e.stopPropagation(); e.target.value = ""; clearTimeout(jiraQTimer); jiraQ = ""; refreshJira(); }
 });
 $("#jiraEpic").onchange = (e) => { if (e.target.value) jiraEpics.set(jiraFor, e.target.value); else jiraEpics.delete(jiraFor); refreshJira(); };
+
+// ---------- Vista del proyecto (from the Jira tab): blockers, epics and QA, ordered by role ----------
+// One dialog for QA, product and EMs over the same Jira project; the role only changes what comes first.
+const PV_ORDER = { qa: ["qa", "blocked", "epics", "create"], pm: ["epics", "blocked", "qa", "create"], em: ["blocked", "epics", "qa", "create"] };
+let pvRole = PV_ORDER[localStorage.getItem("panelPvRole")] ? localStorage.getItem("panelPvRole") : "em";
+let pvProject = null, pvData = null, pvSeq = 0;
+let pvDraft = {}; // the create form, kept while switching roles or refreshing
+const pvDate = (d) => new Date(d).toLocaleDateString(LANG, { day: "numeric", month: "short", ...(new Date(d).getFullYear() !== new Date().getFullYear() && { year: "numeric" }) });
+function pvAgo(d) {
+  const days = Math.floor((Date.now() - new Date(d)) / 86_400_000);
+  return days < 1 ? L("hoy") : days === 1 ? L("ayer") : L("hace {n} días", { n: days });
+}
+function openProjectView(project) {
+  if (pvProject !== project) pvDraft = {};
+  pvProject = project; pvData = null;
+  $("#pvSub").textContent = project;
+  $("#pvBody").replaceChildren(loading(L("Cargando…")));
+  pvRoles();
+  if (!$("#pvDlg").open) $("#pvDlg").showModal();
+  loadProjectView(false);
+}
+function pvRoles() { document.querySelectorAll("#pvDlg [data-role]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.role === pvRole))); }
+async function loadProjectView(fresh) {
+  const project = pvProject, seq = ++pvSeq, box = $("#pvBody");
+  setBusy($("#pvRefresh"), box, true);
+  try { pvData = await api(`/api/jira/overview?project=${encodeURIComponent(project)}${fresh ? "&fresh=1" : ""}`); }
+  catch (e) { if (seq === pvSeq) box.replaceChildren(el("div", "jnote", e.message)); return; }
+  finally { if (seq === pvSeq) setBusy($("#pvRefresh"), box, false); }
+  if (seq !== pvSeq) return;
+  renderProjectView();
+}
+function pvIssue(i, extra = [], meta = []) {
+  const row = el("div", "jissue");
+  const top = el("div", "jtop");
+  const key = el("a", "jkey", i.key); key.href = i.url; key.target = "_blank"; key.rel = "noopener noreferrer";
+  top.append(key, el("span", "jstat " + i.category, i.status), ...extra, el("span", "jmeta", meta.filter(Boolean).join(" · ")));
+  row.append(top, el("div", "jsum", i.summary));
+  return row;
+}
+function pvBox(icon, title, count, aside) {
+  const box = el("section", "pvbox"), h = el("h3");
+  h.append(oct(icon), document.createTextNode(title));
+  if (count != null) h.append(el("span", "counter num", String(count)));
+  if (aside) h.append(el("small", null, aside));
+  const body = el("div", "pvbody");
+  box.append(h, body);
+  return { box, body };
+}
+const pvSections = {
+  blocked(d) {
+    const b = d.blocked, { box, body } = pvBox("stop", L("Bloqueos"), b.error ? null : b.issues.length, L("marcadas o bloqueadas por otra sin resolver"));
+    if (b.error) body.append(el("div", "jnote", b.error));
+    else if (!b.issues.length) body.append(el("div", "jnote", L("Nada bloqueado ahora mismo.")));
+    for (const i of b.issues) {
+      const tags = i.flagged ? [el("span", "pvtag danger", L("Impedimento"))] : [];
+      const row = pvIssue(i, tags, [i.type, i.assignee || L("Sin asignar"), i.since && L("desde el {d} ({a})", { d: pvDate(i.since), a: pvAgo(i.since) })]);
+      if (i.by.length) {
+        const by = el("div", "pvby"); by.append(document.createTextNode(L("Bloqueada por")));
+        for (const x of i.by) {
+          const a = el("a", null, x.key); a.href = x.url; a.target = "_blank"; a.rel = "noopener noreferrer"; a.title = `${x.summary} · ${x.status}`;
+          by.append(a);
+        }
+        row.append(by);
+      }
+      body.append(row);
+    }
+    return box;
+  },
+  epics(d) {
+    const e = d.epics, late = e.items.filter((x) => x.warn).length;
+    const { box, body } = pvBox("tasklist", L("Épicas"), e.error ? null : e.items.length, late ? L("{n} vencidas o en riesgo", { n: late }) : L("abiertas, con su avance"));
+    if (e.error) body.append(el("div", "jnote", e.error));
+    else if (!e.items.length) body.append(el("div", "jnote", L("No hay épicas abiertas.")));
+    for (const x of e.items) {
+      const tags = x.warn === "late" ? [el("span", "pvtag danger", L("Vencida"))] : x.warn === "risk" ? [el("span", "pvtag attention", L("En riesgo"))] : [];
+      const when = x.due && (x.dueKind === "target" ? L("objetivo: {d}", { d: pvDate(x.due) }) : L("vence el {d}", { d: pvDate(x.due) }));
+      const row = pvIssue(x, tags, [when]);
+      const pct = x.total ? Math.round(100 * x.done / x.total) : 0;
+      const prog = el("div", "pvprog"), bar = el("div", "bar"), fill = el("i");
+      fill.style.width = pct + "%"; bar.append(fill);
+      bar.setAttribute("role", "progressbar"); bar.setAttribute("aria-valuemin", "0"); bar.setAttribute("aria-valuemax", "100"); bar.setAttribute("aria-valuenow", String(pct));
+      bar.setAttribute("aria-label", L("Avance de {x}", { x: x.key }));
+      prog.append(bar, el("span", "num", x.total ? L("{d} de {t} hechas · {p} %", { d: x.done, t: x.total, p: pct }) : L("Sin tickets")));
+      row.append(prog);
+      body.append(row);
+    }
+    return box;
+  },
+  qa(d) {
+    const q = d.qa, { box, body } = pvBox("check-circle", L("Para QA"), q.error ? null : q.issues.length, q.statuses?.length ? L("estados: {s}", { s: q.statuses.join(", ") }) : "");
+    if (q.error) { body.append(el("div", "jnote", q.error)); return box; }
+    if (!q.statuses.length) body.append(el("div", "jnote", L("El flujo de {k} no tiene estados de QA, pruebas o revisión.", { k: d.linked })));
+    else if (!q.issues.length) body.append(el("div", "jnote", L("Nada esperando QA.")));
+    for (const i of q.issues) body.append(pvIssue(i, [], [i.type, i.assignee || L("Sin asignar"), i.since && L("desde el {d} ({a})", { d: pvDate(i.since), a: pvAgo(i.since) })]));
+    body.append(el("h4", null, L("Hechas en los últimos {n} días", { n: q.recentDays || 14 }) + ` (${q.done.length})`));
+    if (!q.done.length) body.append(el("div", "jnote", L("Nada terminado estos días.")));
+    for (const i of q.done) body.append(pvIssue(i, [], [i.type, i.assignee || L("Sin asignar"), i.since && pvDate(i.since)]));
+    return box;
+  },
+  create(d) {
+    const { box } = pvBox("plus", L("Crear ticket"), null, L("en {k}, asignado a ti", { k: d.linked }));
+    box.querySelector(".pvbody").remove();
+    const c = d.create, form = el("div", "pvform");
+    if (c.error) { form.append(el("div", "jnote wide", c.error)); box.append(form); return box; }
+    const field = (label, input, wide) => { const f = el("label", "field" + (wide ? " wide" : "")); f.append(document.createTextNode(label), input); return f; };
+    const type = el("select", "input");
+    for (const t of c.types) type.append(new Option(t.name, t.id));
+    // QA files bugs; everyone else starts from a task.
+    const want = pvRole === "qa" ? /^(bug|error|fallo)$/i : /^(task|tarea)$/i;
+    type.value = c.types.find((t) => t.id === pvDraft.type)?.id || c.types.find((t) => want.test(t.name))?.id || c.types[0]?.id || "";
+    const epic = el("select", "input");
+    epic.append(new Option(L("Sin épica"), ""), ...c.epics.map((e) => new Option(`${e.key} · ${e.summary}`, e.key)));
+    const sum = el("input", "input"); sum.maxLength = 250; sum.autocomplete = "off";
+    const desc = el("textarea", "input"); desc.rows = 3; desc.maxLength = 5000;
+    epic.value = c.epics.some((e) => e.key === pvDraft.epic) ? pvDraft.epic : "";
+    sum.value = pvDraft.summary || ""; desc.value = pvDraft.description || "";
+    type.onchange = () => (pvDraft.type = type.value); epic.onchange = () => (pvDraft.epic = epic.value);
+    sum.oninput = () => (pvDraft.summary = sum.value); desc.oninput = () => (pvDraft.description = desc.value);
+    const go = el("button", "btn primary", L("Crear en {k}", { k: d.linked })); go.type = "button";
+    go.onclick = async () => {
+      if (!sum.value.trim()) { sum.focus(); return toast(L("Ponle un título"), "warning"); }
+      go.disabled = true;
+      try {
+        const made = await api("/api/jira/create", { project: pvProject, summary: sum.value.trim(), description: desc.value.trim(), type: type.value, epic: epic.value });
+        toast(L("{x} creada", { x: made.key }));
+        sum.value = ""; desc.value = ""; pvDraft.summary = pvDraft.description = "";
+        loadProjectView(true);
+        if (jiraFor === pvProject) refreshJira(true);
+      } catch (e) { toast(e.message, 6000, "error"); }
+      finally { go.disabled = false; }
+    };
+    const btns = el("div", "jbtns wide"); btns.append(go);
+    form.append(field(L("Tipo"), type), field(L("Épica (opcional)"), epic), field(L("Título"), sum, true), field(L("Descripción (opcional)"), desc, true), btns);
+    box.append(form);
+    return box;
+  },
+};
+function renderProjectView() {
+  const d = pvData, box = $("#pvBody");
+  if (!d) return;
+  if (!d.configured) { box.replaceChildren(el("div", "jnote", L("Jira no está conectado."))); return; }
+  if (!d.linked) { box.replaceChildren(el("div", "jnote", L("{p} aún no tiene un proyecto de Jira.", { p: pvProject }))); return; }
+  $("#pvSub").textContent = L("{p} · proyecto de Jira {k}", { p: pvProject, k: d.linked });
+  box.replaceChildren(...PV_ORDER[pvRole].map((k) => pvSections[k](d)));
+}
+document.querySelectorAll("#pvDlg [data-role]").forEach((b) => b.onclick = () => {
+  pvRole = b.dataset.role; localStorage.setItem("panelPvRole", pvRole); pvRoles(); renderProjectView();
+  $("#pvBody").scrollTop = 0;
+});
+$("#pvRefresh").onclick = () => loadProjectView(true);
 
 // ---------- GitHub (right sidebar): PRs, Actions, Dependabot ----------
 let ghFor = null, ghSeq = 0;
