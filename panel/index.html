@@ -178,12 +178,16 @@
   .meter .reset { grid-column: 1 / -1; color: var(--fg-muted); }
   .plan { font: 12px var(--mono); color: var(--fg-muted); border: 1px solid var(--border); border-radius: 2em; padding: 0 8px; }
 
-  .layout { display: grid; grid-template-columns: 22% minmax(0, 1fr); min-height: 0; }
+  /* Both side columns (task list, right panel) share one width range, so they look alike at any window size.
+     The right one never takes more than 40% of the page (e.g. when the console is open beside it). */
+  :root { --side-w: clamp(260px, 22vw, 380px); --right-w: min(var(--side-w), 40%); }
+  .layout { display: grid; grid-template-columns: var(--side-w) minmax(0, 1fr); min-height: 0; }
 
   /* ---- task list ---- */
   #side { border-right: 1px solid var(--border); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; grid-template-columns: minmax(0, 1fr); min-height: 0; min-width: 0; }
   #side > * { min-width: 0; }
-  .filters { display: flex; gap: 0; border-bottom: 1px solid var(--border); padding: 0 8px; }
+  .filters { display: flex; gap: 0; border-bottom: 1px solid var(--border); padding: 0 8px; overflow-x: auto; scrollbar-width: none; }
+  .filters::-webkit-scrollbar { display: none; }
   .filters button { font: inherit; font-size: 13px; background: none; border: 0; padding: 10px 6px 9px; color: var(--fg-muted); cursor: pointer;
     display: inline-flex; gap: 6px; align-items: center; border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; }
   .filters button:hover { color: var(--fg); }
@@ -607,10 +611,10 @@
   .tabnav button[aria-selected="true"] { font-weight: 600; border-bottom-color: #fd8c73; }
   /* Open folder without a task: only its name and the right panel (GitHub, Jira). */
   #main.projmode .pagehead .actions > :not(#panelBtn), #main.projmode .submeta, #main.projmode .tabnav, 
-  #main.projmode #log, #main.projmode #askTab, #main.projmode #title, #main.projmode #sbtDet, #main.projmode .crumbs .sep { display: none !important; }
+  #main.projmode #log, #main.projmode #askTab, #main.projmode #title, #main.projmode .crumbs .sep { display: none !important; }
   .task.pempty { color: var(--fg-muted); }
   .task.pempty .what { font-style: italic; }
-  .content { display: grid; grid-template-columns: minmax(0, 1fr) 36%; gap: 24px; padding: 0 24px; min-height: 0; overflow: auto; }
+  .content { display: grid; grid-template-columns: minmax(0, 1fr) var(--right-w); gap: 24px; padding: 0 24px; min-height: 0; overflow: auto; }
   .brand, .meter b, .meter .reset { white-space: nowrap; }
   /* Narrow: the right panel becomes a drawer over the conversation, opened from its button. */
   @media (max-width: 1180px) {
@@ -750,7 +754,7 @@
   /* Open ports: beside the composer, under the right panel (same column). Only there when the panel is. */
   #sbPorts { display: none; }
   @media (min-width: 1181px) {
-    .content:not(.noside) ~ #composer { display: grid; grid-template-columns: minmax(0, 1fr) 36%; column-gap: 24px; }
+    .content:not(.noside) ~ #composer { display: grid; grid-template-columns: minmax(0, 1fr) var(--right-w); column-gap: 24px; }
     .content:not(.noside) ~ #composer .composer-inner { width: auto; }
     /* contain: size so the list never makes the composer taller: it fills the composer's height and scrolls. */
     .content:not(.noside) ~ #composer #sbPorts { display: block; grid-column: 2; grid-row: 1; contain: size; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin;
@@ -825,7 +829,7 @@
   .composer-inner { display: grid; gap: 12px; transition: width .24s cubic-bezier(.2, .8, .2, 1); }
   /* The composer lines up with the conversation column, not under the right panel. */
   #toBottom { transition: left .24s cubic-bezier(.2, .8, .2, 1); }
-  @media (min-width: 1181px) { .content:not(.noside) ~ #composer #toBottom { left: calc(12px + (100% - 48px) * .32); } }
+  @media (min-width: 1181px) { .content:not(.noside) ~ #composer #toBottom { left: calc(12px + (100% - 48px - var(--right-w)) / 2); } }
   .merge { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 16px; }
   .merge .icon { width: 40px; height: 40px; border-radius: var(--radius); display: grid; place-items: center; color: #fff; background: var(--attention); }
   .merge .icon.q { background: var(--accent); }
@@ -3077,7 +3081,7 @@ function openProject(p) {
   $("#text").value = ""; autosize(); histReset(); $("#pending").replaceChildren(); $("#toBottom").hidden = true; $("#suggest").hidden = true; hideCmdPop();
   $("#mode").value = prefs.mode; $("#mode").className = "m-" + prefs.mode;
   fillModels($("#model"), prefs.model); fillEfforts($("#effort"), prefs.model, prefs.effort); folderModelPicked = false;
-  if (sbTab === "det") setSbTab(!$("#sbtGh").disabled ? "gh" : !$("#sbtJira").hidden ? "jira" : "det", false);
+  $("#sbAgentsBox").hidden = true; renderDetails({ project: p });
   if (!narrow.matches && $("#scroller").classList.contains("noside")) setRight(true);
   renderSide(); refreshJira(); refreshGh(); $("#text").focus();
 }
@@ -3231,7 +3235,10 @@ function renderHeader() {
   syncModelUI();
   $("#mode").className = "m-" + m;
   $("#hint").textContent = L(c.status === "idle" ? "Enter o Ctrl+Enter envía · Shift+Enter nueva línea" : "Puedes escribirle mientras trabaja; lo leerá en cuanto pueda");
-  // sidebar
+  renderDetails(c);
+}
+// The Detalles tab. With an open folder and no task yet, c is just { project }: it shows its empty state.
+function renderDetails(c) {
   const ctx = $("#sbContext"); ctx.replaceChildren();
   if (c.context) {
     const pct = c.context.pct;
@@ -3937,7 +3944,7 @@ $("#chromeBtn").onclick = async () => {
   try { const r = await api(`/api/chats/${current.id}/chrome`, { on: !current.chromeOn }); current.chromeOn = r.chrome; toast(L(r.chrome ? "Claude in Chrome activado: se aplica desde tu próximo mensaje" : "Claude in Chrome desactivado: se aplica desde tu próximo mensaje")); }
   catch (e) { toast(e.message, 6000, "error"); }
 };
-$("#extManage").onclick = (ev) => { ev.preventDefault(); if (current) openTools(current.project); };
+$("#extManage").onclick = (ev) => { ev.preventDefault(); const c = sideChat(); if (c) openTools(c.project); };
 $("#toolsBtn").onclick = () => { $("#moreMenu").open = false; if (current) openTools(current.project); };
 // ---------- quality standards (Detalles → Calidad, header chip, dialog) ----------
 const Q_ICON = { pass: "check-circle-fill", fail: "x-circle-fill", todo: "circle", running: "sync", queued: "circle", skip: "skip", untrusted: "lock", setup: "gear" };
