@@ -24,6 +24,8 @@ flowchart LR
   F["Folder in ~/dev"] -- "linked once" --> P["Jira project ABC"]
   P --> L["Issue list<br/>mine / all · current sprint"]
   L --> G["Give to Claude"]
+  L --> Q["Test (QA)"]
+  Q --> QA["New QA agent<br/>own copy on qa/ABC-12"]
   L --> S["Start"]
   L --> M["Status menu"]
   N["+ New issue"] --> P
@@ -68,11 +70,44 @@ reviews, release dates) are not part of it.
 | Action | What it does |
 | --- | --- |
 | **Give to Claude** | Assigns the issue to you, moves it to the workflow's first *in progress* status and opens a **new Claude task** in a separate copy on its own branch (`ABC-12-short-summary`). The agent reads the issue, proposes a plan before touching code, and when it is done and tested pushes and opens a PR titled `ABC-12: <summary>` with the issue link. It doesn't merge: you do, from the GitHub tab. |
+| **Test (QA)** | Opens a **new Claude task that tests the issue** (see [Testing an issue](#testing-an-issue-qa)). Shown on every issue, and highlighted (green) when the status name reads like QA or review (*Ready for QA*, *In review*, *Testing*, *Validación*…). It doesn't touch the issue. If an open QA task for it exists, the button says *Open QA* and opens it. |
 | **Start** | Only assigns it to you and moves it to *in progress*, for work you do yourself. |
 | **Status menu** | Moves the issue to any status its workflow allows from where it is now (Jira decides which). |
 | **+ New issue** | Creates an issue in the linked project (type *Task*, or the project's first standard type), assigned to you, with an optional description. |
 | **Create and give to Claude** | The same, and right away hands it to a new agent as above. |
 | Open in Jira | Opens the issue in your browser. |
+
+## Testing an issue (QA)
+
+For whoever tests what others built. **Test (QA)** first gathers, read only, everything about the issue and writes it
+as Markdown in the panel's data folder, one folder per QA task (`~/.local/share/claude-panel/qa/ABC-12-<id>/`):
+
+| File | What it has |
+| --- | --- |
+| `INDEX.md` | The list of files, the steps and the rules below. |
+| `issue.md` | Summary, type, status, priority, people, epic, labels, components, versions, **acceptance criteria** (a field named *Acceptance criteria* / *Criterios de aceptación*, else a section of the description with that heading or *Hecho cuando* / *Done when*), description, environment, subtasks, linked issues and attachment names. |
+| `comments.md` | Every comment, oldest first. |
+| `prs.md` | The PRs linked to the issue, merged or not: title, state, URL, branch → base, and for each one its changed files with lines added and removed and its description; plus all changed files together, to find the e2e tests that touch them. |
+| `evidence/` | Empty: Claude leaves its screenshots, test output and `REPORT.md` there. |
+
+The PRs come from Jira's development panel (the dev-status API, the same data as the issue's *Development* box, with the
+GitHub for Jira app or the older GitHub integration). When it has none, the panel searches GitHub with
+`gh pr list --search "ABC-12" --state all` in the task's repo (every repo of a workspace at its root) and keeps the PRs
+whose title, branch or description name the key. Each PR's files come from `gh pr view`. Nothing is written to Jira or GitHub.
+
+Then a task starts in its own copy on branch `qa/ABC-12` (at a workspace's root, in the root), with **Claude in Chrome
+on**, and Claude may read that folder without asking. Its first message is short: the folder and the steps, never the
+content (Claude reads the files it needs, the project's shared document included, which it already gets as a map):
+
+1. List the manual test cases from the acceptance criteria and the changes.
+2. Run them in the browser with Claude in Chrome when the app runs locally.
+3. Run the related Playwright e2e tests, if the repo has them.
+4. Finish with a report: passed / failed / not testable, with the paths of the evidence.
+
+It asks you before running anything that writes to shared environments (staging, production, shared databases or APIs,
+real emails), doesn't comment on or move the issue or the PRs unless you ask, and doesn't change code to make a test pass.
+To test an open PR's code, Claude fetches its branch into the copy (`git fetch origin <branch>`, `git switch --detach FETCH_HEAD`).
+Archiving the task deletes its folder; one gathered but never started is deleted a day later.
 
 ## Closing the loop
 
