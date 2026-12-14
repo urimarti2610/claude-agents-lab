@@ -1218,6 +1218,26 @@
   .plink { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
   .plink .input { flex: 1 1 220px; min-width: 0; }
   .prole { justify-self: start; }
+  .pteam { display: grid; gap: 8px; padding: 12px 16px; min-width: 0; }
+  .pteam + .pteam { border-top: 1px solid var(--border-muted); }
+  .pteam .pteamhd { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; font-size: 12px; color: var(--fg-muted); }
+  .pteam .pteamhd b { font-size: 14px; color: var(--fg); }
+  .pteam .pteamhd a { color: var(--accent); }
+  .pteam .err { color: var(--danger); font-size: 12px; }
+  .pteam h4 { margin: 4px 0 0; font-size: 12px; font-weight: 600; color: var(--fg-muted); }
+  .tskills { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+  .tskills li { min-width: 0; }
+  .tskills details > summary { cursor: pointer; padding: 4px 6px; border-radius: 6px; font-size: 13px; display: flex; gap: 8px; align-items: baseline; list-style: none; min-width: 0; }
+  .tskills details > summary::-webkit-details-marker { display: none; }
+  .tskills details > summary:hover { background: var(--btn-hover); }
+  .tskills details > summary .tname { font-weight: 600; flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tskills details > summary small { color: var(--fg-muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .tskills .tbody { margin: 4px 6px 10px 6px; padding: 8px 12px; border-left: 3px solid var(--border); font-size: 13px; overflow-wrap: anywhere; }
+  .tskills.others summary { opacity: .65; }
+  .pteamtpl { font-size: 13px; }
+  .pteamtpl summary { cursor: pointer; color: var(--accent); }
+  .pteamtpl p { color: var(--fg-muted); font-size: 12px; }
+  .pteamtpl pre { background: var(--canvas-subtle); border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; font-size: 12px; max-height: 240px; overflow: auto; white-space: pre-wrap; }
   .sbdoc .plink { margin-top: 4px; }
   .sbdoc { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--border); font-size: 12px; display: grid; gap: 2px; }
   .sbdoc .linkbtn { justify-self: start; }
@@ -1665,6 +1685,7 @@
         <button type="button" role="tab" id="ptModel" aria-controls="ppModel" aria-selected="false" tabindex="-1"><span data-oct="cpu"></span><span>Modelo</span></button>
         <button type="button" role="tab" id="ptTasks" aria-controls="ppTasks" aria-selected="false" tabindex="-1"><span data-oct="tasklist"></span><span>Tareas</span></button>
         <button type="button" role="tab" id="ptProjects" aria-controls="ppProjects" aria-selected="false" tabindex="-1"><span data-oct="repo"></span><span>Proyectos</span></button>
+        <button type="button" role="tab" id="ptTeam" aria-controls="ppTeam" aria-selected="false" tabindex="-1"><span data-oct="person"></span><span>Equipo</span></button>
         <button type="button" role="tab" id="ptLook" aria-controls="ppLook" aria-selected="false" tabindex="-1"><span data-oct="eye"></span><span>Apariencia</span></button>
         <button type="button" role="tab" id="ptKeys" aria-controls="ppKeys" aria-selected="false" tabindex="-1"><span data-oct="zap"></span><span>Atajos</span></button>
       </nav>
@@ -1738,6 +1759,15 @@
           <div class="psec"><h3>Proyectos</h3><p>Por proyecto: en qué idioma publica Claude (títulos y descripciones de PR, commits, comentarios en GitHub y Jira y en el código; tú le puedes hablar en el tuyo) y su documento compartido, el contexto del equipo en Confluence o GitHub que el panel descarga y mantiene al día para que Claude lo consulte cuando le haga falta.</p></div>
           <div class="pmount"><button class="btn sm" type="button" id="pMount">Montar un proyecto desde un documento…</button><small>Para quien llega al equipo: busca en tu ordenador los repos que lista el documento, clona los que falten y lo vincula.</small></div>
           <div class="pcard" id="pProjects"></div>
+        </section>
+        <section role="tabpanel" id="ppTeam" aria-labelledby="ptTeam" hidden>
+          <div class="psec"><h3>Equipo</h3><p>Cómo trabaja tu equipo, en un documento que todos editan (Confluence o un fichero Markdown en GitHub): cómo se crean los tickets, qué procesos hay, cuándo algo está hecho… Cada apartado se convierte en una skill de Claude. Tienes las de «Para todos» y las de tu rol (Yo soy, en General). Claude solo ve el nombre y una línea de cada una, y lee el resto cuando le hace falta. Lo de un proyecto concreto va en su documento compartido, en Proyectos.</p></div>
+          <div class="pcard" id="pTeam"></div>
+          <details class="pteamtpl"><summary>Cómo escribir el documento del equipo</summary>
+            <p>Un título por cada cosa, agrupados en «Para todos», «DEV», «QA», «EM» y «PM». Cada título de dentro es una skill; su primera frase dice a Claude cuándo usarla. Puedes copiar esta plantilla en una página de Confluence.</p>
+            <pre id="pTeamTpl" class="mono"></pre>
+            <button class="btn sm" type="button" id="pTeamCopy"><span data-oct="copy"></span>Copiar la plantilla</button>
+          </details>
         </section>
         <section role="tabpanel" id="ppLook" aria-labelledby="ptLook" hidden>
           <div class="psec"><h3>Apariencia</h3><p>Cómo se ven la conversación y la barra de arriba.</p></div>
@@ -3077,6 +3107,25 @@ const EN = {
   "Documento compartido": "Shared document",
   "Sin documento compartido.": "No shared document.",
   "Yo soy": "I am",
+  "Equipo": "Team",
+  "Para todos": "Everyone",
+  "Cómo trabaja tu equipo, en un documento que todos editan (Confluence o un fichero Markdown en GitHub): cómo se crean los tickets, qué procesos hay, cuándo algo está hecho… Cada apartado se convierte en una skill de Claude. Tienes las de «Para todos» y las de tu rol (Yo soy, en General). Claude solo ve el nombre y una línea de cada una, y lee el resto cuando le hace falta. Lo de un proyecto concreto va en su documento compartido, en Proyectos.": "How your team works, in a document everyone edits (Confluence or a Markdown file on GitHub): how tickets are created, which processes there are, when something is done… Each section becomes a Claude skill. You get the ones under \"Para todos\" and your role's (I am, in General). Claude only sees each one's name and one line, and reads the rest when it needs it. What belongs to a specific project goes in its shared document, under Projects.",
+  "Cómo escribir el documento del equipo": "How to write the team document",
+  "Un título por cada cosa, agrupados en «Para todos», «DEV», «QA», «EM» y «PM». Cada título de dentro es una skill; su primera frase dice a Claude cuándo usarla. Puedes copiar esta plantilla en una página de Confluence.": "One heading per thing, grouped under \"Para todos\", \"DEV\", \"QA\", \"EM\" and \"PM\" (English names like \"Everyone\" or \"Product\" work too). Each heading inside is a skill; its first sentence tells Claude when to use it. You can copy this template into a Confluence page.",
+  "Copiar la plantilla": "Copy the template",
+  "Documento del equipo": "Team document",
+  "Página de Confluence del equipo (o fichero .md de GitHub)": "The team's Confluence page (or a GitHub .md file)",
+  "Documento del equipo vinculado: {n} skills": "Team document linked: {n} skills",
+  "Ya no hay documento del equipo": "No team document any more",
+  "No se pudo vincular el documento del equipo: {e}": "Couldn't link the team document: {e}",
+  "Aún no tienes documento del equipo. Abajo tienes una plantilla para empezarlo.": "You don't have a team document yet. There's a template below to start one.",
+  "Documento del equipo comprobado": "Team document checked",
+  "Tu skill como {r} (1)": "Your skill as {r} (1)",
+  "Tus skills como {r} ({n})": "Your skills as {r} ({n})",
+  "El documento no tiene nada para todos ni para tu rol.": "The document has nothing for everyone or for your role.",
+  "De otros roles ({n}): Claude no las usa en tus tareas": "Other roles' ({n}): Claude doesn't use them in your tasks",
+  "Plantilla copiada": "Template copied",
+  "No se pudo copiar: selecciona el texto y cópialo": "Couldn't copy: select the text and copy it",
   "Tareas, ramas, PR y calidad: el panel tal como lo conoces.": "Tasks, branches, PRs and quality: the panel as you know it.",
   "Primero lo que está para probar: en la Vista del proyecto, «Para QA» va arriba.": "What's ready to test first: in the project overview, \"For QA\" goes on top.",
   "Primero cómo va el equipo: en la Vista del proyecto, los bloqueos van arriba.": "How the team is doing first: in the project overview, blockers go on top.",
@@ -6027,7 +6076,7 @@ $("#prefsBtn").onclick = () => {
   keysDraft = JSON.parse(JSON.stringify(keys)); recording = null; renderKeys();
   chatTextControls(chatText);
   renderVersion(); $("#pUpdMsg").textContent = "";
-  renderPrefProjects(); roleDraft = state.role || "dev"; renderRole();
+  renderPrefProjects(); roleDraft = state.role || "dev"; renderRole(); renderTeam();
   $("#prefsDlg").showModal();
 };
 // Preferences tabs: click, or arrows / Home / End on the list (vertical, and horizontal when the window is narrow).
@@ -6097,7 +6146,7 @@ function renderPrefProjects() {
   }));
 }
 // The field to link (or change, or with an empty one remove) a project's shared document; done(true) once it worked.
-function docEditor(project, d, done) {
+function docEditor(project, d, done, link = (url) => linkProjDoc(project, url)) {
   const box = el("div", "plink");
   const inp = el("input", "input"); inp.type = "url"; inp.dataset.doc = project; inp.value = d?.url || "";
   inp.placeholder = L("Página de Confluence o fichero .md de GitHub"); inp.setAttribute("aria-label", L("Documento compartido de {p}", { p: project }));
@@ -6108,7 +6157,7 @@ function docEditor(project, d, done) {
   // Linked right here: reading the document takes a few seconds and says how it went.
   go.onclick = async () => {
     go.disabled = true; inp.disabled = true; cancel.disabled = true; go.textContent = L("Descargando…");
-    const ok = await linkProjDoc(project, inp.value.trim());
+    const ok = await link(inp.value.trim());
     if (ok) done(true); else { inp.disabled = false; cancel.disabled = false; sync(); inp.focus(); }
   };
   inp.addEventListener("keydown", (e) => {
@@ -6291,11 +6340,101 @@ async function saveRole() {
   if (roleDraft === (state.role || "dev")) return;
   try {
     await api("/api/role", { role: roleDraft });
-    state.role = roleDraft; applyRole();
+    state.role = roleDraft; applyRole(); await refreshState().catch(() => {});
     if (roleDraft !== "dev") { pvRole = roleDraft; localStorage.setItem("panelPvRole", pvRole); }
   } catch (e) { toast(e.message, 6000, "error"); }
 }
 function applyRole() { document.body.dataset.role = state.role || "dev"; }
+// ---------- Preferences → Equipo: the team's document and the skills it gives this person ----------
+const TEAM_ROLE_LABEL = { all: "Para todos", dev: "DEV", qa: "QA", em: "EM", pm: "PM" };
+let teamEdit = false;
+function renderTeam() {
+  const box = $("#pTeam"), t = state.team;
+  const row = el("div", "pteam");
+  if (!t || teamEdit) {
+    row.append(el("div", "pteamhd", el("b", null, L("Documento del equipo"))));
+    // The same field as a project's document, but it links the team's.
+    const ed = docEditor("", t ? { url: t.url } : null, async (ok) => { teamEdit = false; if (ok) await refreshState().catch(() => {}); renderTeam(); }, async (url) => {
+      try {
+        const r = await api("/api/team", { action: "link", url });
+        if (r.warning) toast(r.warning, 10000, "warning");
+        else toast(url ? L("Documento del equipo vinculado: {n} skills", { n: r.team?.skills.length || 0 }) : L("Ya no hay documento del equipo"), 4000, "success");
+        return true;
+      } catch (e) { toast(L("No se pudo vincular el documento del equipo: {e}", { e: e.message }), 10000, "error"); return false; }
+    });
+    const inp = ed.querySelector("input");
+    inp.setAttribute("aria-label", L("Documento del equipo")); inp.placeholder = L("Página de Confluence del equipo (o fichero .md de GitHub)"); delete inp.dataset.doc;
+    if (!t) ed.querySelector(".btn:not(.primary)").hidden = true;
+    row.append(ed);
+    if (!t) row.append(el("small", null, L("Aún no tienes documento del equipo. Abajo tienes una plantilla para empezarlo.")));
+    box.replaceChildren(row); return;
+  }
+  const hd = el("div", "pteamhd"), a = el("a", null, t.title || t.url); a.href = t.url; a.target = "_blank"; a.rel = "noopener noreferrer";
+  const lb = (label, fn) => { const b = el("button", "linkbtn", label); b.type = "button"; b.onclick = () => fn(b); return b; };
+  hd.append(el("b", null, L("Documento del equipo")), a, el("span", null, t.checkedAt ? L("comprobado {t}", { t: ago(t.checkedAt) }) : L("Descargando…")),
+    lb(L("Actualizar"), async (b) => { b.disabled = true; try { await api("/api/team", { action: "sync" }); toast(L("Documento del equipo comprobado"), 3000, "success"); } catch (e) { toast(e.message, 8000, "error"); } await refreshState().catch(() => {}); renderTeam(); }),
+    lb(L("Cambiar"), () => { teamEdit = true; renderTeam(); }));
+  row.append(hd);
+  if (t.error) row.append(el("div", "err", L("No se pudo comprobar: {e}", { e: t.error })));
+  const role = state.role || "dev", mine = t.skills.filter((x) => x.mine), others = t.skills.filter((x) => !x.mine);
+  const list = (items, cls) => {
+    const ul = el("ul", "tskills" + (cls ? " " + cls : ""));
+    for (const sk of items) {
+      const li = el("li"), det = el("details"), sum = el("summary");
+      sum.append(el("span", "tname", sk.title), el("small", null, `${L(TEAM_ROLE_LABEL[sk.role])} · ${sk.description || sk.name}`));
+      const body = el("div", "tbody", el("div", "jnote", L("Cargando…")));
+      det.append(sum, body);
+      det.ontoggle = async () => {
+        if (!det.open || det.dataset.loaded) return;
+        try { const r = await api("/api/team", { action: "skill", name: sk.name }); body.replaceChildren(renderMarkdown(r.body)); det.dataset.loaded = "1"; }
+        catch (e) { body.replaceChildren(el("div", "err", e.message)); }
+      };
+      li.append(det); ul.append(li);
+    }
+    return ul;
+  };
+  row.append(el("h4", null, L(mine.length === 1 ? "Tu skill como {r} (1)" : "Tus skills como {r} ({n})", { r: L(TEAM_ROLE_LABEL[role]), n: mine.length })));
+  row.append(mine.length ? list(mine) : el("small", null, L("El documento no tiene nada para todos ni para tu rol.")));
+  if (others.length) row.append(el("h4", null, L("De otros roles ({n}): Claude no las usa en tus tareas", { n: others.length })), list(others, "others"));
+  box.replaceChildren(row);
+}
+$("#pTeamCopy").onclick = async () => {
+  try { await navigator.clipboard.writeText($("#pTeamTpl").textContent); toast(L("Plantilla copiada"), 2500, "success"); }
+  catch { toast(L("No se pudo copiar: selecciona el texto y cópialo"), 5000, "warning"); }
+};
+$("#pTeamTpl").textContent = `# Nombre del equipo
+
+## Para todos
+
+### Cómo creamos tickets en Jira
+Qué tipo usar, cómo se escribe el título, qué lleva la descripción, criterios de aceptación, etiquetas, épica.
+
+### Definition of Done
+Lo que tiene que cumplir algo para darlo por terminado: revisado, probado, documentado, desplegado…
+
+### Cómo hacemos el triaje
+Qué miramos en un ticket nuevo, quién decide la prioridad, qué pasa si le falta información.
+
+## DEV
+
+### Cómo abrimos y revisamos PRs
+Ramas, título, descripción, quién revisa, cuándo se hace merge.
+
+## QA
+
+### Cómo probamos un ticket
+Qué se prueba, en qué entorno, cómo se reportan los fallos.
+
+## EM
+
+### Cómo preparamos la daily
+Qué se repasa y en qué orden.
+
+## PM
+
+### Cómo escribimos una épica
+Objetivo, alcance, métricas, diseño enlazado.
+`;
 async function saveProjLang() {
   const map = state.publishLang || {};
   const changed = [...document.querySelectorAll("#pProjects select[data-lang]")].filter((s) => s.value !== (map[s.dataset.lang] || ""));
