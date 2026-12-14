@@ -20,6 +20,7 @@ import { fileURLToPath } from "node:url";
 import { query, listSessions, getSessionMessages, forkSession } from "@anthropic-ai/claude-agent-sdk";
 import { createUsage } from "./usage.mjs";
 import * as quality from "./quality.mjs";
+import { createContext } from "./context.mjs";
 
 const PORT = Number(process.env.CLAUDE_PANEL_PORT || 4777);
 // The projects folder: every folder directly inside it is a project. Chosen in the page (setup wizard,
@@ -402,7 +403,40 @@ const EN = {
   "Si se vuelven a cambiar antes de fusionarla, esta PR se actualiza sola.": "If they change again before it is merged, this PR updates itself.",
   "Este repo aún no tiene estándares.": "This repo has no standards yet.",
   "Ese proyecto no existe": "That project doesn't exist",
-  "Idioma no válido": "Not a valid language"
+  "Idioma no válido": "Not a valid language",
+  "Contexto compartido al día: {n} fuentes de «{t}»": "Shared context up to date: {n} sources from “{t}”",
+  "Contexto compartido: no se pudo comprobar ({e}). Claude usa la copia local de {d}.": "Shared context: couldn't check ({e}). Claude uses the local copy from {d}.",
+  "Contexto compartido: no se pudo descargar ({e})": "Shared context: couldn't download it ({e})",
+  "Ese enlace es demasiado largo": "That link is too long",
+  "Este proyecto no tiene documento compartido": "This project has no shared document",
+  "[Cortado: el original es más largo]": "[Cut: the original is longer]",
+  "Atlassian rechaza el token: revisa la conexión de Jira (sirve también para Confluence)": "Atlassian rejects the token: check the Jira connection (it is used for Confluence too)",
+  "Figma no acepta el token (403)": "Figma doesn't accept the token (403)",
+  "Tu cuenta no tiene permiso para leerlo (403)": "Your account isn't allowed to read it (403)",
+  "No existe o tu cuenta no tiene acceso (404)": "It doesn't exist or your account has no access (404)",
+  "Demasiadas peticiones (429): se reintentará en la próxima comprobación": "Too many requests (429): it will be retried on the next check",
+  "Respondió {s}": "Answered {s}",
+  "Fuente": "Source",
+  "versión {v}": "version {v}",
+  "Estado: {s}": "Status: {s}",
+  "Asignada a {p}": "Assigned to {p}",
+  "Prioridad: {p}": "Priority: {p}",
+  "Vence: {d}": "Due: {d}",
+  "Descripción": "Description",
+  "Tickets ({n})": "Tickets ({n})",
+  "Clave": "Key",
+  "Título": "Title",
+  "Estado": "Status",
+  "Asignada": "Assignee",
+  "(sin frames)": "(no frames)",
+  "Conecta Jira primero: Confluence usa la misma cuenta de Atlassian": "Connect Jira first: Confluence uses the same Atlassian account",
+  "Ese enlace no es una página de Confluence de {s}": "That link isn't a Confluence page on {s}",
+  "Conecta Figma (un token personal) para descargar sus páginas y frames": "Connect Figma (a personal token) to download its pages and frames",
+  "Confluence tarda en responder": "Confluence is slow to answer",
+  "documento del proyecto": "project document",
+  "Ficheros": "Files",
+  "Otros enlaces (no descargados)": "Other links (not downloaded)",
+  "Confluence no acepta tu cuenta (401): puede que este sitio no tenga Confluence o que tu usuario no tenga acceso": "Confluence doesn't accept your account (401): this site may not have Confluence, or your user has no access to it"
 };
 function tr(lang, es, vars) {
   const s = lang === "en" ? EN[es] ?? es : es;
@@ -1063,7 +1097,8 @@ function startRuntime(chat) {
       });
     });
 
-  const brief = [qualityBriefing(chat), langBriefing(chat)].filter(Boolean).join("\n\n");
+  const shared = sharedDoc(chat.project) ? projectContext.briefing(chat.project) : "";
+  const brief = [qualityBriefing(chat), langBriefing(chat), shared].filter(Boolean).join("\n\n");
   const q = query({
     prompt: input.iter(),
     options: {
@@ -1081,7 +1116,8 @@ function startRuntime(chat) {
       // Backups of the files Claude changes, so a message's changes can be undone (rewindFiles).
       enableFileCheckpointing: true,
       // Pasted files live in the panel's own folder: Claude may read them without asking.
-      additionalDirectories: [UPLOADS, EVIDENCE],
+      // The project's shared context too: Claude reads those files instead of asking Confluence or Jira.
+      additionalDirectories: [UPLOADS, EVIDENCE, ...(shared ? [projectContext.folder(chat.project)] : [])],
       // After each turn, a guess of what you'll ask next (rides on the prompt cache, so nearly free).
       promptSuggestions: true,
       agentProgressSummaries: true,
@@ -1791,6 +1827,21 @@ async function publishOnce(chat, { root, file }) {
 // {"token":"figd_…","handle":"…"}; kept out of the repo, chmod 600. Never sent to the page or to Claude.
 const FIGMA_CONFIG = path.join(os.homedir(), ".config/claude-panel/figma.json");
 const figmaConfig = () => { const c = readJSON(FIGMA_CONFIG, null); return c?.token ? c : null; };
+
+// ---------- Shared project context (context.mjs): a team document linked to a project, kept in local files ----------
+// panelConfig.sharedDoc = { "<project>": "https://<site>/wiki/spaces/…/pages/<id>/…" }. Downloaded through the REST APIs
+// with the Jira (Atlassian) and Figma credentials above, never through an MCP.
+const CONTEXT_DIR = path.join(DATA, "context");
+const projectContext = createContext({ dir: CONTEXT_DIR, atlassian: () => jiraConfig(), figmaToken: () => figmaConfig()?.token || "", L });
+const sharedDoc = (project) => panelConfig.sharedDoc?.[project] || "";
+const sharedDocs = () => Object.fromEntries(Object.entries(panelConfig.sharedDoc || {}).map(([p, url]) => [p, { url, ...projectContext.status(p) }]));
+// Every few minutes, so what Claude reads is at most that old even in the middle of a task.
+const CONTEXT_EVERY = 5 * 60_000;
+async function contextSweep() {
+  for (const [project, url] of Object.entries(panelConfig.sharedDoc || {})) await projectContext.sync(project, url).catch(() => {});
+}
+setTimeout(() => contextSweep().catch(() => {}), 15_000).unref();
+setInterval(() => contextSweep().catch(() => {}), CONTEXT_EVERY).unref();
 const REVIEW_MODEL = process.env.CLAUDE_PANEL_REVIEW_MODEL || "sonnet";
 
 // An AI reviewer that only looks: the design and the page, side by side, and lists what a person would notice.
@@ -2159,7 +2210,26 @@ const OFFER_MS = 10_000;
 const offerWaits = new Map(); // chat id -> settle(accepted) of the model switch offered to the user
 
 // The message reaches Claude: its session starts (or wakes) here.
+// With a shared document, a session that starts first checks it is up to date (waiting a few seconds at most);
+// messages sent meanwhile wait in line behind it, in order.
+const contextWaits = new Map(); // chat id -> promise of the messages waiting for the check
 function deliver(chat, content, uuid) {
+  if (!chats.has(chat.id)) return;
+  const url = sharedDoc(chat.project);
+  if (!runtime.has(chat.id) && (contextWaits.has(chat.id) || url)) {
+    const before = contextWaits.get(chat.id) || projectContext.fresh(chat.project, url).then((r) => {
+      const st = projectContext.status(chat.project);
+      if (r.ok) touch(chat, { t: "system", icon: "file", text: L("Contexto compartido al día: {n} fuentes de «{t}»", { n: st.sources, t: st.title }) });
+      else touch(chat, { t: "system", icon: "alert", text: st.checkedAt ? L("Contexto compartido: no se pudo comprobar ({e}). Claude usa la copia local de {d}.", { e: r.error, d: new Date(st.checkedAt).toLocaleString(uiLang) }) : L("Contexto compartido: no se pudo descargar ({e})", { e: r.error }) });
+    }).catch(() => {});
+    const next = before.then(() => deliverNow(chat, content, uuid));
+    contextWaits.set(chat.id, next);
+    next.finally(() => { if (contextWaits.get(chat.id) === next) contextWaits.delete(chat.id); });
+    return;
+  }
+  deliverNow(chat, content, uuid);
+}
+function deliverNow(chat, content, uuid) {
   if (!chats.has(chat.id)) return;
   const rt = runtime.get(chat.id) || startRuntime(chat);
   clearTimeout(rt.idleTimer);
@@ -3377,7 +3447,7 @@ const server = http.createServer(async (req, res) => {
       // Archived tasks opened from the right panel, so its rows can still link to them.
       const archivedLinks = [...chats.values()].filter((c) => c.archived && (c.sources?.length || c.jiraKey))
         .map((c) => ({ id: c.id, title: c.title, project: c.project, repo: c.repo || "", updated: c.updated, archived: true, sources: c.sources || [], jiraKey: c.jiraKey || "" }));
-      return sendJSON(res, 200, { chats: list, projects: projs, spendToday: spend[today()] || 0, spendTotal: total, chromeDefault: chromeOn({}), archivedCount, archivedLinks, jiraSite: jiraConfig()?.site || "", root: tilde(DEV), rootLocked: ROOT_FROM_ENV, onboarded: !!panelConfig.onboarded, publishLang: panelConfig.publishLang || {}, started: BOOT, version, updatePending: update.pending ? { commits: update.pending.commits } : null });
+      return sendJSON(res, 200, { chats: list, projects: projs, spendToday: spend[today()] || 0, spendTotal: total, chromeDefault: chromeOn({}), archivedCount, archivedLinks, jiraSite: jiraConfig()?.site || "", root: tilde(DEV), rootLocked: ROOT_FROM_ENV, onboarded: !!panelConfig.onboarded, publishLang: panelConfig.publishLang || {}, sharedDocs: sharedDocs(), started: BOOT, version, updatePending: update.pending ? { commits: update.pending.commits } : null });
     }
     if (parts[0] === "api" && parts[1] === "chats" && parts[2] && parts.length === 3) {
       const c = chats.get(parts[2]);
@@ -3884,6 +3954,37 @@ const server = http.createServer(async (req, res) => {
     if (lang) map[project] = lang; else delete map[project];
     saveConfig({ publishLang: map });
     return sendJSON(res, 200, { ok: true });
+  }
+  // Shared project context: link (or unlink, with url "") a team document, check it now, or forget the local copy.
+  if (url.pathname === "/api/context") {
+    const project = String(body.project || ""), action = String(body.action || "");
+    const known = async () => (await projectsNow()).some((p) => p.name === project);
+    if (!(await known()) && !(invalidateGit(), await known())) return sendJSON(res, 404, { error: L("Ese proyecto no existe") });
+    const map = { ...panelConfig.sharedDoc };
+    try {
+      if (action === "link") {
+        const link = String(body.url || "").trim();
+        if (link.length > 2000) return sendJSON(res, 400, { error: L("Ese enlace es demasiado largo") });
+        if (!link) {
+          delete map[project];
+          saveConfig({ sharedDoc: map });
+          projectContext.clear(project);
+          return sendJSON(res, 200, { ok: true, shared: null });
+        }
+        // Saved only once the document could be read: a typo or a page without access is said right away.
+        await projectContext.sync(project, link, { force: link !== map[project] });
+        map[project] = link;
+        saveConfig({ sharedDoc: map });
+      } else if (action === "sync") {
+        if (!map[project]) return sendJSON(res, 400, { error: L("Este proyecto no tiene documento compartido") });
+        await projectContext.sync(project, map[project]);
+      } else if (action === "clear") {
+        projectContext.clear(project);
+      } else return sendJSON(res, 400, { error: "action" });
+    } catch (e) {
+      return sendJSON(res, 400, { error: short(e.message, 300) });
+    }
+    return sendJSON(res, 200, { ok: true, shared: map[project] ? { url: map[project], ...projectContext.status(project) } : null });
   }
   if (url.pathname === "/api/figma/config") {
     const token = String(body.token || "").trim();
