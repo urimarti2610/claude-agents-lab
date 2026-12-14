@@ -726,6 +726,9 @@
 
   /* sidebar */
   .sidebar { padding: 0 10px 16px 0; font-size: 12px; position: sticky; top: 0; align-self: start; height: var(--sc-h, 70vh); overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+  /* A long button label is cut with "…" instead of widening the column (no sideways scroll). Inline-block, not flex: text-overflow needs it. */
+  .sidebar .btn { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
+  .sidebar .btn > .oct:not(:last-child) { margin-right: 6px; }
   .sb { padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px solid var(--border-muted); }
   details.sb > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 4px; margin: 0 0 8px; border-radius: var(--radius); }
   details.sb > summary::-webkit-details-marker { display: none; }
