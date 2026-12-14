@@ -2725,6 +2725,9 @@ const EN = {
   "Lo que ha cambiado esta tarea no entra en ningún estándar.": "What this task changed is not covered by any standard.",
   "Se comprobarán en cada tarea de este proyecto que cambie archivos:": "Checked in every task of this project that changes files:",
   "Se comprobarán cuando la tarea cambie archivos:": "Checked when the task changes files:",
+  "Se comprobarán cuando la tarea cambie archivos: ver en Detalles": "Checked when the task changes files: see Details",
+  "Calidad: 1 estándar": "Quality: 1 standard",
+  "Calidad: {n} estándares": "Quality: {n} standards",
   "Cuando la tarea cambie archivos, el panel comprobará los estándares del proyecto.": "When the task changes files, the panel checks the project's standards.",
   "Este proyecto aún no tiene estándares. Te propongo unos según el repo.": "This project has no standards yet. I can suggest some based on the repo.",
   "Marca al menos una": "Tick at least one",
@@ -4522,7 +4525,15 @@ $("#shotDlg").addEventListener("keydown", (e) => {
 });
 function renderQuality(c) {
   const t = qualityTally(c.quality), chip = $("#qualChip");
-  chip.hidden = !t.total;
+  // Nothing checked yet: the chip still says how many standards the project has, so they're in sight from the start.
+  const std = t.total ? null : projStandards(c);
+  const nStd = std?.d ? (std.d.repo?.standards?.length || 0) + (std.d.mine?.length || 0) : 0;
+  chip.hidden = !t.total && !nStd;
+  if (!t.total && nStd) {
+    chip.className = "qchip";
+    chip.replaceChildren(oct("checklist"), document.createTextNode(L(nStd === 1 ? "Calidad: 1 estándar" : "Calidad: {n} estándares", { n: nStd })));
+    chip.title = c.quality ? L("Lo que ha cambiado esta tarea no entra en ningún estándar.") : L("Se comprobarán cuando la tarea cambie archivos: ver en Detalles");
+  }
   if (t.total) {
     const k = t.fail ? "fail" : c.quality.running || t.running ? "" : t.todo ? "todo" : "pass";
     chip.className = "qchip " + k;
@@ -4535,7 +4546,7 @@ function renderQuality(c) {
   const items = c.quality?.items || [];
   if (!items.length) {
     // Nothing checked yet: list the project's standards right away, so a new task shows what it will be held to.
-    const d = el("div", "qempty"), std = projStandards(c);
+    const d = el("div", "qempty");
     const list = std.d ? standardsList(std.d) : null;
     d.append(el("span", null, c.quality ? L("Lo que ha cambiado esta tarea no entra en ningún estándar.")
       : !std.d ? L("Cuando la tarea cambie archivos, el panel comprobará los estándares del proyecto.")
