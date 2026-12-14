@@ -634,6 +634,29 @@ export function createContext({ dir, atlassian, figmaToken, L = (s, v) => (v ? s
         repos: idx?.doc?.repos || [],
       };
     },
+    // The local copy as a person sees it: the map first, then the document and every downloaded file; links that are
+    // only listed (or that failed) come apart, with their error.
+    files(project) {
+      const idx = readIndex(project);
+      if (!idx) return null;
+      const base = folder(project);
+      const size = (f) => { try { return fs.statSync(path.join(base, f)).size; } catch { return 0; } };
+      const list = [
+        { file: "INDEX.md", title: L("Índice"), kind: "index", url: "", size: size("INDEX.md") },
+        { file: "proyecto.md", title: idx.doc.title, kind: idx.doc.kind || "confluence", url: idx.doc.url, size: size("proyecto.md") },
+        ...idx.items.filter((i) => i.file).map((i) => ({ file: i.file, title: i.title, kind: i.kind, url: i.url, size: size(i.file), ...(i.children && { children: i.children }) })),
+      ];
+      return {
+        title: idx.doc.title, url: idx.doc.url, repos: idx.doc.repos || [], checkedAt: idx.checkedAt, folder: base, files: list,
+        others: idx.items.filter((i) => !i.file).map((i) => ({ url: i.url, title: i.title || "", error: i.error || "" })),
+      };
+    },
+    // One file of the local copy, only one that the index lists (never a path from outside).
+    read(project, file) {
+      const known = this.files(project)?.files.some((f) => f.file === file);
+      if (!known) throw new Error(L("Ese fichero no está en el contexto"));
+      return fs.readFileSync(path.join(folder(project), file), "utf8");
+    },
     // What Claude is told when a task starts: where things are, not what they say (a few hundred tokens at most).
     briefing(project) {
       const idx = readIndex(project);

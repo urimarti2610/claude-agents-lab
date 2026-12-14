@@ -1040,6 +1040,10 @@
   #mountDlg .mrepos { border: 1px solid var(--border); border-radius: 6px; padding: 8px 12px; margin: 0; min-width: 0; }
   #mountDlg .mrepos legend { font-size: 13px; font-weight: 600; padding: 0 4px; }
   #mountDlg .mrepos label { display: flex; gap: 8px; align-items: baseline; padding: 4px 0; font-size: 13px; overflow-wrap: anywhere; }
+  #mountDlg .mrepo { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; align-items: center; padding: 6px 0; font-size: 13px; overflow-wrap: anywhere; }
+  #mountDlg .mrepo + .mrepo { border-top: 1px solid var(--border); }
+  #mountDlg .mrepo > span { min-width: 0; flex: 1 1 200px; }
+  #mountDlg .mrepo small { color: var(--fg-muted); }
   #mountDlg .mrepos small, #mountDlg .mnone { color: var(--fg-muted); font-size: 12px; }
   #mountDlg .mout { margin: 0; font-size: 13px; white-space: pre-line; overflow-wrap: anywhere; }
   #mountDlg .mout.err { color: var(--danger); }
@@ -1165,6 +1169,41 @@
     .pagehead, .tabnav, .content, #composer { padding-left: 16px; padding-right: 16px; }
     .actions .lbl, .brand .name { display: none; }
   }
+  /* Contexto del proyecto: the list of downloaded files on the left, the one open on the right */
+  #ctxDlg { width: min(1100px, 96vw); }
+  #ctxDlg .dlg > header { display: flex; align-items: center; gap: 8px 12px; }
+  #ctxDlg .dlg > header > div:first-child { margin-right: auto; display: grid; gap: 2px; min-width: 0; }
+  #ctxDlg .dlg > header p { margin: 0; font-size: 12px; color: var(--fg-muted); overflow-wrap: anywhere; }
+  #ctxDlg .dlg > header p a { color: var(--accent); }
+  #ctxDlg .main { display: grid; grid-template-columns: minmax(200px, 280px) minmax(0, 1fr); gap: 0; padding: 0; height: min(72vh, 900px); }
+  #ctxList { border-right: 1px solid var(--border); overflow: auto; padding: 8px; display: grid; align-content: start; grid-auto-rows: max-content; gap: 2px; min-width: 0; }
+  #ctxList h3 { font-size: 12px; color: var(--fg-muted); font-weight: 600; margin: 12px 8px 4px; }
+  #ctxList button { font: inherit; font-size: 13px; text-align: left; background: none; border: 0; border-radius: 6px; padding: 6px 8px; color: var(--fg); cursor: pointer; display: grid; gap: 1px; min-width: 0; }
+  #ctxList button:hover { background: var(--btn-hover); }
+  #ctxList button[aria-current="true"] { background: var(--row-active); font-weight: 600; }
+  #ctxList button span, #ctxList .cother { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #ctxList button small, #ctxList .cother small { color: var(--fg-muted); font-size: 11px; font-weight: 400; }
+  #ctxList .cother { font-size: 12px; padding: 4px 8px; display: grid; gap: 1px; }
+  #ctxList .cother a { color: var(--accent); overflow: hidden; text-overflow: ellipsis; }
+  #ctxList .cother .err { color: var(--danger); white-space: normal; }
+  #ctxView { overflow: auto; padding: 16px 20px; min-width: 0; overflow-wrap: anywhere; }
+  #ctxView .ctxsrc { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--fg-muted); margin-bottom: 12px; }
+  #ctxView .ctxsrc a { color: var(--accent); }
+  #ctxDlg footer { display: flex; align-items: center; gap: 12px; }
+  #ctxDlg footer small { margin-right: auto; color: var(--fg-muted); font-size: 12px; overflow-wrap: anywhere; min-width: 0; }
+  @media (max-width: 720px) {
+    #ctxDlg .main { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); height: 78vh; }
+    #ctxList { border-right: 0; border-bottom: 1px solid var(--border); max-height: 30vh; }
+  }
+  .pdoc .pbtns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .pdoc .plink { display: flex; gap: 6px; }
+  .pdoc .plink .input { flex: 1; min-width: 0; }
+  .sbdoc { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--border); font-size: 12px; display: grid; gap: 2px; }
+  .sbdoc .linkbtn { justify-self: start; }
+  #mountDlg .mexist { border: 1px solid var(--accent); background: var(--accent-subtle); border-radius: 6px; padding: 10px 12px; display: grid; gap: 8px; font-size: 13px; }
+  #mountDlg .mexist p { margin: 0; }
+  #mountDlg .mexist .btn { justify-self: start; }
+  #mountDlg .mrepos select { font-size: 12px; margin-top: 4px; max-width: 100%; }
   /* Vista del proyecto (Jira): one Box per section, ordered by role */
   #pvDlg { width: min(880px, 96vw); }
   #pvDlg .dlg > header { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; }
@@ -1528,15 +1567,29 @@
     <footer><button class="btn primary" value="ok">Hecho</button></footer>
   </form>
 </dialog>
+<dialog id="ctxDlg" aria-labelledby="ctxTitle">
+  <form class="dlg" method="dialog">
+    <header>
+      <div><h2 id="ctxTitle">Contexto del proyecto</h2><p id="ctxSub"></p></div>
+      <button class="iconbtn sm" type="button" id="ctxRefresh" title="Comprobar ahora si algo ha cambiado" aria-label="Actualizar el contexto"><span data-oct="sync"></span></button>
+    </header>
+    <div class="main" id="ctxBody">
+      <nav id="ctxList" aria-label="Ficheros del contexto"></nav>
+      <article id="ctxView" tabindex="-1"><div class="jnote">Cargando…</div></article>
+    </div>
+    <footer><small id="ctxFoot"></small><button class="btn primary" value="ok">Hecho</button></footer>
+  </form>
+</dialog>
 <dialog id="mountDlg" aria-labelledby="mountTitle">
   <form class="dlg" method="dialog" id="mountForm">
-    <header><h2 id="mountTitle">Montar un proyecto desde un documento</h2><p>Pega el enlace al documento del proyecto, en Confluence o GitHub (un fichero Markdown). El panel crea una carpeta en tu carpeta de proyectos, clona dentro los repos que lista el documento y se lo vincula.</p></header>
+    <header><h2 id="mountTitle">Montar un proyecto desde un documento</h2><p>Pega el enlace al documento del proyecto, en Confluence o GitHub (un fichero Markdown). El panel busca en tu ordenador los repos que lista el documento: si ya los tienes en un proyecto, se lo vincula a ese; si no, crea una carpeta, usa los que ya tengas y clona el resto.</p></header>
     <div class="main">
       <div class="mrow"><label class="field">Documento en Confluence o GitHub<input id="mUrl" class="input" type="url" placeholder="Página de Confluence o fichero .md de GitHub" autocomplete="off"></label><button class="btn" type="button" id="mRead">Leer</button></div>
       <div id="mPlan" hidden>
         <p id="mDoc"></p>
+        <div id="mExist" class="mexist" hidden></div>
         <label class="field">Carpeta<span class="mpath"><span id="mRoot"></span><input id="mName" class="input mono" autocomplete="off" spellcheck="false" aria-label="Nombre de la carpeta"></span></label>
-        <fieldset class="mrepos"><legend>Repos que se clonan</legend><div id="mRepos"></div></fieldset>
+        <fieldset class="mrepos"><legend>Repos</legend><div id="mRepos"></div></fieldset>
       </div>
       <p id="mOut" class="mout" role="status" hidden></p>
     </div>
@@ -1654,7 +1707,7 @@
           <div class="pcard" id="pProjLang"></div>
           <div class="psec"><h3>Documento compartido</h3><p>Un documento con el contexto del proyecto para todo el equipo, en Confluence o GitHub (una página o un fichero Markdown): títulos «Repos», «Enlaces» y «Contexto». El panel lo descarga por la API con todo lo que enlaza (páginas de Confluence, épicas de Jira, ficheros de GitHub, Figma), lo mantiene al día y se lo da a Claude al empezar cada tarea. Confluence y Jira usan tu conexión de Jira; GitHub, tu sesión de gh.</p></div>
           <div class="pcard" id="pProjDoc"></div>
-          <div class="pmount"><button class="btn sm" type="button" id="pMount">Montar un proyecto desde un documento…</button><small>Para quien llega al equipo: crea la carpeta, clona los repos que lista el documento y lo vincula.</small></div>
+          <div class="pmount"><button class="btn sm" type="button" id="pMount">Montar un proyecto desde un documento…</button><small>Para quien llega al equipo: busca en tu ordenador los repos que lista el documento, clona los que falten y lo vincula.</small></div>
         </section>
         <section role="tabpanel" id="ppLook" aria-labelledby="ptLook" hidden>
           <div class="psec"><h3>Apariencia</h3><p>Cómo se ven la conversación y la barra de arriba.</p></div>
@@ -3004,7 +3057,8 @@ const EN = {
   "comprobado {t}": "checked {t}",
   "sin copia local": "no local copy",
   "No se pudo comprobar: {e}": "Couldn't check: {e}",
-  "{n} con error: {x}": "{n} with errors: {x}",
+  "1 enlace con error: lo ves en Ver contexto": "1 link with an error: see it in View context",
+  "{n} enlaces con error: los ves en Ver contexto": "{n} links with errors: see them in View context",
   "Documento compartido de {p}": "Shared document of {p}",
   "Actualizar": "Refresh",
   "Borrar caché": "Clear cache",
@@ -3014,21 +3068,45 @@ const EN = {
   "{p} ya no tiene documento compartido": "{p} no longer has a shared document",
   "No se pudo vincular el documento de {p}: {e}": "Couldn't link {p}'s document: {e}",
   "Montar un proyecto desde un documento…": "Set up a project from a document…",
-  "Para quien llega al equipo: crea la carpeta, clona los repos que lista el documento y lo vincula.": "For someone joining the team: creates the folder, clones the repos the document lists and links it.",
+  "Para quien llega al equipo: busca en tu ordenador los repos que lista el documento, clona los que falten y lo vincula.": "For someone joining the team: looks for the repos the document lists on your computer, clones the missing ones and links it.",
   "Montar un proyecto desde un documento": "Set up a project from a document",
-  "Pega el enlace al documento del proyecto, en Confluence o GitHub (un fichero Markdown). El panel crea una carpeta en tu carpeta de proyectos, clona dentro los repos que lista el documento y se lo vincula.": "Paste the link to the project's document, on Confluence or GitHub (a Markdown file). The panel creates a folder in your projects folder, clones the repos the document lists into it and links the document to it.",
+  "Pega el enlace al documento del proyecto, en Confluence o GitHub (un fichero Markdown). El panel busca en tu ordenador los repos que lista el documento: si ya los tienes en un proyecto, se lo vincula a ese; si no, crea una carpeta, usa los que ya tengas y clona el resto.": "Paste the link to the project's document, on Confluence or GitHub (a Markdown file). The panel looks for the repos the document lists on your computer: if a project of yours already has them, it links the document to it; otherwise it creates a folder, uses the ones you already have and clones the rest.",
   "Documento en Confluence o GitHub": "Document on Confluence or GitHub",
   "Página de Confluence o fichero .md de GitHub": "Confluence page or GitHub .md file",
   "Leer": "Read",
   "Carpeta": "Folder",
   "Nombre de la carpeta": "Folder name",
-  "Repos que se clonan": "Repos to clone",
   "Montar": "Set up",
   "Leyendo el documento…": "Reading the document…",
   "{n} enlace": "{n} link",
   "{n} enlaces": "{n} links",
   "El documento no lista repos: el proyecto tendrá solo el contexto, sin código (sirve sin GitHub).": "The document lists no repos: the project will only have the context, no code (works without GitHub).",
-  "Ya lo tienes en {p}: se clonará otra copia aquí": "You already have it in {p}: another copy will be cloned here",
+  "Ya lo tienes en {p}": "You already have it in {p}",
+  "No está en este ordenador": "Not on this computer",
+  "Qué hacer con {r}": "What to do with {r}",
+  "Usar el que ya tengo": "Use the one I have",
+  "Clonar otra copia aquí": "Clone another copy here",
+  "Clonarlo": "Clone it",
+  "No incluirlo": "Leave it out",
+  "Vincular a {p}": "Link to {p}",
+  "{p} ya tiene este documento vinculado: no hace falta montar nada.": "{p} already has this document linked: there's nothing to set up.",
+  "Ya tienes todos sus repos en {p}. En vez de crear otra carpeta, puedes vincular el documento a ese proyecto.": "You already have all its repos in {p}. Instead of creating another folder, you can link the document to that project.",
+  "Ver contexto": "View context",
+  "Ver el contexto del proyecto": "View the project's context",
+  "Documento compartido: {t}": "Shared document: {t}",
+  "Contexto del proyecto": "Project context",
+  "Contexto de {p}": "{p}'s context",
+  "Ficheros del contexto": "Context files",
+  "Comprobar ahora si algo ha cambiado": "Check now whether anything changed",
+  "Actualizar el contexto": "Refresh the context",
+  "Mapa para Claude": "Map for Claude",
+  "Repos: {r}": "Repos: {r}",
+  "Copia local en {f}. Claude recibe solo el mapa y lee los ficheros cuando le hacen falta.": "Local copy in {f}. Claude only gets the map and reads the files when it needs them.",
+  "{n} tickets": "{n} issues",
+  "Descargado ({n})": "Downloaded ({n})",
+  "Otros enlaces ({n})": "Other links ({n})",
+  "No se descarga: solo se lista": "Not downloaded: only listed",
+  "Abrir original": "Open original",
   "Clonando {n} repos… puede tardar unos minutos.": "Cloning {n} repos… this can take a few minutes.",
   "Creando la carpeta…": "Creating the folder…",
   "Proyecto {n} montado en {p}.": "Project {n} set up in {p}.",
@@ -3925,6 +4003,14 @@ function renderDetails(c) {
     const bar = el("div", "bar" + (pct >= 90 ? " crit" : pct >= 75 ? " warn" : "")); const f = el("i"); f.style.width = Math.min(100, pct) + "%"; bar.append(f);
     ctx.append(el("div", "val num", L("{pct}% usado", { pct })), bar, el("div", "muted mono", `${ktok(c.context.used)} / ${ktok(c.context.max)} tokens`));
   } else ctx.append(el("div", "muted", L("Se calcula al terminar la primera respuesta.")));
+  const doc = c.project && state.sharedDocs?.[c.project];
+  if (doc) {
+    const box = el("div", "sbdoc"), b = el("button", "linkbtn"); b.type = "button";
+    b.append(oct("file"), document.createTextNode(L("Ver el contexto del proyecto")));
+    b.onclick = () => openContextView(c.project);
+    box.append(el("span", "muted", L("Documento compartido: {t}", { t: doc.title ? `«${doc.title}»` : doc.url })), b);
+    ctx.append(box);
+  }
   const dl = $("#sbTokens"); dl.replaceChildren();
   const t = c.tokens || {};
   for (const [k, v] of [["Entrada", t.input], ["Salida", t.output], ["Caché leída", t.cacheRead], ["Caché escrita", t.cacheWrite]]) dl.append(el("dt", null, L(k)), el("dd", "num", ktok(v || 0)));
@@ -5906,7 +5992,7 @@ function docStatus(d) {
   if (!d) return [L("Sin documento compartido."), ""];
   if (d.syncing && !d.checkedAt) return [L("Descargando…"), ""];
   const ok = [d.title ? `«${d.title}»` : "", L(d.sources === 1 ? "{n} fuente" : "{n} fuentes", { n: d.sources }), d.checkedAt ? L("comprobado {t}", { t: ago(d.checkedAt) }) : L("sin copia local")].filter(Boolean).join(" · ");
-  const bad = d.error ? L("No se pudo comprobar: {e}", { e: d.error }) : d.failing?.length ? L("{n} con error: {x}", { n: d.failing.length, x: d.failing.map((f) => `${f.title} (${f.error})`).join("; ") }) : "";
+  const bad = d.error ? L("No se pudo comprobar: {e}", { e: d.error }) : d.failing?.length ? L(d.failing.length === 1 ? "1 enlace con error: lo ves en Ver contexto" : "{n} enlaces con error: los ves en Ver contexto", { n: d.failing.length }) : "";
   return [ok, bad];
 }
 function renderProjDoc() {
@@ -5922,9 +6008,22 @@ function renderProjDoc() {
     if (bad) lbl.append(el("small", "err", bad));
     const inp = el("input", "input"); inp.id = id; inp.type = "url"; inp.dataset.project = p.name; inp.value = d?.url || "";
     inp.placeholder = L("Página de Confluence o fichero .md de GitHub"); inp.setAttribute("aria-label", L("Documento compartido de {p}", { p: p.name }));
-    ctl.append(inp);
+    // Linked right here (Vincular or Enter), not only with Guardar: reading the document takes a few seconds and says how it went.
+    const go = el("button", "btn sm", L(d ? "Cambiar" : "Vincular")); go.type = "button";
+    const sync = () => { go.textContent = L(!inp.value.trim() && d ? "Quitar" : d ? "Cambiar" : "Vincular"); go.disabled = inp.value.trim() === (d?.url || ""); };
+    inp.oninput = sync; sync();
+    go.onclick = async () => {
+      go.disabled = true; inp.disabled = true; go.textContent = L("Descargando…");
+      await linkProjDoc(p.name, inp.value.trim());
+      renderProjDoc();
+    };
+    inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); if (!go.disabled) go.click(); } });
+    const linkRow = el("div", "plink"); linkRow.append(inp, go);
+    ctl.append(linkRow);
     if (d) {
       const btns = el("div", "pbtns");
+      const view = el("button", "btn sm", L("Ver contexto")); view.type = "button";
+      view.onclick = () => openContextView(p.name);
       const act = (label, action, done) => {
         const b = el("button", "btn sm", label); b.type = "button";
         b.onclick = async () => {
@@ -5935,7 +6034,7 @@ function renderProjDoc() {
         };
         return b;
       };
-      btns.append(act(L("Actualizar"), "sync", L("Contexto de {p} comprobado", { p: p.name })), act(L("Borrar caché"), "clear", L("Copia local de {p} borrada: se descargará de nuevo en la próxima tarea", { p: p.name })));
+      btns.append(view, act(L("Actualizar"), "sync", L("Contexto de {p} comprobado", { p: p.name })), act(L("Borrar caché"), "clear", L("Copia local de {p} borrada: se descargará de nuevo en la próxima tarea", { p: p.name })));
       ctl.append(btns);
     }
     row.append(lbl, ctl);
@@ -5945,7 +6044,7 @@ function renderProjDoc() {
 // Set up a workspace from its shared document: read it, show the folder and repos, then create and clone.
 let mountPlan = null;
 function mountMsg(text, bad) { const o = $("#mOut"); o.hidden = !text; o.textContent = text || ""; o.classList.toggle("err", !!bad); }
-$("#pMount").onclick = () => { mountPlan = null; $("#mUrl").value = ""; $("#mPlan").hidden = true; $("#mGo").disabled = true; mountMsg(""); $("#mountDlg").showModal(); $("#mUrl").focus(); };
+$("#pMount").onclick = () => { mountPlan = null; $("#mExist").hidden = true; $("#mGo").classList.add("primary"); $("#mUrl").value = ""; $("#mPlan").hidden = true; $("#mGo").disabled = true; mountMsg(""); $("#mountDlg").showModal(); $("#mUrl").focus(); };
 async function mountRead() {
   const url = $("#mUrl").value.trim(); if (!url) return;
   const b = $("#mRead"); b.disabled = true; mountMsg(L("Leyendo el documento…"));
@@ -5956,11 +6055,31 @@ async function mountRead() {
     const box = $("#mRepos");
     if (!mountPlan.repos.length) box.replaceChildren(el("p", "mnone", L("El documento no lista repos: el proyecto tendrá solo el contexto, sin código (sirve sin GitHub).")));
     else box.replaceChildren(...mountPlan.repos.map((r) => {
-      const lab = el("label"), cb = el("input"); cb.type = "checkbox"; cb.checked = true; cb.value = r.repo;
-      const txt = el("span"); txt.append(el("span", "mono", r.repo));
-      if (r.elsewhere) txt.append(el("br"), el("small", null, L("Ya lo tienes en {p}: se clonará otra copia aquí", { p: r.elsewhere })));
-      lab.append(cb, txt); return lab;
+      // Already on this computer: use that copy (a link to its folder) unless you ask for another one.
+      const row = el("div", "mrepo"), txt = el("span");
+      const sel = el("select", "input"); sel.dataset.repo = r.repo; sel.setAttribute("aria-label", L("Qué hacer con {r}", { r: r.repo }));
+      const opts = r.elsewhere ? [["link", L("Usar el que ya tengo")], ["clone", L("Clonar otra copia aquí")], ["", L("No incluirlo")]] : [["clone", L("Clonarlo")], ["", L("No incluirlo")]];
+      for (const [v, t] of opts) { const o = el("option", null, t); o.value = v; sel.append(o); }
+      txt.append(el("span", "mono", r.repo));
+      txt.append(el("br"), el("small", null, r.elsewhere ? L("Ya lo tienes en {p}", { p: r.elsewhere }) : L("No está en este ordenador")));
+      row.append(txt, sel); return row;
     }));
+    // Every repo already in one project of the panel: the natural thing is to link the document there.
+    const ex = mountPlan.existing, exBox = $("#mExist");
+    exBox.hidden = !ex;
+    $("#mGo").classList.toggle("primary", !ex);
+    if (ex) {
+      const go = el("button", "btn primary sm", L("Vincular a {p}", { p: ex.name })); go.type = "button";
+      go.disabled = ex.linked === $("#mUrl").value.trim();
+      go.onclick = async () => {
+        go.disabled = true;
+        if (await linkProjDoc(ex.name, $("#mUrl").value.trim())) { $("#mountDlg").close(); if ($("#prefsDlg").open) renderProjDoc(); openContextView(ex.name); }
+        else go.disabled = false;
+      };
+      exBox.replaceChildren(el("p", null, ex.linked === $("#mUrl").value.trim()
+        ? L("{p} ya tiene este documento vinculado: no hace falta montar nada.", { p: ex.name })
+        : L("Ya tienes todos sus repos en {p}. En vez de crear otra carpeta, puedes vincular el documento a ese proyecto.", { p: ex.name })), go);
+    }
     $("#mPlan").hidden = false; $("#mGo").disabled = false; mountMsg("");
   } catch (e) { mountPlan = null; $("#mPlan").hidden = true; $("#mGo").disabled = true; mountMsg(e.message, true); }
   b.disabled = false;
@@ -5969,10 +6088,11 @@ $("#mRead").onclick = mountRead;
 $("#mUrl").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); mountRead(); } });
 $("#mGo").onclick = async () => {
   if (!mountPlan) return;
-  const repos = [...document.querySelectorAll("#mRepos input:checked")].map((c) => c.value);
+  const repos = [...document.querySelectorAll("#mRepos select")].filter((x) => x.value).map((x) => ({ repo: x.dataset.repo, how: x.value }));
   const name = $("#mName").value.trim();
   const b = $("#mGo"); b.disabled = true; $("#mRead").disabled = true;
-  mountMsg(repos.length ? L("Clonando {n} repos… puede tardar unos minutos.", { n: repos.length }) : L("Creando la carpeta…"));
+  const clones = repos.filter((r) => r.how === "clone").length;
+  mountMsg(clones ? L("Clonando {n} repos… puede tardar unos minutos.", { n: clones }) : L("Creando la carpeta…"));
   try {
     const r = await api("/api/context/setup", { url: $("#mUrl").value.trim(), name, repos });
     const bad = r.results.filter((x) => !x.ok);
@@ -5983,21 +6103,91 @@ $("#mGo").onclick = async () => {
     mountPlan = null; $("#mPlan").hidden = true;
     await refreshState().catch(() => {});
     if ($("#prefsDlg").open) renderProjDoc();
-    if (!bad.length && !r.syncError) toast(lines[0], 5000, "success");
+    if (!bad.length && !r.syncError) { toast(lines[0], 5000, "success"); $("#mountDlg").close(); openContextView(r.name); }
   } catch (e) { mountMsg(e.message, true); b.disabled = false; }
   $("#mRead").disabled = false;
 };
+// Link (or, with "", unlink) a project's shared document; true when it worked.
+async function linkProjDoc(project, url) {
+  try {
+    await api("/api/context", { project, action: "link", url });
+    toast(url ? L("Documento compartido de {p} vinculado y descargado", { p: project }) : L("{p} ya no tiene documento compartido", { p: project }), 4000, "success");
+    await refreshState().catch(() => {});
+    return true;
+  } catch (e) { toast(L("No se pudo vincular el documento de {p}: {e}", { p: project, e: e.message }), 10000, "error"); return false; }
+}
 async function saveProjDoc() {
   const docs = state.sharedDocs || {};
   const changed = [...document.querySelectorAll("#pProjDoc input")].filter((i) => i.value.trim() !== (docs[i.dataset.project]?.url || ""));
-  for (const i of changed) {
-    try {
-      await api("/api/context", { project: i.dataset.project, action: "link", url: i.value.trim() });
-      toast(i.value.trim() ? L("Documento compartido de {p} vinculado y descargado", { p: i.dataset.project }) : L("{p} ya no tiene documento compartido", { p: i.dataset.project }), 4000, "success");
-    } catch (e) { toast(L("No se pudo vincular el documento de {p}: {e}", { p: i.dataset.project, e: e.message }), 10000, "error"); }
-  }
-  if (changed.length) await refreshState().catch(() => {});
+  for (const i of changed) await linkProjDoc(i.dataset.project, i.value.trim());
 }
+// ---------- Contexto del proyecto: what the panel downloaded from the shared document, as Claude finds it ----------
+let ctxProject = "", ctxFile = "";
+const CTX_KIND = { index: "Mapa para Claude", confluence: "Confluence", github: "GitHub", jira: "Jira", figma: "Figma" };
+async function openContextView(project, file) {
+  ctxProject = project; ctxFile = file || "proyecto.md";
+  $("#ctxTitle").textContent = L("Contexto de {p}", { p: project });
+  $("#ctxSub").textContent = ""; $("#ctxFoot").textContent = "";
+  $("#ctxList").replaceChildren(); $("#ctxView").replaceChildren(el("div", "jnote", L("Cargando…")));
+  if (!$("#ctxDlg").open) $("#ctxDlg").showModal();
+  await loadContextView();
+}
+async function loadContextView() {
+  const project = ctxProject;
+  let d;
+  try { d = await api("/api/context/files", { project }); }
+  catch (e) { $("#ctxList").replaceChildren(); $("#ctxView").replaceChildren(el("div", "jnote err", e.message)); return; }
+  if (project !== ctxProject) return;
+  const st = d.status || {};
+  $("#ctxSub").replaceChildren();
+  const a = el("a", null, `«${d.title}»`); a.href = d.url; a.target = "_blank"; a.rel = "noopener noreferrer";
+  $("#ctxSub").append(a, document.createTextNode(" · " + [d.repos.length ? L("Repos: {r}", { r: d.repos.join(", ") }) : "", d.checkedAt ? L("comprobado {t}", { t: ago(d.checkedAt) }) : ""].filter(Boolean).join(" · ")));
+  $("#ctxFoot").textContent = L("Copia local en {f}. Claude recibe solo el mapa y lee los ficheros cuando le hacen falta.", { f: d.folder });
+  const list = $("#ctxList"); list.replaceChildren();
+  const fileBtn = (f) => {
+    const b = el("button"); b.type = "button"; b.dataset.file = f.file;
+    b.setAttribute("aria-current", String(f.file === ctxFile));
+    const kb = f.size >= 1024 ? `${Math.round(f.size / 1024)} KB` : `${f.size} B`;
+    b.append(el("span", null, f.title || f.file), el("small", null, [L(CTX_KIND[f.kind] || f.kind), f.children ? L("{n} tickets", { n: f.children }) : "", kb].filter(Boolean).join(" · ")));
+    b.onclick = () => showContextFile(f);
+    return b;
+  };
+  const [idx, doc, ...rest] = d.files;
+  list.append(fileBtn(doc), fileBtn(idx));
+  if (rest.length) list.append(el("h3", null, L("Descargado ({n})", { n: rest.length })), ...rest.map(fileBtn));
+  if (d.others.length) {
+    list.append(el("h3", null, L("Otros enlaces ({n})", { n: d.others.length })));
+    for (const o of d.others) {
+      const row = el("div", "cother"), link = el("a", null, o.url); link.href = o.url; link.target = "_blank"; link.rel = "noopener noreferrer";
+      row.append(link, o.error ? el("small", "err", o.error) : el("small", null, L("No se descarga: solo se lista")));
+      list.append(row);
+    }
+  }
+  if (st.error) list.prepend(el("div", "cother", el("small", "err", L("No se pudo comprobar: {e}", { e: st.error }))));
+  showContextFile(d.files.find((f) => f.file === ctxFile) || doc);
+}
+async function showContextFile(f) {
+  ctxFile = f.file;
+  for (const b of document.querySelectorAll("#ctxList button")) b.setAttribute("aria-current", String(b.dataset.file === f.file));
+  const view = $("#ctxView");
+  let r;
+  try { r = await api("/api/context/file", { project: ctxProject, file: f.file }); }
+  catch (e) { view.replaceChildren(el("div", "jnote err", e.message)); return; }
+  if (ctxFile !== f.file) return;
+  const src = el("div", "ctxsrc");
+  src.append(el("span", "mono", f.file));
+  if (f.url) { const a = el("a", null, L("Abrir original")); a.href = f.url; a.target = "_blank"; a.rel = "noopener noreferrer"; src.append(a); }
+  view.replaceChildren(src, renderMarkdown(r.content));
+  view.scrollTop = 0;
+}
+$("#ctxRefresh").onclick = async () => {
+  const b = $("#ctxRefresh"); b.disabled = true;
+  try { await api("/api/context", { project: ctxProject, action: "sync" }); toast(L("Contexto de {p} comprobado", { p: ctxProject }), 3000, "success"); }
+  catch (e) { toast(e.message, 8000, "error"); }
+  b.disabled = false;
+  await refreshState().catch(() => {});
+  if ($("#ctxDlg").open) await loadContextView();
+};
 async function saveProjLang() {
   const map = state.publishLang || {};
   const changed = [...document.querySelectorAll("#pProjLang select")].filter((s) => s.value !== (map[s.dataset.project] || ""));
