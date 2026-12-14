@@ -316,6 +316,7 @@ const EN = {
   "Solo creo repositorios en una carpeta de proyecto dentro de {d}": "I only create repositories in a project folder inside {d}",
   "Repositorio git creado (rama main)": "Git repository created (branch main)",
   "Está trabajando. Párala antes de archivarla.": "It is working. Stop it before archiving it.",
+  "Está archivada. Reactívala para escribirle.": "It is archived. Reactivate it to write to it.",
   "Esta tarea aún no ha empezado": "This task has not started yet",
   "Está trabajando. Espera a que termine o párala.": "It is working. Wait for it to finish or stop it.",
   "No pude abrir la terminal: ": "Could not open the terminal: ",
@@ -3824,6 +3825,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (action === "send") {
+    if (chat.archived) return sendJSON(res, 409, { error: L("Está archivada. Reactívala para escribirle.") });
     const text = String(body.text || "").trim();
     const files = attachmentsOf(body.files);
     if (!text && !files.length) return sendJSON(res, 400, { error: L("Mensaje vacío") });
