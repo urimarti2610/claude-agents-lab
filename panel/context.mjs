@@ -600,6 +600,14 @@ export function createContext({ dir, atlassian, figmaToken, L = (s, v) => (v ? s
     return st.inflight;
   }
 
+  // Reads one document as it is now (title, version, Markdown): the team's document, which is not a project context.
+  async function readDoc(url) {
+    const cfg = atlassian() || null;
+    const main = await mainSource(url, cfg);
+    const d = await providers[main.kind].read(main, cfg);
+    return { title: d.title, url: d.url, version: String(d.version ?? ""), markdown: d.markdown };
+  }
+
   // Reads a document without storing anything: what setting up its workspace would need (title and repos).
   async function preview(url) {
     const cfg = atlassian() || null;
@@ -612,6 +620,7 @@ export function createContext({ dir, atlassian, figmaToken, L = (s, v) => (v ? s
     folder,
     sync,
     preview,
+    readDoc,
     // Before a task starts: a check unless one just happened, waiting at most `wait` ms (then the local copy is used).
     async fresh(project, url, wait = 10_000) {
       const st = state.get(project);
