@@ -46,6 +46,26 @@ check is failing*, *draft*.
 | Create PR | From a task whose branch has no PR yet: asks the agent to commit, push and `gh pr create`, with the Jira key in the title. |
 | **Let Claude fix it** | New task in a separate copy, on the PR's branch, told exactly why it can't be merged (failing checks, conflicts, behind, changes requested). It fixes and pushes; it doesn't merge. |
 
+### Copilot review of the task's PR
+
+On the PR of the task you are in (the row marked *this task*), the panel can ask GitHub Copilot for a code review and
+hand what it says to Claude:
+
+1. **Ask Copilot for a review** runs `gh pr edit <n> --add-reviewer @copilot` (gh 2.80 or newer). The panel then checks
+   that GitHub kept the request; if it didn't, or gh refuses, it says Copilot can't review PRs in this repo or with your
+   account (it needs Copilot with code review on your account or organization).
+2. The row shows where it is: **review requested**, **Copilot is reviewing…** (its *Running Copilot Code Review*
+   workflow is going) and, once it is done, **Copilot left N comments** with a link to the review. It checks again
+   every 20 seconds while Copilot works. If the branch moved after the review, it says so and offers another review.
+3. **Let Claude review it** sends the task a short message: Copilot's comments (file:line and text, from the GitHub
+   API, only the latest Copilot review and not the replies), and the ask: fix what is right, say in one line why for
+   what it disagrees with, test, commit and push, don't touch the threads on GitHub, don't merge. With more than five
+   comments (or long ones) they go to a Markdown file in the panel's data folder (`~/.local/share/claude-panel/uploads`),
+   attached to the message, instead of inline.
+
+Where it looks: the PR's reviews and review comments (REST), the pending review requests (GraphQL: REST's
+`requested_reviewers` leaves bots like Copilot out) and the Actions runs of the PR's head commit.
+
 **Several PRs at once**: select them (or *Select all*) and choose:
 
 - Direct, run by the panel now: **Merge**, **Update branch**, **Close**.

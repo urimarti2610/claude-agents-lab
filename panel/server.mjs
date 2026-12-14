@@ -23,6 +23,7 @@ import * as quality from "./quality.mjs";
 import { createContext } from "./context.mjs";
 import { createJira, JIRA_KEY_RE, JIRA_ISSUE_RE } from "./jira.mjs";
 import { createQa } from "./qa.mjs";
+import * as copilot from "./copilot.mjs";
 
 const PORT = Number(process.env.CLAUDE_PANEL_PORT || 4777);
 // The projects folder: every folder directly inside it is a project. Chosen in the page (setup wizard,
@@ -75,6 +76,14 @@ const MODE_LABEL = { default: "Preguntar", acceptEdits: "Aceptar ediciones", pla
 const LANGS = new Set(["es", "en"]);
 let uiLang = "es";
 const EN = {
+  "Arregla lo que tenga razón. Con lo que no estés de acuerdo, no lo cambies: dime en una línea por qué. Prueba, haz commit y push a {b}. No contestes ni resuelvas los hilos en GitHub. No hagas merge.": "Fix what it is right about. Where you disagree, don't change it: tell me why in one line. Test, commit and push to {b}. Don't reply to or resolve the threads on GitHub. Don't merge.",
+  "Copilot ha revisado el PR #{n} ({b}) de {repo} y no ha dejado comentarios en el código.": "Copilot reviewed PR #{n} ({b}) of {repo} and left no comments on the code.",
+  "Copilot ha revisado el PR #{n} ({b}) de {repo} y ha dejado {count} comentario(s):": "Copilot reviewed PR #{n} ({b}) of {repo} and left {count} comment(s):",
+  "Copilot ha revisado el PR #{n} ({b}) de {repo} y ha dejado {count} comentarios. Están en el archivo adjunto (archivo:línea y texto de cada uno).": "Copilot reviewed PR #{n} ({b}) of {repo} and left {count} comments. They are in the attached file (file:line and text of each).",
+  "Copilot no puede revisar PR en este repo o con tu cuenta (hace falta Copilot con revisión de código activada). Detalle: {m}": "Copilot can't review PRs in this repo or with your account (it needs Copilot with code review turned on). Details: {m}",
+  "Tu versión de gh no sabe pedir revisión a Copilot: actualiza gh (2.80 o más nueva). Detalle: {m}": "Your gh version can't request a review from Copilot: update gh (2.80 or newer). Details: {m}",
+  "GitHub no ha aceptado a Copilot como revisor: Copilot no puede revisar PR en este repo o con tu cuenta (hace falta Copilot con revisión de código activada).": "GitHub didn't accept Copilot as a reviewer: Copilot can't review PRs in this repo or with your account (it needs Copilot with code review turned on).",
+  "Copilot aún no ha dejado su revisión": "Copilot hasn't left its review yet",
   "No encuentro ese servidor MCP": "Can't find that MCP server",
   "Los conectores de claude.ai se quitan en claude.ai → Ajustes → Conectores": "claude.ai connectors are removed on claude.ai → Settings → Connectors",
   "Este servidor no lo añadiste tú: apágalo en todo, o quita el plugin que lo trae con /plugin": "You didn't add this server: turn it off everywhere, or remove the plugin that brings it with /plugin",
@@ -3072,6 +3081,55 @@ async function prDetail(repo, number) {
   };
 }
 
+// ---------- Copilot code review on a PR (asked from the task's PR, then handed to Claude) ----------
+// Every array of a paginated REST list (`--paginate --slurp` gives one array per page).
+const ghList = async (endpoint) => ((await ghJSON(["api", "--paginate", "--slurp", endpoint])) || []).flat();
+async function copilotReview(repo, number) {
+  const [pr, reviews, comments, requested] = await Promise.all([
+    ghJSON(["api", `repos/${repo}/pulls/${number}`]),
+    ghList(`repos/${repo}/pulls/${number}/reviews?per_page=100`),
+    ghList(`repos/${repo}/pulls/${number}/comments?per_page=100`),
+    // Pending reviewers, bots included (REST's requested_reviewers leaves Copilot out).
+    ghGraphQL(`query($owner:String!,$name:String!,$n:Int!){repository(owner:$owner,name:$name){pullRequest(number:$n){reviewRequests(first:20){nodes{requestedReviewer{... on Bot{login} ... on User{login}}}}}}}`, { ...ownerName(repo), n: number })
+      .then((d) => (d?.repository?.pullRequest?.reviewRequests?.nodes || []).map((x) => x.requestedReviewer?.login).filter(Boolean)),
+  ]);
+  // A Copilot review can run as an Actions workflow on the PR's head commit: while it runs, Copilot is reviewing.
+  const sha = /^[0-9a-f]{40}$/.test(pr?.head?.sha || "") ? pr.head.sha : "";
+  const runs = sha ? await ghJSON(["api", `repos/${repo}/actions/runs?head_sha=${sha}&per_page=30`]).then((d) => d?.workflow_runs || []).catch(() => []) : [];
+  return { ...copilot.copilotState({ pr, reviews, comments, requested, runs }), branch: pr?.head?.ref || "", open: pr?.state === "open" };
+}
+async function copilotRequest(repo, number) {
+  try {
+    await gh(["pr", "edit", String(number), "-R", repo, "--add-reviewer", "@copilot"], { timeout: 60_000 });
+  } catch (e) {
+    throw new Error(copilot.requestError(e.message, L) || e.message);
+  }
+  // gh can finish without error and GitHub still drop the request (no Copilot for this repo or account): check it stuck.
+  const st = await copilotReview(repo, number);
+  // (A review takes Copilot well over the second this takes, so "done" here means the request did not stick either.)
+  if (st.state !== "requested" && st.state !== "reviewing") {
+    throw new Error(L("GitHub no ha aceptado a Copilot como revisor: Copilot no puede revisar PR en este repo o con tu cuenta (hace falta Copilot con revisión de código activada)."));
+  }
+  return st;
+}
+// Hands Copilot's comments to the task: inline when they are few, otherwise in a file attached to the message.
+async function copilotToClaude(chat, repo, number) {
+  const st = await copilotReview(repo, number);
+  if (!st.reviewed) throw new Error(L("Copilot aún no ha dejado su revisión"));
+  const { text, file } = copilot.copilotPrompt({ repo, number, branch: st.branch, comments: st.comments }, L);
+  let files = [];
+  if (file) {
+    const dir = path.join(UPLOADS, `${new Date().toISOString().slice(0, 10)}-${crypto.randomBytes(4).toString("hex")}`);
+    fs.mkdirSync(dir, { recursive: true });
+    const f = path.join(dir, `copilot-pr-${number}.md`);
+    fs.writeFileSync(f, file);
+    files = attachmentsOf([f]);
+  }
+  console.log(`[copilot] ${repo}#${number} -> task ${chat.id}: ${st.count} comment(s)${file ? ", in " + files[0]?.path : ", inline"}`);
+  send(chat, text, files);
+  return { count: st.count, file: files[0]?.path || null };
+}
+
 // Background sweep: new Dependabot alerts in any project repo reach the page as a notification.
 const SEC_SEEN_FILE = path.join(DATA, "security-seen.json");
 const secSeen = readJSON(SEC_SEEN_FILE, {}); // repo -> [alert numbers already shown]
@@ -3590,6 +3648,17 @@ const server = http.createServer(async (req, res) => {
         return sendJSON(res, 502, { error: short(e.message, 300) });
       }
     }
+    if (url.pathname === "/api/gh/copilot") {
+      const number = Number(url.searchParams.get("number"));
+      try {
+        const r = await projectRepo(String(url.searchParams.get("project") || ""), String(url.searchParams.get("repo") || ""));
+        if (!r || !Number.isInteger(number) || number < 1) return sendJSON(res, 400, { error: L("PR no válido") });
+        const st = await copilotReview(r.repo, number);
+        return sendJSON(res, 200, { ...st, comments: undefined });
+      } catch (e) {
+        return sendJSON(res, 502, { error: short(e.message, 300) });
+      }
+    }
     if (url.pathname === "/api/tools") {
       try {
         return sendJSON(res, 200, await toolCatalog(String(url.searchParams.get("project") || ""), url.searchParams.has("fresh")));
@@ -3992,6 +4061,18 @@ const server = http.createServer(async (req, res) => {
         await gh(["api", "-X", "PATCH", `repos/${r.repo}`, "-f", "security_and_analysis[secret_scanning][status]=enabled", "-f", "security_and_analysis[secret_scanning_push_protection][status]=enabled"]);
         ghCache.clear();
         return sendJSON(res, 200, { ok: true });
+      }
+      if (parts[2] === "copilot-review") {
+        if (!okNumber) return sendJSON(res, 400, { error: L("PR no válido") });
+        const st = await copilotRequest(r.repo, number);
+        return sendJSON(res, 200, { ok: true, ...st, comments: undefined });
+      }
+      if (parts[2] === "copilot-claude") {
+        if (!okNumber) return sendJSON(res, 400, { error: L("PR no válido") });
+        const c = typeof body.chat === "string" ? chats.get(body.chat) : null;
+        if (!c || c.project !== project) return sendJSON(res, 404, { error: L("Tarea no encontrada") });
+        if (c.archived) return sendJSON(res, 409, { error: L("Está archivada. Reactívala para escribirle.") });
+        return sendJSON(res, 200, { ok: true, ...(await copilotToClaude(c, r.repo, number)) });
       }
       if (parts[2] === "update-branch") {
         // Brings the base branch into the PR branch (a merge commit), the same as GitHub's "Update branch".

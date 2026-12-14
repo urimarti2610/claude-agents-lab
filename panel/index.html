@@ -548,6 +548,9 @@
   .gbulk.idle b { font-weight: 400; }
   .gbulk.idle input { margin: 0 8px 0 2px; }
   .gpr .gbtns { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 3px; }
+  .gpr .gcop { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: 12px; color: var(--fg-muted); min-width: 0; }
+  .gpr .gcop a { color: var(--accent); overflow-wrap: anywhere; }
+  .gpr .gcop .gst { white-space: normal; }
   .gpr select.input { width: auto; font-size: 12px; padding: 2px 28px 2px 10px; height: 28px; line-height: 22px; }
   .gpr .gdetail { font-size: 12px; display: grid; gap: 6px; background: var(--canvas-subtle); border-radius: var(--radius); padding: 8px; }
   .gpr .gdetail ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; }
@@ -1811,6 +1814,19 @@ const LANG = localStorage.getItem("panelLang") || (/^es\b/i.test(navigator.langu
 if (LANG === "en") document.documentElement.style.setProperty("--mine-label", '"this task · "');
 document.documentElement.lang = LANG;
 const EN = {
+  "Pedir revisión a Copilot": "Ask Copilot for a review",
+  "Pedir otra revisión a Copilot": "Ask Copilot for another review",
+  "Pide a GitHub Copilot que revise este PR. Hace falta Copilot con revisión de código en tu cuenta o en la organización.": "Asks GitHub Copilot to review this PR. It needs Copilot with code review on your account or organization.",
+  "Pidiendo…": "Requesting…",
+  "Revisión pedida a Copilot en #{n}": "Copilot review requested on #{n}",
+  "Copilot: revisión pedida": "Copilot: review requested",
+  "Copilot está revisando…": "Copilot is reviewing…",
+  "Copilot no ha dejado comentarios": "Copilot left no comments",
+  "Copilot ha dejado 1 comentario": "Copilot left 1 comment",
+  "Copilot ha dejado {n} comentarios": "Copilot left {n} comments",
+  "(sobre {c}, un commit anterior)": "(on {c}, an earlier commit)",
+  "Le pasa los comentarios de Copilot a {x}: arregla lo que tenga razón y te dice en qué no está de acuerdo": "Hands Copilot's comments to {x}: it fixes what is right and tells you what it disagrees with",
+  "Copilot: {e}": "Copilot: {e}",
   "Sin título": "Untitled",
   "Trabaja en el issue #{n} de {repo}: \"{t}\". {url}\n1. Léelo con `gh issue view {n} --comments`, resume qué pide y propón un plan antes de tocar código.\n2. Cuando esté hecho y probado: commit, push de esta rama y abre un PR con `gh pr create` con \"Closes #{n}\" en la descripción y cómo lo has probado.\n3. No hagas merge: lo hago yo desde el panel.": "Work on issue #{n} of {repo}: \"{t}\". {url}\n1. Read it with `gh issue view {n} --comments`, sum up what it asks for and propose a plan before touching code.\n2. When it's done and tested: commit, push this branch and open a PR with `gh pr create` with \"Closes #{n}\" in the description and how you tested it.\n3. Don't merge: I do that from the panel.",
   "Comentarios de revisión sin resolver en el PR #{n} ({b}) de {repo}:\n\n{threads}\n\nAtiende cada uno: cambia el código o, si no estás de acuerdo, explícame por qué. Prueba, haz commit y push a {b}. No contestes ni resuelvas los hilos en GitHub: dime qué has hecho con cada uno. No hagas merge.": "Unresolved review comments on PR #{n} ({b}) of {repo}:\n\n{threads}\n\nAddress each one: change the code or, if you disagree, tell me why. Test, commit and push to {b}. Don't reply to or resolve the threads on GitHub: tell me what you did with each one. Don't merge.",
@@ -6712,6 +6728,67 @@ function ghIssueToClaude(project, repo, g, i, btn) {
     await refreshState(); openChat(id); location.hash = id;
   });
 }
+// GitHub Copilot's review of the task's PR: ask for it, see where it is, and hand its comments to the task.
+// The state is kept per PR so a refresh of the tab doesn't flash; while Copilot works the block checks again every 20 s.
+const copilotSt = new Map();
+function copilotBlock(project, repo, g, p, target) {
+  const box = el("div", "gcop"), key = g.repo + "#" + p.number;
+  box.setAttribute("aria-live", "polite");
+  let timer = null;
+  const askBtn = (again) => {
+    const b = el("button", "btn sm"); b.type = "button";
+    b.append(oct("eye"), document.createTextNode(L(again ? "Pedir otra revisión a Copilot" : "Pedir revisión a Copilot")));
+    b.title = L("Pide a GitHub Copilot que revise este PR. Hace falta Copilot con revisión de código en tu cuenta o en la organización.");
+    b.onclick = async () => {
+      b.disabled = true; b.lastChild.textContent = L("Pidiendo…");
+      try { const st = await api("/api/gh/copilot-review", { project, repo, number: p.number }); copilotSt.set(key, st); toast(L("Revisión pedida a Copilot en #{n}", { n: p.number })); fill(st); }
+      catch (e) { toast(e.message, 9000, "error"); b.disabled = false; b.lastChild.textContent = L(again ? "Pedir otra revisión a Copilot" : "Pedir revisión a Copilot"); }
+    };
+    return b;
+  };
+  const fill = (st) => {
+    clearTimeout(timer);
+    if (!box.isConnected && box.parentNode) return;
+    const parts = [];
+    if (st.state === "requested") parts.push(gst("pend", "clock", L("Copilot: revisión pedida")));
+    else if (st.state === "reviewing") parts.push(gst("pend", "sync", L("Copilot está revisando…")));
+    if (st.reviewed) {
+      const txt = !st.count ? L("Copilot no ha dejado comentarios") : L(st.count === 1 ? "Copilot ha dejado 1 comentario" : "Copilot ha dejado {n} comentarios", { n: st.count });
+      const s = gst(st.count ? "pend" : "ok", st.count ? "comment" : "check", "");
+      s.append(st.url ? extLink(st.url, txt) : document.createTextNode(txt));
+      if (st.state === "done" || st.count) {
+        parts.push(s);
+        if (st.stale && st.commit) parts.push(el("span", null, L("(sobre {c}, un commit anterior)", { c: st.commit })));
+      }
+    }
+    if (st.state === "none" || (st.state === "done" && st.stale)) parts.push(askBtn(st.state === "done"));
+    if (st.reviewed && st.count && st.state === "done") {
+      const go = el("button", "btn sm"); go.type = "button"; go.append(oct("sparkle-fill"), document.createTextNode(L("Que Claude lo revise")));
+      go.title = L("Le pasa los comentarios de Copilot a {x}: arregla lo que tenga razón y te dice en qué no está de acuerdo", { x: target.title || L("la tarea") });
+      go.onclick = async () => {
+        go.disabled = true;
+        try {
+          await api("/api/gh/copilot-claude", { project, repo, number: p.number, chat: target.id });
+          toast(L("Enviado a {x}", { x: target.title || L("la tarea") }));
+          if (target.id !== current?.id) { openChat(target.id); location.hash = target.id; }
+        } catch (e) { toast(e.message, 6000, "error"); }
+        go.disabled = false;
+      };
+      parts.push(go);
+    }
+    box.replaceChildren(...parts);
+    box.hidden = !parts.length;
+    if (st.state === "requested" || st.state === "reviewing") timer = setTimeout(() => box.isConnected && load(), 20_000);
+  };
+  const load = async () => {
+    try { const st = await api(`/api/gh/copilot?project=${encodeURIComponent(project)}&repo=${encodeURIComponent(repo)}&number=${p.number}`); copilotSt.set(key, st); fill(st); }
+    catch (e) { if (!copilotSt.has(key)) { box.replaceChildren(el("span", null, L("Copilot: {e}", { e: e.message }))); box.hidden = false; } }
+  };
+  const had = copilotSt.get(key);
+  if (had) fill(had); else box.hidden = true;
+  load();
+  return box;
+}
 async function sendToAgent(branch, text) {
   const target = chatForBranch(branch) || current;
   try { await api(`/api/chats/${target.id}/send`, { text }); toast(L("Enviado a {x}", { x: target.title || L("la tarea") })); if (target.id !== current.id) { openChat(target.id); location.hash = target.id; } }
@@ -7094,7 +7171,10 @@ async function refreshGh(fresh) {
       detail.hidden = !detail.hidden; more.textContent = L(detail.hidden ? "Ver cambios" : "Ocultar");
       detail.hidden ? ghOpen.delete(p.number) : (ghOpen.add(p.number), loadDetail());
     };
-    row.append(top, title, meta, ...(note ? [note] : []), ...(prOwn ? [prOwn] : []), btns, detail);
+    // Copilot review: only on this task's PR, where its comments have a task to go to.
+    const copTask = p.branch === myBranch && chatForBranch(p.branch);
+    const cop = copTask ? copilotBlock(project, repo, g, p, copTask) : null;
+    row.append(top, title, meta, ...(note ? [note] : []), ...(prOwn ? [prOwn] : []), ...(cop ? [cop] : []), btns, detail);
     prBox.push(row);
   }
   // A branch with work but no PR yet: one click asks its agent to open it.
