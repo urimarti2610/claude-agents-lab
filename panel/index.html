@@ -97,8 +97,8 @@
   .counter { display: inline-block; min-width: 20px; padding: 0 6px; border-radius: 2em; font-size: 12px; font-weight: 500; line-height: 18px;
     text-align: center; background: color-mix(in srgb, var(--fg-muted) 18%, transparent); color: var(--fg); }
   .state { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 2em; font-size: 13px; font-weight: 500; color: #fff; line-height: 16px; }
-  .state.working { background: var(--accent); } .state.waiting { background: var(--attention); } .state.idle { background: var(--success); }
-  @media (prefers-color-scheme: dark) { .state.working, .state.waiting, .state.idle { color: var(--canvas); } }
+  .state.working { background: var(--accent); } .state.waiting { background: var(--attention); } .state.idle { background: var(--success); } .state.archived { background: var(--fg-muted); }
+  @media (prefers-color-scheme: dark) { .state.working, .state.waiting, .state.idle, .state.archived { color: var(--canvas); } }
   .bar { height: 8px; border-radius: 4px; background: var(--track); overflow: hidden; }
   .bar > i { display: block; height: 100%; background: var(--accent); border-radius: 4px; transition: width .25s ease-out; }
   .bar.warn > i { background: var(--attention); } .bar.crit > i { background: var(--danger); }
@@ -856,6 +856,12 @@
   .opt small { color: var(--fg-muted); font-size: 12px; }
   .opt[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-subtle); }
   .q .other { margin-top: 8px; width: 100%; }
+  /* An archived task opened: read only. The box to write is replaced by this bar until it is reactivated. */
+  #archBar { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px dashed var(--border); border-radius: var(--radius); background: var(--canvas-subtle); color: var(--fg-muted); }
+  #archBar[hidden] { display: none; }
+  #archBar > span:first-of-type { flex: 1; min-width: 0; }
+  #archBar b { color: var(--fg); }
+  #composer.archived .editor, #composer.archived #suggest, #composer.archived #agentDock { display: none; }
   .editor { border: 1px solid var(--border); border-radius: var(--radius); background: var(--canvas); position: relative; }
   /* pasted or dropped files: thumbnails / name pills above the text, and the same under your message in the chat */
   .chip.clip { border: 0; background: none; width: 28px; justify-content: center; cursor: pointer; }
@@ -1236,6 +1242,8 @@
           <div id="pending"></div>
           <div id="suggest" hidden></div>
           <div id="agentDock" hidden></div>
+          <div id="archBar" role="status" hidden><span data-oct="archive"></span><span><b>Tarea archivada: desactivada.</b> Puedes leerla, pero no escribirle. Al reactivarla se desarchiva y vuelve a la lista con todo su historial.</span>
+            <button id="unarchBtn" class="btn primary sm" type="button"><span data-oct="play"></span>Reactivar</button></div>
           <div class="editor">
             <ul id="cmdPop" role="listbox" aria-label="Comandos" hidden></ul>
             <div id="attach" hidden></div>
@@ -1265,7 +1273,7 @@
       <button type="button" role="tab" id="dtArch" aria-selected="false"><span data-oct="archive"></span>Archivadas</button>
     </nav>
     <div class="main" id="archPane" hidden>
-      <p class="muted" style="margin:0">Tareas que archivaste, de la más reciente a la más antigua. Al reabrirla vuelve a la lista con todo su historial.</p>
+      <p class="muted" style="margin:0">Tareas que archivaste, de la más reciente a la más antigua. Ábrela para leerla; al reactivarla vuelve a la lista con todo su historial.</p>
       <div id="archWt" class="archwt" hidden></div>
       <div id="archList" class="importlist"></div>
     </div>
@@ -1928,8 +1936,6 @@ const EN = {
   "GitHub no deja mergearlo ahora": "GitHub won't merge it right now",
   "Archivadas": "Archived",
   "Archivadas ({n})": "Archived ({n})",
-  "Reabrir": "Reopen",
-  "Tarea reabierta": "Task reopened",
   "No hay tareas archivadas.": "No archived tasks.",
   "Ponle nombre a esta tarea": "Name this task",
   "Claude in Chrome: activado": "Claude in Chrome: on",
@@ -1937,7 +1943,14 @@ const EN = {
   "Claude in Chrome activado: se aplica desde tu próximo mensaje": "Claude in Chrome on: applies from your next message",
   "Claude in Chrome desactivado: se aplica desde tu próximo mensaje": "Claude in Chrome off: applies from your next message",
   "Puede usar tu Chrome (con la extensión de Claude) para navegar, rellenar formularios y probar webs.": "It can use your Chrome (with the Claude extension) to browse, fill in forms and test websites.",
-  "Tareas que archivaste, de la más reciente a la más antigua. Al reabrirla vuelve a la lista con todo su historial.": "Tasks you archived, newest first. Reopening one brings it back to the list with all its history.",
+  "Tareas que archivaste, de la más reciente a la más antigua. Ábrela para leerla; al reactivarla vuelve a la lista con todo su historial.": "Tasks you archived, newest first. Open one to read it; reactivating it brings it back to the list with all its history.",
+  "Tarea archivada: desactivada.": "Archived task: deactivated.",
+  "Puedes leerla, pero no escribirle. Al reactivarla se desarchiva y vuelve a la lista con todo su historial.": "You can read it but not write to it. Reactivating it unarchives it and brings it back to the list with all its history.",
+  "Reactivar": "Reactivate",
+  "Ver": "View",
+  "Tarea reactivada": "Task reactivated",
+  "Archivada · {ago}": "Archived · {ago}",
+  "Abrir la tarea archivada de Claude que trabajó en {k}": "Open the archived Claude task that worked on {k}",
   "Cambiar el estado en Jira": "Change the status in Jira",
   "Mover {x} a": "Move {x} to",
   "No hay otros estados disponibles.": "No other statuses available.",
@@ -2306,7 +2319,6 @@ const EN = {
   "Esta tarea trabaja en {k}": "This task works on {k}",
   "Claude:": "Claude:",
   "Abrir la tarea de Claude que trabaja en {k}": "Open the Claude task working on {k}",
-  "Reabrir la tarea archivada de Claude que trabajó en {k}": "Reopen the archived Claude task that worked on {k}",
   "Archivada": "Archived",
   "Empezar": "Start",
   "Solo la marca en curso y te la asigna": "Only marks it in progress and assigns it to you",
@@ -3482,12 +3494,19 @@ function renderHeader() {
   br.onclick = (ev) => { ev.stopPropagation(); openGitMenu(br); };
   const gi = $("#gitInit"); gi.hidden = c.isRepo !== false || !c.canInit;
   if (document.activeElement !== $("#title")) $("#title").value = c.title || "";
-  $("#stateLabel").className = "state " + c.status;
-  $("#stateLabel").replaceChildren(oct(STATUS_ICON[c.status], c.status === "working" ? "spin" : ""), document.createTextNode(STATUS[c.status]));
+  const arch = !!c.archived;
+  $("#stateLabel").className = "state " + (arch ? "archived" : c.status);
+  $("#stateLabel").replaceChildren(...(arch ? [oct("archive"), document.createTextNode(L("Archivada"))]
+    : [oct(STATUS_ICON[c.status], c.status === "working" ? "spin" : ""), document.createTextNode(STATUS[c.status])]));
+  // Archived: read only. The message box gives way to a bar that reactivates (unarchives) it.
+  $("#composer").classList.toggle("archived", arch); $("#archBar").hidden = !arch;
+  $("#archBtn").hidden = $("#sumBtn").hidden = arch;
+  $("#title").readOnly = arch;
   const act = $("#activity"); act.replaceChildren();
-  if (c.status === "working") { act.append(oct(TOOL_ICON[c.activityIcon] || "sync"), document.createTextNode(noEmoji(c.activity))); }
+  if (arch) act.append(document.createTextNode(L("Archivada · {ago}", { ago: ago(c.updated) })));
+  else if (c.status === "working") { act.append(oct(TOOL_ICON[c.activityIcon] || "sync"), document.createTextNode(noEmoji(c.activity))); }
   else act.append(document.createTextNode(c.status === "waiting" ? L("Abajo te espera una respuesta") : c.turns ? L("Esperando tu siguiente mensaje · {ago}", { ago: ago(c.updated) }) : L("Aún no ha empezado")));
-  $("#stopBtn").hidden = c.status === "idle";
+  $("#stopBtn").hidden = arch || c.status === "idle";
   renderAgentsSide();
   renderQuality(c);
   const m = c.mode || "default";
@@ -4122,6 +4141,13 @@ async function archiveChat(id) {
   } catch (e) { toast(e.message, 5000, "error"); }
 }
 $("#archBtn").onclick = () => current && archiveChat(current.id);
+$("#unarchBtn").onclick = async () => {
+  if (!current?.archived) return;
+  const id = current.id, b = $("#unarchBtn"); b.disabled = true;
+  try { await api(`/api/chats/${id}/unarchive`, {}); await refreshState(); if (current?.id === id) await openChat(id); toast(L("Tarea reactivada")); }
+  catch (e) { toast(e.message, 6000, "error"); }
+  finally { b.disabled = false; }
+};
 
 // ---------- MCP, plugins and skills per project ----------
 let toolsFor = null, toolsData = null;
@@ -5378,12 +5404,9 @@ async function loadArchived() {
     const top = el("div", "t"); top.append(el("b", null, x.repo ? `${x.project} / ${x.repo}` : x.project), document.createTextNode(" · " + (x.title || L("Sin título"))));
     const m = el("div", "m"); m.append(timeEl(x.updated));
     mid.append(top, m);
-    b.append(ic, mid, el("span", "go", L("Reabrir")));
-    b.onclick = async () => {
-      b.disabled = true;
-      try { await api(`/api/chats/${x.id}/unarchive`, {}); $("#dlg").close(); await refreshState(); openChat(x.id); location.hash = x.id; toast(L("Tarea reabierta")); }
-      catch (e) { toast(e.message, 6000, "error"); b.disabled = false; }
-    };
+    b.append(ic, mid, el("span", "go", L("Ver")));
+    // Opens it read only; the "Reactivar" bar where the message box goes unarchives it.
+    b.onclick = () => { $("#dlg").close(); openChat(x.id); };
     box.append(b);
   }
 }
@@ -5703,25 +5726,19 @@ function chatForBranch(branch) {
   return state.chats.find((c) => c.project === sideChat()?.project && (!ghRepoName || ghRepoOf(c) === ghRepoName) && (c.worktree?.branch === branch || c.branch === branch));
 }
 // Tasks opened from a row of the right panel keep that row's key (c.sources): the row links back to the newest one,
-// open or archived (state.archivedLinks). An archived one is reopened on click.
+// open or archived (state.archivedLinks). An archived one opens read only, with "Reactivar" to unarchive it.
 const ghKey = (g, what) => `gh:${g.repo}${what}`;
 const bySource = (key) => (c) => (c.sources || []).includes(key);
 function linkedTask(project, match) {
   return [...state.chats, ...(state.archivedLinks || [])].filter((c) => c.project === project && match(c))
     .sort((a, b) => !!a.archived - !!b.archived || (b.updated || 0) - (a.updated || 0))[0] || null;
 }
-async function openLinked(t) {
-  if (t.archived) {
-    try { await api(`/api/chats/${t.id}/unarchive`, {}); await refreshState(); toast(L("Tarea reabierta")); }
-    catch (e) { return toast(e.message, 6000, "error"); }
-  }
-  openChat(t.id); location.hash = t.id;
-}
+function openLinked(t) { openChat(t.id); location.hash = t.id; }
 function ownerButton(t, fallback, what) {
   const own = el("button", "jowner" + (t.archived ? " arch" : "")); own.type = "button";
   own.append(t.archived ? oct("archive") : statusIcon(t), el("span", null, L("Claude:")), el("b", null, (t.title || "").replace(JIRA_IN_TITLE, "") || fallback),
     el("span", "st", t.archived ? L("Archivada") : STATUS[t.status]));
-  own.title = t.archived ? L("Reabrir la tarea archivada de Claude que trabajó en {k}", { k: what }) : L("Abrir la tarea de Claude que trabaja en {k}", { k: what });
+  own.title = t.archived ? L("Abrir la tarea archivada de Claude que trabajó en {k}", { k: what }) : L("Abrir la tarea de Claude que trabaja en {k}", { k: what });
   own.onclick = () => openLinked(t);
   return own;
 }
