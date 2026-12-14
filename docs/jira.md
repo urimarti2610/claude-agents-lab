@@ -65,6 +65,36 @@ Searches are cached for 60 seconds, like the rest of the tab; ↻ reads them aga
 fields have a different id on each site: the panel finds them once a day in `/rest/api/3/field`. Calendars (sprint
 reviews, release dates) are not part of it.
 
+## Project status (EM, PM)
+
+**Estado del proyecto** puts the state of the sprint, the product and the project's context on one screen, with Claude
+actions for the people who manage it. Anyone opens it from the Jira tab (next to *Vista del proyecto*). With Preferences →
+General → Yo soy set to **EM** or **PM**, Detalles starts with an *Estado del proyecto* box (the sprint in one line, its
+progress, blockers, PRs waiting and epics missing from the document) and its **Abrir el estado del proyecto** button; *Calidad*
+and *MCP y skills* move below and start folded (once; they open again when you go back to DEV or QA). DEV sees no change.
+
+| Section | What it shows | Where it comes from |
+| --- | --- | --- |
+| **Sprint** | The board's active sprint: name, goal, dates, days left; progress by status category (to do / in progress / done) in tickets and story points when the site has that field; scope added after it started (created later, or moved into it later per the changelog's *Sprint* field); blocked tickets in it; tickets in progress with no change for 3+ days. | Board and active sprint (agile API), 1 search `sprint = <id>` with the changelog (paged by 100) |
+| **Ask Claude** | Two groups, both always there: **Producto** (stakeholder report, release notes, tickets without acceptance criteria or design, missing documentation) and **Equipo** (sprint report, prepare the daily, prepare the retro, what has been stuck for days and why, message to the team). PM sees *Producto* first; everyone else *Equipo* first. | — |
+| **Epics** | The overview's epics with progress. | Same as *Vista del proyecto* (shared cache) |
+| **Context health** | Whether the project has a shared document, its last check and error, links that fail, and the open epics it never mentions (by key or title, in the local copy of the document and what it links). | The local copy (`context/<project>/`) |
+| **PRs** | Open PRs of the project's repos (every repo of a workspace) that are 3+ days old or have no review yet (drafts don't wait for review). | `gh pr list` per repo, in parallel |
+| **QA queue** | The overview's *For QA*. | Same as *Vista del proyecto* |
+
+Every section loads on its own (one failing shows its error), the whole screen is cached for 60 seconds per project and ↻
+reads it again. Nothing is written to Jira or GitHub.
+
+**Claude actions.** Each one starts a task in the project (at a workspace's root, in the main folder of a single repo).
+First the panel writes what it gathered into a folder of the data folder, `estado/<project>-<id>/`: `ESTADO.md` (a short
+summary, the list of files and the rules), `sprint.json`, `blockers.json`, `epics.json`, `qa.json`, `context.json`,
+`prs.json`, plus `tickets.json` (open tickets with whether they have acceptance criteria and a design reference) for the
+tickets action and `merged.json` (PRs merged in the last 14 days) for the release notes, and an empty `drafts/`. Claude
+may read that folder without asking. Its first message is short (a few hundred characters): what to produce, the folder,
+and where to leave the draft (`drafts/<name>.md`). Anything that goes outward (Jira comments, Confluence pages, messages)
+is only a draft and Claude must ask before publishing it. The project's shared document still reaches Claude as its short
+map. Archiving the task deletes its folder; one prepared but never started is deleted a day later.
+
 ## Actions
 
 | Action | What it does |
@@ -116,6 +146,39 @@ Choose the team's board in Preferences → Equipo. The **Triaje** button in the 
 - Each issue shows what's missing to plan it: no epic, no estimate (only when the board has an estimation field), no description, no acceptance criteria (looked for in the description: *criterios de aceptación*, *acceptance criteria*, *AC:*, *DoD*, *dado/cuando/entonces*, *given/when/then*; bugs are exempt), no assignee. Issues created in the last 7 days are *Nuevos*. Chips filter by each gap, with counts.
 - On each issue: priority, epic and sprint (applied in Jira when changed), **Asignármelo**, and **Pedir lo que falta**: an editable draft comment to the reporter, published only when you press *Publicar en Jira*.
 - **Que Claude haga el triaje** writes the list to a folder in the data folder (`triage/<board>-<id>/BACKLOG.md` and `backlog.json`, purged after 7 days) and starts a task with a short message pointing to it, plus the team's triage skill when the team document has one. Claude proposes; it doesn't change Jira until you tell it.
+## For QA: ready to test, the dev's checks and Playwright
+
+With **Preferences → General → Yo soy: QA**, the Jira tab helps whoever tests. DEV, EM and PM see it as before.
+
+**Listo para probar.** Under each ticket's summary, a badge and its main reason; click the line for every reason:
+
+| Badge | When |
+| --- | --- |
+| Green, *Listo para probar* | A merged PR, or an open one (not a draft) whose CI is green or has no checks, **and** a QA status or a "ready for QA" comment. The dev's checks, if attached, don't fail. |
+| Yellow, *Casi* | There is a PR, but its checks fail or are running, it is a draft, there is no QA status nor ready comment yet, or the dev's checks fail. |
+| Grey, *Aún no* | No open or merged PR. |
+
+Where each signal comes from, read only and never through an MCP:
+
+- **Status**: the same QA status detection as the project overview (`QA`, `Review`, `Testing`, `Pruebas`, `Validación`…).
+- **PRs**: the latest 100 PRs of the project's repos (`gh pr list`, one call per repo) whose title, branch or description name the key; a ticket with none there asks Jira's development panel (the same lookup as *Test (QA)*). Then, per PR found, `gh pr view` for its head, the CI of that head (`statusCheckRollup`) and its comments.
+- **Comments**: those written since the ticket's last status change (from its changelog) that say *listo para QA*, *lista para QA*, *ready for QA*, *para probar*, *ready to test* or *listo para probar*, in any case and with or without accents.
+- **The dev's checks**: the quality-standards report the dev's panel posted on the PR (Detalles → Calidad → attach to the PR; found by its hidden marker).
+
+Only the tickets on screen are asked, in one request after the list shows (one Jira search with `key in (…)` for all of them), and the answers are kept 60 seconds like the rest of the tab; ↻ asks again.
+
+**Comprobaciones del DEV.** The ticket's detail lists, per PR, each standard of that report (passed, failed, pending or skipped, *only warns* when it doesn't block), its result and links to its screenshots and design comparisons (on the repo's `claude-panel-evidence` branch), the commit it was checked at and whether the PR has moved on since (*the PR is at …: what was checked may not be the latest*). Without a report: *El dev no ha adjuntado comprobaciones*.
+
+**Para probar.** A switch next to the status filters keeps only green and yellow tickets, green first (remembered in this browser).
+
+**Playwright.** When a repo of the project has a `playwright.config.{ts,js,mjs,cjs}` (at its root or up to two folders down, `node_modules` left out), each ticket also offers:
+
+| Action | What it does |
+| --- | --- |
+| **Escribir el test e2e de este ticket** | Same files as *Test (QA)*, with an `INDEX.md` whose steps are: follow the existing specs' style, one test per acceptance criterion, run it until it passes with the PR's code (or say it's an app bug), commit the spec on branch `e2e/ABC-12`. Claude in Chrome on, to look at the app. |
+| **Ejecutar los e2e** | Same files; the steps: bring in the PR's code, run the specs related to the ticket first and then the rest, report passing / failing / flaky with traces and screenshots in `evidence/`. Branch `qa/ABC-12-e2e`. |
+
+Both start a task whose first message is a few lines: the folder and the steps, never the content. `INDEX.md` says where the Playwright config is. Skills whose name or description mention Playwright, e2e, testing or QA are named in the message of these tasks and of *Test (QA)*; if some (or such plugins) are switched off in this project, a line above the list turns them on with one click (the same switch as *MCP y skills*). An open e2e task shows *Open the e2e test* / *Open the e2e run* instead.
 
 ## Closing the loop
 

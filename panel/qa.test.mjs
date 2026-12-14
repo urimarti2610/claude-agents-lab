@@ -186,3 +186,38 @@ test("acceptance criteria are found under a heading, a bold label or an inline \
   assert.equal(criteriaIn("Done when: it works\nand is fast\n\nMore"), "it works\nand is fast");
   assert.equal(criteriaIn("Nada que ver.\n\nSin criterios."), "");
 });
+
+test("e2e tasks: same files, their own steps, a short message with the Playwright config and the testing skills", async () => {
+  const dir = tmp();
+  const qa = createQa({ dir, site: SITE, jira: fakeJira().jira, gh: fakeGh().gh });
+  const pw = [{ repo: "web", config: "e2e/playwright.config.ts" }, { repo: "x", config: "../../etc/passwd" }];
+  const src = fs.readFileSync(new URL("./server.mjs", import.meta.url), "utf8");
+  for (const mode of ["e2e-write", "e2e-run"]) {
+    const r = await qa.gather("UM-7", { mode, playwright: pw, skills: ["webapp-testing", "bad skill; rm"] });
+    assert.equal(r.mode, mode);
+    assert.equal(qa.modeOf(r.id), mode);
+    const index = fs.readFileSync(path.join(r.folder, "INDEX.md"), "utf8");
+    assert.match(index, /## Playwright/);
+    assert.match(index, /- web: `e2e\/playwright\.config\.ts`/);
+    assert.ok(!index.includes("passwd"), "paths that leave the repo are dropped");
+    assert.match(index, /\/webapp-testing/);
+    assert.match(index, mode === "e2e-write" ? /Escribe un spec para este ticket/ : /Lanza primero los specs/);
+    assert.match(r.text, mode === "e2e-write" ? /^Escribe el test e2e de Playwright de UM-7/ : /^Ejecuta los e2e de Playwright para UM-7/);
+    assert.ok(r.text.includes(r.folder) && r.text.endsWith("Skills de pruebas que puedes usar: /webapp-testing."));
+    assert.ok(!r.text.includes("bad skill"));
+    assert.ok(r.text.length - r.folder.length < 600, `message too long: ${r.text.length}`);
+    assert.ok(!r.text.includes("al pulsar pausa"), "no issue content inline");
+    // Their English is in server.mjs's EN map.
+    const key = r.text.replace(r.folder, "{dir}").replace("UM-7", "{key}").replace("Pausar | reanudar", "{sum}").replace(/ Skills de pruebas.*$/, "");
+    assert.ok(src.includes(JSON.stringify(key) + ":"), "EN translation of the " + mode + " message");
+  }
+  assert.ok(src.includes(JSON.stringify("Skills de pruebas que puedes usar: {list}.") + ":"));
+  // "Probar (QA)" stays as it was, plus the skills when there are some.
+  const q = await qa.gather("UM-7", { skills: ["webapp-testing"] });
+  assert.equal(qa.modeOf(q.id), "qa");
+  assert.match(q.text, /^Prueba UM-7 como QA/);
+  assert.match(q.text, /Skills de pruebas que puedes usar: \/webapp-testing\.$/);
+  await assert.rejects(qa.gather("UM-7", { mode: "rm -rf" }), /no válido/);
+  assert.equal(qa.modeOf("../x"), null);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
