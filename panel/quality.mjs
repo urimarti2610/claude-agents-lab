@@ -512,7 +512,7 @@ export const PR_MARKER = "<!-- claude-panel-quality -->";
 // The evidence images a report shows: [item, file] for each image of the last check.
 export const reportFiles = (items) => items.flatMap((it) => (it.shots || []).flatMap((x) => [x.ref, x.file, x.diff].filter(Boolean).map((f) => [it, f])));
 const PR_ICON = { pass: "✅", fail: "❌", todo: "⏳", queued: "⏳", running: "⏳", skip: "⏭️", untrusted: "🔒", setup: "⚙️", stopped: "⏹️" };
-const cell = (s) => String(s ?? "").replace(/\|/g, "\\|").replace(/\r?\n/g, " ").slice(0, 300);
+const cell = (s) => String(s ?? "").replace(/[\\|]/g, "\\$&").replace(/\r?\n/g, " ").slice(0, 300);
 const fence = (s) => { const t = String(s || "").slice(-3000); const n = Math.max(3, ...[...t.matchAll(/`+/g)].map((m) => m[0].length + 1)); return "`".repeat(n) + "\n" + t + "\n" + "`".repeat(n); };
 const secs = (ms) => (ms < 1000 ? `${ms} ms` : ms < 60_000 ? `${Math.round(ms / 100) / 10} s` : `${Math.floor(ms / 60_000)} min ${Math.round((ms % 60_000) / 1000)} s`);
 // img(it, file) -> the image's URL, or null when it couldn't be uploaded.
