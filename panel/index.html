@@ -597,6 +597,58 @@
   .jissue .jmeta { color: var(--fg-muted); margin-left: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .jissue .jsum { font-size: 13px; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
   .jissue .jbtns { display: flex; gap: 6px; flex-wrap: wrap; }
+  /* QA in the Jira tab: "Listo para probar", the dev's checks (qaDecorateRow / qaRenderDetail) */
+  .jissue .qr-line { display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; padding: 0; border: 0; background: none; font: inherit; font-size: 12px; color: var(--fg-muted); text-align: left; cursor: pointer; }
+  .jissue .qr-line:hover .qr-why { color: var(--fg); }
+  .jissue .qr-line > .oct { width: 12px; height: 12px; flex: none; margin-left: auto; transition: transform .15s; }
+  .jissue .qr-line[aria-expanded="true"] > .oct { transform: rotate(180deg); }
+  .qr-badge { display: inline-flex; align-items: center; gap: 3px; flex: none; font-size: 11px; font-weight: 500; line-height: 18px; padding: 0 7px; border-radius: 2em; border: 1px solid transparent; white-space: nowrap; }
+  .qr-badge .oct { width: 12px; height: 12px; }
+  .qr-badge.qr-green { background: var(--success-subtle); color: var(--success); }
+  .qr-badge.qr-yellow { background: var(--attention-subtle); color: var(--attention); }
+  .qr-badge.qr-grey, .qr-badge.qr-wait { background: var(--canvas-subtle); color: var(--fg-muted); border-color: var(--border); }
+  .qr-why { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .qr-detail { display: grid; gap: 8px; padding: 8px 10px; border: 1px solid var(--border-muted); border-radius: var(--radius); background: var(--canvas-subtle); font-size: 12px; min-width: 0; }
+  .qr-reasons { margin: 0; padding-left: 16px; color: var(--fg-muted); display: grid; gap: 2px; overflow-wrap: anywhere; }
+  .qr-pr { display: grid; gap: 6px; padding-top: 8px; border-top: 1px solid var(--border-muted); min-width: 0; }
+  .qr-prhead { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .qr-prhead > .oct { width: 14px; height: 14px; flex: none; color: var(--fg-muted); }
+  .qr-prnum { font: 12px var(--mono); color: var(--accent); text-decoration: none; flex: none; }
+  .qr-prnum:hover { text-decoration: underline; }
+  .qr-prtitle { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .qr-pills { display: flex; flex-wrap: wrap; gap: 4px; }
+  .qr-pill { font-size: 11px; font-weight: 500; line-height: 18px; padding: 0 7px; border-radius: 2em; border: 1px solid var(--border); color: var(--fg-muted); background: var(--canvas); white-space: nowrap; }
+  .qr-pill.qr-open, .qr-pill.qr-ci-success { color: var(--success); border-color: transparent; background: var(--success-subtle); }
+  .qr-pill.qr-merged { color: var(--done); border-color: transparent; background: var(--agent-subtle); }
+  .qr-pill.qr-ci-failure { color: var(--danger); border-color: transparent; background: var(--danger-subtle); }
+  .qr-pill.qr-ci-pending { color: var(--attention); border-color: transparent; background: var(--attention-subtle); }
+  .qr-checks { display: grid; gap: 4px; min-width: 0; }
+  .qr-chtitle { display: flex; align-items: center; gap: 4px; }
+  .qr-chtitle .oct { width: 14px; height: 14px; color: var(--fg-muted); }
+  .qr-none, .qr-chsum, .qr-fresh { color: var(--fg-muted); overflow-wrap: anywhere; }
+  .qr-chsum code { font: 11px var(--mono); background: var(--canvas); border: 1px solid var(--border-muted); border-radius: 4px; padding: 0 4px; margin-left: 3px; }
+  .qr-chsum a, .qr-shots a { color: var(--accent); text-decoration: none; }
+  .qr-chsum a:hover, .qr-shots a:hover { text-decoration: underline; }
+  .qr-stale { display: flex; align-items: flex-start; gap: 4px; color: var(--attention); }
+  .qr-stale .oct { width: 14px; height: 14px; flex: none; margin-top: 1px; }
+  .qr-stds { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  .qr-stdtop { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .qr-stdtop .oct { width: 14px; height: 14px; flex: none; color: var(--fg-muted); }
+  .qr-std.qr-pass .qr-stdtop .oct { color: var(--success); }
+  .qr-std.qr-fail .qr-stdtop .oct { color: var(--danger); }
+  .qr-std.qr-pending .qr-stdtop .oct { color: var(--attention); }
+  .qr-stdname { min-width: 0; overflow-wrap: anywhere; }
+  .qr-stdres { color: var(--fg-muted); padding-left: 20px; overflow-wrap: anywhere; }
+  .qr-shots { display: flex; flex-wrap: wrap; gap: 2px 10px; padding-left: 20px; }
+  .qr-shots a { display: inline-flex; align-items: center; gap: 3px; }
+  .qr-shots a .oct { width: 12px; height: 12px; }
+  .qr-shots a.qr-shotbad { color: var(--danger); }
+  .qr-note { color: var(--fg-muted); font-size: 11px; }
+  #jira .qr-tools { margin-bottom: 8px; }
+  #jira .qr-tools .qr-enable { margin: 0; display: inline-flex; align-items: center; gap: 4px; }
+  #jira .qr-tools .qr-enable .oct { width: 14px; height: 14px; }
+  #jira .qr-chip { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; }
+  #jira .qr-chip .oct { width: 12px; height: 12px; }
   .blank { padding: 32px 24px; text-align: center; color: var(--fg-muted); }
   .blank .oct { width: 24px; height: 24px; margin-bottom: 8px; }
   .blank h2 { font-size: 16px; color: var(--fg); margin: 0 0 4px; font-weight: 600; }
@@ -3078,7 +3130,7 @@ const EN = {
   "Sin documento compartido.": "No shared document.",
   "Yo soy": "I am",
   "Tareas, ramas, PR y calidad: el panel tal como lo conoces.": "Tasks, branches, PRs and quality: the panel as you know it.",
-  "Primero lo que está para probar: en la Vista del proyecto, «Para QA» va arriba.": "What's ready to test first: in the project overview, \"For QA\" goes on top.",
+  "Primero lo que está para probar: en Jira, cada ticket dice si está listo (estado, PR y CI, comentarios «listo para QA» y las comprobaciones del dev), con el filtro «Para probar» y, si el proyecto tiene Playwright, escribir o ejecutar sus e2e con un clic. En la Vista del proyecto, «Para QA» va arriba.": "What's ready to test first: in Jira, each ticket says whether it's ready (status, PR and CI, \"ready for QA\" comments and the dev's checks), with the \"To test\" filter and, when the project has Playwright, writing or running its e2e tests in one click. In the project overview, \"For QA\" goes on top.",
   "Primero cómo va el equipo: en la Vista del proyecto, los bloqueos van arriba.": "How the team is doing first: in the project overview, blockers go on top.",
   "Primero el producto: en la Vista del proyecto, las épicas y su avance van arriba.": "The product first: in the project overview, epics and their progress go on top.",
   "Publica en el idioma de la app ({l})": "Publishes in the app's language ({l})",
@@ -3194,6 +3246,61 @@ const EN = {
   "Producto": "Product",
   "Qué ves primero": "What you see first",
   "Primero lo que está para probar": "What is ready to test first",
+  "Ver por qué y las comprobaciones del dev": "See why, and the dev's checks",
+  "Sin datos": "No data",
+  "Para probar": "To test",
+  "Solo las que están listas o casi listas para probar, las listas primero": "Only those ready or almost ready to test, the ready ones first",
+  "Ninguna está lista para probar todavía.": "None is ready to test yet.",
+  "Escribir el test e2e de este ticket": "Write this ticket's e2e test",
+  "Ejecutar los e2e": "Run the e2e tests",
+  "Abre una tarea en la que Claude escribe un spec de Playwright que cubre los criterios de aceptación ({w})": "Opens a task where Claude writes a Playwright spec covering the acceptance criteria ({w})",
+  "Abre una tarea en la que Claude lanza los e2e de Playwright relacionados con el ticket y hace un informe ({w})": "Opens a task where Claude runs the Playwright e2e tests related to the ticket and writes a report ({w})",
+  "Abrir el test e2e": "Open the e2e test",
+  "Abrir los e2e": "Open the e2e run",
+  "Abrir la tarea de {k}": "Open the task of {k}",
+  "Activar {n} en este proyecto": "Turn on {n} in this project",
+  "Para los e2e tienes skills de pruebas apagadas aquí: {l}.": "For the e2e tests you have testing skills switched off here: {l}.",
+  "Activar {c} skills de pruebas en este proyecto": "Turn on {c} testing skills in this project",
+  "{n} activada en {p}": "{n} turned on in {p}",
+  "{c} activadas en {p}": "{c} turned on in {p}",
+  "{x}: tarea para escribir su test e2e": "{x}: task to write its e2e test",
+  "{x}: tarea para ejecutar los e2e": "{x}: task to run the e2e tests",
+  "Sin PR enlazado: no hay comprobaciones del dev que mirar.": "No linked PR: no dev checks to look at.",
+  "Fusionado": "Merged",
+  "Abierto": "Open",
+  "CI en verde": "CI green",
+  "CI en rojo": "CI red",
+  "CI en curso": "CI running",
+  "Sin CI": "No CI",
+  "Comprobaciones del DEV": "The dev's checks",
+  "El dev no ha adjuntado comprobaciones": "The dev hasn't attached any checks",
+  "{f} de {n} fallan": "{f} of {n} fail",
+  "{p} de {n} cumplidas": "{p} of {n} met",
+  "comprobado en": "checked at",
+  "con cambios sin commit": "with uncommitted changes",
+  "ver en GitHub": "see on GitHub",
+  "La PR va por {b}: lo comprobado puede no ser lo último": "The PR is at {b}: what was checked may not be the latest",
+  "Es el último commit de la PR": "It's the PR's latest commit",
+  "y {n} más": "and {n} more",
+  "Listo para probar": "Ready to test",
+  "Casi": "Almost",
+  "Aún no": "Not yet",
+  "Ya está hecha en Jira ({s})": "Already done in Jira ({s})",
+  "Estado de Jira «{s}»: es de QA": "Jira status \"{s}\": a QA one",
+  "Estado de Jira «{s}»: aún no es de QA": "Jira status \"{s}\": not a QA one yet",
+  "{p} fusionado, con el CI en rojo": "{p} merged, with CI red",
+  "{p} fusionado": "{p} merged",
+  "{p} abierto en borrador": "{p} open as a draft",
+  "{p} abierto, CI en verde": "{p} open, CI green",
+  "{p} abierto, CI en rojo: {f}": "{p} open, CI red: {f}",
+  "{p} abierto, CI en curso": "{p} open, CI running",
+  "{p} abierto, sin CI": "{p} open, no CI",
+  "Sus PR están cerrados sin fusionar": "Its PRs were closed without merging",
+  "Sin PR enlazado": "No linked PR",
+  "{a} comentó «{x}»": "{a} commented \"{x}\"",
+  "Comprobaciones del dev: {f} de {n} fallan": "The dev's checks: {f} of {n} fail",
+  "Comprobaciones del dev: {p} de {n} cumplidas": "The dev's checks: {p} of {n} met",
+  "Las comprobaciones son de {a}; la PR va por {b}": "The checks are from {a}; the PR is at {b}",
   "Primero las épicas y su avance": "Epics and their progress first",
   "Primero los bloqueos": "Blockers first",
   "Refrescar la vista del proyecto": "Refresh the project overview",
@@ -6271,7 +6378,7 @@ $("#ctxRefresh").onclick = async () => {
 // QA and EM / PM get their own views next.
 const ROLE_HELP = {
   dev: "Tareas, ramas, PR y calidad: el panel tal como lo conoces.",
-  qa: "Primero lo que está para probar: en la Vista del proyecto, «Para QA» va arriba.",
+  qa: "Primero lo que está para probar: en Jira, cada ticket dice si está listo (estado, PR y CI, comentarios «listo para QA» y las comprobaciones del dev), con el filtro «Para probar» y, si el proyecto tiene Playwright, escribir o ejecutar sus e2e con un clic. En la Vista del proyecto, «Para QA» va arriba.",
   em: "Primero cómo va el equipo: en la Vista del proyecto, los bloqueos van arriba.",
   pm: "Primero el producto: en la Vista del proyecto, las épicas y su avance van arriba.",
 };
@@ -6636,7 +6743,7 @@ async function refreshJira(fresh) {
     if (owner && !owner.archived) row.classList.add("owned");
     else if (i.category !== "done") btns.append(give);
     // QA: for every issue, highlighted when its status reads like QA or review. An open QA task is opened instead.
-    const qaTask = linkedTask(project, (c) => c.qa && jiraKeyOf(c) === i.key);
+    const qaTask = linkedTask(project, (c) => c.qa && !c.qaKind && jiraKeyOf(c) === i.key); // e2e tasks (qaKind) have their own buttons
     const qa = el("button", "btn sm jqa" + (QA_STATUS_RE.test(i.status) ? " primary" : "")); qa.type = "button";
     qa.append(oct("checklist"), document.createTextNode(L(qaTask && !qaTask.archived ? "Abrir QA" : "Probar (QA)")));
     qa.title = qaTask && !qaTask.archived ? L("Abrir la tarea de QA de {k}", { k: i.key })
@@ -6650,6 +6757,7 @@ async function refreshJira(fresh) {
     }
     row.append(top, el("div", "jsum", i.summary), ...(own ? [own] : []), ...(btns.childElementCount ? [btns] : []));
     list.append(row);
+    qaDecorateRow(row, i, project); // role QA: "Listo para probar" and the e2e buttons (its own block below)
   }
 
   const add = el("button", "linkbtn", L("+ Nueva incidencia")); add.type = "button";
@@ -6673,6 +6781,7 @@ async function refreshJira(fresh) {
   add.onclick = () => { form.hidden = !form.hidden; add.hidden = !form.hidden; if (!form.hidden) sum.focus(); };
 
   box.replaceChildren(links, list, add, form);
+  qaAfterJira(list, project, fresh);
 }
 // Status pill -> the statuses Jira allows from here; picking one moves the issue.
 async function issueStatusMenu(i, btn, row) {
@@ -6768,6 +6877,238 @@ $("#jiraQ").addEventListener("keydown", (e) => {
   if (e.key === "Escape" && e.target.value) { e.preventDefault(); e.stopPropagation(); e.target.value = ""; clearTimeout(jiraQTimer); jiraQ = ""; refreshJira(); }
 });
 $("#jiraEpic").onchange = (e) => { if (e.target.value) jiraEpics.set(jiraFor, e.target.value); else jiraEpics.delete(jiraFor); refreshJira(); };
+
+// ---------- QA (Preferences → Yo soy: QA): "Listo para probar", the dev's checks and Playwright, in the Jira tab ----------
+// Its own block: refreshJira only calls qaDecorateRow for each ticket and qaAfterJira once the list is on screen.
+// Readiness is asked lazily for the tickets on screen, in one request (the server caches it 60 s, and so does the page).
+const qaRole = () => state.role === "qa";
+let qaReadyOnly = localStorage.getItem("panelQaReady") === "1"; // "Para probar": only green and yellow, green first
+const qaReadyMem = new Map(); // "project|KEY" -> { t, data } (list view: counts only)
+const qaTicketMem = new Map(); // "project|KEY" -> { t, data } (detail: with the dev's standards and screenshots)
+const qaSetupMem = new Map(); // project -> { t, p } : Playwright configs and testing skills
+const QA_TTL = 60_000;
+const QR_RANK = { green: 0, yellow: 1, grey: 2 };
+const QR_ICON = { green: "check-circle-fill", yellow: "clock", grey: "dot-fill" };
+const QR_STD_ICON = { pass: "check-circle-fill", fail: "x-circle-fill", pending: "clock", skip: "skip" };
+const qrReason = (r) => L(r.t, r.v);
+const qaMemGet = (m, k) => { const h = m.get(k); return h && Date.now() - h.t < QA_TTL ? h.data : null; };
+
+function qaDecorateRow(row, i, project) {
+  if (!qaRole()) return;
+  row.dataset.key = i.key;
+  row.dataset.pos = String(row.parentNode ? row.parentNode.querySelectorAll(".jissue").length : 0);
+  const line = el("button", "qr-line"); line.type = "button"; line.setAttribute("aria-expanded", "false");
+  line.append(el("span", "qr-badge qr-wait", L("Comprobando…")), el("span", "qr-why"), oct("chevron-down"));
+  line.title = L("Ver por qué y las comprobaciones del dev");
+  line.onclick = () => qaToggleDetail(row, i, project, line);
+  row.querySelector(".jsum").after(line);
+  const known = qaMemGet(qaReadyMem, `${project}|${i.key}`);
+  if (known) qaPaintRow(row, known);
+}
+function qaPaintRow(row, r) {
+  const line = row.querySelector(".qr-line");
+  if (!line) return;
+  const badge = line.querySelector(".qr-badge"), why = line.querySelector(".qr-why");
+  if (!r || r.error || !r.verdict) {
+    badge.className = "qr-badge qr-grey"; badge.replaceChildren(document.createTextNode(L("Sin datos")));
+    why.textContent = r?.error && r.error !== "not found" ? r.error : ""; row.dataset.level = "grey"; return;
+  }
+  const v = r.verdict;
+  row.dataset.level = v.level;
+  badge.className = "qr-badge qr-" + v.level;
+  badge.replaceChildren(oct(QR_ICON[v.level]), document.createTextNode(L(v.label)));
+  // The line shows the most telling reason (the PR one, else the status); the title has all of them.
+  const main = v.reasons.find((x) => /^\{p\}/.test(x.t)) || v.reasons[0];
+  why.textContent = main ? qrReason(main) : "";
+  line.title = v.reasons.map(qrReason).join("\n");
+}
+async function qaAfterJira(list, project, fresh) {
+  if (!qaRole()) return;
+  const rows = [...list.querySelectorAll(".jissue[data-key]")];
+  qaFilterChip(list);
+  if (!rows.length) return;
+  const seq = (qaAfterJira.seq = (qaAfterJira.seq || 0) + 1);
+  // Playwright and skills: once per project (5 min), they don't change with the list.
+  qaSetupFor(project).then((s) => { if (!list.isConnected) return; for (const row of rows) qaE2eButtons(row, project, s); qaToolsNote(list, project, s); }).catch(() => {});
+  const keys = rows.map((r) => r.dataset.key).filter((k) => fresh || !qaMemGet(qaReadyMem, `${project}|${k}`));
+  if (keys.length) {
+    try {
+      const r = await api(`/api/jira/ready?project=${encodeURIComponent(project)}&keys=${keys.map(encodeURIComponent).join(",")}${fresh ? "&fresh=1" : ""}`);
+      for (const [k, v] of Object.entries(r.items || {})) qaReadyMem.set(`${project}|${k}`, { t: Date.now(), data: v });
+    } catch (e) {
+      if (seq !== qaAfterJira.seq || !list.isConnected) return;
+      for (const row of rows) { const b = row.querySelector(".qr-badge"); if (b && b.classList.contains("qr-wait")) { b.className = "qr-badge qr-grey"; b.textContent = L("Sin datos"); row.querySelector(".qr-why").textContent = e.message; } }
+      return;
+    }
+  }
+  if (seq !== qaAfterJira.seq || !list.isConnected) return;
+  for (const row of rows) qaPaintRow(row, qaMemGet(qaReadyMem, `${project}|${row.dataset.key}`));
+  qaApplyFilter(list);
+}
+// "Para probar": a chip next to the status filters. On: green first, then yellow; "Aún no" hidden.
+function qaFilterChip(list) {
+  let bar = list.querySelector(".jcats");
+  if (!bar) { bar = el("div", "jcats"); list.prepend(bar); }
+  const b = el("button", "jscope qr-chip"); b.type = "button"; b.setAttribute("aria-pressed", String(qaReadyOnly));
+  b.append(oct("checklist"), document.createTextNode(L("Para probar")));
+  b.title = L("Solo las que están listas o casi listas para probar, las listas primero");
+  b.onclick = () => { qaReadyOnly = !qaReadyOnly; localStorage.setItem("panelQaReady", qaReadyOnly ? "1" : "0"); b.setAttribute("aria-pressed", String(qaReadyOnly)); qaApplyFilter(list); };
+  bar.append(b);
+}
+function qaApplyFilter(list) {
+  const rows = [...list.querySelectorAll(".jissue[data-key]")];
+  const rank = (r) => (qaReadyOnly && r.dataset.level ? QR_RANK[r.dataset.level] : 0);
+  rows.sort((a, b) => rank(a) - rank(b) || Number(a.dataset.pos) - Number(b.dataset.pos));
+  for (const r of rows) { r.hidden = qaReadyOnly && r.dataset.level === "grey"; list.append(r); }
+  list.querySelector(".qr-empty")?.remove();
+  if (qaReadyOnly && rows.length && rows.every((r) => r.hidden)) list.append(el("div", "jnote qr-empty", L("Ninguna está lista para probar todavía.")));
+}
+
+function qaSetupFor(project, fresh) {
+  const hit = qaSetupMem.get(project);
+  if (!fresh && hit && Date.now() - hit.t < 300_000) return hit.p;
+  const p = api(`/api/qa/setup?project=${encodeURIComponent(project)}`);
+  qaSetupMem.set(project, { t: Date.now(), p });
+  p.catch(() => qaSetupMem.delete(project));
+  return p;
+}
+// With a Playwright config in the project: "Escribir el test e2e de este ticket" and "Ejecutar los e2e", next to "Probar (QA)".
+function qaE2eButtons(row, project, setup) {
+  if (!setup?.playwright?.length || row.querySelector(".qr-e2e")) return;
+  let btns = row.querySelector(".jbtns");
+  if (!btns) { btns = el("div", "jbtns"); row.append(btns); }
+  const key = row.dataset.key, summary = row.querySelector(".jsum")?.textContent || "";
+  const where = setup.playwright.map((x) => (x.repo ? `${x.repo}/` : "") + x.config).join(", ");
+  for (const [mode, icon, label, help] of [
+    ["e2e-write", "pencil", "Escribir el test e2e de este ticket", "Abre una tarea en la que Claude escribe un spec de Playwright que cubre los criterios de aceptación ({w})"],
+    ["e2e-run", "play", "Ejecutar los e2e", "Abre una tarea en la que Claude lanza los e2e de Playwright relacionados con el ticket y hace un informe ({w})"],
+  ]) {
+    const t = linkedTask(project, (c) => c.qaKind === mode && jiraKeyOf(c) === key);
+    const b = el("button", "btn sm qr-e2e"); b.type = "button";
+    b.append(oct(icon), document.createTextNode(t && !t.archived ? L(mode === "e2e-write" ? "Abrir el test e2e" : "Abrir los e2e") : L(label)));
+    b.title = t && !t.archived ? L("Abrir la tarea de {k}", { k: key }) : L(help, { w: where });
+    b.onclick = () => (t && !t.archived ? openLinked(t) : qaE2e({ key, summary }, b, mode));
+    btns.append(b);
+  }
+}
+// Testing skills or plugins switched off in this project: one line above the list, with a one-click enable.
+function qaToolsNote(list, project, setup) {
+  list.querySelector(".qr-tools")?.remove();
+  const off = [...setup.skills.filter((x) => !x.enabled).map((x) => ["skill", x.name]), ...setup.plugins.filter((x) => !x.enabled).map((x) => ["plugin", x.name])];
+  if (!setup.playwright?.length || !off.length) return;
+  const note = el("div", "jnote qr-tools");
+  note.append(document.createTextNode(L("Para los e2e tienes skills de pruebas apagadas aquí: {l}.", { l: off.map((x) => x[1]).join(", ") }) + " "));
+  const on = el("button", "linkbtn qr-enable"); on.type = "button";
+  on.append(oct("plug"), document.createTextNode(off.length === 1 ? L("Activar {n} en este proyecto", { n: off[0][1] }) : L("Activar {c} skills de pruebas en este proyecto", { c: off.length })));
+  on.onclick = () => qaEnableTools(project, off, on);
+  note.append(on);
+  (list.querySelector(".jcats") || list.firstChild)?.after(note);
+}
+async function qaEnableTools(project, list, btn) {
+  btn.disabled = true;
+  try {
+    for (const [kind, name] of list) await api("/api/tools", { project, kind, name, enabled: true });
+    toast(L(list.length === 1 ? "{n} activada en {p}" : "{c} activadas en {p}", { n: list[0][1], c: list.length, p: project }));
+    await qaSetupFor(project, true);
+    refreshJira();
+  } catch (e) { toast(e.message, 6000, "error"); btn.disabled = false; }
+}
+// Same path as "Probar (QA)": the server gathers the ticket into files, then a task in its own copy gets a short message.
+async function qaE2e(i, btn, mode) {
+  const cur = sideChat();
+  if (!cur || btn.disabled) return;
+  const project = cur.project;
+  const ws = state.projects.find((x) => x.name === project)?.workspace;
+  const repo = cur.pseudo ? (ws ? ghRepoName : "") : cur.repo || "";
+  const isRepo = cur.pseudo ? !ws || !!repo : cur.isRepo !== false;
+  const was = [...btn.childNodes];
+  btn.disabled = true; btn.replaceChildren(oct("sync", "spin"), document.createTextNode(L("Reuniendo…")));
+  try {
+    const g = await api("/api/jira/qa", { project, repo, key: i.key, mode });
+    const branch = mode === "e2e-write" ? `e2e/${i.key}` : `qa/${i.key}-e2e`;
+    const { id } = await api("/api/chats", { project, repo, title: `${i.key} · e2e · ${i.summary}`.slice(0, 80), jiraKey: i.key, qa: g.id, text: g.text,
+      chrome: mode === "e2e-write", mode: prefs.mode, ...newModel(), worktree: isRepo, branch: isRepo ? branch : "" });
+    toast(L(mode === "e2e-write" ? "{x}: tarea para escribir su test e2e" : "{x}: tarea para ejecutar los e2e", { x: i.key }));
+    await refreshState(); openChat(id); location.hash = id;
+  } catch (e) { toast(e.message, 6000, "error"); }
+  finally { btn.disabled = false; btn.replaceChildren(...was); }
+  refreshJira(true);
+}
+
+// The expandable line: why, the PRs with their CI, and "Comprobaciones del DEV" (the quality report the dev attached to the PR).
+async function qaToggleDetail(row, i, project, line) {
+  const open = row.querySelector(".qr-detail");
+  if (open) { open.remove(); line.setAttribute("aria-expanded", "false"); return; }
+  const box = el("div", "qr-detail"); box.append(loading(L("Cargando…")));
+  line.after(box); line.setAttribute("aria-expanded", "true");
+  const k = `${project}|${i.key}`;
+  let r = qaMemGet(qaTicketMem, k);
+  try {
+    if (!r) { r = await api(`/api/jira/ticket?project=${encodeURIComponent(project)}&key=${encodeURIComponent(i.key)}`); qaTicketMem.set(k, { t: Date.now(), data: r }); }
+  } catch (e) { box.replaceChildren(el("div", "jnote", e.message)); return; }
+  if (!box.isConnected) return;
+  qaRenderDetail(box, r);
+}
+function qrLink(href, text, cls) { const a = el("a", cls || null, text); a.href = href; a.target = "_blank"; a.rel = "noopener noreferrer"; return a; }
+function qaRenderDetail(box, r) {
+  box.replaceChildren();
+  if (r.error || !r.verdict) { box.append(el("div", "jnote", r.error || L("Sin datos"))); return; }
+  const ul = el("ul", "qr-reasons");
+  for (const x of r.verdict.reasons) ul.append(el("li", null, qrReason(x)));
+  box.append(ul);
+  const live = (r.prs || []).filter((p) => p.state !== "CLOSED");
+  if (!live.length) { box.append(el("div", "jnote", L("Sin PR enlazado: no hay comprobaciones del dev que mirar."))); return; }
+  for (const p of live) {
+    const pr = el("div", "qr-pr");
+    const head = el("div", "qr-prhead");
+    head.append(oct(p.state === "MERGED" ? "git-merge" : "git-pull-request"), qrLink(p.url, `${p.repo.split("/").pop()}#${p.number}`, "qr-prnum"), el("span", "qr-prtitle", p.title || ""));
+    const st = el("span", "qr-pill " + (p.state === "MERGED" ? "qr-merged" : p.draft ? "qr-draft" : "qr-open"), L(p.state === "MERGED" ? "Fusionado" : p.draft ? "Borrador" : "Abierto"));
+    const ci = p.ci || { state: "none" };
+    const ciPill = el("span", "qr-pill qr-ci-" + ci.state, L({ success: "CI en verde", failure: "CI en rojo", pending: "CI en curso", none: "Sin CI" }[ci.state] || "Sin CI"));
+    if (ci.failed?.length) ciPill.title = ci.failed.join("\n");
+    const pills = el("div", "qr-pills"); pills.append(st, ciPill);
+    pr.append(head, pills);
+    if (p.error) pr.append(el("div", "jnote", p.error));
+    pr.append(qaChecksBlock(p));
+    box.append(pr);
+  }
+}
+function qaChecksBlock(p) {
+  const wrap = el("div", "qr-checks");
+  const title = el("div", "qr-chtitle"); title.append(oct("shield-check"), el("b", null, L("Comprobaciones del DEV")));
+  wrap.append(title);
+  const c = p.checks;
+  if (!c) { wrap.append(el("div", "qr-none", L("El dev no ha adjuntado comprobaciones"))); return wrap; }
+  const sum = el("div", "qr-chsum");
+  sum.append(document.createTextNode(c.fail ? L("{f} de {n} fallan", { f: c.fail, n: c.total }) : L("{p} de {n} cumplidas", { p: c.pass, n: c.total })));
+  if (c.sha) sum.append(document.createTextNode(" · " + L("comprobado en")), el("code", null, c.sha));
+  if (c.dirty) sum.append(document.createTextNode(" " + L("con cambios sin commit")));
+  if (c.url) sum.append(document.createTextNode(" · "), qrLink(c.url, L("ver en GitHub")));
+  wrap.append(sum);
+  if (c.stale) {
+    const w = el("div", "qr-stale"); w.append(oct("alert"), document.createTextNode(L("La PR va por {b}: lo comprobado puede no ser lo último", { b: (c.head || "").slice(0, 7) })));
+    wrap.append(w);
+  } else if (c.sha && c.head) wrap.append(el("div", "qr-fresh", L("Es el último commit de la PR")));
+  const list = el("ul", "qr-stds");
+  for (const it of c.items || []) {
+    const li = el("li", "qr-std qr-" + it.state);
+    const top = el("div", "qr-stdtop"); top.append(oct(QR_STD_ICON[it.state] || "clock"), el("span", "qr-stdname", it.name));
+    if (it.warnOnly) top.append(el("span", "qr-note", L("solo avisa")));
+    li.append(top);
+    if (it.result) li.append(el("div", "qr-stdres", it.result));
+    if (it.shots?.length) {
+      const shots = el("div", "qr-shots");
+      for (const s of it.shots.slice(0, 12)) { const a = qrLink(s.url, s.label || L("captura"), s.failed ? "qr-shotbad" : ""); a.prepend(oct("eye")); shots.append(a); }
+      if (it.shots.length > 12) shots.append(el("span", "qr-note", L("y {n} más", { n: it.shots.length - 12 })));
+      li.append(shots);
+    }
+    list.append(li);
+  }
+  wrap.append(list);
+  return wrap;
+}
+// Changing "Yo soy" in Preferences redraws the Jira tab with or without the QA view.
+new MutationObserver(() => { if (jiraFor) refreshJira(); }).observe(document.body, { attributes: true, attributeFilter: ["data-role"] });
 
 // ---------- Vista del proyecto (from the Jira tab): blockers, epics and QA, ordered by role ----------
 // One dialog for QA, product and EMs over the same Jira project; the role only changes what comes first.
