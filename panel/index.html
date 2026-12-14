@@ -984,6 +984,8 @@
     .prefspanes { padding: 16px; }
     .prow { grid-template-columns: minmax(0, 1fr); }
   }
+  .pdoc small.err { color: var(--danger); }
+  .pdoc .pbtns { display: flex; flex-wrap: wrap; gap: 6px; }
   .keys { display: grid; grid-template-columns: 1fr auto; gap: 6px 16px; margin: 4px 0 0; align-items: center; font-size: 13px; }
   .keys dd { margin: 0; display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; align-items: center; }
   .keys .fixed { color: var(--fg-muted); }
@@ -1515,6 +1517,8 @@
         <section role="tabpanel" id="ppProjects" aria-labelledby="ptProjects" hidden>
           <div class="psec"><h3>Proyectos</h3><p>En qué idioma escribe Claude lo que publica en cada proyecto: títulos y descripciones de PR, comentarios en GitHub y Jira, mensajes de commit y comentarios en el código. Puedes hablarle en tu idioma y que publique en otro. Se aplica a las tareas nuevas y a las que se reanudan.</p></div>
           <div class="pcard" id="pProjLang"></div>
+          <div class="psec"><h3>Documento compartido</h3><p>Una página de Confluence con el contexto del proyecto para todo el equipo: títulos «Repos», «Enlaces» y «Contexto». El panel la descarga por la API con todo lo que enlaza (páginas de Confluence, épicas de Jira, Figma), la mantiene al día y se la da a Claude al empezar cada tarea. Usa tu conexión de Jira.</p></div>
+          <div class="pcard" id="pProjDoc"></div>
         </section>
         <section role="tabpanel" id="ppLook" aria-labelledby="ptLook" hidden>
           <div class="psec"><h3>Apariencia</h3><p>Cómo se ven la conversación y la barra de arriba.</p></div>
@@ -2830,7 +2834,25 @@ const EN = {
   "{x} desinstalado": "{x} uninstalled",
   "{s} te ha costado {x} esta semana solo por estar conectado ({n} llamadas). Si no lo usas, apágalo en todos los proyectos o desinstálalo.": "{s} cost you {x} this week just by being connected ({n} calls). If you don't use it, turn it off in every project or uninstall it.",
   "Las respuestas de {s} han costado {x} esta semana ({p} del total): ocupan mucho contexto.": "{s}'s answers cost {x} this week ({p} of the total): they take up a lot of context.",
-  "Los conectores MCP te han costado {x} esta semana ({p} del total) solo por estar conectados.": "MCP connectors cost you {x} this week ({p} of the total) just by being connected."
+  "Los conectores MCP te han costado {x} esta semana ({p} del total) solo por estar conectados.": "MCP connectors cost you {x} this week ({p} of the total) just by being connected.",
+  "Documento compartido": "Shared document",
+  "Una página de Confluence con el contexto del proyecto para todo el equipo: títulos «Repos», «Enlaces» y «Contexto». El panel la descarga por la API con todo lo que enlaza (páginas de Confluence, épicas de Jira, Figma), la mantiene al día y se la da a Claude al empezar cada tarea. Usa tu conexión de Jira.": "A Confluence page with the project's context for the whole team: headings “Repos”, “Enlaces” (links) and “Contexto” (context). The panel downloads it through the API with everything it links to (Confluence pages, Jira epics, Figma), keeps it up to date and gives it to Claude when each task starts. It uses your Jira connection.",
+  "Sin documento compartido.": "No shared document.",
+  "Descargando…": "Downloading…",
+  "{n} fuente": "{n} source",
+  "{n} fuentes": "{n} sources",
+  "comprobado {t}": "checked {t}",
+  "sin copia local": "no local copy",
+  "No se pudo comprobar: {e}": "Couldn't check: {e}",
+  "{n} con error: {x}": "{n} with errors: {x}",
+  "Documento compartido de {p}": "Shared document of {p}",
+  "Actualizar": "Refresh",
+  "Borrar caché": "Clear cache",
+  "Contexto de {p} comprobado": "{p}'s context checked",
+  "Copia local de {p} borrada: se descargará de nuevo en la próxima tarea": "{p}'s local copy cleared: it will be downloaded again on the next task",
+  "Documento compartido de {p} vinculado y descargado": "{p}'s shared document linked and downloaded",
+  "{p} ya no tiene documento compartido": "{p} no longer has a shared document",
+  "No se pudo vincular el documento de {p}: {e}": "Couldn't link {p}'s document: {e}"
 };
 function L(es, vars) {
   const s = LANG === "en" ? EN[es] ?? es : es;
@@ -5577,7 +5599,7 @@ $("#prefsBtn").onclick = () => {
   keysDraft = JSON.parse(JSON.stringify(keys)); recording = null; renderKeys();
   chatTextControls(chatText);
   renderVersion(); $("#pUpdMsg").textContent = "";
-  renderProjLang();
+  renderProjLang(); renderProjDoc();
   $("#prefsDlg").showModal();
 };
 // Preferences tabs: click, or arrows / Home / End on the list (vertical, and horizontal when the window is narrow).
@@ -5616,6 +5638,58 @@ function renderProjLang() {
     return row;
   }));
 }
+// Preferences → Proyectos: the shared document of each project (a Confluence page), its state and its local copy.
+function docStatus(d) {
+  if (!d) return [L("Sin documento compartido."), ""];
+  if (d.syncing && !d.checkedAt) return [L("Descargando…"), ""];
+  const ok = [d.title ? `«${d.title}»` : "", L(d.sources === 1 ? "{n} fuente" : "{n} fuentes", { n: d.sources }), d.checkedAt ? L("comprobado {t}", { t: ago(d.checkedAt) }) : L("sin copia local")].filter(Boolean).join(" · ");
+  const bad = d.error ? L("No se pudo comprobar: {e}", { e: d.error }) : d.failing?.length ? L("{n} con error: {x}", { n: d.failing.length, x: d.failing.map((f) => `${f.title} (${f.error})`).join("; ") }) : "";
+  return [ok, bad];
+}
+function renderProjDoc() {
+  const box = $("#pProjDoc"), docs = state.sharedDocs || {};
+  if (!state.projects.length) { box.replaceChildren(el("div", "prow", L("Aún no hay proyectos en la carpeta."))); return; }
+  box.replaceChildren(...state.projects.map((p) => {
+    const d = docs[p.name];
+    const row = el("div", "prow pdoc"), lbl = el("div", "plbl"), ctl = el("div", "pctl");
+    const id = "pPD-" + p.name.replace(/[^A-Za-z0-9_-]/g, "_");
+    const label = el("label", null, p.name); label.htmlFor = id;
+    const [text, bad] = docStatus(d);
+    lbl.append(label, el("small", null, text));
+    if (bad) lbl.append(el("small", "err", bad));
+    const inp = el("input", "input"); inp.id = id; inp.type = "url"; inp.dataset.project = p.name; inp.value = d?.url || "";
+    inp.placeholder = "https://…atlassian.net/wiki/spaces/…/pages/…"; inp.setAttribute("aria-label", L("Documento compartido de {p}", { p: p.name }));
+    ctl.append(inp);
+    if (d) {
+      const btns = el("div", "pbtns");
+      const act = (label, action, done) => {
+        const b = el("button", "btn sm", label); b.type = "button";
+        b.onclick = async () => {
+          b.disabled = true;
+          try { const r = await api("/api/context", { project: p.name, action }); state.sharedDocs = { ...state.sharedDocs }; if (r.shared) state.sharedDocs[p.name] = r.shared; toast(done, 3000, "success"); }
+          catch (e) { toast(e.message, 8000, "error"); await refreshState().catch(() => {}); }
+          renderProjDoc();
+        };
+        return b;
+      };
+      btns.append(act(L("Actualizar"), "sync", L("Contexto de {p} comprobado", { p: p.name })), act(L("Borrar caché"), "clear", L("Copia local de {p} borrada: se descargará de nuevo en la próxima tarea", { p: p.name })));
+      ctl.append(btns);
+    }
+    row.append(lbl, ctl);
+    return row;
+  }));
+}
+async function saveProjDoc() {
+  const docs = state.sharedDocs || {};
+  const changed = [...document.querySelectorAll("#pProjDoc input")].filter((i) => i.value.trim() !== (docs[i.dataset.project]?.url || ""));
+  for (const i of changed) {
+    try {
+      await api("/api/context", { project: i.dataset.project, action: "link", url: i.value.trim() });
+      toast(i.value.trim() ? L("Documento compartido de {p} vinculado y descargado", { p: i.dataset.project }) : L("{p} ya no tiene documento compartido", { p: i.dataset.project }), 4000, "success");
+    } catch (e) { toast(L("No se pudo vincular el documento de {p}: {e}", { p: i.dataset.project, e: e.message }), 10000, "error"); }
+  }
+  if (changed.length) await refreshState().catch(() => {});
+}
 async function saveProjLang() {
   const map = state.publishLang || {};
   const changed = [...document.querySelectorAll("#pProjLang select")].filter((s) => s.value !== (map[s.dataset.project] || ""));
@@ -5629,6 +5703,7 @@ $("#pRootBtn").onclick = () => pickRoot();
 $("#pSetup").onclick = () => { $("#prefsDlg").close(); openSetup(); };
 $("#pSave").onclick = async () => {
   await saveProjLang();
+  await saveProjDoc();
   prefs = { model: $("#pModel").value, autoModel: $("#pAuto").value, autoAccept: $("#pAutoAccept").value === "auto", effort: $("#pEffort").value, mode: $("#pMode").value, worktree: $("#pWorktree").value, plus: $("#pPlus").value, merge: $("#pMerge").value, mascot: $("#pMascot").value === "on" };
   localStorage.setItem("panelPrefs", JSON.stringify(prefs));
   chatText = readChatText(); localStorage.setItem("panelChatText", JSON.stringify(chatText));
