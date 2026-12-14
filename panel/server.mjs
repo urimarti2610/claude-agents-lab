@@ -1655,9 +1655,11 @@ async function qualityPublish(chat) {
     } catch (e) { published.set(where.root, { state: "error", error: short(e.message, 300) }); }
     finally { publishing.delete(where.root); }
     const p = published.get(where.root);
-    if (p.state === "pr") touch(chat, { t: "system", icon: "check", text: L(p.created ? "Estándares del repo: PR abierta, #{n}" : "Estándares del repo: PR #{n} actualizada", { n: p.number }), url: p.url });
-    else if (p.state === "error") touch(chat, { t: "error", text: L("No se pudieron subir los estándares a GitHub: ") + p.error });
-    else touch(chat);
+    // Saved from a folder with no task open: there is no conversation to write in, so the page just hears about it.
+    const say = (entry) => (chat.pseudo ? broadcast({ type: "qualityPublished", id: chat.id, entry: entry || null }) : touch(chat, entry));
+    if (p.state === "pr") say({ t: "system", icon: "check", text: L(p.created ? "Estándares del repo: PR abierta, #{n}" : "Estándares del repo: PR #{n} actualizada", { n: p.number }), url: p.url });
+    else if (p.state === "error") say({ t: "error", text: L("No se pudieron subir los estándares a GitHub: ") + p.error });
+    else say();
   })();
 }
 // Standards saved before this existed (or by hand) and never committed: opening the dialog uploads them too, once per run.
@@ -1905,8 +1907,16 @@ function qualityPayload(chat) {
   };
 }
 
+// A folder open with no task: the dialog works on its standards through a stand-in with nothing touched yet.
+// Only what the dialog does (read, save, publish, propose, trust); checks belong to a task.
+function projectQualityChat(project) {
+  const { proj, target } = projectTarget(String(project || ""), "");
+  return { id: "project:" + proj.name, pseudo: true, project: proj.name, cwd: (target || proj).path, status: "idle", touched: [] };
+}
+
 // POST /api/chats/:id/quality/<what>
 async function qualityAction(chat, what, body) {
+  if (chat.pseudo && !["save", "publish", "propose", "trust"].includes(what)) throw new Error("not found");
   if (what === "save") {
     const list = quality.cleanList(body.standards, L);
     if (body.scope === "repo") {
@@ -3391,6 +3401,10 @@ const server = http.createServer(async (req, res) => {
       fs.createReadStream(file).pipe(res);
       return;
     }
+    if (url.pathname === "/api/projects/quality") {
+      try { const chat = projectQualityChat(url.searchParams.get("project")); await qualityCatchUp(chat); return sendJSON(res, 200, qualityPayload(chat)); }
+      catch (e) { return sendJSON(res, 400, { error: short(e.message, 300) }); }
+    }
     if (parts[0] === "api" && parts[1] === "chats" && parts[3] === "quality" && parts.length === 4) {
       const chat = chats.get(parts[2]);
       if (!chat) return sendJSON(res, 404, { error: L("Tarea no encontrada") });
@@ -3591,6 +3605,11 @@ const server = http.createServer(async (req, res) => {
     } catch (e) {
       return sendJSON(res, 400, { error: short(e.message, 300) });
     }
+  }
+
+  if (parts[0] === "api" && parts[1] === "projects" && parts[2] === "quality" && parts.length === 4) {
+    try { return sendJSON(res, 200, await qualityAction(projectQualityChat(body.project), parts[3], body)); }
+    catch (e) { return sendJSON(res, e.message === "not found" ? 404 : 400, { error: short(e.message, 300) }); }
   }
 
   if (url.pathname === "/api/mcp/global") {
