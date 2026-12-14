@@ -994,21 +994,22 @@
   .sess .go { color: var(--accent); font-size: 12px; font-weight: 600; padding-top: 2px; }
   #newText { width: 100%; resize: vertical; min-height: 96px; font: 13px/1.5 var(--mono); }
 
-  .toasts { position: fixed; right: 16px; bottom: 64px; z-index: 40; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none; }
+  .toasts { position: fixed; right: 16px; bottom: calc(var(--composer-lift, 0px) + 64px); z-index: 40; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none; }
   .toast { --tc: var(--success); --tb: var(--success-subtle); pointer-events: auto; display: flex; align-items: flex-start; gap: 8px; width: max-content; max-width: min(420px, calc(100vw - 32px));
     padding: 10px 8px 10px 12px; border-radius: 8px; border: 1px solid var(--border); border-left: 4px solid var(--tc);
     background: linear-gradient(var(--tb), var(--tb)), var(--canvas); color: var(--fg); box-shadow: var(--shadow-overlay); font-size: 13px; line-height: 1.4;
     animation: toastIn .2s ease-out; transition: opacity .18s, transform .18s; }
   /* Notifications: a round button in the bottom-right corner (like a chat) with the latest ones, kept in this browser. */
-  #inboxBtn { position: fixed; right: 16px; bottom: 16px; z-index: 41; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center;
+  #inboxBtn { position: fixed; right: 16px; bottom: calc(var(--composer-lift, 0px) + 12px); z-index: 41; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center;
     border: 1px solid var(--border); background: var(--canvas); color: var(--fg-muted); box-shadow: var(--shadow-overlay); cursor: pointer; padding: 0; }
+  #inboxBtn[hidden] { display: none; }
   #inboxBtn:hover { color: var(--fg); background: var(--btn-hover); }
   #inboxBtn[aria-expanded="true"] { color: var(--accent); }
   #inboxBtn .counter { position: absolute; top: -4px; right: -4px; min-width: 18px; padding: 0 5px; font-size: 11px; line-height: 18px; background: var(--accent); color: #fff; }
   #inboxBtn.warning .counter { background: var(--attention); }
   #inboxBtn.error .counter { background: var(--danger); }
   #inboxBtn.warning, #inboxBtn.error { color: var(--fg); }
-  #inbox { position: fixed; right: 16px; bottom: 64px; z-index: 42; width: min(400px, calc(100vw - 32px)); max-height: min(70vh, 560px); display: flex; flex-direction: column;
+  #inbox { position: fixed; right: 16px; bottom: calc(var(--composer-lift, 0px) + 64px); z-index: 42; width: min(400px, calc(100vw - 32px)); max-height: min(70vh, 560px); display: flex; flex-direction: column;
     border: 1px solid var(--border); border-radius: 12px; background: var(--canvas); box-shadow: var(--shadow-overlay); overflow: hidden; }
   #inbox > header { display: flex; align-items: center; gap: 4px; padding: 8px 8px 8px 16px; border-bottom: 1px solid var(--border-muted); }
   #inbox > header h2 { font-size: 14px; margin: 0 auto 0 0; }
@@ -2646,7 +2647,7 @@ const EN = {
   "Borra la lista": "Clears the list",
   "Abrir": "Open",
   "Ver consumo": "See spend",
-  "Nada por aquí. Aquí quedan los avisos de gasto, los errores y las tareas que terminan.": "Nothing here. Spend alerts, errors and finished tasks stay here.",
+  "Nada por aquí. Aquí quedan las tareas que te necesitan, los avisos de gasto, las vulnerabilidades y los PR que te piden revisar.": "Nothing here. Tasks that need you, spend alerts, vulnerabilities and PRs you are asked to review stay here.",
   "Gasto en MCP": "MCP spend",
   "No se ha usado en las últimas {n} tareas de {p}. ¿Apagarlo?": "Not used in the last {n} tasks of {p}. Turn it off?",
   "Solo aquí": "Only here",
@@ -2938,8 +2939,6 @@ const TOAST_ICON = { success: "check-circle-fill", info: "info", warning: "alert
 function toast(msg, ms, kind) {
   if (typeof ms === "string") [ms, kind] = [0, ms];
   kind = TOAST_ICON[kind] ? kind : "success";
-  // Warnings and errors also stay in the notifications (bottom-right), in case you missed the toast.
-  if (kind === "warning" || kind === "error") inboxAdd({ kind, text: msg }, false);
   showToast(msg, ms, kind);
 }
 function showToast(msg, ms, kind) {
@@ -2963,11 +2962,15 @@ function showToast(msg, ms, kind) {
   clearTimeout(t._t); t._t = setTimeout(t._close, ms);
 }
 
-// ---------- notifications (bottom-right): the latest toasts that matter, finished tasks and spend alerts ----------
+// ---------- notifications (bottom-right): only what needs you — tasks waiting, spend alerts, vulnerabilities, PRs to review ----------
 // Kept in this browser (localStorage), newest first, at most 60. An item: { id, ts, kind, text, read, n, act }
 // where act is what its button does: { chat } opens a task, { spend: true } opens Consumo.
 const INBOX_MAX = 60;
-let inbox = (() => { try { return JSON.parse(localStorage.getItem("panelInbox") || "[]"); } catch { return []; } })();
+// Read ones go away after a day; the button hides when nothing is left.
+const INBOX_READ_TTL = 86400_000;
+let inbox = (() => { try { return JSON.parse(localStorage.getItem("panelInbox") || "[]"); } catch { return []; } })()
+  .filter((x) => x.kind === "info" || x.act); // before, every toast warning and error landed here too
+function inboxPrune() { const now = Date.now(); inbox = inbox.filter((x) => !x.read || now - x.ts < INBOX_READ_TTL); }
 function inboxSave() { localStorage.setItem("panelInbox", JSON.stringify(inbox.slice(0, INBOX_MAX))); }
 // toastToo: also show it now as a toast (the ones that come from toast() already are).
 function inboxAdd(it, toastToo = true) {
@@ -3026,6 +3029,7 @@ function mcpGlobalButtons(key) {
   return out;
 }
 function renderInbox() {
+  if ($("#inbox").hidden) inboxPrune();
   renderInboxBtn();
   if (!$("#inbox").hidden) renderInboxList();
 }
@@ -3033,6 +3037,7 @@ function renderInbox() {
 function renderInboxBtn() {
   const unread = inbox.filter((x) => !x.read);
   const c = $("#cntInbox"), b = $("#inboxBtn");
+  b.hidden = !inbox.length && $("#inbox").hidden; // nothing to show: no button
   c.hidden = !unread.length; c.textContent = unread.length > 99 ? "99+" : String(unread.length);
   const worst = unread.some((x) => x.kind === "error") ? "error" : unread.some((x) => x.kind === "warning") ? "warning" : "";
   b.className = worst;
@@ -3041,7 +3046,7 @@ function renderInboxBtn() {
 }
 function renderInboxList() {
   const ol = $("#inboxList"); ol.replaceChildren();
-  if (!inbox.length) { ol.append(el("li", "iempty", L("Nada por aquí. Aquí quedan los avisos de gasto, los errores y las tareas que terminan."))); return; }
+  if (!inbox.length) { ol.append(el("li", "iempty", L("Nada por aquí. Aquí quedan las tareas que te necesitan, los avisos de gasto, las vulnerabilidades y los PR que te piden revisar."))); return; }
   for (const x of inbox) {
     const li = el("li", x.kind + (x.read ? "" : " unread"));
     li.append(oct(TOAST_ICON[x.kind] || "info"), el("div", "itxt", x.text));
@@ -3070,6 +3075,15 @@ document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && !$("#i
 // Another tab of the panel added or read some.
 addEventListener("storage", (ev) => { if (ev.key === "panelInbox") { try { inbox = JSON.parse(ev.newValue || "[]"); } catch {} renderInbox(); } });
 renderInbox();
+setInterval(renderInbox, 600_000); // read ones expire
+// The button and the toasts sit above the message box, not on top of the Send button.
+const composerLift = () => {
+  const c = $("#composer"), r = c.getBoundingClientRect();
+  const h = c.offsetParent && r.height ? Math.max(0, innerHeight - r.top) : 0;
+  document.documentElement.style.setProperty("--composer-lift", h + "px");
+};
+new ResizeObserver(composerLift).observe($("#composer"));
+addEventListener("resize", composerLift); composerLift();
 
 // Spend watch: every hour, the last 7 days of Claude Code's history (same numbers as Consumo). A connector that costs
 // money just by being connected and is barely used, or whose answers fill the context, becomes a warning here.
@@ -6777,9 +6791,10 @@ document.addEventListener("click", (ev) => { const d = $("#foldMenu"); if (d.ope
 // ---------- live updates & alerts ----------
 function beep() { try { const c = new AudioContext(), o = c.createOscillator(), g = c.createGain(); o.frequency.value = 880; g.gain.value = .07; o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime + .18); } catch {} }
 // Page in front: a toast only. Page hidden or another window focused: system notification with sound.
-function alertUser(title, body, id) {
+// keep: it also stays in the notifications (only what needs you: a task waiting, a vulnerability, a PR to review).
+function alertUser(title, body, id, keep = true) {
   if (id && current?.id !== id) { attention.add(id); renderSide(); }
-  inboxAdd({ kind: "info", text: `${title}${body ? " · " + body : ""}`, act: id ? { chat: id } : null }, false);
+  if (keep) inboxAdd({ kind: "info", text: `${title}${body ? " · " + body : ""}`, act: id ? { chat: id } : null }, false);
   if (document.visibilityState === "visible" && document.hasFocus()) { toast(`${title}${body ? " · " + body : ""}`, 5000, "info"); return; }
   if ("Notification" in window && Notification.permission === "granted") { const n = new Notification(title, { body, tag: id }); n.onclick = () => { window.focus(); openChat(id); }; }
   beep();
@@ -6866,7 +6881,7 @@ es.onmessage = (ev) => {
   const watching = current?.id === chat.id && document.hasFocus();
   if (prev && prev !== chat.status && !watching) {
     if (chat.status === "waiting") alertUser(L("{p} te necesita", { p: chat.project }), noEmoji(chat.pending?.title) || chat.title, chat.id);
-    else if (chat.status === "idle" && prev === "working") alertUser(L("{p} ha terminado", { p: chat.project }), chat.title, chat.id);
+    else if (chat.status === "idle" && prev === "working") alertUser(L("{p} ha terminado", { p: chat.project }), chat.title, chat.id, false);
   }
   if (prev === "working" && chat.status === "idle") { mascotParty(chat); refreshUsage(); if (current?.id === chat.id) refreshBranch(); }
   if (current?.id === chat.id) {
