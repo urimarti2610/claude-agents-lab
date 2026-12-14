@@ -331,11 +331,12 @@ export function createUsage({ projectsDir, cacheFile, dev }) {
     return path.basename(cwd) || cwd;
   };
 
+  // days = 1 is "the last 24 hours": a rolling window, with the cost also split by hour.
   async function report(days = 30) {
     const since = Date.now() - days * 864e5;
     const sessions = await (running ||= scan().finally(() => (running = null)));
     const totals = { cost: 0, turns: 0, sessions: 0, req: 0, tokens: { in: 0, out: 0, read: 0, write: 0 }, parts: { in: 0, out: 0, read: 0, write: 0 }, sub: 0, fixed: 0, compactions: 0 };
-    const byDay = {}, byProject = {}, byModel = {}, tools = {}, mcp = {}, skills = {}, subagents = {}, fixed = {};
+    const byDay = {}, byHour = {}, byProject = {}, byModel = {}, tools = {}, mcp = {}, skills = {}, subagents = {}, fixed = {};
     const turns = [];
     const ctx = [];
     const listedSkills = [];
@@ -355,6 +356,8 @@ export function createUsage({ projectsDir, cacheFile, dev }) {
         for (const k in t.parts) totals.parts[k] += t.parts[k];
         const day = t.ts.slice(0, 10);
         byDay[day] = (byDay[day] || 0) + t.cost;
+        const hour = new Date(Date.parse(t.ts)).toISOString().slice(0, 13); // UTC, like byDay
+        byHour[hour] = (byHour[hour] || 0) + t.cost;
         const p = (byProject[proj] ||= { cost: 0, turns: 0, sessions: new Set() });
         p.cost += t.cost;
         p.turns++;
@@ -406,6 +409,7 @@ export function createUsage({ projectsDir, cacheFile, dev }) {
       since: new Date(since).toISOString(),
       totals: { ...totals, top10share: totals.cost ? top10 / totals.cost : 0 },
       byDay,
+      byHour,
       byProject: Object.entries(byProject).map(([name, v]) => ({ name, cost: v.cost, turns: v.turns, sessions: v.sessions.size })).sort((a, b) => b.cost - a.cost),
       byModel: top(Object.fromEntries(Object.entries(byModel).map(([k, v]) => [k, { cost: v }])), "cost", 10),
       mcp: Object.entries(mcp).map(([name, v]) => ({ name, ...v, cost: v.resCost + v.fixedCost })).sort((a, b) => b.cost - a.cost),
