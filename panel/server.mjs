@@ -21,6 +21,7 @@ import { query, listSessions, getSessionMessages, forkSession } from "@anthropic
 import { createUsage } from "./usage.mjs";
 import * as quality from "./quality.mjs";
 import { createContext } from "./context.mjs";
+import { createJira, JIRA_KEY_RE, JIRA_ISSUE_RE } from "./jira.mjs";
 
 const PORT = Number(process.env.CLAUDE_PANEL_PORT || 4777);
 // The projects folder: every folder directly inside it is a project. Chosen in the page (setup wizard,
@@ -441,7 +442,11 @@ const EN = {
   "El nombre de la carpeta solo puede llevar letras, números, puntos, guiones y guiones bajos": "The folder name can only have letters, numbers, dots, hyphens and underscores",
   "Ya existe una carpeta {n} con cosas dentro: elige otro nombre": "There is already a folder {n} with things in it: pick another name",
   "Ya se está montando {n}": "{n} is already being set up",
-  "ya estaba": "already there"
+  "ya estaba": "already there",
+  "Ese tipo de incidencia no se puede crear en {k}": "That issue type can't be created in {k}",
+  "{x} no es una épica abierta de {k}": "{x} is not an open epic of {k}",
+  "Tipo de incidencia no válido": "Invalid issue type",
+  "Épica no válida": "Invalid epic"
 };
 function tr(lang, es, vars) {
   const s = lang === "en" ? EN[es] ?? es : es;
@@ -2499,42 +2504,16 @@ async function planUsage() {
 const JIRA_CONFIG = path.join(os.homedir(), ".config/claude-panel/jira.json");
 const JIRA_LINKS_FILE = path.join(DATA, "jira-links.json"); // panel project name -> Jira project key
 const jiraLinks = readJSON(JIRA_LINKS_FILE, {});
-const JIRA_KEY_RE = /^[A-Z][A-Z0-9_]{0,19}$/;
-const JIRA_ISSUE_RE = /^[A-Z][A-Z0-9_]{0,19}-\d{1,9}$/;
-const jiraCache = new Map(); // url -> { t, data }
+// Requests, their short cache, creation and the project overview live in jira.mjs (tested with a fake fetch).
+const jiraApi = createJira({ L, configPath: JIRA_CONFIG });
+const jiraCache = jiraApi.cache; // url -> { t, data }
+const jira = jiraApi.request, jiraCached = jiraApi.cached;
 
 function jiraConfig() {
   const c = readJSON(JIRA_CONFIG, null);
   if (!c?.site || !c?.email || !c?.token) return null;
   const site = String(c.site).replace(/^https?:\/\//, "").replace(/\/.*$/, "");
   return /^[A-Za-z0-9.-]+\.atlassian\.net$/.test(site) ? { ...c, site } : null;
-}
-
-async function jira(cfg, method, apiPath, body) {
-  const r = await fetch(`https://${cfg.site}${apiPath}`, {
-    method,
-    headers: {
-      Authorization: "Basic " + Buffer.from(`${cfg.email}:${cfg.token}`).toString("base64"),
-      Accept: "application/json",
-      ...(body ? { "Content-Type": "application/json" } : {}),
-    },
-    body: body ? JSON.stringify(body) : undefined,
-    signal: AbortSignal.timeout(15_000),
-  });
-  if (r.status === 401) throw new Error(L("Jira rechaza el token. Revisa email y token en ") + JIRA_CONFIG);
-  const text = await r.text();
-  const j = text ? JSON.parse(text) : {};
-  if (!r.ok) throw new Error(`Jira ${r.status}: ` + short([...(j.errorMessages || []), ...Object.values(j.errors || {})].join(" ") || text, 200));
-  return j;
-}
-
-async function jiraCached(cfg, apiPath, ttl, body) {
-  const k = apiPath + (body ? JSON.stringify(body) : "");
-  const hit = jiraCache.get(k);
-  if (hit && Date.now() - hit.t < ttl) return hit.data;
-  const data = await jira(cfg, body ? "POST" : "GET", apiPath, body);
-  jiraCache.set(k, { t: Date.now(), data });
-  return data;
 }
 
 const issueRow = (cfg, i) => ({
@@ -2609,20 +2588,22 @@ async function jiraForProject(projectName, scope, sprint, fresh, filters = {}) {
   };
 }
 
-async function jiraCreate(projectName, summary, description) {
+// Creates an issue in the project's linked Jira project, assigned to you; optionally of a type and under an epic.
+async function jiraCreate(projectName, summary, description, { typeId = "", epic = "" } = {}) {
   const cfg = jiraConfig();
   const key = jiraLinks[projectName];
   if (!cfg || !key) throw new Error(L("Este proyecto no tiene Jira vinculado"));
-  const types = await jiraCached(cfg, `/rest/api/3/issue/createmeta/${encodeURIComponent(key)}/issuetypes`, 600_000);
-  const list = types.issueTypes || types.values || [];
-  const type = list.find((t) => !t.subtask && /^(task|tarea)$/i.test(t.name)) || list.find((t) => !t.subtask && t.hierarchyLevel === 0) || list.find((t) => !t.subtask);
-  if (!type) throw new Error(L("No encuentro un tipo de incidencia para crear en ") + key);
-  const me = await jiraCached(cfg, "/rest/api/3/myself", 3_600_000);
-  const fields = { project: { key }, summary, issuetype: { id: type.id }, assignee: { accountId: me.accountId } };
-  if (description) fields.description = { type: "doc", version: 1, content: [{ type: "paragraph", content: [{ type: "text", text: description }] }] };
-  const made = await jira(cfg, "POST", "/rest/api/3/issue", { fields });
-  jiraCache.clear();
-  return { key: made.key, url: `https://${cfg.site}/browse/${made.key}` };
+  return jiraApi.create(cfg, key, { summary, description, typeId, epic });
+}
+
+// "Vista del proyecto": blockers, epics with progress and QA of the linked Jira project, for QA, product and EMs.
+async function jiraOverview(projectName, fresh) {
+  const cfg = jiraConfig();
+  if (!cfg) return { configured: false };
+  const key = jiraLinks[projectName];
+  if (!key) return { configured: true, linked: null };
+  if (fresh) jiraCache.clear();
+  return { configured: true, ...(await jiraApi.overview(cfg, key)) };
 }
 
 // Assign to me and move to the first "in progress" status the workflow offers.
@@ -3581,6 +3562,12 @@ const server = http.createServer(async (req, res) => {
         return sendJSON(res, 200, { error: short(e.message, 300) });
       }
     }
+    if (url.pathname === "/api/jira/overview") {
+      const project = String(url.searchParams.get("project") || "");
+      if (!projects().some((p) => p.name === project)) return sendJSON(res, 400, { error: L("Proyecto desconocido") });
+      try { return sendJSON(res, 200, await jiraOverview(project, url.searchParams.has("fresh"))); }
+      catch (e) { return sendJSON(res, 502, { error: short(e.message, 300) }); }
+    }
     if (url.pathname === "/api/jira") {
       const project = String(url.searchParams.get("project") || "");
       const scope = url.searchParams.get("scope") === "mine" ? "mine" : "open";
@@ -4142,7 +4129,10 @@ const server = http.createServer(async (req, res) => {
       if (parts[2] === "create") {
         const summary = short(body.summary, 250);
         if (!summary) return sendJSON(res, 400, { error: L("Ponle un título") });
-        return sendJSON(res, 200, await jiraCreate(project, summary, short(body.description, 5000)));
+        const typeId = String(body.type || ""), epic = String(body.epic || "");
+        if (typeId && !/^\d{1,10}$/.test(typeId)) return sendJSON(res, 400, { error: L("Tipo de incidencia no válido") });
+        if (epic && !JIRA_ISSUE_RE.test(epic)) return sendJSON(res, 400, { error: L("Épica no válida") });
+        return sendJSON(res, 200, await jiraCreate(project, summary, short(body.description, 5000), { typeId, epic }));
       }
       if (parts[2] === "transitions" || parts[2] === "transition") {
         const key = String(body.key || "");
