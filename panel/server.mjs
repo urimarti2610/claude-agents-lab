@@ -24,6 +24,7 @@ import { createContext } from "./context.mjs";
 import { parseTeamDoc, skillsFor, writePlugin } from "./team.mjs";
 import { createJira, JIRA_KEY_RE, JIRA_ISSUE_RE } from "./jira.mjs";
 import { createQa } from "./qa.mjs";
+import { createStatus, epicsNotInDoc, ESTADO_ACTIONS } from "./status.mjs";
 import * as copilot from "./copilot.mjs";
 
 const PORT = Number(process.env.CLAUDE_PANEL_PORT || 4777);
@@ -45,6 +46,8 @@ const EVIDENCE = path.join(DATA, "evidence");
 fs.mkdirSync(EVIDENCE, { recursive: true });
 // "Probar (QA)" from the Jira tab: one folder per QA task with the issue, its comments and its PRs as Markdown (qa.mjs).
 const QA_DIR = path.join(DATA, "qa");
+// "Estado del proyecto" → a Claude action (report, daily, retro…): one folder per task with the data the panel gathered (status.mjs).
+const ESTADO_DIR = path.join(DATA, "estado");
 const UPLOAD_MAX = 30 * 1024 * 1024;
 // Images Claude can see as images (the API takes these four, up to ~5 MB each); any other file goes by its path.
 const IMAGE_TYPES = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp" };
@@ -89,6 +92,28 @@ const EN = {
   "Los conectores de claude.ai se quitan en claude.ai → Ajustes → Conectores": "claude.ai connectors are removed on claude.ai → Settings → Connectors",
   "Este servidor no lo añadiste tú: apágalo en todo, o quita el plugin que lo trae con /plugin": "You didn't add this server: turn it off everywhere, or remove the plugin that brings it with /plugin",
   "Acción no válida": "Invalid action",
+  "{k} no tiene tablero": "{k} has no board",
+  "No hay ningún sprint en curso.": "No sprint is running.",
+  "Sprint no válido": "Invalid sprint",
+  "Informe para stakeholders": "Stakeholder report",
+  "Notas de la release": "Release notes",
+  "Tickets sin criterios de aceptación o sin diseño": "Tickets without acceptance criteria or design",
+  "Documentación que falta": "Missing documentation",
+  "Informe del sprint": "Sprint report",
+  "Preparar la daily": "Prepare the daily",
+  "Preparar la retro": "Prepare the retro",
+  "Qué lleva días parado y por qué": "What has been stuck for days, and why",
+  "Mensaje al equipo": "Message to the team",
+  "Escribe un informe para stakeholders de {p}: avance de las épicas, riesgos y fechas, en lenguaje de negocio.": "Write a stakeholder report for {p}: epic progress, risks and dates, in business language.",
+  "Redacta las notas de la release de {p} con lo terminado y los PRs fusionados: qué cambia para quien lo usa, agrupado.": "Draft the release notes of {p} from what was finished and the merged PRs: what changes for its users, grouped.",
+  "Revisa los tickets abiertos de {p} sin criterios de aceptación o sin diseño (tickets.json): propón los criterios que faltan o a quién pedir el diseño.": "Review the open tickets of {p} without acceptance criteria or design (tickets.json): propose the missing criteria or who to ask for the design.",
+  "Busca la documentación que le falta a {p} (épicas que el documento compartido no menciona, enlaces que fallan, huecos) y redacta lo que falta o la petición a quien deba darlo.": "Find the documentation {p} is missing (epics the shared document doesn't mention, failing links, gaps) and draft what is missing or the request to whoever should provide it.",
+  "Escribe el informe del sprint de {p}: avance, alcance añadido, bloqueos y riesgo de no llegar a la fecha.": "Write the sprint report of {p}: progress, scope added, blockers and the risk of missing the date.",
+  "Prepara la daily de {p}: por persona, qué se movió desde ayer, en qué está y qué la bloquea, y los temas a hablar.": "Prepare the daily of {p}: per person, what moved since yesterday, what they are on and what blocks them, and the topics to discuss.",
+  "Prepara la retro del sprint de {p}: qué fue bien y qué no, con datos (alcance añadido, bloqueos, lo parado) y preguntas para el equipo.": "Prepare the sprint retro of {p}: what went well and what didn't, with data (scope added, blockers, what got stuck) and questions for the team.",
+  "Averigua qué lleva días parado en {p} (tickets en curso sin moverse, PRs sin revisión) y por qué, con git y gh; propón cómo desbloquearlo.": "Find out what has been stuck for days in {p} (tickets in progress that don't move, PRs without review) and why, with git and gh; propose how to unblock it.",
+  "Redacta un mensaje al equipo de {p} sobre cómo va el sprint: corto, claro y con lo que necesita cada uno.": "Draft a message to the {p} team about how the sprint is going: short, clear and with what each person needs.",
+  "Los datos ya los ha reunido el panel en {dir}: empieza por ESTADO.md. Deja el borrador en drafts/{out} de esa carpeta. Lo que vaya fuera (Jira, Confluence, mensajes) es solo un borrador: pregúntame antes de publicar nada.": "The panel already gathered the data in {dir}: start with ESTADO.md. Leave the draft in drafts/{out} in that folder. Anything that goes outward (Jira, Confluence, messages) is only a draft: ask me before publishing anything.",
   "Arregla lo que falla de los estándares de calidad del proyecto:": "Fix what fails in the project's quality standards:",
   "comparado con el diseño": "compared with the design",
   "Imágenes (míralas con Read; en la de diferencias, lo rojo es distinto):": "Images (look at them with Read; in the differences one, red is what differs):",
@@ -980,6 +1005,7 @@ function purgeUploads() {
   const dirsOf = (list) => new Set(list.flatMap((c) => c.log || []).flatMap((e) => e.files || []).map((f) => path.dirname(String(f.path || ""))));
   const open = dirsOf([...chats.values()].filter((c) => !c.archived)), any = dirsOf([...chats.values()]);
   purgeEvidence(); // first: it must run even when there is no uploads folder yet
+  purgeEstado();
   let n = 0;
   let names = [];
   try { names = fs.readdirSync(UPLOADS); } catch { return 0; }
@@ -1007,6 +1033,20 @@ function purgeEvidence() {
   try { names = fs.readdirSync(QA_DIR); } catch { names = []; }
   for (const id of names) {
     const c = used.get(id), dir = path.join(QA_DIR, id);
+    try {
+      if (c ? !c.archived : Date.now() - fs.statSync(dir).mtimeMs < 86400000) continue;
+      fs.rmSync(dir, { recursive: true, force: true });
+    } catch {}
+  }
+}
+
+// "Estado del proyecto" folders: kept while their task is open; one no task uses (prepared but never started) waits a day.
+function purgeEstado() {
+  const used = new Map([...chats.values()].filter((c) => c.estado).map((c) => [c.estado, c]));
+  let names = [];
+  try { names = fs.readdirSync(ESTADO_DIR); } catch { return; }
+  for (const id of names) {
+    const c = used.get(id), dir = path.join(ESTADO_DIR, id);
     try {
       if (c ? !c.archived : Date.now() - fs.statSync(dir).mtimeMs < 86400000) continue;
       fs.rmSync(dir, { recursive: true, force: true });
@@ -1172,7 +1212,7 @@ function startRuntime(chat) {
       // Pasted files live in the panel's own folder: Claude may read them without asking.
       // The project's shared context too: Claude reads those files instead of asking Confluence or Jira.
       // A QA task's material (issue, comments, PRs), where Claude also leaves its evidence.
-      additionalDirectories: [UPLOADS, EVIDENCE, ...(shared ? [projectContext.folder(chat.project)] : []), ...(chat.qaDir && fs.existsSync(chat.qaDir) ? [chat.qaDir] : [])],
+      additionalDirectories: [UPLOADS, EVIDENCE, ...(shared ? [projectContext.folder(chat.project)] : []), ...(chat.qaDir && fs.existsSync(chat.qaDir) ? [chat.qaDir] : []), ...(chat.estadoDir && fs.existsSync(chat.estadoDir) ? [chat.estadoDir] : [])],
       // After each turn, a guess of what you'll ask next (rides on the prompt cache, so nearly free).
       promptSuggestions: true,
       agentProgressSummaries: true,
@@ -2502,6 +2542,11 @@ const qaOf = (body) => {
   const dir = body.qa ? qaTools().folderOf(String(body.qa)) : null;
   return dir ? { qa: String(body.qa), qaDir: dir } : {};
 };
+// A task started from "Estado del proyecto": the folder the panel wrote for it with /api/estado/prepare, found again by its id.
+const estadoOf = (body) => {
+  const dir = body.estado ? statusApi.folderOf(String(body.estado)) : null;
+  return dir ? { estado: String(body.estado), estadoDir: dir } : {};
+};
 // What a task was opened for from the right panel ("Que lo arregle Claude" on a PR, a failed run, an alert…):
 // keys like "gh:owner/repo#12". The panel finds the task again from that row, archived or not.
 const SOURCE_RE = /^[\w.\/#:@-]{1,200}$/;
@@ -2784,6 +2829,72 @@ async function jiraQa(projectName, repo, key) {
   const names = target ? [target === proj ? "" : target.name] : (proj.repos || []).map((r) => r.name);
   const repos = (await Promise.all(names.map((n) => projectRepo(projectName, n).catch(() => null)))).map((r) => r?.repo).filter(Boolean);
   return qaTools(cfg).gather(key, { repos });
+}
+
+// ---------- "Estado del proyecto" (status.mjs): sprint, epics, context health, PRs and QA in one screen ----------
+const statusApi = createStatus({ jira: jiraApi, gh: (args) => gh(args), dir: ESTADO_DIR, L });
+const estadoCache = new Map(); // project -> { t, data, inflight }
+// GitHub repos of a project: its own, or every repo of a workspace (a worktree of a sibling shares its repo).
+async function projectRepos(projectName) {
+  const proj = projects().find((p) => p.name === projectName);
+  if (!proj) return [];
+  const names = proj.workspace ? proj.repos.map((r) => r.name) : [""];
+  return [...new Set((await Promise.all(names.map((n) => projectRepo(projectName, n).catch(() => null)))).map((r) => r?.repo).filter(Boolean))];
+}
+// Every section on its own: one that fails shows its error and the others still load. Cached a minute per project.
+async function gatherStatus(project) {
+  const cfg = jiraConfig(), key = cfg ? jiraLinks[project] || null : null;
+  const part = (p) => p.then((data) => ({ data }), (e) => ({ error: short(e.message, 300) }));
+  const ovP = cfg && key ? part(jiraApi.overview(cfg, key)) : Promise.resolve({ data: null });
+  const [ov, sp, pr] = await Promise.all([
+    ovP,
+    cfg && key ? part(statusApi.sprint(cfg, key, ovP.then((r) => (r.data?.blocked?.issues || []).map((i) => i.key)))) : Promise.resolve({ data: null }),
+    part(projectRepos(project).then((repos) => statusApi.prs(repos))),
+  ]);
+  const url = sharedDoc(project), st = url ? projectContext.status(project) : null;
+  const epics = ov.data?.epics?.items || [];
+  const context = {
+    linked: !!url, url, title: st?.title || "", checkedAt: st?.checkedAt || 0, error: st?.error || "", failing: st?.failing || [],
+    folder: url ? projectContext.folder(project) : "",
+    // Only once there is a local copy and the epics could be read.
+    missingEpics: url && st?.checkedAt && !ov.data?.epics?.error ? epicsNotInDoc(epics, statusApi.contextText(projectContext.folder(project))) : null,
+    epicsChecked: epics.length,
+  };
+  const o = ov.data;
+  return {
+    project, at: Date.now(),
+    jira: { configured: !!cfg, linked: key, site: cfg?.site || "", projectUrl: o?.projectUrl || "", error: ov.error || "" },
+    sprint: sp.error ? { error: sp.error } : sp.data,
+    overview: o ? { linked: o.linked, site: o.site, blocked: o.blocked, epics: o.epics, qa: o.qa } : null,
+    context, prs: pr.error ? { error: pr.error, flagged: [], all: [], open: 0 } : pr.data,
+  };
+}
+function projectStatus(project, fresh) {
+  const hit = estadoCache.get(project);
+  if (fresh) { jiraCache.clear(); estadoCache.delete(project); }
+  else if (hit?.inflight) return hit.inflight;
+  else if (hit && Date.now() - hit.t < 60_000) return Promise.resolve(hit.data);
+  const run = gatherStatus(project).then((data) => { estadoCache.set(project, { t: Date.now(), data }); return data; })
+    .catch((e) => { estadoCache.delete(project); throw e; });
+  estadoCache.set(project, { ...(hit || {}), inflight: run });
+  return run;
+}
+// What the page shows: the sprint without its full ticket list.
+const statusForPage = (d) => ({ ...d, sprint: d.sprint?.list ? { ...d.sprint, list: undefined } : d.sprint, context: { ...d.context, folder: d.context.folder ? tilde(d.context.folder) : "" } });
+// A Claude action: writes what was gathered (plus what only that action needs) and returns its first message.
+async function prepareStatus(project, action) {
+  const a = ESTADO_ACTIONS[action];
+  const d = await projectStatus(project, false);
+  const cfg = jiraConfig(), key = d.jira.linked;
+  const ov = d.overview;
+  const extra = {};
+  if (a.needs?.includes("tickets") && cfg && key) extra.tickets = await statusApi.tickets(cfg, key, d.sprint?.id).catch((e) => ({ error: short(e.message, 300) }));
+  if (a.needs?.includes("merged")) extra.merged = await statusApi.merged(d.prs?.repos || []).catch(() => []);
+  const w = statusApi.write(project, action, {
+    jiraKey: key, sprint: d.sprint, blocked: ov?.blocked?.issues || [], epics: ov?.epics?.items || [], qa: ov?.qa || null,
+    context: d.context, prs: d.prs, ...extra,
+  });
+  return { id: w.id, text: w.text, title: short(`${L(a.title)} · ${project}`, 80) };
 }
 
 // Moves an issue to the first "done" status, if Jira is connected. Used when its PR is merged from the panel.
@@ -3772,6 +3883,12 @@ const server = http.createServer(async (req, res) => {
         return sendJSON(res, 200, { error: short(e.message, 300) });
       }
     }
+    if (url.pathname === "/api/estado") {
+      const project = String(url.searchParams.get("project") || "");
+      if (!projects().some((p) => p.name === project)) return sendJSON(res, 400, { error: L("Proyecto desconocido") });
+      try { return sendJSON(res, 200, statusForPage(await projectStatus(project, url.searchParams.has("fresh")))); }
+      catch (e) { return sendJSON(res, 502, { error: short(e.message, 300) }); }
+    }
     if (url.pathname === "/api/jira/overview") {
       const project = String(url.searchParams.get("project") || "");
       if (!projects().some((p) => p.name === project)) return sendJSON(res, 400, { error: L("Proyecto desconocido") });
@@ -3977,7 +4094,7 @@ const server = http.createServer(async (req, res) => {
     // Workspace root: Claude sees every repo, but there is no git there to branch or copy.
     if (!proj) {
       if (body.worktree || branch) return sendJSON(res, 400, { error: L("En la raíz de {p} no hay git: elige un repo para trabajar en una rama o copia aparte.", { p: ws.name }) });
-      const chat = createChat(ws, short(body.title, 80), body.mode, { ...jiraOf(body), ...qaOf(body), ...sourcesOf(body), ...modelOf(body), ...draftOf(body), ...(typeof body.chrome === "boolean" && { chrome: body.chrome }) });
+      const chat = createChat(ws, short(body.title, 80), body.mode, { ...jiraOf(body), ...qaOf(body), ...estadoOf(body), ...sourcesOf(body), ...modelOf(body), ...draftOf(body), ...(typeof body.chrome === "boolean" && { chrome: body.chrome }) });
       startWith(chat, body);
       return sendJSON(res, 200, { id: chat.id });
     }
@@ -4011,7 +4128,7 @@ const server = http.createServer(async (req, res) => {
           fs.appendFileSync(abs, (cur && !cur.endsWith("\n") ? "\n" : "") + "/.claude/worktrees/\n");
         }
       } catch {}
-      const chat = createChat(where, short(body.title, 80), body.mode, { cwd: dir, worktree: { path: dir, branch }, ...jiraOf(body), ...qaOf(body), ...sourcesOf(body), ...modelOf(body), ...draftOf(body), ...(typeof body.chrome === "boolean" && { chrome: body.chrome }) });
+      const chat = createChat(where, short(body.title, 80), body.mode, { cwd: dir, worktree: { path: dir, branch }, ...jiraOf(body), ...qaOf(body), ...estadoOf(body), ...sourcesOf(body), ...modelOf(body), ...draftOf(body), ...(typeof body.chrome === "boolean" && { chrome: body.chrome }) });
       startWith(chat, body);
       return sendJSON(res, 200, { id: chat.id });
     }
@@ -4024,7 +4141,7 @@ const server = http.createServer(async (req, res) => {
       if (!r.ok) return sendJSON(res, 409, { error: "git: " + r.out });
       invalidateGit();
     }
-    const chat = createChat(where, short(body.title, 80), body.mode, { ...jiraOf(body), ...qaOf(body), ...sourcesOf(body), ...modelOf(body), ...draftOf(body), ...(typeof body.chrome === "boolean" && { chrome: body.chrome }) });
+    const chat = createChat(where, short(body.title, 80), body.mode, { ...jiraOf(body), ...qaOf(body), ...estadoOf(body), ...sourcesOf(body), ...modelOf(body), ...draftOf(body), ...(typeof body.chrome === "boolean" && { chrome: body.chrome }) });
     startWith(chat, body);
     return sendJSON(res, 200, { id: chat.id });
   }
@@ -4212,6 +4329,14 @@ const server = http.createServer(async (req, res) => {
     return sendJSON(res, 404, { error: "not found" });
   }
 
+  // "Estado del proyecto" → a Claude action: the panel writes the data, the page then starts the task with { estado: id }.
+  if (url.pathname === "/api/estado/prepare") {
+    const project = String(body.project || ""), action = String(body.action || "");
+    if (!projects().some((p) => p.name === project)) return sendJSON(res, 400, { error: L("Proyecto desconocido") });
+    if (!Object.hasOwn(ESTADO_ACTIONS, action)) return sendJSON(res, 400, { error: L("Acción no válida") });
+    try { return sendJSON(res, 200, await prepareStatus(project, action)); }
+    catch (e) { return sendJSON(res, 502, { error: short(e.message, 300) }); }
+  }
   // The team's document: link (or unlink with url ""), check it now, or read one skill.
   if (url.pathname === "/api/team") {
     const action = String(body.action || "");
