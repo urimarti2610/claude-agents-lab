@@ -7,22 +7,28 @@ const plainL = (s, v) => (v ? s.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? "") : s)
 // "copilot-pull-request-reviewer[bot]" (the review itself, REST) and without "[bot]" (GraphQL).
 export const isCopilot = (login) => /^copilot(-pull-request-reviewer)?(\[bot\])?$/i.test(String(login || ""));
 
+// Its review runs as a dynamic Actions workflow: "Running Copilot Code Review", dynamic/agents/copilot-pull-request-reviewer.
+// (Not the Copilot coding agent's runs.)
+export const COPILOT_RUN_RE = /copilot[ -]?(code[ -]review|pull-request-reviewer)/i;
+
 // Above this many comments, or this much text, the comments go to a file and Claude gets its path.
 export const INLINE_MAX = 5;
 export const INLINE_CHARS = 2500;
 
 // Where the review is.
-// pr: GET repos/{r}/pulls/{n}; reviews: …/reviews; comments: …/comments (review comments); runs: optional
-// GET repos/{r}/actions/runs?head_sha=… workflow_runs (Copilot reviews run as a "Copilot code review" workflow).
+// pr: GET repos/{r}/pulls/{n}; reviews: …/reviews; comments: …/comments (review comments);
+// requested: logins of the pending review requests, from GraphQL (REST's requested_reviewers leaves bots like Copilot out);
+// runs: optional GET repos/{r}/actions/runs?head_sha=… workflow_runs (see COPILOT_RUN_RE).
 // state: "none" | "requested" (asked, not started) | "reviewing" (its run is going) | "done" (review left, nothing pending).
-export function copilotState({ pr, reviews = [], comments = [], runs = [] }) {
-  const pending = (pr?.requested_reviewers || []).some((u) => isCopilot(u.login));
+export function copilotState({ pr, reviews = [], comments = [], requested = [], runs = [] }) {
+  const pending = [...requested, ...(pr?.requested_reviewers || []).map((u) => u.login)].some(isCopilot);
   const mine = reviews.filter((r) => isCopilot(r.user?.login) && r.submitted_at)
     .sort((a, b) => String(a.submitted_at).localeCompare(String(b.submitted_at)));
   const last = mine[mine.length - 1] || null;
-  const run = runs.filter((r) => /copilot/i.test(`${r.name || ""} ${r.path || ""}`))
+  const run = runs.filter((r) => COPILOT_RUN_RE.test(`${r.name || ""} ${r.path || ""}`))
     .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0];
-  const running = !!run && run.status !== "completed";
+  // Its run going, for this request (not left over from before the last review).
+  const running = !!run && run.status !== "completed" && (pending || !last || String(run.created_at) > String(last.submitted_at));
   const list = last ? reviewComments(last, comments) : [];
   const state = running ? "reviewing" : pending ? "requested" : last ? "done" : "none";
   return {
@@ -58,12 +64,12 @@ export function copilotPrompt({ repo, number, branch, comments }, L = plainL) {
   const ask = L("Arregla lo que tenga razón. Con lo que no estés de acuerdo, no lo cambies: dime en una línea por qué. " +
     "Prueba, haz commit y push a {b}. No contestes ni resuelvas los hilos en GitHub. No hagas merge.", v);
   if (!comments.length) return { text: L("Copilot ha revisado el PR #{n} ({b}) de {repo} y no ha dejado comentarios en el código.", v), file: null };
-  const inline = comments.map((c, i) => `${i + 1}. ${where(c)}${c.outdated ? " (outdated)" : ""}\n${clip(c.body, 800).replace(/^/gm, "   ")}`).join("\n\n");
+  const inline = comments.map((c, i) => `${i + 1}. ${where(c)}${c.outdated ? " (outdated)" : ""}\n${c.body.replace(/^/gm, "   ")}`).join("\n\n");
   if (comments.length <= INLINE_MAX && inline.length <= INLINE_CHARS) {
     return { text: L("Copilot ha revisado el PR #{n} ({b}) de {repo} y ha dejado {count} comentario(s):", v) + "\n\n" + inline + "\n\n" + ask, file: null };
   }
   const file = [`# Copilot review: ${repo}#${number} (${branch})`, "",
-    ...comments.map((c, i) => `## ${i + 1}. ${where(c)}${c.outdated ? " (outdated)" : ""}\n\n${clip(c.body, 6000)}\n${c.url ? `\n${c.url}\n` : ""}`)].join("\n");
+    ...comments.map((c, i) => `## ${i + 1}. ${where(c)}${c.outdated ? " (outdated)" : ""}\n\n${c.body}\n${c.url ? `\n${c.url}\n` : ""}`)].join("\n");
   return { text: L("Copilot ha revisado el PR #{n} ({b}) de {repo} y ha dejado {count} comentarios. Están en el archivo adjunto (archivo:línea y texto de cada uno).", v) + "\n\n" + ask, file };
 }
 

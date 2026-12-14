@@ -3069,15 +3069,18 @@ async function prDetail(repo, number) {
 // Every array of a paginated REST list (`--paginate --slurp` gives one array per page).
 const ghList = async (endpoint) => ((await ghJSON(["api", "--paginate", "--slurp", endpoint])) || []).flat();
 async function copilotReview(repo, number) {
-  const [pr, reviews, comments] = await Promise.all([
+  const [pr, reviews, comments, requested] = await Promise.all([
     ghJSON(["api", `repos/${repo}/pulls/${number}`]),
     ghList(`repos/${repo}/pulls/${number}/reviews?per_page=100`),
     ghList(`repos/${repo}/pulls/${number}/comments?per_page=100`),
+    // Pending reviewers, bots included (REST's requested_reviewers leaves Copilot out).
+    ghGraphQL(`query($owner:String!,$name:String!,$n:Int!){repository(owner:$owner,name:$name){pullRequest(number:$n){reviewRequests(first:20){nodes{requestedReviewer{... on Bot{login} ... on User{login}}}}}}}`, { ...ownerName(repo), n: number })
+      .then((d) => (d?.repository?.pullRequest?.reviewRequests?.nodes || []).map((x) => x.requestedReviewer?.login).filter(Boolean)),
   ]);
-  // Copilot reviews run as a "Copilot code review" Actions workflow on the PR's head commit: running = reviewing.
+  // A Copilot review can run as an Actions workflow on the PR's head commit: while it runs, Copilot is reviewing.
   const sha = /^[0-9a-f]{40}$/.test(pr?.head?.sha || "") ? pr.head.sha : "";
   const runs = sha ? await ghJSON(["api", `repos/${repo}/actions/runs?head_sha=${sha}&per_page=30`]).then((d) => d?.workflow_runs || []).catch(() => []) : [];
-  return { ...copilot.copilotState({ pr, reviews, comments, runs }), branch: pr?.head?.ref || "", open: pr?.state === "open" };
+  return { ...copilot.copilotState({ pr, reviews, comments, requested, runs }), branch: pr?.head?.ref || "", open: pr?.state === "open" };
 }
 async function copilotRequest(repo, number) {
   try {
