@@ -3341,7 +3341,7 @@ const server = http.createServer(async (req, res) => {
       catch (e) { return sendJSON(res, 500, { error: short(e.message, 300) }); }
     }
     if (url.pathname === "/api/spend") {
-      const days = [7, 30, 90].includes(Number(url.searchParams.get("days"))) ? Number(url.searchParams.get("days")) : 30;
+      const days = [1, 7, 30, 90].includes(Number(url.searchParams.get("days"))) ? Number(url.searchParams.get("days")) : 30;
       try {
         return sendJSON(res, 200, await history.report(days));
       } catch (e) {

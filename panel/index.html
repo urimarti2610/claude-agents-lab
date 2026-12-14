@@ -1371,6 +1371,7 @@
     <header>
       <div><h2 id="spendTitle">En qué se van tus créditos</h2><p>Estimación a precios de la API con el historial de Claude Code de este ordenador. Con el plan Max no pagas por uso: muestra en qué se van tus límites.</p></div>
       <select id="spendDays" class="input" aria-label="Periodo">
+        <option value="1">Últimas 24 horas</option>
         <option value="7">Últimos 7 días</option>
         <option value="30" selected>Últimos 30 días</option>
         <option value="90">Últimos 90 días</option>
@@ -1751,6 +1752,7 @@ const EN = {
   "agentes {x}": "agents {x}",
   "En qué se van tus créditos": "Where your credits go",
   "Periodo": "Period",
+  "Últimas 24 horas": "Last 24 hours",
   "Últimos 7 días": "Last 7 days",
   "Últimos 30 días": "Last 30 days",
   "Últimos 90 días": "Last 90 days",
@@ -5038,13 +5040,19 @@ async function loadSpend() {
   }
   split.append(st, lg);
   b.append(split);
-  const dmax = Math.max(...Object.values(d.byDay), 1e-9), dd = el("div", "spdays");
-  for (let t = Date.parse(d.since.slice(0, 10)); t <= Date.now(); t += 864e5) {
-    const key = new Date(t).toISOString().slice(0, 10), v = d.byDay[key] || 0, i = el("i");
-    i.style.height = Math.max(v ? 2 : 0, (100 * v) / dmax) + "%"; i.title = key + ": " + usd(v); dd.append(i);
+  // 24 hours: one bar per hour; otherwise one per day.
+  const hourly = d.days === 1, series = hourly ? d.byHour || {} : d.byDay;
+  const dmax = Math.max(...Object.values(series), 1e-9), dd = el("div", "spdays");
+  const step = hourly ? 36e5 : 864e5, start = hourly ? Math.floor(Date.parse(d.since) / 36e5) * 36e5 : Date.parse(d.since.slice(0, 10));
+  const hh = (t) => new Date(t).toLocaleTimeString(LANG, { hour: "2-digit", minute: "2-digit" });
+  for (let t = start; t <= Date.now(); t += step) {
+    const key = new Date(t).toISOString().slice(0, hourly ? 13 : 10), v = series[key] || 0, i = el("i");
+    i.style.height = Math.max(v ? 2 : 0, (100 * v) / dmax) + "%";
+    i.title = (hourly ? hh(t) + "–" + hh(t + step) : key) + ": " + usd(v);
+    dd.append(i);
   }
   const ax = el("div", "spdaysx"), f = (t) => new Date(t).toLocaleDateString(LANG, { day: "numeric", month: "short" });
-  ax.append(el("span", null, f(Date.parse(d.since))), el("span", null, L("hoy")));
+  ax.append(el("span", null, hourly ? hh(start) : f(Date.parse(d.since))), el("span", null, L(hourly ? "ahora" : "hoy")));
   b.append(dd, ax);
   s.append(b);
   out.push(s);
