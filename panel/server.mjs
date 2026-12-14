@@ -21,6 +21,7 @@ import { query, listSessions, getSessionMessages, forkSession } from "@anthropic
 import { createUsage } from "./usage.mjs";
 import * as quality from "./quality.mjs";
 import { createContext } from "./context.mjs";
+import { parseTeamDoc, skillsFor, writePlugin } from "./team.mjs";
 import { createJira, JIRA_KEY_RE, JIRA_ISSUE_RE } from "./jira.mjs";
 import { createQa } from "./qa.mjs";
 import * as copilot from "./copilot.mjs";
@@ -467,6 +468,9 @@ const EN = {
   "Ya no lo encuentro en este ordenador": "I can no longer find it on this computer",
   "Índice": "Index",
   "Rol no válido": "Invalid role",
+  "Aún no hay documento del equipo": "No team document yet",
+  "Esa skill no existe": "That skill doesn't exist",
+  "El documento no tiene apartados: pon un título por cada cosa (por ejemplo «Definition of Done») y, si quieres, agrúpalos en «Para todos», «DEV», «QA», «EM» y «PM».": "The document has no sections: give each thing a heading (for example \"Definition of Done\") and, if you like, group them under \"Para todos\", \"DEV\", \"QA\", \"EM\" and \"PM\".",
   "Ese fichero no está en el contexto": "That file is not in the context",
   "Aún no hay copia local: pulsa Actualizar": "No local copy yet: press Refresh",
   "Ese tipo de incidencia no se puede crear en {k}": "That issue type can't be created in {k}",
@@ -1181,7 +1185,9 @@ function startRuntime(chat) {
       // Claude in Chrome: SDK sessions only get it with the CLI's --chrome flag.
       extraArgs: chromeOn(chat) ? { chrome: null } : undefined,
       // Skills switched off for this project in the panel (panel chats only; the terminal has no per-project switch).
-      skills: toolPrefs[chat.project]?.skillsOff?.length && toolPrefs[chat.project].skillsOn ? toolPrefs[chat.project].skillsOn : undefined,
+      skills: toolPrefs[chat.project]?.skillsOff?.length && toolPrefs[chat.project].skillsOn ? [...toolPrefs[chat.project].skillsOn, ...teamSkillNames()] : undefined,
+      // The team's skills (Preferences → Equipo), for everyone and for this person's role.
+      plugins: teamPlugins(),
     },
   });
   rt.q = q;
@@ -1385,7 +1391,7 @@ async function withProbe(cwd, fn) {
   const ac = new AbortController();
   let wake;
   const never = { async *[Symbol.asyncIterator]() { await new Promise((r) => (wake = r)); } };
-  const q = query({ prompt: never, options: { cwd, settingSources: ["user", "project", "local"], pathToClaudeCodeExecutable: CLAUDE, abortController: ac, persistSession: false } });
+  const q = query({ prompt: never, options: { cwd, settingSources: ["user", "project", "local"], plugins: teamPlugins(), pathToClaudeCodeExecutable: CLAUDE, abortController: ac, persistSession: false } });
   try {
     await q.initializationResult();
     return await fn(q);
@@ -1888,8 +1894,53 @@ const projectContext = createContext({ dir: CONTEXT_DIR, atlassian: () => jiraCo
 const sharedDoc = (project) => panelConfig.sharedDoc?.[project] || "";
 const sharedDocs = () => Object.fromEntries(Object.entries(panelConfig.sharedDoc || {}).map(([p, url]) => [p, { url, ...projectContext.status(p) }]));
 // Every few minutes, so what Claude reads is at most that old even in the middle of a task.
+// ---------- the team's way of working, as skills (Preferences → Equipo) ----------
+// One document per person (the team's: Confluence page or GitHub Markdown file). Its sections for everyone and for
+// this person's role (Yo soy) become skills in a local plugin that only the panel's tasks load: Claude sees their names
+// and one-line descriptions, and reads one when it applies. Checked with the project contexts, every 5 minutes.
+const TEAM_DIR = path.join(DATA, "team"), TEAM_FILE = path.join(TEAM_DIR, "team.json"), TEAM_PLUGIN = path.join(TEAM_DIR, "plugin");
+let team = readJSON(TEAM_FILE, null); // { url, title, version, skills: [{ role, title, name, description, body }], checkedAt, plugin }
+let teamError = "", teamInflight = null;
+const myRole = () => (ROLES.has(panelConfig.role) ? panelConfig.role : "dev");
+function buildTeamPlugin() {
+  const mine = team?.skills ? skillsFor(team.skills, myRole()) : [];
+  if (!mine.length) { fs.rmSync(TEAM_PLUGIN, { recursive: true, force: true }); if (team) team.plugin = ""; return; }
+  team.plugin = writePlugin(TEAM_PLUGIN, { team: team.title, url: team.url, skills: mine });
+}
+function teamSync(force = false) {
+  const url = panelConfig.teamDoc;
+  if (!url) return Promise.resolve(null);
+  if (teamInflight) return teamInflight;
+  teamInflight = (async () => {
+    try {
+      const d = await projectContext.readDoc(url);
+      if (force || !team || team.url !== url || team.version !== d.version || !fs.existsSync(TEAM_PLUGIN)) {
+        team = { url, title: d.title, version: d.version, skills: parseTeamDoc(d.markdown, d.title), checkedAt: Date.now() };
+        buildTeamPlugin();
+      } else team.checkedAt = Date.now();
+      fs.mkdirSync(TEAM_DIR, { recursive: true });
+      writeJSON(TEAM_FILE, team);
+      teamError = "";
+      return team;
+    } catch (e) { teamError = e.message; throw e; } finally { teamInflight = null; }
+  })();
+  return teamInflight;
+}
+function teamStatus() {
+  if (!panelConfig.teamDoc) return null;
+  const role = myRole(), same = team?.url === panelConfig.teamDoc;
+  return {
+    url: panelConfig.teamDoc, title: same ? team.title : "", checkedAt: same ? team.checkedAt : 0, error: teamError, syncing: !!teamInflight,
+    skills: same ? team.skills.map(({ role: r, title, name, description }) => ({ role: r, title, name, description, mine: r === "all" || r === role })) : [],
+  };
+}
+// The plugin for a session, and its skills' full names (plugin:skill) for a project that only allows some skills.
+const teamPlugins = () => (team?.plugin && fs.existsSync(TEAM_PLUGIN) ? [{ type: "local", path: TEAM_PLUGIN }] : undefined);
+const teamSkillNames = () => (team?.plugin ? skillsFor(team.skills, myRole()).map((x) => `${team.plugin}:${x.name}`) : []);
+
 const CONTEXT_EVERY = 5 * 60_000;
 async function contextSweep() {
+  await teamSync().catch(() => {});
   for (const [project, url] of Object.entries(panelConfig.sharedDoc || {})) await projectContext.sync(project, url).catch(() => {});
 }
 // Setting up a workspace from its document: the folder name, what is already cloned somewhere, and the clone itself.
@@ -3634,7 +3685,7 @@ const server = http.createServer(async (req, res) => {
       // Archived tasks opened from the right panel, so its rows can still link to them.
       const archivedLinks = [...chats.values()].filter((c) => c.archived && (c.sources?.length || c.jiraKey))
         .map((c) => ({ id: c.id, title: c.title, project: c.project, repo: c.repo || "", updated: c.updated, archived: true, sources: c.sources || [], jiraKey: c.jiraKey || "", qa: c.qa || "" }));
-      return sendJSON(res, 200, { chats: list, projects: projs, spendToday: spend[today()] || 0, spendTotal: total, chromeDefault: chromeOn({}), archivedCount, archivedLinks, jiraSite: jiraConfig()?.site || "", root: tilde(DEV), rootLocked: ROOT_FROM_ENV, onboarded: !!panelConfig.onboarded, publishLang: panelConfig.publishLang || {}, role: ROLES.has(panelConfig.role) ? panelConfig.role : "dev", sharedDocs: sharedDocs(), started: BOOT, version, updatePending: update.pending ? { commits: update.pending.commits } : null });
+      return sendJSON(res, 200, { chats: list, projects: projs, spendToday: spend[today()] || 0, spendTotal: total, chromeDefault: chromeOn({}), archivedCount, archivedLinks, jiraSite: jiraConfig()?.site || "", root: tilde(DEV), rootLocked: ROOT_FROM_ENV, onboarded: !!panelConfig.onboarded, publishLang: panelConfig.publishLang || {}, role: ROLES.has(panelConfig.role) ? panelConfig.role : "dev", team: teamStatus(), sharedDocs: sharedDocs(), started: BOOT, version, updatePending: update.pending ? { commits: update.pending.commits } : null });
     }
     if (parts[0] === "api" && parts[1] === "chats" && parts[2] && parts.length === 3) {
       const c = chats.get(parts[2]);
@@ -4161,12 +4212,43 @@ const server = http.createServer(async (req, res) => {
     return sendJSON(res, 404, { error: "not found" });
   }
 
+  // The team's document: link (or unlink with url ""), check it now, or read one skill.
+  if (url.pathname === "/api/team") {
+    const action = String(body.action || "");
+    try {
+      if (action === "link") {
+        const link = String(body.url || "").trim();
+        if (link.length > 2000) return sendJSON(res, 400, { error: L("Ese enlace es demasiado largo") });
+        if (!link) {
+          saveConfig({ teamDoc: "" });
+          team = null; teamError = "";
+          fs.rmSync(TEAM_DIR, { recursive: true, force: true });
+          return sendJSON(res, 200, { ok: true, team: null });
+        }
+        // Saved only once it could be read.
+        const prev = panelConfig.teamDoc;
+        saveConfig({ teamDoc: link });
+        try { await teamSync(true); } catch (e) { saveConfig({ teamDoc: prev || "" }); teamError = ""; throw e; }
+        if (!team.skills.length) return sendJSON(res, 200, { ok: true, team: teamStatus(), warning: L("El documento no tiene apartados: pon un título por cada cosa (por ejemplo «Definition of Done») y, si quieres, agrúpalos en «Para todos», «DEV», «QA», «EM» y «PM».") });
+      } else if (action === "sync") {
+        if (!panelConfig.teamDoc) return sendJSON(res, 400, { error: L("Aún no hay documento del equipo") });
+        await teamSync(true);
+      } else if (action === "skill") {
+        const s = panelConfig.teamDoc && team?.url === panelConfig.teamDoc && team.skills.find((x) => x.name === String(body.name || ""));
+        if (!s) return sendJSON(res, 404, { error: L("Esa skill no existe") });
+        return sendJSON(res, 200, { name: s.name, title: s.title, role: s.role, body: s.body });
+      } else return sendJSON(res, 400, { error: "action" });
+    } catch (e) { return sendJSON(res, 400, { error: short(e.message, 300) }); }
+    return sendJSON(res, 200, { ok: true, team: teamStatus() });
+  }
   // Who uses this panel (Preferences → General → Yo soy): dev, qa, em or pm. It changes what the page puts first.
   if (url.pathname === "/api/role") {
     const role = String(body.role || "");
     if (!ROLES.has(role)) return sendJSON(res, 400, { error: L("Rol no válido") });
     saveConfig({ role });
-    return sendJSON(res, 200, { ok: true, role });
+    // The team's skills follow the role: everyone's plus this role's.
+    if (team?.skills) { try { buildTeamPlugin(); writeJSON(TEAM_FILE, team); } catch {} }
+    return sendJSON(res, 200, { ok: true, role, team: teamStatus() });
   }
   // Figma: the token goes from the form to a 0600 file, checked against Figma first.
   if (url.pathname === "/api/projects/lang") {

@@ -1,0 +1,112 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { parseTeamDoc, skillsFor, writePlugin, roleOf, slug, TEMPLATE } from "./team.mjs";
+
+const DOC = `# Carbon Squad
+
+Fuente: https://x.atlassian.net/wiki/spaces/CS/pages/1 · versión 3
+
+Intro that is not a skill.
+
+## Para todos
+
+### Cómo creamos tickets en Jira
+Título en imperativo. Siempre con criterios de aceptación.
+
+- Tipo: Historia, Bug o Tarea.
+
+### Definition of Done
+1. Revisado por otra persona.
+2. Probado por QA.
+
+## DEV
+
+### Cómo abrimos PRs
+Una PR por ticket, con la clave en el título.
+
+## QA (Quality)
+
+### Cómo probamos un ticket
+En staging, con los criterios de aceptación delante.
+
+\`\`\`
+## not a heading inside code
+\`\`\`
+
+## EM
+
+### Triaje
+Cada lunes repasamos el backlog del tablero.
+
+## PM
+
+### Cómo escribimos una épica
+Objetivo, alcance y métricas.
+`;
+
+test("role headings are recognised in Spanish and English", () => {
+  assert.equal(roleOf("Para todos"), "all");
+  assert.equal(roleOf("Everyone"), "all");
+  assert.equal(roleOf("**DEV**"), "dev");
+  assert.equal(roleOf("QA (Quality)"), "qa");
+  assert.equal(roleOf("Engineering Manager"), "em");
+  assert.equal(roleOf("Producto"), "pm");
+  assert.equal(roleOf("Definition of Done"), "");
+  assert.equal(slug("Cómo creamos tickets en Jira"), "como-creamos-tickets-en-jira");
+});
+
+test("each heading inside a role section becomes a skill with its body and a one-line description", () => {
+  const skills = parseTeamDoc(DOC, "Carbon Squad");
+  assert.deepEqual(skills.map((s) => [s.role, s.name]), [
+    ["all", "como-creamos-tickets-en-jira"], ["all", "definition-of-done"], ["dev", "como-abrimos-prs"],
+    ["qa", "como-probamos-un-ticket"], ["em", "triaje"], ["pm", "como-escribimos-una-epica"],
+  ]);
+  const t = skills[0];
+  assert.match(t.body, /Siempre con criterios de aceptación/);
+  assert.match(t.body, /Tipo: Historia/);
+  assert.equal(t.description, "Título en imperativo.");
+  assert.match(skills[3].body, /## not a heading inside code/);
+  assert.ok(!skills.some((s) => /Intro/.test(s.body)));
+});
+
+test("a person gets everyone's skills plus their role's", () => {
+  const skills = parseTeamDoc(DOC, "Carbon Squad");
+  assert.deepEqual(skillsFor(skills, "qa").map((s) => s.name), ["como-creamos-tickets-en-jira", "definition-of-done", "como-probamos-un-ticket"]);
+  assert.deepEqual(skillsFor(skills, "em").map((s) => s.name), ["como-creamos-tickets-en-jira", "definition-of-done", "triaje"]);
+});
+
+test("without role headings every top heading is a skill for everyone; empty sections are skipped", () => {
+  const skills = parseTeamDoc("# Equipo\n\n## Definition of Done\nTodo probado.\n\n## Vacía\n\n## Procesos\nDaily a las 10.", "Equipo");
+  assert.deepEqual(skills.map((s) => [s.role, s.name]), [["all", "definition-of-done"], ["all", "procesos"]]);
+  assert.deepEqual(parseTeamDoc("", "x"), []);
+});
+
+test("a page that repeats its name as its only top heading is read one level down", () => {
+  const skills = parseTeamDoc("# Página\n\nFuente: x\n\n# Carbon Squad\n\nIntro:\n\n## Definition of Done\nTodo probado\n\n## Procesos\nDaily a las 10:", "Página");
+  assert.deepEqual(skills.map((s) => s.name), ["definition-of-done", "procesos"]);
+  assert.equal(skills[0].description, "Todo probado.");
+  assert.equal(skills[1].description, "Daily a las 10.");
+});
+
+test("the template parses into skills for every role", () => {
+  const roles = new Set(parseTeamDoc(TEMPLATE).map((s) => s.role));
+  assert.deepEqual([...roles].sort(), ["all", "dev", "em", "pm", "qa"]);
+});
+
+test("the plugin has a manifest and one SKILL.md per skill, rebuilt without leftovers", () => {
+  const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "team-")), "plugin");
+  const skills = skillsFor(parseTeamDoc(DOC, "Carbon Squad"), "dev");
+  const name = writePlugin(dir, { team: "Carbon Squad", url: "https://x/1", skills });
+  assert.equal(name, "carbon-squad");
+  assert.equal(JSON.parse(fs.readFileSync(path.join(dir, ".claude-plugin", "plugin.json"), "utf8")).name, "carbon-squad");
+  const md = fs.readFileSync(path.join(dir, "skills", "definition-of-done", "SKILL.md"), "utf8");
+  assert.match(md, /^---\nname: definition-of-done\ndescription: "Carbon Squad: Definition of Done\. .*"\n---\n/);
+  assert.match(md, /Probado por QA/);
+  assert.deepEqual(fs.readdirSync(path.join(dir, "skills")).sort(), ["como-abrimos-prs", "como-creamos-tickets-en-jira", "definition-of-done"]);
+  writePlugin(dir, { team: "Carbon Squad", url: "https://x/1", skills: skills.slice(0, 1) });
+  assert.deepEqual(fs.readdirSync(path.join(dir, "skills")), ["como-creamos-tickets-en-jira"]);
+  assert.ok(!fs.readdirSync(path.dirname(dir)).some((f) => f.includes(".tmp-")));
+});
