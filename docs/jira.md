@@ -49,7 +49,7 @@ flowchart LR
 ## Project overview (QA, product, EM)
 
 **Vista del proyecto**, next to the board link, opens one dialog over the linked Jira project for the people around the
-code. A switch at the top, **QA / Producto / EM**, only changes which section comes first (remembered in this browser):
+code. A switch at the top, **QA / Producto / EM**, only changes which section comes first (remembered in this browser; until you pick one, it follows Preferences → General → Yo soy):
 QA sees *For QA* first, product sees *Epics*, an EM sees *Blockers*. Every section is always there.
 
 ![Project overview](screenshots/project-view.png)
