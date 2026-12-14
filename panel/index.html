@@ -466,7 +466,7 @@
   .sbext { display: inline-grid; place-items: center; width: 22px; height: 22px; margin-left: -4px; border-radius: var(--radius); color: var(--fg-muted); }
   .sbext:hover { background: var(--btn-hover); color: var(--accent); }
   .sbext .oct { width: 14px; height: 14px; }
-  .gtabs .iconbtn { margin: 0 0 2px auto; align-self: center; }
+  .gtabs .iconbtn { margin: 0 0 2px auto; align-self: center; flex: none; }
   .ghrepos { display: flex; flex-wrap: wrap; gap: 4px; margin: -2px 0 10px; }
   .ghrepos button { font: 12px var(--mono); display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border: 1px solid var(--border-muted); border-radius: 999px; background: none; color: var(--fg-muted); cursor: pointer; }
   .ghrepos button:hover { color: var(--fg); border-color: var(--fg-muted); }
@@ -482,8 +482,17 @@
   .repopop .glist .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
   .repopop .glist small { margin-left: auto; color: var(--fg-muted); font: 11px var(--sans); flex: none; }
   .repopop .gnone { padding: 8px; color: var(--fg-muted); font-size: 12px; }
-  .gtabs { display: flex; flex-wrap: wrap; gap: 2px; border-bottom: 1px solid var(--border); margin-bottom: 4px; position: sticky; top: var(--sbtabs-h, 0px); background: var(--canvas); z-index: 3; }
-  .gtabs [role="tab"] { font: inherit; font-size: 13px; background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; padding: 6px 10px; color: var(--fg-muted); cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
+  /* PRs | Issues | Actions | Repo | Security: always one row, every tab in sight, never cut with "…". Each has an icon.
+     Too narrow for every name (ghTabsFit measures it): the tabs you're not on keep icon + count with the name on hover
+     (.compact); narrower still, only icons, and the open one shows by its underline (.icons). */
+  .gtabs { display: flex; flex-wrap: nowrap; gap: 2px; border-bottom: 1px solid var(--border); margin-bottom: 4px; position: sticky; top: var(--sbtabs-h, 0px); background: var(--canvas); z-index: 3; }
+  .gtabs [role="tab"] { font: inherit; font-size: 13px; background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; padding: 6px 8px; color: var(--fg-muted); cursor: pointer; display: inline-flex; gap: 5px; align-items: center; justify-content: center; flex: none; white-space: nowrap; }
+  .gtabs [role="tab"] > .oct { flex: none; }
+  .gtabs.compact [role="tab"] { flex: 1 0 auto; padding: 6px 4px; gap: 4px; }
+  .gtabs.compact [role="tab"][aria-selected="false"] .tablbl, .gtabs.icons .tablbl { display: none; }
+  .gtabs.compact .counter { min-width: 18px; padding: 0 5px; }
+  .gtabs.icons { gap: 0; }
+  .gtabs.icons [role="tab"] { padding: 6px 2px; gap: 3px; }
   .gtabs [role="tab"]:hover { color: var(--fg); }
   .gtabs [role="tab"][aria-selected="true"] { color: var(--fg); font-weight: 600; border-bottom-color: var(--accent); }
   .gpr > .jnote { font-size: 12px; color: var(--attention); }
@@ -6498,6 +6507,13 @@ const stickyBars = new ResizeObserver((entries) => {
 stickyBars.observe($("#memory .sbtabs"));
 // PRs | Actions | Security as tabs; the last one picked stays picked.
 let ghTab = localStorage.getItem("panelGhTab") || "prs";
+const GH_TAB_ICON = { prs: "git-pull-request", issues: "issue-opened", runs: "play", repo: "repo", sec: "shield-check" };
+// Widest layout that fits in one row: every name, then only the open tab's name, then icons only.
+function ghTabsFit(bar) {
+  bar.classList.remove("compact", "icons");
+  for (const c of ["compact", "icons"]) { if (bar.scrollWidth <= bar.clientWidth) return; bar.classList.add(c); }
+}
+const ghTabsFitter = new ResizeObserver((entries) => entries.forEach((e) => ghTabsFit(e.target)));
 function ghTabs(tabs) {
   const wrap = el("div", "gtabs-wrap");
   const bar = el("div", "gtabs"); bar.setAttribute("role", "tablist"); bar.setAttribute("aria-label", "GitHub");
@@ -6506,7 +6522,7 @@ function ghTabs(tabs) {
   for (const t of tabs) {
     const b = el("button"); b.type = "button"; b.setAttribute("role", "tab"); b.id = "ghtab-" + t.k;
     b.setAttribute("aria-controls", "ghpanel-" + t.k); b.setAttribute("aria-selected", String(t.k === ghTab));
-    b.append(document.createTextNode(t.title));
+    b.append(oct(GH_TAB_ICON[t.k]), el("span", "tablbl", t.title)); b.title = t.title;
     if (t.count != null) b.append(el("span", "counter num" + (t.alert ? " alert" : ""), String(t.count)));
     const p = el("div", "gpanel"); p.id = "ghpanel-" + t.k; p.setAttribute("role", "tabpanel"); p.setAttribute("aria-labelledby", b.id);
     p.hidden = t.k !== ghTab; p.append(...t.children);
@@ -6514,12 +6530,13 @@ function ghTabs(tabs) {
       ghTab = t.k; localStorage.setItem("panelGhTab", ghTab);
       bar.querySelectorAll("[role=tab]").forEach((x) => x.setAttribute("aria-selected", String(x === b)));
       panels.forEach((x) => (x.hidden = x !== p));
+      ghTabsFit(bar);
     };
     bar.append(b); panels.push(p);
   }
   bar.append(ghRefresh);
   wrap.append(bar, ...panels);
-  stickyBars.observe(bar);
+  stickyBars.observe(bar); ghTabsFitter.observe(bar);
   return wrap;
 }
 // Reload sits at the end of the PRs | Actions | Security bar (built again on every redraw, so the button lives here).
