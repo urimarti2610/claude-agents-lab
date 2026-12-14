@@ -2223,6 +2223,7 @@ const EN = {
   "Actualizando Claude Panel…": "Updating Claude Panel…",
   "Descargando {n} cambios nuevos de main": "Downloading {n} new changes from main",
   "Descargando los cambios nuevos de main": "Downloading the new changes from main",
+  "Descargando 1 cambio nuevo de main": "Downloading 1 new change from main",
   "Pasando de {b} a main y descargando lo nuevo": "Switching from {b} to main and downloading what's new",
   "Guardando tus cambios con git stash y descargando lo nuevo de main": "Keeping your changes with git stash and downloading what's new from main",
   " · tus cambios quedan en git stash": " · your changes are kept in git stash",
@@ -7134,7 +7135,7 @@ async function selfUpdate(say) {
   // "De v0.2.0 a v0.3.0 · …": the version jump first, then what it is doing.
   const jump = c.fromVersion && c.toVersion && c.fromVersion !== c.toVersion ? L("De {a} a {b}", { a: c.fromVersion, b: c.toVersion }) + " · " : "";
   if (c.prep) showUpdating(jump + (c.prep.from ? L("Pasando de {b} a main y descargando lo nuevo", { b: c.prep.from }) + (c.prep.stash ? L(" · tus cambios quedan en git stash") : "") : L("Guardando tus cambios con git stash y descargando lo nuevo de main")));
-  else showUpdating(jump + (c.restartOnly ? L("Cargando la versión nueva") : c.commits ? L("Descargando {n} cambios nuevos de main", { n: c.commits }) : L("Descargando los cambios nuevos de main")));
+  else showUpdating(jump + (c.restartOnly ? L("Cargando la versión nueva") : c.commits === 1 ? L("Descargando 1 cambio nuevo de main") : c.commits ? L("Descargando {n} cambios nuevos de main", { n: c.commits }) : L("Descargando los cambios nuevos de main")));
   let r;
   try { r = await api("/api/update", { apply: true }); }
   catch (e) { $("#updating").hidden = true; return toast(e.message, "error"); }
