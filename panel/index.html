@@ -948,7 +948,42 @@
   .ctrow select.input { padding-right: 28px; }
   .ctrow input[type=range] { width: 120px; }
   .ctprev { font-weight: 400; border: 1px solid var(--border-muted); border-radius: var(--radius); padding: 10px 12px; margin-top: 8px; display: grid; gap: 8px; }
-  #prefsDlg .main { max-height: min(72vh, 760px); overflow: auto; }
+  /* Preferences: tabs on the left, one section at a time on the right, settings in bordered cards with a row each. */
+  #prefsDlg { width: min(900px, 96vw); }
+  #prefsDlg .dlg > header h2 { display: flex; align-items: center; gap: 8px; font-size: 16px; }
+  #prefsDlg .dlg > header h2 .oct { color: var(--fg-muted); }
+  .prefsbody { display: grid; grid-template-columns: 200px minmax(0, 1fr); height: min(70vh, 640px); }
+  .prefsnav { display: flex; flex-direction: column; gap: 2px; padding: 12px 8px; border-right: 1px solid var(--border); background: var(--canvas-subtle); overflow: auto; }
+  .prefsnav [role="tab"] { position: relative; display: flex; align-items: center; gap: 10px; font: inherit; font-size: 14px; color: var(--fg-muted); background: none; border: 0;
+    border-radius: var(--radius); padding: 7px 10px; cursor: pointer; text-align: left; white-space: nowrap; }
+  .prefsnav [role="tab"]:hover { background: var(--btn-hover); color: var(--fg); }
+  .prefsnav [role="tab"]:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .prefsnav [role="tab"][aria-selected="true"] { background: var(--row-active); color: var(--fg); font-weight: 600; }
+  .prefsnav [role="tab"][aria-selected="true"]::before { content: ""; position: absolute; left: -8px; top: 6px; bottom: 6px; width: 4px; border-radius: 0 4px 4px 0; background: var(--accent); }
+  .prefsnav [role="tab"] .oct { flex: none; }
+  .prefspanes { overflow: auto; padding: 20px 24px 24px; }
+  .prefspanes [role="tabpanel"] { display: grid; gap: 16px; align-content: start; }
+  .prefspanes [role="tabpanel"][hidden] { display: none; }
+  .prefspanes .psec { padding-bottom: 12px; border-bottom: 1px solid var(--border-muted); }
+  .prefspanes .psec h3 { margin: 0; font-size: 20px; font-weight: 600; }
+  .prefspanes .psec p { margin: 4px 0 0; color: var(--fg-muted); font-size: 13px; }
+  .pcard { border: 1px solid var(--border); border-radius: 8px; background: var(--canvas); }
+  .prow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(200px, 280px); gap: 8px 24px; align-items: center; padding: 14px 16px; }
+  .prow + .prow { border-top: 1px solid var(--border-muted); }
+  .prow.full { grid-template-columns: minmax(0, 1fr); gap: 10px; align-items: stretch; }
+  .plbl { display: grid; gap: 3px; min-width: 0; }
+  .plbl > label, .plbl > b { font-size: 14px; font-weight: 600; }
+  .plbl small { color: var(--fg-muted); font-size: 12px; line-height: 1.45; }
+  .pctl { display: grid; gap: 6px; }
+  .pctl .input { width: 100%; }
+  #pKeysBox .keys { margin: 0; }
+  @media (max-width: 720px) {
+    .prefsbody { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); height: min(78vh, 680px); }
+    .prefsnav { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--border); padding: 8px; }
+    .prefsnav [role="tab"][aria-selected="true"]::before { left: 8px; right: 8px; top: auto; bottom: -8px; width: auto; height: 3px; border-radius: 3px 3px 0 0; }
+    .prefspanes { padding: 16px; }
+    .prow { grid-template-columns: minmax(0, 1fr); }
+  }
   .keys { display: grid; grid-template-columns: 1fr auto; gap: 6px 16px; margin: 4px 0 0; align-items: center; font-size: 13px; }
   .keys dd { margin: 0; display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; align-items: center; }
   .keys .fixed { color: var(--fg-muted); }
@@ -1407,75 +1442,117 @@
 </dialog>
 <dialog id="prefsDlg" aria-labelledby="prefsTitle">
   <form class="dlg" method="dialog" id="prefsForm">
-    <header><h2 id="prefsTitle">Preferencias</h2></header>
-    <div class="main">
-      <div class="field" id="pVerBox">Versión <small>Se actualiza sola al abrir el panel, con lo último de main.</small>
-        <div class="rootrow"><span data-oct="git-branch"></span><span class="mono" id="pVer"></span></div>
-        <div class="verrow"><button class="btn sm" type="button" id="pUpd"><span data-oct="sync"></span>Buscar actualizaciones</button>
-          <span id="pUpdMsg" role="status" aria-live="polite"></span></div></div>
-      <div class="field">Carpeta de proyectos <small>Cada carpeta que haya dentro es un proyecto.</small>
-        <div class="rootrow"><span data-oct="file-directory"></span><span class="mono" id="pRoot"></span>
-          <button class="linkbtn" type="button" id="pRootBtn">Cambiar…</button></div>
-        <button class="linkbtn" type="button" id="pSetup" style="justify-self:start">Repasar la configuración (carpeta, GitHub y Jira)</button></div>
-      <label class="field">Idioma
-        <select id="pLang" class="input">
-          <option value="es">Español</option>
-          <option value="en">English</option>
-        </select></label>
-      <label class="field">Modelo por defecto <small>Para las tareas nuevas. Cada tarea puede cambiarlo abajo.</small><select id="pModel" class="input"></select></label>
-      <label class="field">Modelo automático <small>Antes de empezar, Claude Haiku lee el primer mensaje de cada tarea nueva; si es trabajo rutinario (renombrar, tests, documentación, cambios pequeños), la tarea va con este modelo. Si eliges un modelo en la tarea antes de escribir, manda el tuyo.</small><select id="pAuto" class="input"></select>
-        <select id="pAutoAccept" class="input">
-          <option value="ask">Preguntarme antes: 10 s para aceptar el cambio</option>
-          <option value="auto">Cambiar sin preguntar</option>
-        </select></label>
-      <label class="field">Esfuerzo por defecto <small>Cuánto piensa antes de responder.</small><select id="pEffort" class="input"></select></label>
-      <label class="field">Modo por defecto <small>Cuánto te pregunta antes de actuar.</small><select id="pMode" class="input"></select></label>
-      <label class="field">Copia aparte (git worktree) <small>Carpeta y rama propias para el agente.</small>
-        <select id="pWorktree" class="input">
-          <option value="busy">Solo si el proyecto ya tiene agentes</option>
-          <option value="always">Siempre</option>
-          <option value="never">Nunca</option>
-        </select></label>
-      <label class="field">El botón + de cada proyecto
-        <select id="pPlus" class="input">
-          <option value="direct">Crea la tarea al momento con estas opciones</option>
-          <option value="dialog">Abre el formulario de tarea nueva</option>
-        </select></label>
-      <label class="field">Mascota <small>Un pequeño Claude en la barra de arriba: corre mientras trabaja, salta cuando te necesita y duerme cuando no hay nada en marcha.</small>
-        <select id="pMascot" class="input">
-          <option value="on">Activada</option>
-          <option value="off">Desactivada</option>
-        </select></label>
-      <label class="field">Merge por defecto en GitHub
-        <select id="pMerge" class="input">
-          <option value="squash">Squash and merge</option>
-          <option value="merge">Merge commit</option>
-          <option value="rebase">Rebase and merge</option>
-        </select></label>
-      <div class="field" id="pTextBox">Texto del chat <small>Para las respuestas de Claude y tus mensajes. Los cambios se ven al momento.</small>
-        <div class="ctrow">
-          <span class="jseg" role="group" aria-label="Densidad" id="pDensity">
-            <button type="button" class="jscope" data-d="compact" aria-pressed="false">Compacto</button>
-            <button type="button" class="jscope" data-d="comfy" aria-pressed="false">Cómodo</button>
-            <button type="button" class="jscope" data-d="wide" aria-pressed="false">Amplio</button></span>
-          <label>Fuente <select id="pFont" class="input">
-            <option value="sans">Sin serifa (la de siempre)</option>
-            <option value="serif">Con serifa</option>
-            <option value="mono">Monoespaciada</option>
-            <option value="custom">Otra…</option></select></label>
-          <input id="pFontName" class="input" placeholder="Nombre de la fuente, p. ej. Inter" aria-label="Nombre de la fuente" hidden>
-          <label>Tamaño <select id="pSize" class="input"></select></label>
-          <label>Interlineado <input type="range" id="pLh" min="1.2" max="2.2" step="0.05"> <output id="pLhOut" class="mono"></output></label>
-          <label><input type="checkbox" id="pMonoMine"> Mis mensajes en monoespaciada</label>
-        </div>
-        <div class="ctprev">
-          <div class="prompt" id="pPrevMine"><span data-oct="person"></span><span>Añade un export a CSV en la página de pedidos.</span></div>
-          <div class="md"><p>Hecho. He añadido el botón <code>Exportar CSV</code> encima de la tabla: respeta los filtros que tengas puestos y descarga solo las filas visibles.</p><p>Los tests pasan y he abierto el PR para que lo revises.</p></div>
-        </div>
-        <button class="linkbtn" type="button" id="pTextReset" style="justify-self:start">Volver al texto de siempre</button></div>
-      <div class="field" id="pKeysBox">Atajos de teclado <small>Pulsa + y luego la combinación que quieras. × quita un atajo.</small>
-        <dl class="keys" id="pKeys"></dl>
-        <button class="linkbtn" type="button" id="pKeysReset" style="justify-self:start">Volver a los atajos de siempre</button></div>
+    <header><h2 id="prefsTitle"><span data-oct="gear"></span>Preferencias</h2></header>
+    <div class="prefsbody">
+      <nav class="prefsnav" role="tablist" aria-orientation="vertical" aria-label="Secciones" id="prefsNav">
+        <button type="button" role="tab" id="ptGeneral" aria-controls="ppGeneral" aria-selected="true"><span data-oct="gear"></span><span>General</span></button>
+        <button type="button" role="tab" id="ptModel" aria-controls="ppModel" aria-selected="false" tabindex="-1"><span data-oct="cpu"></span><span>Modelo</span></button>
+        <button type="button" role="tab" id="ptTasks" aria-controls="ppTasks" aria-selected="false" tabindex="-1"><span data-oct="tasklist"></span><span>Tareas</span></button>
+        <button type="button" role="tab" id="ptLook" aria-controls="ppLook" aria-selected="false" tabindex="-1"><span data-oct="eye"></span><span>Apariencia</span></button>
+        <button type="button" role="tab" id="ptKeys" aria-controls="ppKeys" aria-selected="false" tabindex="-1"><span data-oct="zap"></span><span>Atajos</span></button>
+      </nav>
+      <div class="prefspanes">
+        <section role="tabpanel" id="ppGeneral" aria-labelledby="ptGeneral">
+          <div class="psec"><h3>General</h3><p>Idioma, dónde están tus proyectos y la versión del panel.</p></div>
+          <div class="pcard">
+            <div class="prow"><div class="plbl"><label for="pLang">Idioma</label></div>
+              <div class="pctl"><select id="pLang" class="input">
+                <option value="es">Español</option>
+                <option value="en">English</option>
+              </select></div></div>
+            <div class="prow full"><div class="plbl"><b>Carpeta de proyectos</b><small>Cada carpeta que haya dentro es un proyecto.</small></div>
+              <div class="rootrow"><span data-oct="file-directory"></span><span class="mono" id="pRoot"></span>
+                <button class="linkbtn" type="button" id="pRootBtn">Cambiar…</button></div>
+              <button class="linkbtn" type="button" id="pSetup" style="justify-self:start">Repasar la configuración (carpeta, GitHub y Jira)</button></div>
+            <div class="prow full" id="pVerBox"><div class="plbl"><b>Versión</b><small>Se actualiza sola al abrir el panel, con lo último de main.</small></div>
+              <div class="rootrow"><span data-oct="git-branch"></span><span class="mono" id="pVer"></span></div>
+              <div class="verrow"><button class="btn sm" type="button" id="pUpd"><span data-oct="sync"></span>Buscar actualizaciones</button>
+                <span id="pUpdMsg" role="status" aria-live="polite"></span></div></div>
+          </div>
+        </section>
+        <section role="tabpanel" id="ppModel" aria-labelledby="ptModel" hidden>
+          <div class="psec"><h3>Modelo</h3><p>Con qué empieza cada tarea nueva. Cada tarea puede cambiarlo después.</p></div>
+          <div class="pcard">
+            <div class="prow"><div class="plbl"><label for="pModel">Modelo por defecto</label><small>Para las tareas nuevas. Cada tarea puede cambiarlo abajo.</small></div>
+              <div class="pctl"><select id="pModel" class="input"></select></div></div>
+            <div class="prow"><div class="plbl"><label for="pEffort">Esfuerzo por defecto</label><small>Cuánto piensa antes de responder.</small></div>
+              <div class="pctl"><select id="pEffort" class="input"></select></div></div>
+            <div class="prow"><div class="plbl"><label for="pMode">Modo por defecto</label><small>Cuánto te pregunta antes de actuar.</small></div>
+              <div class="pctl"><select id="pMode" class="input"></select></div></div>
+          </div>
+          <div class="pcard">
+            <div class="prow"><div class="plbl"><label for="pAuto">Modelo automático</label><small>Antes de empezar, Claude Haiku lee el primer mensaje de cada tarea nueva; si es trabajo rutinario (renombrar, tests, documentación, cambios pequeños), la tarea va con este modelo. Si eliges un modelo en la tarea antes de escribir, manda el tuyo.</small></div>
+              <div class="pctl"><select id="pAuto" class="input"></select>
+                <select id="pAutoAccept" class="input" aria-label="Modelo automático">
+                  <option value="ask">Preguntarme antes: 10 s para aceptar el cambio</option>
+                  <option value="auto">Cambiar sin preguntar</option>
+                </select></div></div>
+          </div>
+        </section>
+        <section role="tabpanel" id="ppTasks" aria-labelledby="ptTasks" hidden>
+          <div class="psec"><h3>Tareas</h3><p>Cómo se crean las tareas y cómo se hace merge de sus PR.</p></div>
+          <div class="pcard">
+            <div class="prow"><div class="plbl"><label for="pWorktree">Copia aparte (git worktree)</label><small>Carpeta y rama propias para el agente.</small></div>
+              <div class="pctl"><select id="pWorktree" class="input">
+                <option value="busy">Solo si el proyecto ya tiene agentes</option>
+                <option value="always">Siempre</option>
+                <option value="never">Nunca</option>
+              </select></div></div>
+            <div class="prow"><div class="plbl"><label for="pPlus">El botón + de cada proyecto</label></div>
+              <div class="pctl"><select id="pPlus" class="input">
+                <option value="direct">Crea la tarea al momento con estas opciones</option>
+                <option value="dialog">Abre el formulario de tarea nueva</option>
+              </select></div></div>
+            <div class="prow"><div class="plbl"><label for="pMerge">Merge por defecto en GitHub</label></div>
+              <div class="pctl"><select id="pMerge" class="input">
+                <option value="squash">Squash and merge</option>
+                <option value="merge">Merge commit</option>
+                <option value="rebase">Rebase and merge</option>
+              </select></div></div>
+          </div>
+        </section>
+        <section role="tabpanel" id="ppLook" aria-labelledby="ptLook" hidden>
+          <div class="psec"><h3>Apariencia</h3><p>Cómo se ven la conversación y la barra de arriba.</p></div>
+          <div class="pcard">
+            <div class="prow full" id="pTextBox"><div class="plbl"><b>Texto del chat</b><small>Para las respuestas de Claude y tus mensajes. Los cambios se ven al momento.</small></div>
+              <div class="ctrow">
+                <span class="jseg" role="group" aria-label="Densidad" id="pDensity">
+                  <button type="button" class="jscope" data-d="compact" aria-pressed="false">Compacto</button>
+                  <button type="button" class="jscope" data-d="comfy" aria-pressed="false">Cómodo</button>
+                  <button type="button" class="jscope" data-d="wide" aria-pressed="false">Amplio</button></span>
+                <label>Fuente <select id="pFont" class="input">
+                  <option value="sans">Sin serifa (la de siempre)</option>
+                  <option value="serif">Con serifa</option>
+                  <option value="mono">Monoespaciada</option>
+                  <option value="custom">Otra…</option></select></label>
+                <input id="pFontName" class="input" placeholder="Nombre de la fuente, p. ej. Inter" aria-label="Nombre de la fuente" hidden>
+                <label>Tamaño <select id="pSize" class="input"></select></label>
+                <label>Interlineado <input type="range" id="pLh" min="1.2" max="2.2" step="0.05"> <output id="pLhOut" class="mono"></output></label>
+                <label><input type="checkbox" id="pMonoMine"> Mis mensajes en monoespaciada</label>
+              </div>
+              <div class="ctprev">
+                <div class="prompt" id="pPrevMine"><span data-oct="person"></span><span>Añade un export a CSV en la página de pedidos.</span></div>
+                <div class="md"><p>Hecho. He añadido el botón <code>Exportar CSV</code> encima de la tabla: respeta los filtros que tengas puestos y descarga solo las filas visibles.</p><p>Los tests pasan y he abierto el PR para que lo revises.</p></div>
+              </div>
+              <button class="linkbtn" type="button" id="pTextReset" style="justify-self:start">Volver al texto de siempre</button></div>
+          </div>
+          <div class="pcard">
+            <div class="prow"><div class="plbl"><label for="pMascot">Mascota</label><small>Un pequeño Claude en la barra de arriba: corre mientras trabaja, salta cuando te necesita y duerme cuando no hay nada en marcha.</small></div>
+              <div class="pctl"><select id="pMascot" class="input">
+                <option value="on">Activada</option>
+                <option value="off">Desactivada</option>
+              </select></div></div>
+          </div>
+        </section>
+        <section role="tabpanel" id="ppKeys" aria-labelledby="ptKeys" hidden>
+          <div class="psec"><h3>Atajos de teclado</h3><p>Pulsa + y luego la combinación que quieras. × quita un atajo.</p></div>
+          <div class="pcard">
+            <div class="prow full" id="pKeysBox">
+              <dl class="keys" id="pKeys"></dl></div>
+          </div>
+          <button class="linkbtn" type="button" id="pKeysReset" style="justify-self:start">Volver a los atajos de siempre</button>
+        </section>
+      </div>
     </div>
     <footer>
       <button class="btn" value="cancel" formnovalidate style="margin-left:auto">Cancelar</button>
@@ -1870,6 +1947,14 @@ const EN = {
   "Nombre de la fuente": "Font name",
   "Tamaño": "Size",
   "Interlineado": "Line height",
+  "General": "General",
+  "Apariencia": "Appearance",
+  "Atajos": "Shortcuts",
+  "Secciones": "Sections",
+  "Idioma, dónde están tus proyectos y la versión del panel.": "Language, where your projects are and the panel's version.",
+  "Con qué empieza cada tarea nueva. Cada tarea puede cambiarlo después.": "What every new task starts with. Each task can change it later.",
+  "Cómo se crean las tareas y cómo se hace merge de sus PR.": "How tasks are created and how their PRs are merged.",
+  "Cómo se ven la conversación y la barra de arriba.": "How the conversation and the top bar look.",
   "Mis mensajes en monoespaciada": "My messages in monospace",
   "Añade un export a CSV en la página de pedidos.": "Add a CSV export to the orders page.",
   "Volver al texto de siempre": "Back to the usual text",
@@ -5444,6 +5529,24 @@ $("#prefsBtn").onclick = () => {
   renderVersion(); $("#pUpdMsg").textContent = "";
   $("#prefsDlg").showModal();
 };
+// Preferences tabs: click, or arrows / Home / End on the list (vertical, and horizontal when the window is narrow).
+const prefTabs = [...document.querySelectorAll("#prefsNav [role=tab]")];
+function prefsTab(t, focus) {
+  for (const x of prefTabs) {
+    const on = x === t;
+    x.setAttribute("aria-selected", on); x.tabIndex = on ? 0 : -1;
+    $("#" + x.getAttribute("aria-controls")).hidden = !on;
+  }
+  $(".prefspanes").scrollTop = 0;
+  if (focus) t.focus();
+}
+for (const t of prefTabs) t.onclick = () => prefsTab(t);
+$("#prefsNav").addEventListener("keydown", (e) => {
+  const i = prefTabs.indexOf(document.activeElement); if (i < 0) return;
+  const n = prefTabs.length, j = { ArrowDown: i + 1, ArrowRight: i + 1, ArrowUp: i - 1, ArrowLeft: i - 1, Home: 0, End: n - 1 }[e.key];
+  if (j === undefined) return;
+  e.preventDefault(); prefsTab(prefTabs[(j + n) % n], true);
+});
 $("#pRootBtn").onclick = () => pickRoot();
 $("#pSetup").onclick = () => { $("#prefsDlg").close(); openSetup(); };
 $("#pSave").onclick = () => {
@@ -6850,7 +6953,7 @@ function cycleMode() {
 }
 function openKeys() {
   if (!$("#prefsDlg").open) $("#prefsBtn").click();
-  $("#pKeysBox").scrollIntoView({ block: "start" });
+  prefsTab($("#ptKeys"));
 }
 
 document.addEventListener("keydown", (e) => {
