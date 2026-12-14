@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { adfToMarkdown, parseDoc, classify, createContext } from "./context.mjs";
+import crypto from "node:crypto";
+import { adfToMarkdown, parseDoc, parseMarkdown, markdownTitle, githubFile, classify, createContext } from "./context.mjs";
 
 const SITE = "acme.atlassian.net";
 const t = (text, marks) => ({ type: "text", text, ...(marks && { marks }) });
@@ -196,4 +197,187 @@ test("fresh() does not wait forever for a slow source", async () => {
   const ctx = createContext({ dir, atlassian: () => ({ site: SITE, email: "a", token: "b" }), figmaToken: () => "", fetchImpl: (u, o) => new Promise((_, rej) => o.signal.addEventListener("abort", () => rej(new Error("abort")))) });
   const r = await ctx.fresh("um", `https://${SITE}/wiki/spaces/UM/pages/100/x`, 50);
   assert.equal(r.ok, false);
+});
+
+// ---------- GitHub: a Markdown file as the document, through a fake `gh api` ----------
+
+const GH_DOC = `# Unified Media
+
+Intro con un [enlace suelto](https://example.com/suelto).
+
+## Repos
+
+- acme/um-api
+- https://github.com/acme/um-web
+
+## Enlaces
+
+- [Guía](guia.md) y [README](../README.md#instalar)
+- <https://github.com/acme/specs/blob/main/api/v1.md>
+- [Captura](shot.png) ![logo](logo.png)
+- [Sí misma](https://github.com/acme/team-docs/blob/main/docs/unified-media.md)
+- https://${SITE}/browse/UM-12
+- https://www.figma.com/design/ABCDEFGHIJ1234/Unified
+
+\`\`\`
+## No es un título
+https://example.com/en-codigo
+\`\`\`
+
+## Contexto
+
+Solo funciona con el flag Y.
+`;
+
+function fakeGh(files) {
+  // files: { "owner/repo@ref:path": text }; the sha is the text's hash, as GitHub's blob sha changes with the content.
+  const g = { files, calls: [] };
+  const sha = (t) => crypto.createHash("sha1").update(t).digest("hex");
+  g.api = async (apiPath) => {
+    g.calls.push(apiPath);
+    const m = /^repos\/([^/]+)\/([^/]+)\/contents(?:\/([^?]*))?\?ref=(.+)$/.exec(apiPath);
+    if (!m) throw new Error("unexpected " + apiPath);
+    const [, o, r, enc = "", ref] = m;
+    const p = enc.split("/").map(decodeURIComponent).join("/");
+    const prefix = `${o}/${r}@${decodeURIComponent(ref)}:`;
+    const text = g.files[prefix + p];
+    if (text != null) return { type: "file", name: p.split("/").pop(), path: p, sha: sha(text), encoding: "base64", content: Buffer.from(text).toString("base64") };
+    const inDir = Object.keys(g.files).filter((k) => k.startsWith(prefix + (p ? p + "/" : ""))).map((k) => k.slice(prefix.length)).filter((k) => !k.slice(p ? p.length + 1 : 0).includes("/"));
+    if (!inDir.length) throw new Error("Not Found (HTTP 404)");
+    return inDir.map((k) => ({ type: "file", name: k.split("/").pop(), path: k, sha: sha(g.files[prefix + k]) }));
+  };
+  return g;
+}
+const GH_URL = "https://github.com/acme/team-docs/blob/main/docs/unified-media.md";
+const ghFiles = () => ({
+  "acme/team-docs@main:docs/unified-media.md": GH_DOC,
+  "acme/team-docs@main:docs/guia.md": "# Guía de estilo\n\n## Colores\n\nAzul.\n",
+  "acme/team-docs@main:README.md": "Sin título aquí.\n",
+  "acme/specs@main:api/v1.md": "# API v1\n\n## Endpoints\n",
+});
+
+test("GitHub URLs: blob (and tree/raw slips) only, validated strictly", () => {
+  assert.deepEqual(githubFile(GH_URL), { owner: "acme", repo: "team-docs", ref: "main", path: "docs/unified-media.md" });
+  assert.deepEqual(githubFile("https://github.com/acme/team-docs/tree/main/a%20b/gu%C3%ADa.md"), { owner: "acme", repo: "team-docs", ref: "main", path: "a b/guía.md" });
+  assert.deepEqual(githubFile("https://raw.githubusercontent.com/acme/team-docs/v1.2/README.md"), { owner: "acme", repo: "team-docs", ref: "v1.2", path: "README.md" });
+  for (const bad of [
+    "https://github.com/acme/team-docs/blob/main/../secret.md",
+    "https://github.com/acme/team-docs/blob/main/docs/a%2F..%2Fb.md",
+    "https://github.com/acme/team-docs/blob/main/docs/a..b.md",
+    "https://github.com/acme/team-docs/blob/ma..in/x.md",
+    "https://github.com/acme/team-docs/blob/-main/x.md",
+    "https://github.com/acme/team-docs/blob/main/-x.md",
+    "https://github.com/-acme/team-docs/blob/main/x.md",
+    "https://github.com/acme/../blob/main/x.md",
+    "https://github.com/acme/team-docs/blob/main/a%3Fb.md",
+    "https://github.com/acme/team-docs/blob/main",
+    "https://github.com/acme/team-docs",
+    "http://github.com/acme/team-docs/blob/main/x.md",
+    "https://evil.com/acme/team-docs/blob/main/x.md",
+  ]) assert.equal(githubFile(bad), null, bad);
+  // The URL parser already resolves dot segments: what is left stays inside the repo.
+  assert.deepEqual(githubFile("https://github.com/acme/team-docs/blob/main/docs/%2E%2E/x.md"), { owner: "acme", repo: "team-docs", ref: "main", path: "x.md" });
+  assert.deepEqual(classify(GH_URL, SITE), { kind: "github", owner: "acme", repo: "team-docs", ref: "main", path: "docs/unified-media.md" });
+  assert.deepEqual(classify("https://github.com/acme/team-docs/blob/main/logo.png", SITE), { kind: "link" });
+  assert.deepEqual(classify(`https://${SITE}/browse/UM-1`, undefined), { kind: "link" });
+});
+
+test("a Markdown document gives its title, repos and links", () => {
+  assert.equal(markdownTitle(GH_DOC, "x.md"), "Unified Media");
+  assert.equal(markdownTitle("Nada\n```\n# no\n```\n## Dos", "README.md"), "README.md");
+  const d = parseMarkdown(GH_DOC, GH_URL);
+  assert.deepEqual(d.repos, ["acme/um-api", "acme/um-web"]);
+  assert.deepEqual(d.links, [
+    "https://github.com/acme/team-docs/blob/main/docs/guia.md",
+    "https://github.com/acme/team-docs/blob/main/README.md#instalar",
+    "https://github.com/acme/specs/blob/main/api/v1.md",
+    "https://github.com/acme/team-docs/blob/main/docs/shot.png",
+    GH_URL,
+    `https://${SITE}/browse/UM-12`,
+    "https://www.figma.com/design/ABCDEFGHIJ1234/Unified",
+  ]);
+  // No "Enlaces" heading: every link outside code counts.
+  assert.deepEqual(parseMarkdown("# T\n\nVer [a](https://example.com/a).\n\n    \n`https://example.com/code`\n", GH_URL).links, ["https://example.com/a"]);
+});
+
+test("a GitHub document works without Jira; linked GitHub files are downloaded; only changed shas again", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ctx-"));
+  const gh = fakeGh(ghFiles());
+  const ctx = createContext({ dir, atlassian: () => null, figmaToken: () => "", fetchImpl: () => assert.fail("no fetch without Jira or Figma"), ghApi: gh.api });
+  const idx = await ctx.sync("um", GH_URL);
+  const base = ctx.folder("um");
+  assert.equal(idx.doc.title, "Unified Media");
+  assert.equal(idx.doc.kind, "github");
+  assert.equal(idx.doc.version.length, 40);
+  const doc = fs.readFileSync(path.join(base, "proyecto.md"), "utf8");
+  assert.match(doc, /^# Unified Media\n\nFuente: https:\/\/github\.com\/acme\/team-docs\/blob\/main\/docs\/unified-media\.md · versión [0-9a-f]{7}\n/);
+  assert.match(doc, /Solo funciona con el flag Y/);
+  assert.match(fs.readFileSync(path.join(base, "github/acme__team-docs__docs__guia.md"), "utf8"), /^# Guía de estilo\n\nFuente: .*\n\n## Colores/);
+  assert.match(fs.readFileSync(path.join(base, "github/acme__team-docs__README.md"), "utf8"), /^# README\.md\n\nFuente: /);
+  assert.match(fs.readFileSync(path.join(base, "github/acme__specs__api__v1.md"), "utf8"), /## Endpoints/);
+  // Jira and Confluence links without a Jira account are listed, not downloaded; Figma without a token fails alone.
+  const st = ctx.status("um");
+  assert.equal(st.error, "");
+  assert.deepEqual(st.failing.map((f) => f.title), ["https://www.figma.com/design/ABCDEFGHIJ1234/Unified"]);
+  assert.equal(st.sources, 5);
+  assert.deepEqual(st.repos, ["acme/um-api", "acme/um-web"]);
+  const index = fs.readFileSync(path.join(base, "INDEX.md"), "utf8");
+  assert.match(index, /- github\/acme__team-docs__docs__guia\.md — Guía de estilo \(GitHub, 1 k\)\n  - Colores/);
+  assert.ok(index.includes(`- https://${SITE}/browse/UM-12`), index);
+  assert.ok(!idx.items.some((i) => i.url === GH_URL), "the document does not link itself");
+  const b = ctx.briefing("um");
+  assert.match(b, /«Unified Media» \(https:\/\/github\.com\/acme\/team-docs\/blob\/main\/docs\/unified-media\.md\)/);
+  assert.match(b, /- github\/acme__specs__api__v1\.md — API v1 \(GitHub\)/);
+  assert.doesNotMatch(b, /flag Y/);
+
+  // Nothing changed: one folder listing each, no file is downloaded again.
+  gh.calls.length = 0;
+  await ctx.sync("um", GH_URL);
+  assert.deepEqual(gh.calls.sort(), ["repos/acme/specs/contents/api?ref=main", "repos/acme/team-docs/contents/docs?ref=main", "repos/acme/team-docs/contents?ref=main"]);
+
+  // A linked file changes: only that one is downloaded.
+  gh.files["acme/team-docs@main:docs/guia.md"] = "# Guía de estilo\n\n## Colores\n\nVerde.\n";
+  gh.calls.length = 0;
+  await ctx.sync("um", GH_URL);
+  assert.deepEqual(gh.calls.filter((c) => /\.md\?/.test(c)), ["repos/acme/team-docs/contents/docs/guia.md?ref=main"]);
+  assert.match(fs.readFileSync(path.join(base, "github/acme__team-docs__docs__guia.md"), "utf8"), /Verde/);
+
+  // The document changes and drops a link: it is read again and that file goes away.
+  gh.files["acme/team-docs@main:docs/unified-media.md"] = "# Unified Media 2\n\n## Enlaces\n\n- [Guía](guia.md)\n";
+  gh.calls.length = 0;
+  const idx2 = await ctx.sync("um", GH_URL);
+  assert.equal(idx2.doc.title, "Unified Media 2");
+  assert.ok(gh.calls.includes("repos/acme/team-docs/contents/docs/unified-media.md?ref=main"));
+  assert.ok(!fs.existsSync(path.join(base, "github/acme__specs__api__v1.md")));
+  assert.ok(fs.existsSync(path.join(base, "github/acme__team-docs__docs__guia.md")));
+});
+
+test("a GitHub document that can't be read, or isn't Markdown, is said right away", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ctx-"));
+  const gh = fakeGh(ghFiles());
+  const ctx = createContext({ dir, atlassian: () => null, figmaToken: () => "", fetchImpl: () => assert.fail("no fetch"), ghApi: gh.api });
+  await assert.rejects(ctx.sync("um", "https://github.com/acme/team-docs/blob/main/docs/nope.md"), /No existe o tu cuenta no tiene acceso \(404\)/);
+  await assert.rejects(ctx.sync("um", "https://github.com/acme/team-docs/blob/main/docs/app.js"), /no es Markdown/);
+  await assert.rejects(ctx.sync("um", "https://example.com/doc"), /ni un fichero Markdown de GitHub/);
+  const noGh = createContext({ dir, atlassian: () => null, figmaToken: () => "", ghApi: () => Promise.reject(Object.assign(new Error("spawn gh ENOENT"), { code: "ENOENT" })) });
+  await assert.rejects(noGh.sync("um", GH_URL), /Instala GitHub CLI/);
+  assert.equal(gh.calls.some((c) => c.includes("..")), false);
+});
+
+test("preview reads a GitHub document without Jira and stores nothing", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ctx-"));
+  const gh = fakeGh(ghFiles());
+  const ctx = createContext({ dir, atlassian: () => null, figmaToken: () => "", ghApi: gh.api });
+  assert.deepEqual(await ctx.preview(GH_URL), { title: "Unified Media", url: GH_URL, repos: ["acme/um-api", "acme/um-web"], links: 7 });
+  assert.equal(fs.readdirSync(dir).length, 0);
+});
+
+test("a Confluence document downloads the GitHub files it links to", async () => {
+  const apis = fakeApis(), url = `https://${SITE}/wiki/spaces/UM/pages/100/Unified+Media`;
+  const gh = fakeGh(ghFiles());
+  const ctx2 = createContext({ dir: fs.mkdtempSync(path.join(os.tmpdir(), "ctx-")), atlassian: () => ({ site: SITE, email: "a@b.c", token: "tok" }), figmaToken: () => "figtok", fetchImpl: apis.fetch, ghApi: gh.api });
+  apis.pages[100].adf = mainDoc([li(link("https://github.com/acme/specs/blob/main/api/v1.md"))]);
+  await ctx2.sync("um", url);
+  assert.match(fs.readFileSync(path.join(ctx2.folder("um"), "github/acme__specs__api__v1.md"), "utf8"), /# API v1/);
+  assert.equal(ctx2.status("um").sources, 5);
 });

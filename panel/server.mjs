@@ -443,14 +443,22 @@ const EN = {
   "Asignada": "Assignee",
   "(sin frames)": "(no frames)",
   "Conecta Jira primero: Confluence usa la misma cuenta de Atlassian": "Connect Jira first: Confluence uses the same Atlassian account",
-  "Ese enlace no es una página de Confluence de {s}": "That link isn't a Confluence page on {s}",
+  "Ese enlace no es una página de Confluence de {s} ni un fichero Markdown de GitHub": "That link isn't a Confluence page on {s} or a Markdown file on GitHub",
+  "Ese enlace no es una página de Confluence ni un fichero Markdown de GitHub": "That link isn't a Confluence page or a Markdown file on GitHub",
+  "Ese fichero de GitHub no es Markdown (.md)": "That GitHub file isn't Markdown (.md)",
+  "Ese enlace de GitHub no es un fichero": "That GitHub link isn't a file",
+  "El fichero es demasiado grande para leerlo (más de 1 MB)": "The file is too big to read (over 1 MB)",
+  "Instala GitHub CLI (gh) e inicia sesión para leer ficheros de GitHub": "Install GitHub CLI (gh) and sign in to read files from GitHub",
+  "GitHub no acepta tu sesión: ejecuta gh auth login": "GitHub doesn't accept your session: run gh auth login",
+  "GitHub no respondió": "GitHub didn't answer",
+  "GitHub tarda en responder": "GitHub is slow to answer",
   "Conecta Figma (un token personal) para descargar sus páginas y frames": "Connect Figma (a personal token) to download its pages and frames",
   "Confluence tarda en responder": "Confluence is slow to answer",
   "documento del proyecto": "project document",
   "Ficheros": "Files",
   "Otros enlaces (no descargados)": "Other links (not downloaded)",
   "Confluence no acepta tu cuenta (401): puede que este sitio no tenga Confluence o que tu usuario no tenga acceso": "Confluence doesn't accept your account (401): this site may not have Confluence, or your user has no access to it",
-  "Pega el enlace a la página del documento": "Paste the link to the document's page",
+  "Pega el enlace al documento": "Paste the link to the document",
   "El nombre de la carpeta solo puede llevar letras, números, puntos, guiones y guiones bajos": "The folder name can only have letters, numbers, dots, hyphens and underscores",
   "Ya existe una carpeta {n} con cosas dentro: elige otro nombre": "There is already a folder {n} with things in it: pick another name",
   "Ya se está montando {n}": "{n} is already being set up",
@@ -1866,8 +1874,9 @@ const FIGMA_CONFIG = path.join(os.homedir(), ".config/claude-panel/figma.json");
 const figmaConfig = () => { const c = readJSON(FIGMA_CONFIG, null); return c?.token ? c : null; };
 
 // ---------- Shared project context (context.mjs): a team document linked to a project, kept in local files ----------
-// panelConfig.sharedDoc = { "<project>": "https://<site>/wiki/spaces/…/pages/<id>/…" }. Downloaded through the REST APIs
-// with the Jira (Atlassian) and Figma credentials above, never through an MCP.
+// panelConfig.sharedDoc = { "<project>": "https://<site>/wiki/spaces/…/pages/<id>/…" or "https://github.com/<o>/<r>/blob/<ref>/<file>.md" }.
+// Downloaded through the REST APIs with the Jira (Atlassian) and Figma credentials above, and GitHub files through
+// `gh api` with the person's own login; never through an MCP.
 const CONTEXT_DIR = path.join(DATA, "context");
 const projectContext = createContext({ dir: CONTEXT_DIR, atlassian: () => jiraConfig(), figmaToken: () => figmaConfig()?.token || "", L });
 const sharedDoc = (project) => panelConfig.sharedDoc?.[project] || "";
@@ -4121,7 +4130,7 @@ const server = http.createServer(async (req, res) => {
   // a folder in the projects folder, each repo the document lists cloned inside, and the document linked to it.
   if (url.pathname === "/api/context/plan") {
     const link = String(body.url || "").trim();
-    if (!link || link.length > 2000) return sendJSON(res, 400, { error: L("Pega el enlace a la página del documento") });
+    if (!link || link.length > 2000) return sendJSON(res, 400, { error: L("Pega el enlace al documento") });
     let doc;
     try { doc = await projectContext.preview(link); } catch (e) { return sendJSON(res, 400, { error: short(e.message, 300) }); }
     const name = freeFolderName(doc.title);
@@ -4134,7 +4143,7 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === "/api/context/setup") {
     const link = String(body.url || "").trim(), name = String(body.name || "").trim();
     const repos = (Array.isArray(body.repos) ? body.repos : []).map(String).filter((r) => GH_REPO_RE.test(r)).slice(0, 30);
-    if (!link || link.length > 2000) return sendJSON(res, 400, { error: L("Pega el enlace a la página del documento") });
+    if (!link || link.length > 2000) return sendJSON(res, 400, { error: L("Pega el enlace al documento") });
     if (!FOLDER_RE.test(name)) return sendJSON(res, 400, { error: L("El nombre de la carpeta solo puede llevar letras, números, puntos, guiones y guiones bajos") });
     const dir = path.join(DEV, name);
     let existing = [];

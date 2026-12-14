@@ -1530,9 +1530,9 @@
 </dialog>
 <dialog id="mountDlg" aria-labelledby="mountTitle">
   <form class="dlg" method="dialog" id="mountForm">
-    <header><h2 id="mountTitle">Montar un proyecto desde un documento</h2><p>Pega el enlace a la página de Confluence del proyecto. El panel crea una carpeta en tu carpeta de proyectos, clona dentro los repos que lista el documento y se lo vincula.</p></header>
+    <header><h2 id="mountTitle">Montar un proyecto desde un documento</h2><p>Pega el enlace al documento del proyecto, en Confluence o GitHub (un fichero Markdown). El panel crea una carpeta en tu carpeta de proyectos, clona dentro los repos que lista el documento y se lo vincula.</p></header>
     <div class="main">
-      <div class="mrow"><label class="field">Página de Confluence<input id="mUrl" class="input" type="url" placeholder="https://…atlassian.net/wiki/spaces/…/pages/…" autocomplete="off"></label><button class="btn" type="button" id="mRead">Leer</button></div>
+      <div class="mrow"><label class="field">Documento en Confluence o GitHub<input id="mUrl" class="input" type="url" placeholder="Página de Confluence o fichero .md de GitHub" autocomplete="off"></label><button class="btn" type="button" id="mRead">Leer</button></div>
       <div id="mPlan" hidden>
         <p id="mDoc"></p>
         <label class="field">Carpeta<span class="mpath"><span id="mRoot"></span><input id="mName" class="input mono" autocomplete="off" spellcheck="false" aria-label="Nombre de la carpeta"></span></label>
@@ -1652,7 +1652,7 @@
         <section role="tabpanel" id="ppProjects" aria-labelledby="ptProjects" hidden>
           <div class="psec"><h3>Proyectos</h3><p>En qué idioma escribe Claude lo que publica en cada proyecto: títulos y descripciones de PR, comentarios en GitHub y Jira, mensajes de commit y comentarios en el código. Puedes hablarle en tu idioma y que publique en otro. Se aplica a las tareas nuevas y a las que se reanudan.</p></div>
           <div class="pcard" id="pProjLang"></div>
-          <div class="psec"><h3>Documento compartido</h3><p>Una página de Confluence con el contexto del proyecto para todo el equipo: títulos «Repos», «Enlaces» y «Contexto». El panel la descarga por la API con todo lo que enlaza (páginas de Confluence, épicas de Jira, Figma), la mantiene al día y se la da a Claude al empezar cada tarea. Usa tu conexión de Jira.</p></div>
+          <div class="psec"><h3>Documento compartido</h3><p>Un documento con el contexto del proyecto para todo el equipo, en Confluence o GitHub (una página o un fichero Markdown): títulos «Repos», «Enlaces» y «Contexto». El panel lo descarga por la API con todo lo que enlaza (páginas de Confluence, épicas de Jira, ficheros de GitHub, Figma), lo mantiene al día y se lo da a Claude al empezar cada tarea. Confluence y Jira usan tu conexión de Jira; GitHub, tu sesión de gh.</p></div>
           <div class="pcard" id="pProjDoc"></div>
           <div class="pmount"><button class="btn sm" type="button" id="pMount">Montar un proyecto desde un documento…</button><small>Para quien llega al equipo: crea la carpeta, clona los repos que lista el documento y lo vincula.</small></div>
         </section>
@@ -2996,7 +2996,7 @@ const EN = {
   "Las respuestas de {s} han costado {x} esta semana ({p} del total): ocupan mucho contexto.": "{s}'s answers cost {x} this week ({p} of the total): they take up a lot of context.",
   "Los conectores MCP te han costado {x} esta semana ({p} del total) solo por estar conectados.": "MCP connectors cost you {x} this week ({p} of the total) just by being connected.",
   "Documento compartido": "Shared document",
-  "Una página de Confluence con el contexto del proyecto para todo el equipo: títulos «Repos», «Enlaces» y «Contexto». El panel la descarga por la API con todo lo que enlaza (páginas de Confluence, épicas de Jira, Figma), la mantiene al día y se la da a Claude al empezar cada tarea. Usa tu conexión de Jira.": "A Confluence page with the project's context for the whole team: headings “Repos”, “Enlaces” (links) and “Contexto” (context). The panel downloads it through the API with everything it links to (Confluence pages, Jira epics, Figma), keeps it up to date and gives it to Claude when each task starts. It uses your Jira connection.",
+  "Un documento con el contexto del proyecto para todo el equipo, en Confluence o GitHub (una página o un fichero Markdown): títulos «Repos», «Enlaces» y «Contexto». El panel lo descarga por la API con todo lo que enlaza (páginas de Confluence, épicas de Jira, ficheros de GitHub, Figma), lo mantiene al día y se lo da a Claude al empezar cada tarea. Confluence y Jira usan tu conexión de Jira; GitHub, tu sesión de gh.": "A document with the project's context for the whole team, on Confluence or GitHub (a page or a Markdown file): headings “Repos”, “Enlaces” (links) and “Contexto” (context). The panel downloads it through the API with everything it links to (Confluence pages, Jira epics, GitHub files, Figma), keeps it up to date and gives it to Claude when each task starts. Confluence and Jira use your Jira connection; GitHub, your gh session.",
   "Sin documento compartido.": "No shared document.",
   "Descargando…": "Downloading…",
   "{n} fuente": "{n} source",
@@ -3016,8 +3016,9 @@ const EN = {
   "Montar un proyecto desde un documento…": "Set up a project from a document…",
   "Para quien llega al equipo: crea la carpeta, clona los repos que lista el documento y lo vincula.": "For someone joining the team: creates the folder, clones the repos the document lists and links it.",
   "Montar un proyecto desde un documento": "Set up a project from a document",
-  "Pega el enlace a la página de Confluence del proyecto. El panel crea una carpeta en tu carpeta de proyectos, clona dentro los repos que lista el documento y se lo vincula.": "Paste the link to the project's Confluence page. The panel creates a folder in your projects folder, clones the repos the document lists into it and links the document to it.",
-  "Página de Confluence": "Confluence page",
+  "Pega el enlace al documento del proyecto, en Confluence o GitHub (un fichero Markdown). El panel crea una carpeta en tu carpeta de proyectos, clona dentro los repos que lista el documento y se lo vincula.": "Paste the link to the project's document, on Confluence or GitHub (a Markdown file). The panel creates a folder in your projects folder, clones the repos the document lists into it and links the document to it.",
+  "Documento en Confluence o GitHub": "Document on Confluence or GitHub",
+  "Página de Confluence o fichero .md de GitHub": "Confluence page or GitHub .md file",
   "Leer": "Read",
   "Carpeta": "Folder",
   "Nombre de la carpeta": "Folder name",
@@ -5900,7 +5901,7 @@ function renderProjLang() {
     return row;
   }));
 }
-// Preferences → Proyectos: the shared document of each project (a Confluence page), its state and its local copy.
+// Preferences → Proyectos: the shared document of each project (a Confluence page or a GitHub Markdown file), its state and its local copy.
 function docStatus(d) {
   if (!d) return [L("Sin documento compartido."), ""];
   if (d.syncing && !d.checkedAt) return [L("Descargando…"), ""];
@@ -5920,7 +5921,7 @@ function renderProjDoc() {
     lbl.append(label, el("small", null, text));
     if (bad) lbl.append(el("small", "err", bad));
     const inp = el("input", "input"); inp.id = id; inp.type = "url"; inp.dataset.project = p.name; inp.value = d?.url || "";
-    inp.placeholder = "https://…atlassian.net/wiki/spaces/…/pages/…"; inp.setAttribute("aria-label", L("Documento compartido de {p}", { p: p.name }));
+    inp.placeholder = L("Página de Confluence o fichero .md de GitHub"); inp.setAttribute("aria-label", L("Documento compartido de {p}", { p: p.name }));
     ctl.append(inp);
     if (d) {
       const btns = el("div", "pbtns");
