@@ -1002,6 +1002,22 @@
     .prow { grid-template-columns: minmax(0, 1fr); }
   }
   .pdoc small.err { color: var(--danger); }
+  .pmount { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 12px; }
+  .pmount small { color: var(--fg-muted); font-size: 12px; }
+  #mountDlg .mrow { display: flex; gap: 8px; align-items: end; }
+  #mountDlg .mrow .field { flex: 1; min-width: 0; }
+  #mountDlg .mpath { display: flex; align-items: center; gap: 2px; min-width: 0; }
+  #mountDlg .mpath > span { color: var(--fg-muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 45%; }
+  #mountDlg .mpath .input { flex: 1; min-width: 0; }
+  #mountDlg #mPlan { display: grid; gap: 12px; }
+  #mountDlg #mPlan[hidden] { display: none; }
+  #mountDlg #mDoc { margin: 0; }
+  #mountDlg .mrepos { border: 1px solid var(--border); border-radius: 6px; padding: 8px 12px; margin: 0; min-width: 0; }
+  #mountDlg .mrepos legend { font-size: 13px; font-weight: 600; padding: 0 4px; }
+  #mountDlg .mrepos label { display: flex; gap: 8px; align-items: baseline; padding: 4px 0; font-size: 13px; overflow-wrap: anywhere; }
+  #mountDlg .mrepos small, #mountDlg .mnone { color: var(--fg-muted); font-size: 12px; }
+  #mountDlg .mout { margin: 0; font-size: 13px; white-space: pre-line; overflow-wrap: anywhere; }
+  #mountDlg .mout.err { color: var(--danger); }
   .pdoc .pbtns { display: flex; flex-wrap: wrap; gap: 6px; }
   .keys { display: grid; grid-template-columns: 1fr auto; gap: 6px 16px; margin: 4px 0 0; align-items: center; font-size: 13px; }
   .keys dd { margin: 0; display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; align-items: center; }
@@ -1429,6 +1445,24 @@
     </footer>
   </form>
 </dialog>
+<dialog id="mountDlg" aria-labelledby="mountTitle">
+  <form class="dlg" method="dialog" id="mountForm">
+    <header><h2 id="mountTitle">Montar un proyecto desde un documento</h2><p>Pega el enlace a la página de Confluence del proyecto. El panel crea una carpeta en tu carpeta de proyectos, clona dentro los repos que lista el documento y se lo vincula.</p></header>
+    <div class="main">
+      <div class="mrow"><label class="field">Página de Confluence<input id="mUrl" class="input" type="url" placeholder="https://…atlassian.net/wiki/spaces/…/pages/…" autocomplete="off"></label><button class="btn" type="button" id="mRead">Leer</button></div>
+      <div id="mPlan" hidden>
+        <p id="mDoc"></p>
+        <label class="field">Carpeta<span class="mpath"><span id="mRoot"></span><input id="mName" class="input mono" autocomplete="off" spellcheck="false" aria-label="Nombre de la carpeta"></span></label>
+        <fieldset class="mrepos"><legend>Repos que se clonan</legend><div id="mRepos"></div></fieldset>
+      </div>
+      <p id="mOut" class="mout" role="status" hidden></p>
+    </div>
+    <footer>
+      <button class="btn" value="cancel" formnovalidate>Cerrar</button>
+      <button class="btn primary" type="button" id="mGo" disabled>Montar</button>
+    </footer>
+  </form>
+</dialog>
 <dialog id="spendDlg" aria-labelledby="spendTitle">
   <form class="dlg" method="dialog">
     <header>
@@ -1537,6 +1571,7 @@
           <div class="pcard" id="pProjLang"></div>
           <div class="psec"><h3>Documento compartido</h3><p>Una página de Confluence con el contexto del proyecto para todo el equipo: títulos «Repos», «Enlaces» y «Contexto». El panel la descarga por la API con todo lo que enlaza (páginas de Confluence, épicas de Jira, Figma), la mantiene al día y se la da a Claude al empezar cada tarea. Usa tu conexión de Jira.</p></div>
           <div class="pcard" id="pProjDoc"></div>
+          <div class="pmount"><button class="btn sm" type="button" id="pMount">Montar un proyecto desde un documento…</button><small>Para quien llega al equipo: crea la carpeta, clona los repos que lista el documento y lo vincula.</small></div>
         </section>
         <section role="tabpanel" id="ppLook" aria-labelledby="ptLook" hidden>
           <div class="psec"><h3>Apariencia</h3><p>Cómo se ven la conversación y la barra de arriba.</p></div>
@@ -2875,7 +2910,27 @@ const EN = {
   "Copia local de {p} borrada: se descargará de nuevo en la próxima tarea": "{p}'s local copy cleared: it will be downloaded again on the next task",
   "Documento compartido de {p} vinculado y descargado": "{p}'s shared document linked and downloaded",
   "{p} ya no tiene documento compartido": "{p} no longer has a shared document",
-  "No se pudo vincular el documento de {p}: {e}": "Couldn't link {p}'s document: {e}"
+  "No se pudo vincular el documento de {p}: {e}": "Couldn't link {p}'s document: {e}",
+  "Montar un proyecto desde un documento…": "Set up a project from a document…",
+  "Para quien llega al equipo: crea la carpeta, clona los repos que lista el documento y lo vincula.": "For someone joining the team: creates the folder, clones the repos the document lists and links it.",
+  "Montar un proyecto desde un documento": "Set up a project from a document",
+  "Pega el enlace a la página de Confluence del proyecto. El panel crea una carpeta en tu carpeta de proyectos, clona dentro los repos que lista el documento y se lo vincula.": "Paste the link to the project's Confluence page. The panel creates a folder in your projects folder, clones the repos the document lists into it and links the document to it.",
+  "Página de Confluence": "Confluence page",
+  "Leer": "Read",
+  "Carpeta": "Folder",
+  "Nombre de la carpeta": "Folder name",
+  "Repos que se clonan": "Repos to clone",
+  "Montar": "Set up",
+  "Leyendo el documento…": "Reading the document…",
+  "{n} enlace": "{n} link",
+  "{n} enlaces": "{n} links",
+  "El documento no lista repos: el proyecto tendrá solo el contexto, sin código (sirve sin GitHub).": "The document lists no repos: the project will only have the context, no code (works without GitHub).",
+  "Ya lo tienes en {p}: se clonará otra copia aquí": "You already have it in {p}: another copy will be cloned here",
+  "Clonando {n} repos… puede tardar unos minutos.": "Cloning {n} repos… this can take a few minutes.",
+  "Creando la carpeta…": "Creating the folder…",
+  "Proyecto {n} montado en {p}.": "Project {n} set up in {p}.",
+  "No se pudo clonar {r}: {e}": "Couldn't clone {r}: {e}",
+  "El contexto no se pudo descargar: {e}": "The context couldn't be downloaded: {e}"
 };
 function L(es, vars) {
   const s = LANG === "en" ? EN[es] ?? es : es;
@@ -5735,6 +5790,51 @@ function renderProjDoc() {
     return row;
   }));
 }
+// Set up a workspace from its shared document: read it, show the folder and repos, then create and clone.
+let mountPlan = null;
+function mountMsg(text, bad) { const o = $("#mOut"); o.hidden = !text; o.textContent = text || ""; o.classList.toggle("err", !!bad); }
+$("#pMount").onclick = () => { mountPlan = null; $("#mUrl").value = ""; $("#mPlan").hidden = true; $("#mGo").disabled = true; mountMsg(""); $("#mountDlg").showModal(); $("#mUrl").focus(); };
+async function mountRead() {
+  const url = $("#mUrl").value.trim(); if (!url) return;
+  const b = $("#mRead"); b.disabled = true; mountMsg(L("Leyendo el documento…"));
+  try {
+    mountPlan = await api("/api/context/plan", { url });
+    $("#mDoc").replaceChildren(el("b", null, mountPlan.title), document.createTextNode(" · " + L(mountPlan.links === 1 ? "{n} enlace" : "{n} enlaces", { n: mountPlan.links })));
+    $("#mRoot").textContent = mountPlan.root.replace(/\/?$/, "/"); $("#mName").value = mountPlan.name;
+    const box = $("#mRepos");
+    if (!mountPlan.repos.length) box.replaceChildren(el("p", "mnone", L("El documento no lista repos: el proyecto tendrá solo el contexto, sin código (sirve sin GitHub).")));
+    else box.replaceChildren(...mountPlan.repos.map((r) => {
+      const lab = el("label"), cb = el("input"); cb.type = "checkbox"; cb.checked = true; cb.value = r.repo;
+      const txt = el("span"); txt.append(el("span", "mono", r.repo));
+      if (r.elsewhere) txt.append(el("br"), el("small", null, L("Ya lo tienes en {p}: se clonará otra copia aquí", { p: r.elsewhere })));
+      lab.append(cb, txt); return lab;
+    }));
+    $("#mPlan").hidden = false; $("#mGo").disabled = false; mountMsg("");
+  } catch (e) { mountPlan = null; $("#mPlan").hidden = true; $("#mGo").disabled = true; mountMsg(e.message, true); }
+  b.disabled = false;
+}
+$("#mRead").onclick = mountRead;
+$("#mUrl").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); mountRead(); } });
+$("#mGo").onclick = async () => {
+  if (!mountPlan) return;
+  const repos = [...document.querySelectorAll("#mRepos input:checked")].map((c) => c.value);
+  const name = $("#mName").value.trim();
+  const b = $("#mGo"); b.disabled = true; $("#mRead").disabled = true;
+  mountMsg(repos.length ? L("Clonando {n} repos… puede tardar unos minutos.", { n: repos.length }) : L("Creando la carpeta…"));
+  try {
+    const r = await api("/api/context/setup", { url: $("#mUrl").value.trim(), name, repos });
+    const bad = r.results.filter((x) => !x.ok);
+    const lines = [L("Proyecto {n} montado en {p}.", { n: r.name, p: r.path })];
+    for (const x of bad) lines.push(L("No se pudo clonar {r}: {e}", { r: x.repo, e: x.error }));
+    if (r.syncError) lines.push(L("El contexto no se pudo descargar: {e}", { e: r.syncError }));
+    mountMsg(lines.join("\n"), bad.length || r.syncError);
+    mountPlan = null; $("#mPlan").hidden = true;
+    await refreshState().catch(() => {});
+    if ($("#prefsDlg").open) renderProjDoc();
+    if (!bad.length && !r.syncError) toast(lines[0], 5000, "success");
+  } catch (e) { mountMsg(e.message, true); b.disabled = false; }
+  $("#mRead").disabled = false;
+};
 async function saveProjDoc() {
   const docs = state.sharedDocs || {};
   const changed = [...document.querySelectorAll("#pProjDoc input")].filter((i) => i.value.trim() !== (docs[i.dataset.project]?.url || ""));

@@ -398,9 +398,22 @@ export function createContext({ dir, atlassian, figmaToken, L = (s, v) => (v ? s
     return st.inflight;
   }
 
+  // Reads a document without storing anything: what setting up its workspace would need (title and repos).
+  async function preview(url) {
+    const cfg = atlassian();
+    if (!cfg) throw new Error(L("Conecta Jira primero: Confluence usa la misma cuenta de Atlassian"));
+    const src = classify(url, cfg.site);
+    const id = src?.kind === "confluence" ? src.id || await resolveTiny(cfg, src.tiny) : null;
+    if (!id) throw new Error(L("Ese enlace no es una página de Confluence de {s}", { s: cfg.site }));
+    const p = await page(cfg, id);
+    const { repos, links } = parseDoc(p.adf);
+    return { title: p.title, url: p.url, repos, links: links.length };
+  }
+
   return {
     folder,
     sync,
+    preview,
     // Before a task starts: a check unless one just happened, waiting at most `wait` ms (then the local copy is used).
     async fresh(project, url, wait = 10_000) {
       const st = state.get(project);
