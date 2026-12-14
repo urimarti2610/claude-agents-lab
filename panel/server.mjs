@@ -2666,10 +2666,13 @@ async function reviewsWithProjects() {
 }
 
 // Unresolved review threads per open PR (number -> count). One query for the whole list.
-async function unresolvedThreads(repo) {
+// Per open PR, from one GraphQL call: unresolved review threads, and whether GitHub would show its "Update branch"
+// button (the head is behind the base and you can push to it), which mergeStateStatus only says when the repo
+// requires branches to be up to date (BEHIND).
+async function prExtras(repo) {
   try {
-    const d = await ghGraphQL(`query($owner:String!,$name:String!){repository(owner:$owner,name:$name){pullRequests(states:OPEN,first:30,orderBy:{field:UPDATED_AT,direction:DESC}){nodes{number reviewThreads(first:100){nodes{isResolved}}}}}}`, ownerName(repo));
-    return Object.fromEntries((d?.repository?.pullRequests?.nodes || []).map((p) => [p.number, p.reviewThreads.nodes.filter((t) => !t.isResolved).length]));
+    const d = await ghGraphQL(`query($owner:String!,$name:String!){repository(owner:$owner,name:$name){pullRequests(states:OPEN,first:30,orderBy:{field:UPDATED_AT,direction:DESC}){nodes{number viewerCanUpdateBranch reviewThreads(first:100){nodes{isResolved}}}}}}`, ownerName(repo));
+    return Object.fromEntries((d?.repository?.pullRequests?.nodes || []).map((p) => [p.number, { unresolved: p.reviewThreads.nodes.filter((t) => !t.isResolved).length, canUpdate: !!p.viewerCanUpdateBranch }]));
   } catch { return {}; }
 }
 async function prThreads(repo, number) {
@@ -2881,7 +2884,7 @@ async function githubForProject(projectName, repoName, fresh) {
     ghCached("sec:" + r.repo, 300_000, () => dependabotAlerts(r.repo)),
     ghCached("fix:" + r.repo, 600_000, () => securityFixesOn(r.repo)),
     dependabotSetup(r).catch(() => ({ mine: false })),
-    ghCached("threads:" + r.repo, 20_000, () => unresolvedThreads(r.repo)),
+    ghCached("prx:" + r.repo, 20_000, () => prExtras(r.repo)),
     ghCached("cs:" + r.repo, 300_000, () => codeScanning(r.repo)),
     ghCached("ss:" + r.repo, 300_000, () => secretScanning(r.repo)),
     ghCached("rel:" + r.repo, 120_000, () => releaseInfo(r)).catch((e) => ({ error: short(e.message, 200) })),
@@ -2897,7 +2900,8 @@ async function githubForProject(projectName, repoName, fresh) {
         number: p.number, title: p.title, branch: p.headRefName, base: p.baseRefName, author: p.author?.login, draft: p.isDraft, url: p.url,
         review: p.reviewDecision || "", state: p.mergeStateStatus, checks: checkSummary(p.statusCheckRollup),
         additions: p.additions, deletions: p.deletions, files: p.changedFiles, updated: p.updatedAt,
-        jiraKey: key, jiraUrl: key && site ? `https://${site}/browse/${key}` : null, unresolved: threads[p.number] || 0,
+        jiraKey: key, jiraUrl: key && site ? `https://${site}/browse/${key}` : null, unresolved: threads[p.number]?.unresolved || 0,
+        canUpdate: !!threads[p.number]?.canUpdate || p.mergeStateStatus === "BEHIND",
       };
     }),
     issues,

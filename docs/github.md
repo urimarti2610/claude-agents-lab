@@ -41,7 +41,7 @@ check is failing*, *draft*.
 | Show changes | Description, files changed, every check with its link, latest reviews, number of commits. |
 | Merge | With the methods the repo allows (squash, merge commit, rebase); optional branch delete. Only offered when GitHub says it can be merged; with red non-required checks it asks you to confirm. **If the PR names a Jira issue, the issue moves to Done.** |
 | Ready for review | Takes it out of draft. |
-| Update branch | Brings the base branch into the PR branch, like GitHub's button. |
+| Update branch | Brings the base branch into the PR branch, like GitHub's button. Shown whenever the PR is behind its base and you can push to it: instead of Merge when the repo requires up-to-date branches, next to it otherwise (also on drafts and blocked PRs). |
 | Close | Closes it without merging, with an optional comment (asks first). |
 | Create PR | From a task whose branch has no PR yet: asks the agent to commit, push and `gh pr create`, with the Jira key in the title. |
 | **Let Claude fix it** | New task in a separate copy, on the PR's branch, told exactly why it can't be merged (failing checks, conflicts, behind, changes requested). It fixes and pushes; it doesn't merge. |

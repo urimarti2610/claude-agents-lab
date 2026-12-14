@@ -2485,6 +2485,7 @@ const EN = {
   "Mergear": "Merge",
   "¿Mergear {n}? ({m})": "Merge {n}? ({m})",
   "Actualizar rama": "Update branch",
+  "Trae lo último de {b} a la rama del PR (un commit de merge), como el botón de GitHub": "Brings the latest of {b} into the PR branch (a merge commit), like GitHub's button",
   "¿Cerrar {n} sin mergear?": "Close {n} without merging?",
   "Con Claude:": "With Claude:",
   "Revisar": "Review",
@@ -6352,15 +6353,20 @@ async function refreshGh(fresh) {
     // Blocked by branch protection, but an admin can merge anyway (gh pr merge --admin).
     const bypass = p.state === "BLOCKED" && g.canBypass;
     const label = bypass ? L("Merge (bypass)") : "Merge";
+    // GitHub's "Update branch": shown whenever the PR is behind its base and you can push to it.
+    const updateBtn = () => {
+      const upd = el("button", "btn sm"); upd.type = "button"; upd.append(oct("sync"), document.createTextNode(L("Actualizar rama")));
+      upd.title = L("Trae lo último de {b} a la rama del PR (un commit de merge), como el botón de GitHub", { b: p.base });
+      upd.onclick = async () => { upd.disabled = true; try { await api("/api/gh/update-branch", { project, repo, number: p.number }); toast(L("#{n}: rama actualizada", { n: p.number })); refreshGh(true); } catch (e) { toast(e.message, 6000, "error"); upd.disabled = false; } };
+      return upd;
+    };
     if (p.draft) {
       const ready = el("button", "btn sm", L("Listo para revisar")); ready.type = "button";
       ready.onclick = async () => { ready.disabled = true; try { await api("/api/gh/ready", { project, repo, number: p.number }); toast(L("#{n} listo para revisar", { n: p.number })); refreshGh(true); } catch (e) { toast(e.message, 6000, "error"); ready.disabled = false; } };
       btns.append(ready);
     } else if (p.state === "BEHIND") {
       // Not mergeable until it has the base's latest commits: offer that instead of Merge.
-      const upd = el("button", "btn sm", L("Actualizar rama")); upd.type = "button";
-      upd.onclick = async () => { upd.disabled = true; try { await api("/api/gh/update-branch", { project, repo, number: p.number }); toast(L("#{n}: rama actualizada", { n: p.number })); refreshGh(true); } catch (e) { toast(e.message, 6000, "error"); upd.disabled = false; } };
-      btns.append(upd);
+      btns.append(updateBtn());
     } else if (g.methods.length && (MERGEABLE.has(p.state) || bypass)) {
       const sel = el("select", "input"); sel.setAttribute("aria-label", L("Tipo de merge"));
       for (const m of g.methods) sel.append(new Option(MERGE_LABEL[m], m));
@@ -6385,6 +6391,8 @@ async function refreshGh(fresh) {
       };
       btns.append(sel, merge);
     }
+    // Behind but not BEHIND (the repo doesn't require up-to-date branches, or it's a draft or blocked): also offer it, like GitHub.
+    if (p.canUpdate && p.state !== "BEHIND") btns.append(updateBtn());
     // The newest task sent to this PR from here (fix, comments, several at once): open or archived.
     // The buttons stay: a PR can need a different kind of help later.
     const prKey = ghKey(g, "#" + p.number), prTask = linkedTask(project, bySource(prKey));
