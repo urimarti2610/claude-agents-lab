@@ -7009,10 +7009,16 @@ async function importDrafts() {
 }
 const short1 = (s, n) => { const t = s.replace(/\s+/g, " ").trim(); return t.length > n ? t.slice(0, n - 1) + "…" : t; };
 
+// A direct link #id opens the task, also an archived one (read only, with "Reactivar"). An id that
+// no longer exists is ignored without a message: it may be an old link.
+async function openFromHash(id) {
+  if (!id || id === current?.id) return;
+  if (state.chats.some((c) => c.id === id)) return openChat(id);
+  try { if ((await api(`/api/chats/${encodeURIComponent(id)}?tail=1`)).archived && location.hash.slice(1) === id) openChat(id); } catch {}
+}
 window.addEventListener("hashchange", () => {
   if (location.hash.startsWith(DRAFT_LINK)) return void importDrafts();
-  const id = location.hash.slice(1);
-  if (id && id !== current?.id && state.chats.some((c) => c.id === id)) openChat(id);
+  openFromHash(location.hash.slice(1));
 });
 
 // Self-update when the app opens: if main has something new, pull it and restart the server, with the window covered meanwhile.
@@ -7237,8 +7243,7 @@ refreshState().then(() => {
   for (const c of state.chats) lastStatus[c.id] = c.status;
   if (location.hash.startsWith(DRAFT_LINK)) return void importDrafts();
   if (!state.onboarded) openSetup();
-  const id = location.hash.slice(1);
-  if (id && state.chats.some((c) => c.id === id)) openChat(id);
+  openFromHash(location.hash.slice(1));
 });
 // Every <select> opens our own list (see .selpop): same look in the desktop app (WebKitGTK) and in the browser.
 // The native select stays underneath, so its value, its change events and arrow keys on it work as before.
