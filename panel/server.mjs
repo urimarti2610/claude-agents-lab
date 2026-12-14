@@ -463,6 +463,11 @@ const EN = {
   "Ya existe una carpeta {n} con cosas dentro: elige otro nombre": "There is already a folder {n} with things in it: pick another name",
   "Ya se está montando {n}": "{n} is already being set up",
   "ya estaba": "already there",
+  "enlazado a {p}": "linked to {p}",
+  "Ya no lo encuentro en este ordenador": "I can no longer find it on this computer",
+  "Índice": "Index",
+  "Ese fichero no está en el contexto": "That file is not in the context",
+  "Aún no hay copia local: pulsa Actualizar": "No local copy yet: press Refresh",
   "Ese tipo de incidencia no se puede crear en {k}": "That issue type can't be created in {k}",
   "{x} no es una épica abierta de {k}": "{x} is not an open epic of {k}",
   "Tipo de incidencia no válido": "Invalid issue type",
@@ -588,7 +593,7 @@ async function scanProjects() {
     let subs = [];
     try { subs = fs.readdirSync(p, { withFileTypes: true }); } catch { continue; }
     const repos = (await Promise.all(subs
-      .filter((d) => d.isDirectory() && !d.name.startsWith(".") && fs.existsSync(path.join(p, d.name, ".git")))
+      .filter((d) => (d.isDirectory() || d.isSymbolicLink()) && !d.name.startsWith(".") && fs.existsSync(path.join(p, d.name, ".git")))
       .map((d) => repoInfo(d.name, path.join(p, d.name)))))
       .sort((a, b) => a.name.localeCompare(b.name));
     // A folder with no repo counts when it has a shared document: a workspace with only the project's context
@@ -1898,12 +1903,51 @@ function freeFolderName(title) {
   }
   return `${base}-${Date.now()}`;
 }
-// owner/repo (lowercase) -> where it is already cloned in the projects folder (from localRepos below).
-async function clonedRepos() {
-  const out = new Map();
-  for (const [name, sub, r] of await localRepos()) if (r?.repo) out.set(String(r.repo).toLowerCase(), path.join(DEV, name, sub || ""));
+// owner/repo (lowercase) -> where it is already cloned: the projects folder first, then the usual places people keep
+// code (~/, ~/code, ~/src…), two levels down. Only .git/config is read (no git, no network), so it is quick and works
+// offline; a worktree's .git file points to its repo's config.
+const CODE_ROOTS = [["dev", 2], ["code", 2], ["src", 2], ["projects", 2], ["Projects", 2], ["git", 2], ["repos", 2], ["workspace", 2], ["work", 2], ["Developer", 2], ["Documents/GitHub", 2], ["", 1]];
+function githubRemote(dir) {
+  let gitDir = path.join(dir, ".git");
+  try {
+    if (fs.statSync(gitDir).isFile()) {
+      gitDir = path.resolve(dir, fs.readFileSync(gitDir, "utf8").match(/^gitdir:\s*(.+)$/m)?.[1].trim() || "");
+      const common = path.join(gitDir, "commondir");
+      if (fs.existsSync(common)) gitDir = path.resolve(gitDir, fs.readFileSync(common, "utf8").trim());
+    }
+  } catch { return ""; }
+  let cfg = "";
+  try { cfg = fs.readFileSync(path.join(gitDir, "config"), "utf8"); } catch { return ""; }
+  const url = cfg.match(/\[remote "origin"\][^[]*?\burl\s*=\s*(\S+)/)?.[1] || "";
+  return url.match(/github\.com[:/]+([^/\s]+\/[^/\s]+?)(?:\.git)?\/?$/i)?.[1].toLowerCase() || "";
+}
+async function clonedRepos(want = []) {
+  const out = new Map(), missing = new Set(want.map((r) => r.toLowerCase()));
+  if (!missing.size) return out;
+  const seen = new Set();
+  let budget = 4000;
+  const visit = (dir, depth) => {
+    let entries = [];
+    try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+    for (const d of entries) {
+      if (!missing.size || budget-- <= 0) return;
+      if (!d.isDirectory() || d.name.startsWith(".") || d.name === "node_modules") continue;
+      const p = path.join(dir, d.name);
+      if (seen.has(p)) continue;
+      seen.add(p);
+      if (fs.existsSync(path.join(p, ".git"))) {
+        const r = githubRemote(p);
+        if (missing.has(r)) { out.set(r, p); missing.delete(r); }
+      } else if (depth > 1) visit(p, depth - 1);
+    }
+  };
+  visit(DEV, 2);
+  const home = os.homedir();
+  for (const [sub, depth] of CODE_ROOTS) visit(path.join(home, sub), depth);
   return out;
 }
+// The panel project a folder belongs to, when it is in the projects folder ("" otherwise).
+const projectOfPath = (p) => { const rel = path.relative(DEV, p); return rel && !rel.startsWith("..") && !path.isAbsolute(rel) ? rel.split(path.sep)[0] : ""; };
 // With gh (it knows the person's GitHub login, private repos included); plain git over HTTPS when gh is not installed.
 function cloneRepo(repo, dest) {
   return new Promise((resolve, reject) => {
@@ -3500,7 +3544,7 @@ function rootSuggestions() {
   for (const p of [...new Set(cands)]) {
     try { if (!fs.statSync(p).isDirectory()) continue; } catch { continue; }
     let repos = 0;
-    try { repos = fs.readdirSync(p, { withFileTypes: true }).filter((d) => d.isDirectory() && !d.name.startsWith(".") && hasGit(path.join(p, d.name))).length; } catch {}
+    try { repos = fs.readdirSync(p, { withFileTypes: true }).filter((d) => (d.isDirectory() || d.isSymbolicLink()) && !d.name.startsWith(".") && hasGit(path.join(p, d.name))).length; } catch {}
     out.push({ path: p, label: tilde(p), repos, current: p === DEV });
   }
   return out;
@@ -4134,15 +4178,21 @@ const server = http.createServer(async (req, res) => {
     let doc;
     try { doc = await projectContext.preview(link); } catch (e) { return sendJSON(res, 400, { error: short(e.message, 300) }); }
     const name = freeFolderName(doc.title);
-    const local = await clonedRepos();
-    return sendJSON(res, 200, {
-      title: doc.title, url: doc.url, links: doc.links, name, root: tilde(DEV),
-      repos: doc.repos.filter((r) => GH_REPO_RE.test(r)).map((r) => ({ repo: r, elsewhere: local.get(r.toLowerCase()) ? tilde(local.get(r.toLowerCase())) : "" })),
-    });
+    const list = doc.repos.filter((r) => GH_REPO_RE.test(r));
+    const local = await clonedRepos(list);
+    const repos = list.map((r) => { const at = local.get(r.toLowerCase()) || ""; return { repo: r, elsewhere: at ? tilde(at) : "", project: at ? projectOfPath(at) : "" }; });
+    // Every repo already lives in one project of the panel: link the document there instead of a second copy.
+    const owners = new Set(repos.map((r) => r.project));
+    const only = repos.length && owners.size === 1 && !owners.has("") ? [...owners][0] : "";
+    const existing = only ? { name: only, linked: panelConfig.sharedDoc?.[only] || "" } : null;
+    return sendJSON(res, 200, { title: doc.title, url: doc.url, links: doc.links, name, root: tilde(DEV), repos, existing });
   }
   if (url.pathname === "/api/context/setup") {
     const link = String(body.url || "").trim(), name = String(body.name || "").trim();
-    const repos = (Array.isArray(body.repos) ? body.repos : []).map(String).filter((r) => GH_REPO_RE.test(r)).slice(0, 30);
+    // Each repo is cloned, or, with how "link", the copy you already have is linked in (a symbolic link: same folder,
+    // same branches; the panel looks it up again here, a path never comes from the page).
+    const repos = (Array.isArray(body.repos) ? body.repos : []).map((r) => (typeof r === "string" ? { repo: r, how: "clone" } : { repo: String(r?.repo || ""), how: r?.how === "link" ? "link" : "clone" }))
+      .filter((r) => GH_REPO_RE.test(r.repo)).slice(0, 30);
     if (!link || link.length > 2000) return sendJSON(res, 400, { error: L("Pega el enlace al documento") });
     if (!FOLDER_RE.test(name)) return sendJSON(res, 400, { error: L("El nombre de la carpeta solo puede llevar letras, números, puntos, guiones y guiones bajos") });
     const dir = path.join(DEV, name);
@@ -4156,9 +4206,17 @@ const server = http.createServer(async (req, res) => {
       try { await projectContext.preview(link); } catch (e) { return sendJSON(res, 400, { error: short(e.message, 300) }); }
       fs.mkdirSync(dir, { recursive: true });
       const results = [];
-      for (const r of repos) {
+      const local = repos.some((r) => r.how === "link") ? await clonedRepos(repos.filter((r) => r.how === "link").map((r) => r.repo)) : new Map();
+      for (const { repo: r, how } of repos) {
         const dest = path.join(dir, r.split("/")[1].replace(/\.git$/, ""));
         if (fs.existsSync(dest)) { results.push({ repo: r, ok: true, note: L("ya estaba") }); continue; }
+        if (how === "link") {
+          const at = local.get(r.toLowerCase());
+          if (!at) { results.push({ repo: r, ok: false, error: L("Ya no lo encuentro en este ordenador") }); continue; }
+          try { fs.symlinkSync(at, dest, "dir"); results.push({ repo: r, ok: true, note: L("enlazado a {p}", { p: tilde(at) }) }); }
+          catch (e) { results.push({ repo: r, ok: false, error: short(e.message, 300) }); }
+          continue;
+        }
         try { await cloneRepo(r, dest); results.push({ repo: r, ok: true }); }
         catch (e) { fs.rmSync(dest, { recursive: true, force: true }); results.push({ repo: r, ok: false, error: short(e.message, 300) }); }
       }
@@ -4169,6 +4227,16 @@ const server = http.createServer(async (req, res) => {
       try { await projectContext.sync(name, link, { force: true }); } catch (e) { syncError = short(e.message, 300); }
       return sendJSON(res, 200, { ok: true, name, path: tilde(dir), results, syncError });
     } finally { setupBusy.delete(name); }
+  }
+  // The local copy of a project's context, to look at it: the list of files, or one of them.
+  if (url.pathname === "/api/context/files" || url.pathname === "/api/context/file") {
+    const project = String(body.project || "");
+    if (!panelConfig.sharedDoc?.[project]) return sendJSON(res, 404, { error: L("Este proyecto no tiene documento compartido") });
+    const list = projectContext.files(project);
+    if (!list) return sendJSON(res, 404, { error: L("Aún no hay copia local: pulsa Actualizar") });
+    if (url.pathname === "/api/context/files") return sendJSON(res, 200, { ...list, folder: tilde(list.folder), status: projectContext.status(project) });
+    try { return sendJSON(res, 200, { file: String(body.file || ""), content: projectContext.read(project, String(body.file || "")) }); }
+    catch (e) { return sendJSON(res, 404, { error: short(e.message, 300) }); }
   }
   // Shared project context: link (or unlink, with url "") a team document, check it now, or forget the local copy.
   if (url.pathname === "/api/context") {

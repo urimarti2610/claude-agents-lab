@@ -184,6 +184,19 @@ test("the briefing is a short map, never the content; INDEX.md has the outline",
   assert.match(index, /https:\/\/example\.com\/otra/);
 });
 
+test("the local copy can be listed and read, only through the files the index lists", async () => {
+  const { ctx, url } = setup();
+  assert.equal(ctx.files("um"), null);
+  await ctx.sync("um", url);
+  const d = ctx.files("um");
+  assert.equal(d.title, "Unified Media");
+  assert.deepEqual(d.files.slice(0, 2).map((f) => f.file), ["INDEX.md", "proyecto.md"]);
+  assert.ok(d.files.some((f) => f.file === "jira/UM-12.md" && f.kind === "jira" && f.children === 1 && f.size > 0));
+  assert.ok(d.others.some((o) => o.url === "https://example.com/otra"));
+  assert.match(ctx.read("um", "jira/UM-12.md"), /UM-12/);
+  for (const bad of ["../index.json", "index.json", "/etc/passwd", "jira/../../x", ""]) assert.throws(() => ctx.read("um", bad), /no está en el contexto/);
+});
+
 test("without an Atlassian account, or with a link to another site, nothing is fetched", async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ctx-"));
   const ctx = createContext({ dir, atlassian: () => null, figmaToken: () => "", fetchImpl: () => assert.fail("no fetch") });
