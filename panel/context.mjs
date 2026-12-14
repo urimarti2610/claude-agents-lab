@@ -20,7 +20,7 @@ const JIRA_KEY_RE = /^[A-Z][A-Z0-9_]{0,19}-\d{1,9}$/;
 
 // ---------- Atlassian Document Format (Confluence pages and Jira descriptions) → Markdown ----------
 
-const esc = (s) => String(s).replace(/\|/g, "\\|").replace(/\n/g, " ");
+const esc = (s) => String(s).replace(/[\\|]/g, "\\$&").replace(/\n/g, " ");
 function inline(nodes = []) {
   let out = "";
   for (const n of nodes) {

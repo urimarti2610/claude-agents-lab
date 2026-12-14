@@ -78,7 +78,7 @@ test("ADF becomes readable Markdown", () => {
     h("Título"), p(t("hola "), t("negrita", [{ type: "strong" }]), t(" y "), t("código", [{ type: "code" }])),
     { type: "orderedList", content: [li(t("uno")), li(t("dos"))] },
     { type: "taskList", content: [{ type: "taskItem", attrs: { state: "DONE" }, content: [t("hecho")] }] },
-    { type: "table", content: [{ type: "tableRow", content: [{ type: "tableHeader", content: [p(t("a|b"))] }, { type: "tableHeader", content: [p(t("c"))] }] }, { type: "tableRow", content: [{ type: "tableCell", content: [p(t("1"))] }] }] },
+    { type: "table", content: [{ type: "tableRow", content: [{ type: "tableHeader", content: [p(t("a|b"))] }, { type: "tableHeader", content: [p(t("c"))] }] }, { type: "tableRow", content: [{ type: "tableCell", content: [p(t("1"))] }, { type: "tableCell", content: [p(t("C:\\\\"))] }] }] },
     { type: "codeBlock", attrs: { language: "js" }, content: [t("x()")] },
     { type: "heading", attrs: { level: 2 }, content: [{ type: "emoji", attrs: { shortName: ":bar_chart:", text: "\\uD83D\\uDCCA" } }, t(" Métricas")] },
   ] });
@@ -86,7 +86,7 @@ test("ADF becomes readable Markdown", () => {
   assert.match(md, /hola \*\*negrita\*\* y `código`/);
   assert.match(md, /1\. uno\n2\. dos/);
   assert.match(md, /- \[x\] hecho/);
-  assert.match(md, /\| a\\\|b \| c \|\n\| --- \| --- \|\n\| 1 \|  \|/);
+  assert.match(md, /\| a\\\|b \| c \|\n\| --- \| --- \|\n\| 1 \| C:\\\\\\\\ \|/);
   assert.match(md, /```js\nx\(\)\n```/);
   assert.match(md, /## 📊 Métricas/);
 });
