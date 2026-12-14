@@ -1418,6 +1418,15 @@ qualityPrefs.standards ||= [];
 qualityPrefs.trusted ||= [];
 const saveQualityPrefs = () => writeJSON(QUALITY_FILE, qualityPrefs);
 const qualityRuns = new Map(); // chat id -> AbortController of the check running now
+// How many commands run side by side. Test runners, linters and builds already use every core on their own
+// (vitest starts one worker per core), so more than a couple at once only adds memory, not speed: five at once
+// filled 30 GB and swap and the system killed the desktop. At most one per 8 cores (2 on 16),
+// and one per 6 GB of memory still available (so checks already running in other tasks leave less room).
+const commandLanes = (n) => {
+  const cores = os.availableParallelism?.() || os.cpus().length;
+  const byMemory = Math.floor(os.freemem() / (6 * 2 ** 30)); // freemem = MemAvailable on Linux
+  return Math.max(1, Math.min(n, Math.ceil(cores / 8), byMemory));
+};
 
 // Files the task changed (its own edits and its subagents'), relative to its folder: what decides which standards apply.
 // Edits made through Bash are not seen; the hook still runs whenever an Edit/Write happened in the turn.
@@ -1509,13 +1518,13 @@ async function runQuality(chat, { force = false, signal } = {}) {
     touch(chat);
   };
   // Blocking ones first, the quickest last time first. Screenshots and design comparisons go one after another
-  // (they may start the same app on the same port); commands run side by side, as many as the machine has cores.
+  // (they may start the same app on the same port); commands run side by side, as many as commandLanes allows.
   const todo = items.filter((it) => it.state === "queued")
     .sort((a, b) => (b.blocking - a.blocking) || ((prev.get(a.key)?.ms ?? 1e9) - (prev.get(b.key)?.ms ?? 1e9)));
   const browser = todo.filter((it) => it.kind === "screens" || it.kind === "design"), commands = todo.filter((it) => it.kind === "command");
   const lane = async (list) => { while (list.length && !stop.signal.aborted) await runOne(list.shift()); };
   try {
-    await Promise.all([lane(browser), ...Array.from({ length: Math.max(1, Math.min(commands.length, os.availableParallelism?.() || os.cpus().length)) }, () => lane(commands))]);
+    await Promise.all([lane(browser), ...Array.from({ length: commandLanes(commands.length) }, () => lane(commands))]);
     // Never started because a blocking one had already failed.
     if (firstFail && !ac.signal.aborted) for (const it of todo) if (it.state === "queued") Object.assign(it, { state: "stopped", stoppedBy: firstFail });
   } finally {
