@@ -70,7 +70,50 @@ const MODE_LABEL = { default: "Preguntar", acceptEdits: "Aceptar ediciones", pla
 const LANGS = new Set(["es", "en"]);
 let uiLang = "es";
 const EN = {
-  "No se pudo actualizar el informe en la PR: ": "Couldn't update the report on the PR: ",
+  "Arregla lo que falla de los estándares de calidad del proyecto:": "Fix what fails in the project's quality standards:",
+  "comparado con el diseño": "compared with the design",
+  "Imágenes (míralas con Read; en la de diferencias, lo rojo es distinto):": "Images (look at them with Read; in the differences one, red is what differs):",
+  "diseño {d}, página {p}, diferencias {x}": "design {d}, page {p}, differences {x}",
+  "capturas de {u}": "screenshots of {u}",
+  "Capturas (míralas con Read):": "Screenshots (look at them with Read):",
+  "Nota:": "Note:",
+  "comando no válido": "invalid command",
+  "no existe: {c}": "not found: {c}",
+  "salió con código {c}": "exited with code {c}",
+  "cancelado": "cancelled",
+  "{s} {why} antes de que respondiera {u}": "{s} {why} before {u} answered",
+  "{u} no respondió en {n} s tras {s}": "{u} didn't answer within {n} s after {s}",
+  "No encuentro Chrome ni Chromium. Instala Google Chrome, o pon su ruta en CLAUDE_PANEL_CHROME.": "Can't find Chrome or Chromium. Install Google Chrome, or set its path in CLAUDE_PANEL_CHROME.",
+  "{u} no responde. Arranca la app (p. ej. con su script dev) o pon un comando de arranque en el estándar.": "{u} isn't answering. Start the app (e.g. with its dev script) or add a start command to the standard.",
+  "{p} a {w} px (oscuro)": "{p} at {w} px (dark)",
+  "{p} a {w} px": "{p} at {w} px",
+  "no se pudo abrir": "couldn't open",
+  "{n} error(es) de JavaScript": "{n} JavaScript error(s)",
+  "la página se sale de lado (scroll horizontal)": "the page overflows sideways (horizontal scroll)",
+  "{n} captura(s) de {t}": "{n} screenshot(s) of {t}",
+  "Figma no acepta el token (403): revisa que sea válido y tenga permiso de lectura de archivos": "Figma doesn't accept the token (403): check that it's valid and can read files",
+  "Figma no encuentra ese archivo o frame (404): ¿tu cuenta tiene acceso?": "Figma can't find that file or frame (404): does your account have access?",
+  "Figma limita las peticiones (429): espera un minuto y vuelve a comprobar": "Figma is rate limiting (429): wait a minute and check again",
+  "Figma respondió {s}": "Figma answered {s}",
+  "Figma no devuelve el tamaño del frame {n}": "Figma doesn't return the size of frame {n}",
+  "Figma no exportó el frame {n}": "Figma didn't export frame {n}",
+  "No se pudo descargar la exportación de Figma ({s})": "Couldn't download the Figma export ({s})",
+  "Este estándar aún no tiene frames: edítalo y añade los de Figma (o PNG del repo).": "This standard has no frames yet: edit it and add the Figma ones (or PNGs from the repo).",
+  "Conecta Figma (un token personal) para comparar con sus frames.": "Connect Figma (a personal token) to compare with its frames.",
+  "falta la referencia": "the reference is missing",
+  "la referencia mide {r} px de ancho y el frame {w}: expórtala a 1x o 2x de ese ancho": "the reference is {r} px wide and the frame {w}: export it at 1x or 2x that width",
+  "referencia": "reference",
+  "{p} % de píxeles distintos del diseño (máximo {m} %)": "{p} % of pixels differ from the design (max {m} %)",
+  "alto: diseño {d} px, página {a} px": "height: design {d} px, page {a} px",
+  "el revisor ve diferencias claras": "the reviewer sees clear differences",
+  "{p} {w} px oscuro: {pct} % distinto": "{p} {w} px dark: {pct} % different",
+  "{p} {w} px: {pct} % distinto": "{p} {w} px: {pct} % different",
+  "{n} observación(es) del revisor": "{n} reviewer note(s)",
+  "Todavía no has terminado: no se cumplen los estándares de calidad del proyecto.": "You're not done yet: the project's quality standards aren't met.",
+  "(sin salida)": "(no output)",
+  "{r} salió con código {c}": "{r} exited with code {c}",
+  "Arréglalo y termina otra vez; el panel lo volverá a comprobar (intento {a} de {m}). Si no se puede cumplir (p. ej. el fallo no tiene que ver con tu cambio), explícalo y para.": "Fix it and finish again; the panel will check again (attempt {a} of {m}). If it can't be met (e.g. the failure has nothing to do with your change), explain why and stop.",
+  "No se pudo actualizar el informe en la PR: ":"Couldn't update the report on the PR: ",
   "Aún no hay resultados que adjuntar": "There are no results to attach yet",
   "Ya se está adjuntando": "Already attaching",
   "Esta rama aún no tiene PR: ábrela y vuelve a intentarlo": "This branch has no PR yet: open it and try again",
@@ -1385,18 +1428,18 @@ async function runQuality(chat, { force = false, signal } = {}) {
       if (std.kind === "screens") {
         chat.activity = L("Haciendo capturas: {x}", { x: it.name });
         const dir = `${Date.now().toString(36)}-${std.id}`;
-        res = await quality.runScreens(std, chat.cwd, path.join(EVIDENCE, chat.id, dir), ac.signal);
+        res = await quality.runScreens(std, chat.cwd, path.join(EVIDENCE, chat.id, dir), ac.signal, L);
         res.dir = path.join(EVIDENCE, chat.id, dir);
         Object.assign(it, { dir, shots: res.shots.map(({ page, vp, scheme, file, status, errors, overflow, failed }) => ({ page, vp, scheme, file: failed ? null : file, status, errors: errors.slice(0, 5), overflow, failed })) });
       } else if (std.kind === "design") {
         chat.activity = L("Comparando con el diseño: {x}", { x: it.name });
         touch(chat);
         const dir = `${Date.now().toString(36)}-${std.id}`;
-        res = await quality.runDesign(std, chat.cwd, path.join(EVIDENCE, chat.id, dir), ac.signal, { figmaToken: figmaConfig()?.token, review: designReview });
+        res = await quality.runDesign(std, chat.cwd, path.join(EVIDENCE, chat.id, dir), ac.signal, { figmaToken: figmaConfig()?.token, review: designReview, L });
         res.dir = path.join(EVIDENCE, chat.id, dir);
         Object.assign(it, { dir, shots: res.shots.map(({ page, vp, scheme, file, ref, diff, pct, size, review, source, status, errors, failed }) =>
           ({ page, vp, scheme, file, ref, diff, pct, size, review, source, status, errors: errors.slice(0, 5), failed })) });
-      } else res = await quality.runCommand(std, chat.cwd, ac.signal);
+      } else res = await quality.runCommand(std, chat.cwd, ac.signal, L);
       if (ac.signal.aborted) { it.state = "queued"; break; }
       if (res.setup) { Object.assign(it, { state: "setup", out: res.out, figma: !!res.figma, ms: res.ms }); touch(chat); continue; }
       Object.assign(it, { state: res.ok ? "pass" : "fail", out: res.out, code: res.code, ms: res.ms });
@@ -1565,7 +1608,7 @@ async function qualityStop(chat, input, signal) {
   q.blockedSig = sig; chat.qualityEdited = false;
   chat.qualityDirty = true; // the fix may come through Bash, which we don't see: check again at the next stop
   touch(chat, { t: "system", icon: "alert", text: L("Calidad: falla {x}. Claude sigue para arreglarlo ({a} de {n}).", { x: failed.map((f) => f.std.name).join(", "), a: q.attempts, n: quality.MAX_ATTEMPTS }) });
-  return { decision: "block", reason: quality.failReason(failed, q.attempts) };
+  return { decision: "block", reason: quality.failReason(failed, q.attempts, L) };
 }
 
 // Ready-made proposals for this folder, read from its build files: each with why it is proposed.
@@ -1732,12 +1775,13 @@ async function qualityAction(chat, what, body) {
   } else if (what === "fix") {
     const failed = (chat.quality?.items || []).filter((i) => i.state === "fail");
     if (!failed.length) throw new Error(L("No hay nada que arreglar"));
-    send(chat, "Arregla lo que falla de los estándares de calidad del proyecto:\n\n" +
+    const dir = (i) => path.join(EVIDENCE, chat.id, i.dir);
+    send(chat, L("Arregla lo que falla de los estándares de calidad del proyecto:") + "\n\n" +
       failed.map((i) => (i.kind === "design"
-        ? `✗ ${i.name} (comparado con el diseño):\n\`\`\`\n${i.out || ""}\n\`\`\`` + (i.shots?.length ? "\nImágenes (míralas con Read; en la de diferencias, lo rojo es distinto):\n" + i.shots.filter((x) => x.file && x.ref).map((x) => `- ${x.page} ${x.vp} px: diseño ${path.join(EVIDENCE, chat.id, i.dir, x.ref)}, página ${path.join(EVIDENCE, chat.id, i.dir, x.file)}, diferencias ${path.join(EVIDENCE, chat.id, i.dir, x.diff)}`).join("\n") : "")
+        ? `✗ ${i.name} (${L("comparado con el diseño")}):\n\`\`\`\n${i.out || ""}\n\`\`\`` + (i.shots?.length ? "\n" + L("Imágenes (míralas con Read; en la de diferencias, lo rojo es distinto):") + "\n" + i.shots.filter((x) => x.file && x.ref).map((x) => `- ${x.page} ${x.vp} px: ` + L("diseño {d}, página {p}, diferencias {x}", { d: path.join(dir(i), x.ref), p: path.join(dir(i), x.file), x: path.join(dir(i), x.diff) })).join("\n") : "")
         : i.kind === "screens"
-        ? `✗ ${i.name} (capturas de ${i.run}):\n\`\`\`\n${i.out || ""}\n\`\`\`` + (i.shots?.length ? `\nCapturas (míralas con Read): ${i.shots.filter((x) => x.file).map((x) => path.join(EVIDENCE, chat.id, i.dir, x.file)).join(", ")}` : "")
-        : `✗ ${i.name} (\`${i.run}\`, código ${i.code ?? "?"}):\n\`\`\`\n${i.out || ""}\n\`\`\``) + (i.note ? `\nNota: ${i.note}` : "")).join("\n\n"));
+        ? `✗ ${i.name} (${L("capturas de {u}", { u: i.run })}):\n\`\`\`\n${i.out || ""}\n\`\`\`` + (i.shots?.length ? "\n" + L("Capturas (míralas con Read):") + " " + i.shots.filter((x) => x.file).map((x) => path.join(dir(i), x.file)).join(", ") : "")
+        : `✗ ${i.name} (\`${i.run}\`, ${L("código {c}", { c: i.code ?? "?" })}):\n\`\`\`\n${i.out || ""}\n\`\`\``) + (i.note ? `\n${L("Nota:")} ${i.note}` : "")).join("\n\n"));
     chat.qualityDirty = true;
   } else throw new Error("not found");
   return qualityPayload(chat);
@@ -3498,7 +3542,7 @@ const server = http.createServer(async (req, res) => {
     const token = String(body.token || "").trim();
     if (!token || token.length > 500 || /\s/.test(token)) return sendJSON(res, 400, { error: L("Pega el token completo") });
     let me;
-    try { me = await quality.figmaMe(token); } catch (e) { return sendJSON(res, 400, { error: short(e.message, 300) }); }
+    try { me = await quality.figmaMe(token, L); } catch (e) { return sendJSON(res, 400, { error: short(e.message, 300) }); }
     fs.mkdirSync(path.dirname(FIGMA_CONFIG), { recursive: true, mode: 0o700 });
     fs.writeFileSync(FIGMA_CONFIG, JSON.stringify({ token, handle: me.handle || me.email || "" }), { mode: 0o600 });
     fs.chmodSync(FIGMA_CONFIG, 0o600);

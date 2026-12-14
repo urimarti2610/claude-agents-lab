@@ -199,9 +199,9 @@ export function standardsFor(cwd, mine) {
 }
 
 // Run one command standard. Resolves { ok, code, out, ms }; never rejects.
-export function runCommand(std, cwd, signal) {
+export function runCommand(std, cwd, signal, L) {
   let cmd, args;
-  try { [cmd, ...args] = splitCommand(std.run); } catch { return Promise.resolve({ ok: false, code: null, out: "comando no válido", ms: 0 }); }
+  try { [cmd, ...args] = splitCommand(std.run); } catch { return Promise.resolve({ ok: false, code: null, out: L("comando no válido"), ms: 0 }); }
   const t0 = Date.now();
   return new Promise((resolve) => {
     execFile(cmd, args, {
@@ -210,7 +210,7 @@ export function runCommand(std, cwd, signal) {
     }, (err, stdout, stderr) => {
       const out = tail(String(stdout || "") + (stderr ? "\n" + stderr : ""));
       const code = err ? (typeof err.code === "number" ? err.code : null) : 0;
-      const why = !err ? "" : err.killed || err.signal ? `timeout ${std.timeout || TIMEOUT_DEFAULT} s` : err.code === "ENOENT" ? `no existe: ${cmd}` : "";
+      const why = !err ? "" : err.killed || err.signal ? `timeout ${std.timeout || TIMEOUT_DEFAULT} s` : err.code === "ENOENT" ? L("no existe: {c}", { c: cmd }) : "";
       resolve({ ok: !err, code, out: why ? `${why}\n${out}`.trim() : out, ms: Date.now() - t0 });
     });
   });
@@ -236,14 +236,14 @@ async function answers(url, ms = 2500) {
 }
 
 // Start the app with `start` and wait until the url answers. Returns a stop function, or throws with its output.
-async function startApp(std, cwd, signal) {
+async function startApp(std, cwd, signal, L) {
   const [cmd, ...args] = splitCommand(std.start);
   let log = "", exited = null;
   const child = spawn(cmd, args, { cwd, detached: true, stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, BROWSER: "none", CI: "1", FORCE_COLOR: "0" } });
   const keep = (b) => { log = (log + b).slice(-OUT_MAX); };
   child.stdout.on("data", keep); child.stderr.on("data", keep);
-  child.on("error", (e) => { exited = e.code === "ENOENT" ? `no existe: ${cmd}` : e.message; });
-  child.on("exit", (code) => { exited ??= `salió con código ${code}`; });
+  child.on("error", (e) => { exited = e.code === "ENOENT" ? L("no existe: {c}", { c: cmd }) : e.message; });
+  child.on("exit", (code) => { exited ??= L("salió con código {c}", { c: code }); });
   const stop = () => {
     if (child.exitCode != null || exited) return;
     try { process.kill(-child.pid, "SIGTERM"); } catch {}
@@ -251,29 +251,29 @@ async function startApp(std, cwd, signal) {
   };
   const end = Date.now() + START_WAIT * 1000;
   while (Date.now() < end) {
-    if (signal?.aborted) { stop(); throw new Error("cancelado"); }
-    if (exited) throw new Error(`\`${std.start}\` ${exited} antes de que respondiera ${std.url}\n${tail(log)}`);
+    if (signal?.aborted) { stop(); throw new Error(L("cancelado")); }
+    if (exited) throw new Error(L("{s} {why} antes de que respondiera {u}", { s: "`" + std.start + "`", why: exited, u: std.url }) + "\n" + tail(log));
     if (await answers(std.url, 1500)) return stop;
     await new Promise((r) => setTimeout(r, 700));
   }
   stop();
-  throw new Error(`${std.url} no respondió en ${START_WAIT} s tras \`${std.start}\`\n${tail(log)}`);
+  throw new Error(L("{u} no respondió en {n} s tras {s}", { u: std.url, n: START_WAIT, s: "`" + std.start + "`" }) + "\n" + tail(log));
 }
 const START_WAIT = 90;
 
 const shotName = (page, vp, scheme) => `${(page.replace(/^\/+|\/+$/g, "").replace(/[^a-zA-Z0-9]+/g, "-") || "home").slice(0, 60)}-${vp}-${scheme}.png`;
 
 // Take the screenshots of one standard into outDir. Resolves { ok, code, out, ms, shots }; never rejects.
-export async function runScreens(std, cwd, outDir, signal) {
+export async function runScreens(std, cwd, outDir, signal, L) {
   const t0 = Date.now();
   const res = (ok, out, shots = []) => ({ ok, code: ok ? 0 : null, out: tail(out), ms: Date.now() - t0, shots });
   const chrome = await findChrome();
-  if (!chrome) return res(false, "No encuentro Chrome ni Chromium. Instala Google Chrome, o pon su ruta en CLAUDE_PANEL_CHROME.");
+  if (!chrome) return res(false, L("No encuentro Chrome ni Chromium. Instala Google Chrome, o pon su ruta en CLAUDE_PANEL_CHROME."));
   let stopApp = null, browser = null;
   try {
     if (!(await answers(std.url))) {
-      if (!std.start) return res(false, `${std.url} no responde. Arranca la app (p. ej. con su script dev) o pon un comando de arranque en el estándar.`);
-      stopApp = await startApp(std, cwd, signal);
+      if (!std.start) return res(false, L("{u} no responde. Arranca la app (p. ej. con su script dev) o pon un comando de arranque en el estándar.", { u: std.url }));
+      stopApp = await startApp(std, cwd, signal, L);
     }
     const { chromium } = await import("playwright-core");
     browser = await chromium.launch({ executablePath: chrome, headless: true });
@@ -284,7 +284,7 @@ export async function runScreens(std, cwd, outDir, signal) {
       const ctx = await browser.newContext({ viewport: { width: vp, height: 900 }, colorScheme: scheme, deviceScaleFactor: 1 });
       try {
         for (const pg of std.pages) {
-          if (signal?.aborted) throw new Error("cancelado");
+          if (signal?.aborted) throw new Error(L("cancelado"));
           const page = await ctx.newPage();
           const errors = [];
           page.on("pageerror", (e) => errors.push(String(e.message || e).split("\n")[0].slice(0, 300)));
@@ -302,17 +302,17 @@ export async function runScreens(std, cwd, outDir, signal) {
             shot.failed = String(e.message || e).split("\n")[0].slice(0, 300);
           }
           await page.close().catch(() => {});
-          const where = `${pg} a ${vp} px${scheme === "dark" ? " (oscuro)" : ""}`;
-          if (shot.failed) problems.push(`${where}: no se pudo abrir: ${shot.failed}`);
+          const where = L(scheme === "dark" ? "{p} a {w} px (oscuro)" : "{p} a {w} px", { p: pg, w: vp });
+          if (shot.failed) problems.push(`${where}: ${L("no se pudo abrir")}: ${shot.failed}`);
           else if (shot.status >= 400) problems.push(`${where}: HTTP ${shot.status}`);
-          if (std.errors !== false && errors.length) problems.push(`${where}: ${errors.length} error(es) de JavaScript: ${errors.slice(0, 3).join(" | ")}`);
-          if (std.overflow !== false && shot.overflow) problems.push(`${where}: la página se sale de lado (scroll horizontal)`);
+          if (std.errors !== false && errors.length) problems.push(`${where}: ${L("{n} error(es) de JavaScript", { n: errors.length })}: ${errors.slice(0, 3).join(" | ")}`);
+          if (std.overflow !== false && shot.overflow) problems.push(`${where}: ${L("la página se sale de lado (scroll horizontal)")}`);
           shots.push(shot);
         }
       } finally { await ctx.close().catch(() => {}); }
     }
     const n = shots.filter((x) => !x.failed).length;
-    return res(!problems.length, (problems.length ? problems.join("\n") + "\n\n" : "") + `${n} captura(s) de ${shots.length}`, shots);
+    return res(!problems.length, (problems.length ? problems.join("\n") + "\n\n" : "") + L("{n} captura(s) de {t}", { n, t: shots.length }), shots);
   } catch (e) {
     return res(false, String(e.message || e));
   } finally {
@@ -325,28 +325,28 @@ export async function runScreens(std, cwd, outDir, signal) {
 // Figma API: frame size, then a PNG export at the scale that makes it as wide as the screenshot.
 const FIGMA_API = () => process.env.CLAUDE_PANEL_FIGMA_API || "https://api.figma.com";
 const figmaCache = new Map(); // "key node scale" -> { t, buf }
-async function figmaGet(token, apiPath, signal) {
+async function figmaGet(token, apiPath, signal, L) {
   const r = await fetch(FIGMA_API() + apiPath, { headers: { "X-Figma-Token": token }, signal: AbortSignal.any([AbortSignal.timeout(30_000), ...(signal ? [signal] : [])]) });
-  if (r.status === 403) throw new Error("Figma no acepta el token (403): revisa que sea válido y tenga permiso de lectura de archivos");
-  if (r.status === 404) throw new Error("Figma no encuentra ese archivo o frame (404): ¿tu cuenta tiene acceso?");
-  if (r.status === 429) throw new Error("Figma limita las peticiones (429): espera un minuto y vuelve a comprobar");
-  if (!r.ok) throw new Error(`Figma respondió ${r.status}`);
+  if (r.status === 403) throw new Error(L("Figma no acepta el token (403): revisa que sea válido y tenga permiso de lectura de archivos"));
+  if (r.status === 404) throw new Error(L("Figma no encuentra ese archivo o frame (404): ¿tu cuenta tiene acceso?"));
+  if (r.status === 429) throw new Error(L("Figma limita las peticiones (429): espera un minuto y vuelve a comprobar"));
+  if (!r.ok) throw new Error(L("Figma respondió {s}", { s: r.status }));
   return r.json();
 }
-export async function figmaMe(token) { return figmaGet(token, "/v1/me"); }
-async function figmaFrame(ref, vp, token, signal) {
+export async function figmaMe(token, L) { return figmaGet(token, "/v1/me", undefined, L); }
+async function figmaFrame(ref, vp, token, signal, L) {
   const { key, node } = parseFigma(ref);
-  const nodes = await figmaGet(token, `/v1/files/${key}/nodes?ids=${encodeURIComponent(node)}&depth=1`, signal);
+  const nodes = await figmaGet(token, `/v1/files/${key}/nodes?ids=${encodeURIComponent(node)}&depth=1`, signal, L);
   const box = nodes.nodes?.[node]?.document?.absoluteBoundingBox;
-  if (!box?.width) throw new Error(`Figma no devuelve el tamaño del frame ${node}`);
+  if (!box?.width) throw new Error(L("Figma no devuelve el tamaño del frame {n}", { n: node }));
   const scale = Math.min(4, Math.max(0.01, vp / box.width));
   const ck = `${key} ${node} ${scale.toFixed(4)}`, hit = figmaCache.get(ck);
   if (hit && Date.now() - hit.t < 10 * 60_000) return hit.buf;
-  const img = await figmaGet(token, `/v1/images/${key}?ids=${encodeURIComponent(node)}&format=png&scale=${scale.toFixed(4)}`, signal);
+  const img = await figmaGet(token, `/v1/images/${key}?ids=${encodeURIComponent(node)}&format=png&scale=${scale.toFixed(4)}`, signal, L);
   const url = img.images?.[node];
-  if (!url) throw new Error(img.err || `Figma no exportó el frame ${node}`);
+  if (!url) throw new Error(img.err || L("Figma no exportó el frame {n}", { n: node }));
   const r = await fetch(url, { signal: AbortSignal.timeout(60_000) });
-  if (!r.ok) throw new Error(`No se pudo descargar la exportación de Figma (${r.status})`);
+  if (!r.ok) throw new Error(L("No se pudo descargar la exportación de Figma ({s})", { s: r.status }));
   const buf = Buffer.from(await r.arrayBuffer());
   figmaCache.set(ck, { t: Date.now(), buf });
   return buf;
@@ -376,20 +376,20 @@ const toFlat = (img) => { // transparent areas of an export compare as white, as
   return img;
 };
 
-// Compare each frame. opts: { figmaToken, review(refPath, shotPath, frame) → { ok, issues } | null }.
+// Compare each frame. opts: { figmaToken, review(refPath, shotPath, frame) → { ok, issues } | null, L }.
 // Resolves { ok, code, out, ms, shots } like runScreens; a shot also has ref, diff, pct and review.
 export async function runDesign(std, cwd, outDir, signal, opts = {}) {
-  const t0 = Date.now();
+  const t0 = Date.now(), { L } = opts;
   const res = (ok, out, shots = []) => ({ ok, code: ok ? 0 : null, out: tail(out), ms: Date.now() - t0, shots });
-  if (!std.frames?.length) return { ...res(false, "Este estándar aún no tiene frames: edítalo y añade los de Figma (o PNG del repo)."), setup: true };
-  if (std.frames.some((f) => parseFigma(f.ref)) && !opts.figmaToken) return { ...res(false, "Conecta Figma (un token personal) para comparar con sus frames."), setup: true, figma: true };
+  if (!std.frames?.length) return { ...res(false, L("Este estándar aún no tiene frames: edítalo y añade los de Figma (o PNG del repo).")), setup: true };
+  if (std.frames.some((f) => parseFigma(f.ref)) && !opts.figmaToken) return { ...res(false, L("Conecta Figma (un token personal) para comparar con sus frames.")), setup: true, figma: true };
   const chrome = await findChrome();
-  if (!chrome) return res(false, "No encuentro Chrome ni Chromium. Instala Google Chrome, o pon su ruta en CLAUDE_PANEL_CHROME.");
+  if (!chrome) return res(false, L("No encuentro Chrome ni Chromium. Instala Google Chrome, o pon su ruta en CLAUDE_PANEL_CHROME."));
   let stopApp = null, browser = null;
   try {
     if (!(await answers(std.url))) {
-      if (!std.start) return res(false, `${std.url} no responde. Arranca la app (p. ej. con su script dev) o pon un comando de arranque en el estándar.`);
-      stopApp = await startApp(std, cwd, signal);
+      if (!std.start) return res(false, L("{u} no responde. Arranca la app (p. ej. con su script dev) o pon un comando de arranque en el estándar.", { u: std.url }));
+      stopApp = await startApp(std, cwd, signal, L);
     }
     const { chromium } = await import("playwright-core");
     browser = await chromium.launch({ executablePath: chrome, headless: true });
@@ -397,21 +397,21 @@ export async function runDesign(std, cwd, outDir, signal, opts = {}) {
     fs.mkdirSync(outDir, { recursive: true });
     const shots = [], problems = [];
     for (const [i, f] of std.frames.entries()) {
-      if (signal?.aborted) throw new Error("cancelado");
-      const where = `${f.page} a ${f.vp} px${f.scheme === "dark" ? " (oscuro)" : ""}`;
+      if (signal?.aborted) throw new Error(L("cancelado"));
+      const where = L(f.scheme === "dark" ? "{p} a {w} px (oscuro)" : "{p} a {w} px", { p: f.page, w: f.vp });
       const shot = { page: f.page, vp: f.vp, scheme: f.scheme, file: `frame${i}-app.png`, ref: `frame${i}-design.png`, diff: `frame${i}-diff.png`, status: null, errors: [], overflow: false, source: parseFigma(f.ref) ? "figma" : "png" };
       shots.push(shot);
       // 1. The design, as wide as the page will be.
       let ref;
       try {
-        if (!f.ref) throw new Error("falta la referencia");
-        const buf = shot.source === "figma" ? await figmaFrame(f.ref, f.vp, opts.figmaToken, signal) : fs.readFileSync(path.join(cwd, f.ref));
+        if (!f.ref) throw new Error(L("falta la referencia"));
+        const buf = shot.source === "figma" ? await figmaFrame(f.ref, f.vp, opts.figmaToken, signal, L) : fs.readFileSync(path.join(cwd, f.ref));
         ref = toFlat(PNG.sync.read(buf));
         if (shot.source === "png" && ref.width === f.vp * 2) ref = halve(ref);
-        if (Math.abs(ref.width - f.vp) > 2) throw new Error(`la referencia mide ${ref.width} px de ancho y el frame ${f.vp}: expórtala a 1x o 2x de ese ancho`);
+        if (Math.abs(ref.width - f.vp) > 2) throw new Error(L("la referencia mide {r} px de ancho y el frame {w}: expórtala a 1x o 2x de ese ancho", { r: ref.width, w: f.vp }));
         fs.writeFileSync(path.join(outDir, shot.ref), PNG.sync.write(ref));
       } catch (e) {
-        shot.failed = `referencia: ${String(e.message || e).split("\n")[0].slice(0, 300)}`; shot.ref = null; shot.diff = null;
+        shot.failed = `${L("referencia")}: ${String(e.message || e).split("\n")[0].slice(0, 300)}`; shot.ref = null; shot.diff = null;
         problems.push(`${where}: ${shot.failed}`);
         continue;
       }
@@ -430,11 +430,11 @@ export async function runDesign(std, cwd, outDir, signal, opts = {}) {
         fs.writeFileSync(path.join(outDir, shot.file), PNG.sync.write(app));
       } catch (e) {
         shot.failed = String(e.message || e).split("\n")[0].slice(0, 300); shot.file = null; shot.diff = null;
-        problems.push(`${where}: no se pudo abrir: ${shot.failed}`);
+        problems.push(`${where}: ${L("no se pudo abrir")}: ${shot.failed}`);
         continue;
       } finally { await ctx.close().catch(() => {}); }
       if (shot.status >= 400) problems.push(`${where}: HTTP ${shot.status}`);
-      if (std.errors !== false && shot.errors.length) problems.push(`${where}: ${shot.errors.length} error(es) de JavaScript: ${shot.errors.slice(0, 3).join(" | ")}`);
+      if (std.errors !== false && shot.errors.length) problems.push(`${where}: ${L("{n} error(es) de JavaScript", { n: shot.errors.length })}: ${shot.errors.slice(0, 3).join(" | ")}`);
       // 3. Pixels: over the larger of both; what only one of them has counts as different.
       const w = Math.max(ref.width, app.width), h = Math.max(ref.height, app.height);
       const a = fit(ref, w, h), b = fit(app, w, h), d = new PNG({ width: w, height: h });
@@ -442,19 +442,19 @@ export async function runDesign(std, cwd, outDir, signal, opts = {}) {
       fs.writeFileSync(path.join(outDir, shot.diff), PNG.sync.write(d));
       shot.pct = Math.round((n / (w * h)) * 1000) / 10;
       shot.size = { design: [ref.width, ref.height], app: [app.width, app.height] };
-      if (shot.pct > std.maxDiff) problems.push(`${where}: ${shot.pct} % de píxeles distintos del diseño (máximo ${std.maxDiff} %)` + (ref.height !== app.height ? `; alto: diseño ${ref.height} px, página ${app.height} px` : ""));
+      if (shot.pct > std.maxDiff) problems.push(`${where}: ` + L("{p} % de píxeles distintos del diseño (máximo {m} %)", { p: shot.pct, m: std.maxDiff }) + (ref.height !== app.height ? "; " + L("alto: diseño {d} px, página {a} px", { d: ref.height, a: app.height }) : ""));
       // 4. Someone who looks: an AI reviewer lists the differences a person would notice.
       if (std.review !== false && opts.review) {
         try {
           shot.review = await opts.review(path.join(outDir, shot.ref), path.join(outDir, shot.file), f);
           const bad = (shot.review?.issues || []).filter((x) => x.severity === "alta");
-          if (bad.length) problems.push(`${where}: el revisor ve diferencias claras:\n` + bad.map((x) => `  - ${x.what}${x.where ? ` (${x.where})` : ""}`).join("\n"));
+          if (bad.length) problems.push(`${where}: ${L("el revisor ve diferencias claras")}:\n` + bad.map((x) => `  - ${x.what}${x.where ? ` (${x.where})` : ""}`).join("\n"));
         } catch (e) { shot.review = { error: String(e.message || e).slice(0, 200) }; }
       }
     }
     const done = shots.filter((x) => x.pct != null);
     return res(!problems.length, (problems.length ? problems.join("\n") + "\n\n" : "") +
-      done.map((x) => `${x.page} ${x.vp} px${x.scheme === "dark" ? " oscuro" : ""}: ${x.pct} % distinto` + (x.review?.issues?.length ? `, ${x.review.issues.length} observación(es) del revisor` : "")).join("\n"), shots);
+      done.map((x) => L(x.scheme === "dark" ? "{p} {w} px oscuro: {pct} % distinto" : "{p} {w} px: {pct} % distinto", { p: x.page, w: x.vp, pct: x.pct }) + (x.review?.issues?.length ? ", " + L("{n} observación(es) del revisor", { n: x.review.issues.length }) : "")).join("\n"), shots);
   } catch (e) {
     return res(false, String(e.message || e));
   } finally {
@@ -481,15 +481,14 @@ export function briefing(all) {
 }
 
 // The message that sends Claude back to work.
-export function failReason(failed, attempt) {
-  return "Todavía no has terminado: no se cumplen los estándares de calidad del proyecto.\n\n" +
+export function failReason(failed, attempt, L) {
+  return L("Todavía no has terminado: no se cumplen los estándares de calidad del proyecto.") + "\n\n" +
     failed.map(({ std, res }) => (std.kind === "design"
-      ? `✗ ${std.name} (comparado con el diseño):\n\`\`\`\n${res.out || "(sin salida)"}\n\`\`\`` + (res.dir && res.shots?.length ? "\nImágenes (míralas con Read; en la de diferencias, lo rojo es distinto):\n" + res.shots.filter((x) => x.file && x.ref).map((x) => `- ${x.page} ${x.vp} px: diseño ${path.join(res.dir, x.ref)}, página ${path.join(res.dir, x.file)}, diferencias ${path.join(res.dir, x.diff)}`).join("\n") : "")
+      ? `✗ ${std.name} (${L("comparado con el diseño")}):\n\`\`\`\n${res.out || L("(sin salida)")}\n\`\`\`` + (res.dir && res.shots?.length ? "\n" + L("Imágenes (míralas con Read; en la de diferencias, lo rojo es distinto):") + "\n" + res.shots.filter((x) => x.file && x.ref).map((x) => `- ${x.page} ${x.vp} px: ` + L("diseño {d}, página {p}, diferencias {x}", { d: path.join(res.dir, x.ref), p: path.join(res.dir, x.file), x: path.join(res.dir, x.diff) })).join("\n") : "")
       : std.kind === "screens"
-      ? `✗ ${std.name} (capturas de ${std.url}):\n\`\`\`\n${res.out || "(sin salida)"}\n\`\`\`` + (res.dir && res.shots?.length ? `\nCapturas (míralas con Read): ${res.shots.filter((x) => !x.failed).map((x) => path.join(res.dir, x.file)).join(", ")}` : "")
-      : `✗ ${std.name} (\`${std.run}\` salió con código ${res.code ?? "?"}):\n\`\`\`\n${res.out || "(sin salida)"}\n\`\`\``) + (std.note ? `\nNota: ${std.note}` : "")).join("\n\n") +
-    `\n\nArréglalo y termina otra vez; el panel lo volverá a comprobar (intento ${attempt} de ${MAX_ATTEMPTS}). ` +
-    "Si no se puede cumplir (p. ej. el fallo no tiene que ver con tu cambio), explícalo y para.";
+      ? `✗ ${std.name} (${L("capturas de {u}", { u: std.url })}):\n\`\`\`\n${res.out || L("(sin salida)")}\n\`\`\`` + (res.dir && res.shots?.length ? "\n" + L("Capturas (míralas con Read):") + " " + res.shots.filter((x) => !x.failed).map((x) => path.join(res.dir, x.file)).join(", ") : "")
+      : `✗ ${std.name} (${L("{r} salió con código {c}", { r: "`" + std.run + "`", c: res.code ?? "?" })}):\n\`\`\`\n${res.out || L("(sin salida)")}\n\`\`\``) + (std.note ? `\n${L("Nota:")} ${std.note}` : "")).join("\n\n") +
+    "\n\n" + L("Arréglalo y termina otra vez; el panel lo volverá a comprobar (intento {a} de {m}). Si no se puede cumplir (p. ej. el fallo no tiene que ver con tu cambio), explícalo y para.", { a: attempt, m: MAX_ATTEMPTS });
 }
 
 // ---------- the report on the PR ----------
