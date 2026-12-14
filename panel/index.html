@@ -419,6 +419,11 @@
   #jira .jseg .jscope + .jscope, #pDensity .jscope + .jscope { border-left: 1px solid var(--border); }
   #jira .jseg .jscope[aria-pressed="true"], #pDensity .jscope[aria-pressed="true"] { background: var(--accent-subtle); color: var(--accent); }
   #jira .jcats { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
+  #jira .jfilters { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  #jira .jfilters[hidden] { display: none; }
+  #jira .jfilters .input { font-size: 12px; padding: 3px 8px; min-width: 0; }
+  #jira .jfilters input { flex: 1 1 140px; }
+  #jira .jfilters select { flex: 1 1 120px; max-width: 100%; }
   /* Right panel: section titles, a bordered card for settings, and empty states that look intended. */
   .ghsec { display: flex; align-items: center; gap: 6px; margin: 14px 0 6px; font-size: 12px; font-weight: 600; color: var(--fg-muted); }
   .gpanel > .ghsec:first-child { margin-top: 10px; }
@@ -1310,11 +1315,14 @@
             <div class="jhead">
               <div class="jseg" role="group" aria-label="Qué incidencias">
                 <button type="button" class="jscope" data-sprint="1" aria-pressed="false" title="Solo las del sprint en curso">Sprint actual</button>
-                <button type="button" class="jscope" data-sprint="0" aria-pressed="true" title="Todas las abiertas del proyecto">Abiertas</button></div>
+                <button type="button" class="jscope" data-sprint="0" aria-pressed="true" title="Todo el proyecto, sin mirar el sprint">Proyecto</button></div>
               <div class="jseg" role="group" aria-label="De quién">
                 <button type="button" class="jscope" data-scope="open" aria-pressed="true">De todos</button>
                 <button type="button" class="jscope" data-scope="mine" aria-pressed="false">Mías</button></div>
               <button type="button" class="iconbtn sm" id="jiraRefresh" title="Volver a leer Jira" aria-label="Refrescar Jira"><span data-oct="sync"></span></button></div>
+            <div class="jfilters" id="jiraFilters" hidden>
+              <input type="search" id="jiraQ" class="input" placeholder="Buscar: texto o clave (UM-12)" aria-label="Buscar en Jira" autocomplete="off" spellcheck="false">
+              <select id="jiraEpic" class="input" aria-label="Filtrar por épica" hidden><option value="">Todas las épicas</option></select></div>
             <div id="jiraBody"><div class="jnote">Abre una tarea para ver su Jira.</div></div>
           </div>
           <div id="ghPane" hidden>
@@ -2145,7 +2153,6 @@ const EN = {
   "Ver las de todos": "Show everyone's",
   "Qué incidencias": "Which issues",
   "De quién": "Whose",
-  "Todas las abiertas del proyecto": "All open issues in the project",
   "Dependabot configurado con la plantilla de platform.": "Dependabot set up with the platform template.",
   "PR de configuración de Dependabot abierto: ": "Dependabot setup PR open: ",
   "Dependabot con auto-merge (plantilla de platform): el repo necesita un pnpm-lock.yaml (en la raíz o en una carpeta).": "Dependabot with auto-merge (platform template): the repo needs a pnpm-lock.yaml (at its root or in a folder).",
@@ -2930,7 +2937,14 @@ const EN = {
   "Creando la carpeta…": "Creating the folder…",
   "Proyecto {n} montado en {p}.": "Project {n} set up in {p}.",
   "No se pudo clonar {r}: {e}": "Couldn't clone {r}: {e}",
-  "El contexto no se pudo descargar: {e}": "The context couldn't be downloaded: {e}"
+  "El contexto no se pudo descargar: {e}": "The context couldn't be downloaded: {e}",
+  "Buscar: texto o clave (UM-12)": "Search: text or key (UM-12)",
+  "Buscar en Jira": "Search Jira",
+  "Filtrar por épica": "Filter by epic",
+  "Todas las épicas": "All epics",
+  "Nada coincide con la búsqueda y los filtros.": "Nothing matches the search and filters.",
+  "Quitar filtros": "Clear filters",
+  "Todo el proyecto, sin mirar el sprint": "The whole project, not only the sprint"
 };
 function L(es, vars) {
   const s = LANG === "en" ? EN[es] ?? es : es;
@@ -6062,6 +6076,11 @@ let jiraScope = localStorage.getItem("panelJiraScope") === "mine" ? "mine" : "op
 let jiraSprint = localStorage.getItem("panelJiraSprint") === "1";
 let jiraCat = localStorage.getItem("panelJiraCat") || ""; // status filter inside the sprint: "" | new | indeterminate | done
 let jiraFor = null, jiraSeq = 0; // project the box shows
+// Search and filters on top of the list. Text and epic are per panel project and last while the page is open;
+// the status outside the sprint is remembered ("" = everything still open).
+let jiraQ = "", jiraOpenCat = localStorage.getItem("panelJiraOpenCat") || "", jiraQTimer = 0;
+const jiraEpics = new Map(); // panel project -> epic key
+const jiraFiltered = () => !!(jiraQ.trim() || jiraEpics.get(jiraFor) || (!jiraSprint && jiraOpenCat));
 async function refreshJira(fresh) {
   document.querySelectorAll("#jira .jscope[data-scope]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.scope === jiraScope)));
   document.querySelectorAll("#jira .jscope[data-sprint]").forEach((b) => b.setAttribute("aria-pressed", String((b.dataset.sprint === "1") === jiraSprint)));
@@ -6069,15 +6088,25 @@ async function refreshJira(fresh) {
   const cur = sideChat();
   if (!cur) { box.replaceChildren(el("div", "jnote", L("Abre una tarea para ver su Jira."))); return; }
   const project = cur.project, seq = ++jiraSeq;
-  if (jiraFor !== project) box.replaceChildren(loading(L("Cargando…")));
+  if (jiraFor !== project) { box.replaceChildren(loading(L("Cargando…"))); jiraQ = ""; $("#jiraQ").value = ""; }
   jiraFor = project;
+  const epic = jiraEpics.get(project) || "";
+  const filt = (jiraQ.trim() ? "&q=" + encodeURIComponent(jiraQ.trim()) : "") + (epic ? "&epic=" + encodeURIComponent(epic) : "") + (!jiraSprint && jiraOpenCat ? "&cat=" + jiraOpenCat : "");
   setBusy($("#jiraRefresh"), box, true);
   let j;
-  try { j = await api(`/api/jira?project=${encodeURIComponent(project)}&scope=${jiraScope}${jiraSprint ? "&sprint=1" : ""}${fresh ? "&fresh=1" : ""}`).finally(() => seq === jiraSeq && setBusy($("#jiraRefresh"), box, false)); }
+  try { j = await api(`/api/jira?project=${encodeURIComponent(project)}&scope=${jiraScope}${jiraSprint ? "&sprint=1" : ""}${filt}${fresh ? "&fresh=1" : ""}`).finally(() => seq === jiraSeq && setBusy($("#jiraRefresh"), box, false)); }
   catch (e) { box.replaceChildren(el("div", "jnote", e.message)); return; }
   if (sideChat()?.project !== project || seq !== jiraSeq) return; // switched task meanwhile
   if (!j.configured) { setJiraStatus({ configured: false }); return; }
   $("#jira").classList.toggle("unlinked", !j.linked);
+  $("#jiraFilters").hidden = !j.linked;
+  if (j.linked) {
+    const sel = $("#jiraEpic"), epics = j.epics || [];
+    sel.replaceChildren(new Option(L("Todas las épicas"), ""), ...epics.map((e) => new Option(`${e.key} · ${e.summary}`, e.key)));
+    // An epic that was closed or moved meanwhile: the filter goes away with it.
+    if (epic && !epics.some((e) => e.key === epic)) { jiraEpics.delete(project); return refreshJira(); }
+    sel.value = jiraEpics.get(project) || ""; sel.hidden = !epics.length;
+  }
   $("#cntJira").hidden = !j.linked || !!j.error; $("#cntJira").textContent = String(j.issues?.length ?? 0);
   if (j.error && !j.linked) { box.replaceChildren(el("div", "jnote", j.error)); return; }
   if (!j.linked) {
@@ -6119,7 +6148,24 @@ async function refreshJira(fresh) {
     list.append(bar);
     issues = issues.filter((i) => !jiraCat || i.category === jiraCat);
   }
+  // Outside the sprint: what is open (default), or one status category, done included. Asked to Jira, so no counts.
+  if (!jiraSprint && !j.error) {
+    const bar = el("div", "jcats"); bar.setAttribute("role", "group"); bar.setAttribute("aria-label", L("Filtrar por estado"));
+    for (const [k, label] of [["", "Abiertas"], ["new", "Por hacer"], ["indeterminate", "En curso"], ["done", "Hechas"]]) {
+      const b = el("button", "jscope", L(label)); b.type = "button"; b.setAttribute("aria-pressed", String(k === jiraOpenCat));
+      b.onclick = () => { jiraOpenCat = k; localStorage.setItem("panelJiraOpenCat", k); refreshJira(); };
+      bar.append(b);
+    }
+    list.append(bar);
+  }
   if (j.error) list.append(el("div", "jnote", j.error));
+  else if (!j.issues.length && jiraFiltered()) {
+    const note = el("div", "jnote", L("Nada coincide con la búsqueda y los filtros."));
+    const clear = el("button", "linkbtn", L("Quitar filtros")); clear.type = "button";
+    clear.onclick = () => { jiraQ = ""; $("#jiraQ").value = ""; jiraEpics.delete(project); jiraOpenCat = ""; localStorage.setItem("panelJiraOpenCat", ""); refreshJira(); };
+    note.append(" ", clear);
+    list.append(note);
+  }
   else if (!j.issues.length) {
     const note = el("div", "jnote", L(jiraSprint ? (jiraScope === "mine" ? "No tienes incidencias en el sprint actual." : "No hay incidencias en el sprint actual.") : jiraScope === "mine" ? "No tienes incidencias abiertas aquí." : "No hay incidencias abiertas."));
     if (jiraScope === "mine") {
@@ -6243,6 +6289,13 @@ document.querySelectorAll("#jira .jscope[data-scope]").forEach((b) => b.onclick 
   jiraScope = b.dataset.scope; localStorage.setItem("panelJiraScope", jiraScope); refreshJira();
 });
 $("#jiraRefresh").onclick = () => refreshJira(true);
+// Search as you type (Jira is asked once you stop for a moment); Esc clears it.
+$("#jiraQ").addEventListener("input", (e) => { clearTimeout(jiraQTimer); jiraQTimer = setTimeout(() => { if (jiraQ !== e.target.value) { jiraQ = e.target.value; refreshJira(); } }, 400); });
+$("#jiraQ").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") { clearTimeout(jiraQTimer); jiraQ = e.target.value; refreshJira(); }
+  if (e.key === "Escape" && e.target.value) { e.preventDefault(); e.stopPropagation(); e.target.value = ""; clearTimeout(jiraQTimer); jiraQ = ""; refreshJira(); }
+});
+$("#jiraEpic").onchange = (e) => { if (e.target.value) jiraEpics.set(jiraFor, e.target.value); else jiraEpics.delete(jiraFor); refreshJira(); };
 
 // ---------- GitHub (right sidebar): PRs, Actions, Dependabot ----------
 let ghFor = null, ghSeq = 0;

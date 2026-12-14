@@ -2549,7 +2549,23 @@ const issueRow = (cfg, i) => ({
 });
 
 // Everything the right-hand Jira box needs for one panel project.
-async function jiraForProject(projectName, scope, sprint, fresh) {
+// Text for a JQL string literal: backslashes and quotes escaped, no line breaks.
+const jqlText = (s) => String(s).replace(/[\r\n]+/g, " ").replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+const JIRA_CAT_ID = { new: 2, indeterminate: 4, done: 3 }; // statusCategory ids: To Do, In Progress, Done (same on every site and language)
+// Filters on top of the list: text (summary, description, comments, or an issue key), an epic, and a status category.
+function jiraFilters({ q = "", epic = "", cat = "" } = {}) {
+  const out = [];
+  const raw = String(q).trim().slice(0, 100);
+  // `text ~` is a Lucene search: + - & | ! ( ) { } [ ] ^ ~ * ? \ : " would be operators (and "UM-12" a syntax error).
+  const words = raw.replace(/[+\-&|!(){}[\]^~*?\\:"/]+/g, " ").replace(/\s+/g, " ").trim();
+  const key = raw.toUpperCase();
+  if (JIRA_ISSUE_RE.test(key)) out.push(`(key = "${key}"` + (words ? ` OR text ~ "${jqlText(words)}"` : "") + ")");
+  else if (words) out.push(`text ~ "${jqlText(words)}"`);
+  if (JIRA_ISSUE_RE.test(epic)) out.push(`parent = "${epic}"`);
+  if (JIRA_CAT_ID[cat]) out.push(`statusCategory = ${JIRA_CAT_ID[cat]}`);
+  return out;
+}
+async function jiraForProject(projectName, scope, sprint, fresh, filters = {}) {
   const cfg = jiraConfig();
   if (!cfg) return { configured: false, configPath: JIRA_CONFIG };
   if (fresh) jiraCache.clear();
@@ -2572,8 +2588,13 @@ async function jiraForProject(projectName, scope, sprint, fresh) {
   }
   const sprintIds = active.map((x) => x.id);
   // The current sprint shows everything in it, closed included; otherwise only what is still open.
-  const jql = `project = "${key}"` + (sprint ? "" : " AND statusCategory != Done") + (scope === "mine" ? " AND assignee = currentUser()" : "") +
-    (sprint ? ` AND sprint in (${sprintIds.join(",")})` : "") + " ORDER BY statusCategory DESC, rank ASC";
+  const extra = jiraFilters(filters);
+  // Outside the sprint only what is still open, unless a status was picked (Hechas included).
+  const jql = `project = "${key}"` + (sprint || JIRA_CAT_ID[filters.cat] ? "" : " AND statusCategory != Done") + (scope === "mine" ? " AND assignee = currentUser()" : "") +
+    (sprint ? ` AND sprint in (${sprintIds.join(",")})` : "") + extra.map((x) => " AND " + x).join("") + " ORDER BY statusCategory DESC, rank ASC";
+  // Open epics, for the epic filter. "Epic" is the type's name in JQL whatever the site's language; no epics → no filter.
+  const epicsP = jiraCached(cfg, "/rest/api/3/search/jql", 300_000, { jql: `project = "${key}" AND issuetype = Epic AND statusCategory != Done ORDER BY rank ASC`, maxResults: 50, fields: ["summary"] })
+    .then((r) => (r.issues || []).map((i) => ({ key: i.key, summary: i.fields?.summary || "" }))).catch(() => []);
   const found = sprint && !sprintIds.length ? { issues: [] } // no sprint running
     : await jiraCached(cfg, "/rest/api/3/search/jql", 30_000, { jql, maxResults: sprint ? 100 : 50, fields: ["summary", "status", "priority", "issuetype", "assignee"] });
   const base = `https://${cfg.site}/jira/software/projects/${key}`;
@@ -2583,6 +2604,7 @@ async function jiraForProject(projectName, scope, sprint, fresh) {
     backlogUrl: board && board.type === "scrum" ? `${base}/boards/${board.id}/backlog` : null,
     // Epics (and anything above them) are containers, not work to pick up: leave them out of the list.
     issues: (found.issues || []).filter((i) => !(i.fields?.issuetype?.hierarchyLevel > 0)).map((i) => issueRow(cfg, i)),
+    epics: await epicsP, filtered: extra.length > 0,
     sprints: active.map((x) => ({ name: x.name, end: x.endDate || null })),
   };
 }
@@ -3563,7 +3585,8 @@ const server = http.createServer(async (req, res) => {
       const project = String(url.searchParams.get("project") || "");
       const scope = url.searchParams.get("scope") === "mine" ? "mine" : "open";
       try {
-        return sendJSON(res, 200, await jiraForProject(project, scope, url.searchParams.get("sprint") === "1", url.searchParams.has("fresh")));
+        const filters = { q: url.searchParams.get("q") || "", epic: url.searchParams.get("epic") || "", cat: url.searchParams.get("cat") || "" };
+        return sendJSON(res, 200, await jiraForProject(project, scope, url.searchParams.get("sprint") === "1", url.searchParams.has("fresh"), filters));
       } catch (e) {
         return sendJSON(res, 200, { configured: true, linked: jiraLinks[project] || null, error: short(e.message, 300), issues: [] });
       }

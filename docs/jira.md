@@ -34,7 +34,12 @@ flowchart LR
 - **Issues** of the linked project: key, type, priority, status, assignee and summary. Epics (and anything above them)
   are containers, not work, so they are left out.
 - **Filters**: *Mine* or *All*, and *Current sprint* (everything in the board's active sprint, closed included) or the
-  open issues. The filters are remembered.
+  whole *Project*. In the sprint, chips filter by status with counts; in the project, *Open* (the default), *To do*,
+  *In progress* or *Done* are asked to Jira, so done issues can be found too. The filters are remembered.
+- **Search**: text (summary, description and comments, through JQL `text ~`) or an issue key (`UM-12`), asked to Jira
+  as you type; Esc clears it. Characters that are Lucene operators (`- * ( ) " :`…) are treated as spaces.
+- **Epic**: when the project has open epics, a menu keeps only one epic's tickets (`parent = …`). Search and epic last
+  while the page is open; *Clear filters* resets them when nothing matches.
 - Links to the project's **board** and, on scrum boards, its **backlog**.
 - **Which agent works on what**: an issue that a panel task works on shows *Claude: <task>*; click it to open that
   task. The task, in turn, shows *This task works on ABC-12*.
