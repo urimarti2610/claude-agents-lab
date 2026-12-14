@@ -2555,7 +2555,14 @@ const EN = {
   "Este repo aún no tiene estándares.": "This repo has no standards yet.",
   "Este repo trae comandos que el panel ejecutaría en tu equipo.": "This repo comes with commands the panel would run on your computer.",
   "{f} no se puede leer: {e}": "{f} can't be read: {e}",
-  "Guardado en {f}. Súbelo a git para que lo use el equipo.": "Saved to {f}. Commit it so the team uses it.",
+  "Guardado en {f}. Abriendo la PR en GitHub…": "Saved to {f}. Opening the PR on GitHub…",
+  "En GitHub: PR #{n}, se actualiza sola cada vez que guardas": "On GitHub: PR #{n}, updated by itself each time you save",
+  "Ya está igual en la rama principal de GitHub": "Already the same on GitHub's main branch",
+  "Este repo no está en GitHub: el archivo se queda en este equipo": "This repo isn't on GitHub: the file stays on this computer",
+  "No se pudo subir a GitHub: {e}": "Couldn't upload to GitHub: {e}",
+  "Reintentar": "Retry",
+  "Guardado en {f}": "Saved to {f}",
+  "Abrir la PR": "Open the PR",
   "Guardado: vale para todos tus proyectos": "Saved: applies to all your projects",
   "Lo comprueba un comando": "A command checks it",
   "lo confirma una persona": "a person confirms it",
@@ -3712,7 +3719,9 @@ function eventRow(e) {
   const row = el("div", "event " + kind);
   let text = noEmoji(e.text);
   if (e.t === "done" && e.turnTokens) text += L(" · {n} tokens leídos y escritos (caché incluida)", { n: ktok(e.turnTokens) });
-  row.append(oct(icon), el("span", "txt", text), timeEl(e.ts, hhmm(e.ts)));
+  row.append(oct(icon), el("span", "txt", text));
+  if (e.url && /^https:\/\//.test(e.url)) { const a = el("a", "qprlink", L("Abrir la PR")); a.href = e.url; a.target = "_blank"; a.rel = "noopener noreferrer"; row.append(a); }
+  row.append(timeEl(e.ts, hhmm(e.ts)));
   return row;
 }
 
@@ -4397,7 +4406,7 @@ async function openQuality() {
 }
 async function saveQual(scope, list) {
   qualData = await api(`/api/chats/${qualFor}/quality/save`, { scope, standards: list });
-  toast(scope === "repo" ? L("Guardado en {f}. Súbelo a git para que lo use el equipo.", { f: qualData.repo.file }) : L("Guardado: vale para todos tus proyectos"));
+  toast(scope !== "repo" ? L("Guardado: vale para todos tus proyectos") : qualData.publish?.state === "running" ? L("Guardado en {f}. Abriendo la PR en GitHub…", { f: qualData.repo.file }) : L("Guardado en {f}", { f: qualData.repo.file }));
 }
 const kindLabel = (k) => (k === "manual" ? L("lo confirma una persona") : k === "screens" ? L("capturas") : k === "design" ? L("diseño") : L("comando"));
 // Figma: a personal token, kept only on this computer (never sent to the page nor to Claude).
@@ -4488,6 +4497,7 @@ function renderQualList() {
     empty || qualShowProps ? proposalsBox() : null,
     needsFigma ? figmaBox(renderQualList) : null,
     section("repo", L("Del repo"), L("todo el equipo · {f}", { f: d.repo.file }), d.repo.standards, intro),
+    d.repo.exists ? publishLine(d) : null,
     section("me", L("Tuyos"), L("en todos tus proyectos · solo en este equipo"), d.mine, null),
   ].filter(Boolean));
   const foot = [];
@@ -4498,6 +4508,23 @@ function renderQualList() {
   }
   foot.push(Object.assign(el("button", "btn primary", L("Hecho")), { value: "ok" }));
   $("#qualFoot").replaceChildren(...foot);
+}
+// Where the repo's file stands on GitHub: saving it opens or updates a PR by itself (see qualityPublish on the server).
+function publishLine(d) {
+  const p = d.publish; if (!p) return null;
+  const box = el("div", "qsugg");
+  if (p.state === "running") box.append(oct("sync"), el("span", null, L("Subiendo a GitHub…")));
+  else if (p.state === "pr") {
+    const a = el("a", "qprlink", L("En GitHub: PR #{n}, se actualiza sola cada vez que guardas", { n: p.number }));
+    a.href = p.url; a.target = "_blank"; a.rel = "noopener noreferrer"; box.append(oct("git-pull-request"), a);
+  } else if (p.state === "same") box.append(oct("check"), el("span", null, L("Ya está igual en la rama principal de GitHub")));
+  else if (p.state === "local") box.append(oct("info"), el("span", null, L("Este repo no está en GitHub: el archivo se queda en este equipo")));
+  else {
+    const b = el("button", "btn sm", L("Reintentar")); b.type = "button";
+    b.onclick = async () => { b.disabled = true; try { qualData = await api(`/api/chats/${qualFor}/quality/publish`, {}); renderQualList(); } catch (e) { b.disabled = false; toast(e.message, "error"); } };
+    box.append(oct("alert"), el("span", null, L("No se pudo subir a GitHub: {e}", { e: p.error || "" })), b);
+  }
+  return box;
 }
 // Proposals: ready-made ones from the repo's files, or tailored by Claude from the repo and what you tell about your team.
 let qualProposals = null, qualShowProps = false, qualAbout = "";
@@ -6812,6 +6839,8 @@ async function refreshState() { state = await api("/api/state"); applyRoot(); re
 const es = new EventSource("/api/events");
 es.onmessage = (ev) => {
   const msg = JSON.parse(ev.data);
+  if (msg.type === "chat" && msg.chat?.id === qualFor && qualData?.publish?.state === "running" && $("#qualDlg").open)
+    api(`/api/chats/${qualFor}/quality`).then((d) => { if (d.publish?.state === "running" || !$("#qualDlg").open) return; qualData = d; if (!document.querySelector("#qualBody > .qform")) renderQualList(); }, () => {});
   if (msg.security) {
     const s = msg.security;
     alertUser(L(s.count > 1 ? "{p}: {n} vulnerabilidades nuevas" : "{p}: {n} vulnerabilidad nueva", { p: s.project, n: s.count }), `${s.top.severity} · ${s.top.package}: ${s.top.summary || ""}`, null);
