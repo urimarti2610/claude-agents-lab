@@ -2697,7 +2697,6 @@ const EN = {
   "Comprobar ahora": "Check now",
   "Confiar en estos comandos": "Trust these commands",
   "Confirmas que se cumple": "You confirm it is met",
-  "Cuando la tarea cambie archivos, el panel comprobará los estándares del proyecto. ¿Aún no tiene? Te propongo unos según el repo.": "When the task changes files, the panel checks the project's standards. None yet? I'll propose some based on the repo.",
   "Cumple": "Met",
   "Falla": "Failing",
   "del repo": "from the repo",
@@ -2725,6 +2724,11 @@ const EN = {
   "Lo confirma una persona": "A person confirms it",
   "Lo que ha cambiado esta tarea no entra en ningún estándar.": "What this task changed is not covered by any standard.",
   "Se comprobarán en cada tarea de este proyecto que cambie archivos:": "Checked in every task of this project that changes files:",
+  "Se comprobarán cuando la tarea cambie archivos:": "Checked when the task changes files:",
+  "Se comprobarán cuando la tarea cambie archivos: ver en Detalles": "Checked when the task changes files: see Details",
+  "Calidad: 1 estándar": "Quality: 1 standard",
+  "Calidad: {n} estándares": "Quality: {n} standards",
+  "Cuando la tarea cambie archivos, el panel comprobará los estándares del proyecto.": "When the task changes files, the panel checks the project's standards.",
   "Este proyecto aún no tiene estándares. Te propongo unos según el repo.": "This project has no standards yet. I can suggest some based on the repo.",
   "Marca al menos una": "Tick at least one",
   "Marca las que quieras y añádelas. Luego puedes editarlas.": "Tick the ones you want and add them. You can edit them later.",
@@ -4521,7 +4525,15 @@ $("#shotDlg").addEventListener("keydown", (e) => {
 });
 function renderQuality(c) {
   const t = qualityTally(c.quality), chip = $("#qualChip");
-  chip.hidden = !t.total;
+  // Nothing checked yet: the chip still says how many standards the project has, so they're in sight from the start.
+  const std = t.total ? null : projStandards(c);
+  const nStd = std?.d ? (std.d.repo?.standards?.length || 0) + (std.d.mine?.length || 0) : 0;
+  chip.hidden = !t.total && !nStd;
+  if (!t.total && nStd) {
+    chip.className = "qchip";
+    chip.replaceChildren(oct("checklist"), document.createTextNode(L(nStd === 1 ? "Calidad: 1 estándar" : "Calidad: {n} estándares", { n: nStd })));
+    chip.title = c.quality ? L("Lo que ha cambiado esta tarea no entra en ningún estándar.") : L("Se comprobarán cuando la tarea cambie archivos: ver en Detalles");
+  }
   if (t.total) {
     const k = t.fail ? "fail" : c.quality.running || t.running ? "" : t.todo ? "todo" : "pass";
     chip.className = "qchip " + k;
@@ -4533,8 +4545,14 @@ function renderQuality(c) {
   const box = $("#sbQual"); box.replaceChildren();
   const items = c.quality?.items || [];
   if (!items.length) {
+    // Nothing checked yet: list the project's standards right away, so a new task shows what it will be held to.
     const d = el("div", "qempty");
-    d.append(el("span", null, c.quality ? L("Lo que ha cambiado esta tarea no entra en ningún estándar.") : L("Cuando la tarea cambie archivos, el panel comprobará los estándares del proyecto. ¿Aún no tiene? Te propongo unos según el repo.")));
+    const list = std.d ? standardsList(std.d) : null;
+    d.append(el("span", null, c.quality ? L("Lo que ha cambiado esta tarea no entra en ningún estándar.")
+      : !std.d ? L("Cuando la tarea cambie archivos, el panel comprobará los estándares del proyecto.")
+      : list ? L("Se comprobarán cuando la tarea cambie archivos:")
+      : L("Este proyecto aún no tiene estándares. Te propongo unos según el repo.")));
+    if (list) d.append(list);
     const b = el("button", "btn sm"); b.type = "button"; b.append(oct("checklist"), document.createTextNode(L("Ver o añadir estándares"))); b.onclick = () => openQuality();
     d.append(b); box.append(d); return;
   }
@@ -4620,6 +4638,34 @@ function renderQuality(c) {
   if (c.quality.gaveUp) box.append(el("div", "jnote", L("Claude no lo ha arreglado (mira su explicación en la conversación). Revísalo tú, sáltalo en esta tarea o pídeselo de otra forma.")));
   box.append(foot);
 }
+// The standards a project has (the repo's and the person's own), as a plain list; null when there are none.
+function standardsList(d) {
+  const list = [...(d.repo?.standards || []).map((s) => ({ ...s, scope: "repo" })), ...(d.mine || []).map((s) => ({ ...s, scope: "me" }))];
+  if (!list.length) return null;
+  const ul = el("ul", "qlist");
+  for (const s of list) {
+    const li = el("li", "qi");
+    li.append(oct(s.kind === "manual" ? "person" : s.kind === "screens" || s.kind === "design" ? "eye" : "terminal"), el("span", "qn", s.name));
+    const meta = el("span", "qm");
+    if (s.run || s.url) meta.append(el("span", "mono", s.run || s.url));
+    meta.append(el("span", null, s.scope === "repo" ? L("del repo") : L("tuyo")));
+    li.append(meta); ul.append(li);
+  }
+  return ul;
+}
+// A task with nothing checked yet: its project's standards, read once (again after a minute or after saving them).
+const projStd = new Map(); // chat id -> { d, at, loading }
+function projStandards(c) {
+  let e = projStd.get(c.id);
+  if (!e || (!e.loading && Date.now() - e.at > 60_000)) {
+    e = { d: e?.d || null, at: Date.now(), loading: true }; projStd.set(c.id, e);
+    api(`/api/chats/${c.id}/quality`).then((d) => { e.d = d; }, () => {}).finally(() => {
+      e.loading = false; e.at = Date.now();
+      if (current?.id === c.id && !current.quality?.items?.length) renderQuality(current);
+    });
+  }
+  return e;
+}
 // A folder with no task: what will be checked in its tasks, and the way into the dialog.
 async function renderProjectQuality(p, d) {
   const box = $("#sbQual");
@@ -4629,23 +4675,12 @@ async function renderProjectQuality(p, d) {
     if (projView !== p || current) return; // moved on meanwhile
   }
   box.replaceChildren();
-  const list = d ? [...d.repo.standards.map((s) => ({ ...s, scope: "repo" })), ...d.mine.map((s) => ({ ...s, scope: "me" }))] : [];
+  const list = d && standardsList(d);
   const wrap = el("div", "qempty");
-  wrap.append(el("span", null, list.length
+  wrap.append(el("span", null, list
     ? L("Se comprobarán en cada tarea de este proyecto que cambie archivos:")
     : L("Este proyecto aún no tiene estándares. Te propongo unos según el repo.")));
-  if (list.length) {
-    const ul = el("ul", "qlist");
-    for (const s of list) {
-      const li = el("li", "qi");
-      li.append(oct(s.kind === "manual" ? "person" : s.kind === "screens" || s.kind === "design" ? "eye" : "terminal"), el("span", "qn", s.name));
-      const meta = el("span", "qm");
-      if (s.run) meta.append(el("span", "mono", s.run));
-      meta.append(el("span", null, s.scope === "repo" ? L("del repo") : L("tuyo")));
-      li.append(meta); ul.append(li);
-    }
-    wrap.append(ul);
-  }
+  if (list) wrap.append(list);
   const b = el("button", "btn sm"); b.type = "button"; b.append(oct("checklist"), document.createTextNode(L("Ver o añadir estándares"))); b.onclick = () => openQuality();
   wrap.append(b); box.append(wrap);
 }
@@ -4677,6 +4712,8 @@ async function openQuality() {
 }
 async function saveQual(scope, list) {
   qualData = await qualApi("save", { scope, standards: list });
+  projStd.clear();
+  if (current && !current.quality?.items?.length) renderQuality(current);
   if (qualProject && projView === qualProject && !current) renderProjectQuality(qualProject, qualData);
   toast(scope !== "repo" ? L("Guardado: vale para todos tus proyectos") : qualData.publish?.state === "running" ? L("Guardado en {f}. Abriendo la PR en GitHub…", { f: qualData.repo.file }) : L("Guardado en {f}", { f: qualData.repo.file }));
 }
