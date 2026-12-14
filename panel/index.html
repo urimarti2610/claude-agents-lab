@@ -1206,9 +1206,19 @@
     #ctxDlg .main { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); height: 78vh; }
     #ctxList { border-right: 0; border-bottom: 1px solid var(--border); max-height: 30vh; }
   }
-  .pdoc .pbtns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-  .pdoc .plink { display: flex; gap: 6px; }
-  .pdoc .plink .input { flex: 1; min-width: 0; }
+  .pproj { display: grid; gap: 6px; padding: 12px 16px; min-width: 0; }
+  .pproj + .pproj { border-top: 1px solid var(--border-muted); }
+  .pproj .pjhead { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
+  .pproj .pjhead > b { flex: 1 1 160px; font-size: 14px; min-width: 0; overflow-wrap: anywhere; }
+  .pproj .pjhead select { width: auto; max-width: 100%; font-size: 12px; }
+  .pproj .pdocline { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; font-size: 12px; color: var(--fg-muted); min-width: 0; }
+  .pproj .pdocline > span { overflow-wrap: anywhere; min-width: 0; }
+  .pproj .pdocline .err { color: var(--danger); flex-basis: 100%; }
+  .pproj .pdocline .linkbtn { font-size: 12px; margin: 0; }
+  .plink { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .plink .input { flex: 1 1 220px; min-width: 0; }
+  .prole { justify-self: start; }
+  .sbdoc .plink { margin-top: 4px; }
   .sbdoc { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--border); font-size: 12px; display: grid; gap: 2px; }
   .sbdoc .linkbtn { justify-self: start; }
   #mountDlg .mexist { border: 1px solid var(--accent); background: var(--accent-subtle); border-radius: 6px; padding: 10px 12px; display: grid; gap: 8px; font-size: 13px; }
@@ -1667,6 +1677,12 @@
                 <option value="es">Español</option>
                 <option value="en">English</option>
               </select></div></div>
+            <div class="prow"><div class="plbl"><b id="pRoleLbl">Yo soy</b><small id="pRoleHelp"></small></div>
+              <div class="pctl"><div class="pvroles prole" role="radiogroup" aria-labelledby="pRoleLbl" id="pRole">
+                <button type="button" class="jscope" role="radio" data-role="dev" aria-checked="true">DEV</button>
+                <button type="button" class="jscope" role="radio" data-role="qa" aria-checked="false">QA</button>
+                <button type="button" class="jscope" role="radio" data-role="em" aria-checked="false">EM</button>
+                <button type="button" class="jscope" role="radio" data-role="pm" aria-checked="false">PM</button></div></div></div>
             <div class="prow full"><div class="plbl"><b>Carpeta de proyectos</b><small>Cada carpeta que haya dentro es un proyecto.</small></div>
               <div class="rootrow"><span data-oct="file-directory"></span><span class="mono" id="pRoot"></span>
                 <button class="linkbtn" type="button" id="pRootBtn">Cambiar…</button></div>
@@ -1719,11 +1735,9 @@
           </div>
         </section>
         <section role="tabpanel" id="ppProjects" aria-labelledby="ptProjects" hidden>
-          <div class="psec"><h3>Proyectos</h3><p>En qué idioma escribe Claude lo que publica en cada proyecto: títulos y descripciones de PR, comentarios en GitHub y Jira, mensajes de commit y comentarios en el código. Puedes hablarle en tu idioma y que publique en otro. Se aplica a las tareas nuevas y a las que se reanudan.</p></div>
-          <div class="pcard" id="pProjLang"></div>
-          <div class="psec"><h3>Documento compartido</h3><p>Un documento con el contexto del proyecto para todo el equipo, en Confluence o GitHub (una página o un fichero Markdown): títulos «Repos», «Enlaces» y «Contexto». El panel lo descarga por la API con todo lo que enlaza (páginas de Confluence, épicas de Jira, ficheros de GitHub, Figma), lo mantiene al día y se lo da a Claude al empezar cada tarea. Confluence y Jira usan tu conexión de Jira; GitHub, tu sesión de gh.</p></div>
-          <div class="pcard" id="pProjDoc"></div>
+          <div class="psec"><h3>Proyectos</h3><p>Por proyecto: en qué idioma publica Claude (títulos y descripciones de PR, commits, comentarios en GitHub y Jira y en el código; tú le puedes hablar en el tuyo) y su documento compartido, el contexto del equipo en Confluence o GitHub que el panel descarga y mantiene al día para que Claude lo consulte cuando le haga falta.</p></div>
           <div class="pmount"><button class="btn sm" type="button" id="pMount">Montar un proyecto desde un documento…</button><small>Para quien llega al equipo: busca en tu ordenador los repos que lista el documento, clona los que falten y lo vincula.</small></div>
+          <div class="pcard" id="pProjects"></div>
         </section>
         <section role="tabpanel" id="ppLook" aria-labelledby="ptLook" hidden>
           <div class="psec"><h3>Apariencia</h3><p>Cómo se ven la conversación y la barra de arriba.</p></div>
@@ -2192,10 +2206,7 @@ const EN = {
   "Volver al texto de siempre": "Back to the usual text",
   "Atajos de teclado": "Keyboard shortcuts",
   "Proyectos": "Projects",
-  "En qué idioma escribe Claude lo que publica en cada proyecto: títulos y descripciones de PR, comentarios en GitHub y Jira, mensajes de commit y comentarios en el código. Puedes hablarle en tu idioma y que publique en otro. Se aplica a las tareas nuevas y a las que se reanudan.": "The language Claude uses for what it publishes in each project: PR titles and descriptions, GitHub and Jira comments, commit messages and code comments. You can talk to it in your language and have it publish in another. Applies to new tasks and to tasks that resume.",
-  "Idioma de la app ({l})": "App language ({l})",
   "Idioma de PR y comentarios en {p}": "Language of PRs and comments in {p}",
-  "PR y comentarios": "PRs and comments",
   "Aún no hay proyectos en la carpeta.": "There are no projects in the folder yet.",
   "No se pudo guardar el idioma de {p}: {e}": "Couldn't save the language for {p}: {e}",
   "Siguiente tarea de la lista": "Next task in the list",
@@ -3064,8 +3075,20 @@ const EN = {
   "Las respuestas de {s} han costado {x} esta semana ({p} del total): ocupan mucho contexto.": "{s}'s answers cost {x} this week ({p} of the total): they take up a lot of context.",
   "Los conectores MCP te han costado {x} esta semana ({p} del total) solo por estar conectados.": "MCP connectors cost you {x} this week ({p} of the total) just by being connected.",
   "Documento compartido": "Shared document",
-  "Un documento con el contexto del proyecto para todo el equipo, en Confluence o GitHub (una página o un fichero Markdown): títulos «Repos», «Enlaces» y «Contexto». El panel lo descarga por la API con todo lo que enlaza (páginas de Confluence, épicas de Jira, ficheros de GitHub, Figma), lo mantiene al día y se lo da a Claude al empezar cada tarea. Confluence y Jira usan tu conexión de Jira; GitHub, tu sesión de gh.": "A document with the project's context for the whole team, on Confluence or GitHub (a page or a Markdown file): headings “Repos”, “Enlaces” (links) and “Contexto” (context). The panel downloads it through the API with everything it links to (Confluence pages, Jira epics, GitHub files, Figma), keeps it up to date and gives it to Claude when each task starts. Confluence and Jira use your Jira connection; GitHub, your gh session.",
   "Sin documento compartido.": "No shared document.",
+  "Yo soy": "I am",
+  "Tareas, ramas, PR y calidad: el panel tal como lo conoces.": "Tasks, branches, PRs and quality: the panel as you know it.",
+  "Primero lo que está para probar: en la Vista del proyecto, «Para QA» va arriba.": "What's ready to test first: in the project overview, \"For QA\" goes on top.",
+  "Primero cómo va el equipo: en la Vista del proyecto, los bloqueos van arriba.": "How the team is doing first: in the project overview, blockers go on top.",
+  "Primero el producto: en la Vista del proyecto, las épicas y su avance van arriba.": "The product first: in the project overview, epics and their progress go on top.",
+  "Publica en el idioma de la app ({l})": "Publishes in the app's language ({l})",
+  "Publica en español": "Publishes in Spanish",
+  "Publica en inglés": "Publishes in English",
+  "Añadir desde un documento externo": "Add from an external document",
+  "Una página de Confluence (o un fichero .md de GitHub) con el contexto del proyecto para todo el equipo": "A Confluence page (or a GitHub .md file) with the project's context for the whole team",
+  "Enlace al documento del proyecto": "Link to the project's document",
+  "Este proyecto aún no tiene contexto compartido.": "This project has no shared context yet.",
+  "Por proyecto: en qué idioma publica Claude (títulos y descripciones de PR, commits, comentarios en GitHub y Jira y en el código; tú le puedes hablar en el tuyo) y su documento compartido, el contexto del equipo en Confluence o GitHub que el panel descarga y mantiene al día para que Claude lo consulte cuando le haga falta.": "Per project: the language Claude publishes in (PR titles and descriptions, commits, GitHub and Jira comments and code comments; you can talk to it in yours) and its shared document, the team's context on Confluence or GitHub that the panel downloads and keeps up to date for Claude to look up when it needs it.",
   "Descargando…": "Downloading…",
   "{n} fuente": "{n} source",
   "{n} fuentes": "{n} sources",
@@ -4049,12 +4072,22 @@ function renderDetails(c) {
     const bar = el("div", "bar" + (pct >= 90 ? " crit" : pct >= 75 ? " warn" : "")); const f = el("i"); f.style.width = Math.min(100, pct) + "%"; bar.append(f);
     ctx.append(el("div", "val num", L("{pct}% usado", { pct })), bar, el("div", "muted mono", `${ktok(c.context.used)} / ${ktok(c.context.max)} tokens`));
   } else ctx.append(el("div", "muted", L("Se calcula al terminar la primera respuesta.")));
+  // The project's shared context: view it, or add it from an external document right here.
   const doc = c.project && state.sharedDocs?.[c.project];
-  if (doc) {
-    const box = el("div", "sbdoc"), b = el("button", "linkbtn"); b.type = "button";
-    b.append(oct("file"), document.createTextNode(L("Ver el contexto del proyecto")));
-    b.onclick = () => openContextView(c.project);
-    box.append(el("span", "muted", L("Documento compartido: {t}", { t: doc.title ? `«${doc.title}»` : doc.url })), b);
+  if (c.project && state.projects?.some((p) => p.name === c.project)) {
+    const box = el("div", "sbdoc");
+    if (doc) {
+      const b = el("button", "linkbtn"); b.type = "button";
+      b.append(oct("file"), document.createTextNode(L("Ver el contexto del proyecto")));
+      b.onclick = () => openContextView(c.project);
+      box.append(el("span", "muted", L("Documento compartido: {t}", { t: doc.title ? `«${doc.title}»` : doc.url })), b);
+    } else {
+      const add = el("button", "linkbtn"); add.type = "button";
+      add.append(oct("plus"), document.createTextNode(L("Añadir desde un documento externo")));
+      add.title = L("Una página de Confluence (o un fichero .md de GitHub) con el contexto del proyecto para todo el equipo");
+      add.onclick = () => box.replaceChildren(el("span", "muted", L("Enlace al documento del proyecto")), docEditor(c.project, null, (ok) => { renderDetails(c); if (ok) openContextView(c.project); }));
+      box.append(el("span", "muted", L("Este proyecto aún no tiene contexto compartido.")), add);
+    }
     ctx.append(box);
   }
   const dl = $("#sbTokens"); dl.replaceChildren();
@@ -5994,7 +6027,7 @@ $("#prefsBtn").onclick = () => {
   keysDraft = JSON.parse(JSON.stringify(keys)); recording = null; renderKeys();
   chatTextControls(chatText);
   renderVersion(); $("#pUpdMsg").textContent = "";
-  renderProjLang(); renderProjDoc();
+  renderPrefProjects(); roleDraft = state.role || "dev"; renderRole();
   $("#prefsDlg").showModal();
 };
 // Preferences tabs: click, or arrows / Home / End on the list (vertical, and horizontal when the window is narrow).
@@ -6015,25 +6048,8 @@ $("#prefsNav").addEventListener("keydown", (e) => {
   if (j === undefined) return;
   e.preventDefault(); prefsTab(prefTabs[(j + n) % n], true);
 });
-// Preferences → Proyectos: the language of what Claude publishes, one row per project. Empty = the app's language.
-function renderProjLang() {
-  const box = $("#pProjLang"), map = state.publishLang || {};
-  if (!state.projects.length) { box.replaceChildren(el("div", "prow", L("Aún no hay proyectos en la carpeta."))); return; }
-  const appName = LANG === "en" ? "English" : "Español";
-  box.replaceChildren(...state.projects.map((p) => {
-    const row = el("div", "prow"), lbl = el("div", "plbl"), ctl = el("div", "pctl");
-    const id = "pPL-" + p.name.replace(/[^A-Za-z0-9_-]/g, "_");
-    const label = el("label", null, p.name); label.htmlFor = id;
-    lbl.append(label, el("small", null, L("PR y comentarios")));
-    const sel = el("select", "input"); sel.id = id; sel.dataset.project = p.name;
-    sel.setAttribute("aria-label", L("Idioma de PR y comentarios en {p}", { p: p.name }));
-    for (const [v, t] of [["", L("Idioma de la app ({l})", { l: appName })], ["es", "Español"], ["en", "English"]]) { const o = el("option", null, t); o.value = v; sel.append(o); }
-    sel.value = map[p.name] || "";
-    ctl.append(sel); row.append(lbl, ctl);
-    return row;
-  }));
-}
-// Preferences → Proyectos: the shared document of each project (a Confluence page or a GitHub Markdown file), its state and its local copy.
+// Preferences → Proyectos: one row per project with what Claude publishes in (empty = the app's language) and its
+// shared document (state, view, refresh; a link field only while adding or changing it).
 function docStatus(d) {
   if (!d) return [L("Sin documento compartido."), ""];
   if (d.syncing && !d.checkedAt) return [L("Descargando…"), ""];
@@ -6041,51 +6057,67 @@ function docStatus(d) {
   const bad = d.error ? L("No se pudo comprobar: {e}", { e: d.error }) : d.failing?.length ? L(d.failing.length === 1 ? "1 enlace con error: lo ves en Ver contexto" : "{n} enlaces con error: los ves en Ver contexto", { n: d.failing.length }) : "";
   return [ok, bad];
 }
-function renderProjDoc() {
-  const box = $("#pProjDoc"), docs = state.sharedDocs || {};
-  if (!state.projects.length) { box.replaceChildren(el("div", "prow", L("Aún no hay proyectos en la carpeta."))); return; }
+const projDocEdit = new Set();
+function renderPrefProjects() {
+  const box = $("#pProjects"), docs = state.sharedDocs || {}, langs = state.publishLang || {};
+  if (!state.projects.length) { box.replaceChildren(el("div", "pproj", L("Aún no hay proyectos en la carpeta."))); return; }
+  const appName = LANG === "en" ? "English" : "Español";
   box.replaceChildren(...state.projects.map((p) => {
-    const d = docs[p.name];
-    const row = el("div", "prow pdoc"), lbl = el("div", "plbl"), ctl = el("div", "pctl");
-    const id = "pPD-" + p.name.replace(/[^A-Za-z0-9_-]/g, "_");
-    const label = el("label", null, p.name); label.htmlFor = id;
-    const [text, bad] = docStatus(d);
-    lbl.append(label, el("small", null, text));
-    if (bad) lbl.append(el("small", "err", bad));
-    const inp = el("input", "input"); inp.id = id; inp.type = "url"; inp.dataset.project = p.name; inp.value = d?.url || "";
-    inp.placeholder = L("Página de Confluence o fichero .md de GitHub"); inp.setAttribute("aria-label", L("Documento compartido de {p}", { p: p.name }));
-    // Linked right here (Vincular or Enter), not only with Guardar: reading the document takes a few seconds and says how it went.
-    const go = el("button", "btn sm", L(d ? "Cambiar" : "Vincular")); go.type = "button";
-    const sync = () => { go.textContent = L(!inp.value.trim() && d ? "Quitar" : d ? "Cambiar" : "Vincular"); go.disabled = inp.value.trim() === (d?.url || ""); };
-    inp.oninput = sync; sync();
-    go.onclick = async () => {
-      go.disabled = true; inp.disabled = true; go.textContent = L("Descargando…");
-      await linkProjDoc(p.name, inp.value.trim());
-      renderProjDoc();
-    };
-    inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); if (!go.disabled) go.click(); } });
-    const linkRow = el("div", "plink"); linkRow.append(inp, go);
-    ctl.append(linkRow);
-    if (d) {
-      const btns = el("div", "pbtns");
-      const view = el("button", "btn sm", L("Ver contexto")); view.type = "button";
-      view.onclick = () => openContextView(p.name);
-      const act = (label, action, done) => {
-        const b = el("button", "btn sm", label); b.type = "button";
-        b.onclick = async () => {
-          b.disabled = true;
-          try { const r = await api("/api/context", { project: p.name, action }); state.sharedDocs = { ...state.sharedDocs }; if (r.shared) state.sharedDocs[p.name] = r.shared; toast(done, 3000, "success"); }
-          catch (e) { toast(e.message, 8000, "error"); await refreshState().catch(() => {}); }
-          renderProjDoc();
-        };
-        return b;
+    const d = docs[p.name], row = el("div", "pproj"), head = el("div", "pjhead");
+    const sel = el("select", "input"); sel.dataset.lang = p.name;
+    sel.setAttribute("aria-label", L("Idioma de PR y comentarios en {p}", { p: p.name }));
+    for (const [v, t] of [["", L("Publica en el idioma de la app ({l})", { l: appName })], ["es", L("Publica en español")], ["en", L("Publica en inglés")]]) { const o = el("option", null, t); o.value = v; sel.append(o); }
+    sel.value = langs[p.name] || "";
+    head.append(el("b", null, p.name), sel);
+    const line = el("div", "pdocline");
+    if (projDocEdit.has(p.name)) {
+      line.append(docEditor(p.name, d, (ok) => { projDocEdit.delete(p.name); renderPrefProjects(); if (ok && !d) openContextView(p.name); }));
+    } else if (!d) {
+      const add = el("button", "linkbtn"); add.type = "button"; add.append(oct("plus"), document.createTextNode(L("Añadir desde un documento externo")));
+      add.onclick = () => { projDocEdit.add(p.name); renderPrefProjects(); row.ownerDocument.querySelector(`[data-doc="${CSS.escape(p.name)}"]`)?.focus(); };
+      line.append(el("span", null, L("Sin documento compartido.")), add);
+    } else {
+      const [text, bad] = docStatus(d);
+      const lb = (label, fn) => { const b = el("button", "linkbtn", label); b.type = "button"; b.onclick = () => fn(b); return b; };
+      const act = (action, done) => async (b) => {
+        b.disabled = true;
+        try { const r = await api("/api/context", { project: p.name, action }); state.sharedDocs = { ...state.sharedDocs }; if (r.shared) state.sharedDocs[p.name] = r.shared; toast(done, 3000, "success"); }
+        catch (e) { toast(e.message, 8000, "error"); }
+        await refreshState().catch(() => {}); renderPrefProjects();
       };
-      btns.append(view, act(L("Actualizar"), "sync", L("Contexto de {p} comprobado", { p: p.name })), act(L("Borrar caché"), "clear", L("Copia local de {p} borrada: se descargará de nuevo en la próxima tarea", { p: p.name })));
-      ctl.append(btns);
+      line.append(el("span", null, text),
+        lb(L("Ver contexto"), () => openContextView(p.name)),
+        lb(L("Actualizar"), act("sync", L("Contexto de {p} comprobado", { p: p.name }))),
+        lb(L("Cambiar"), () => { projDocEdit.add(p.name); renderPrefProjects(); }),
+        lb(L("Borrar caché"), act("clear", L("Copia local de {p} borrada: se descargará de nuevo en la próxima tarea", { p: p.name }))));
+      if (bad) line.append(el("small", "err", bad));
     }
-    row.append(lbl, ctl);
+    row.append(head, line);
     return row;
   }));
+}
+// The field to link (or change, or with an empty one remove) a project's shared document; done(true) once it worked.
+function docEditor(project, d, done) {
+  const box = el("div", "plink");
+  const inp = el("input", "input"); inp.type = "url"; inp.dataset.doc = project; inp.value = d?.url || "";
+  inp.placeholder = L("Página de Confluence o fichero .md de GitHub"); inp.setAttribute("aria-label", L("Documento compartido de {p}", { p: project }));
+  const go = el("button", "btn sm primary", ""); go.type = "button";
+  const cancel = el("button", "btn sm", L("Cancelar")); cancel.type = "button"; cancel.onclick = () => done(false);
+  const sync = () => { go.textContent = L(!inp.value.trim() && d ? "Quitar" : d ? "Cambiar" : "Vincular"); go.disabled = inp.value.trim() === (d?.url || ""); };
+  inp.oninput = sync; sync();
+  // Linked right here: reading the document takes a few seconds and says how it went.
+  go.onclick = async () => {
+    go.disabled = true; inp.disabled = true; cancel.disabled = true; go.textContent = L("Descargando…");
+    const ok = await linkProjDoc(project, inp.value.trim());
+    if (ok) done(true); else { inp.disabled = false; cancel.disabled = false; sync(); inp.focus(); }
+  };
+  inp.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); if (!go.disabled) go.click(); }
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); done(false); }
+  });
+  box.append(inp, go, cancel);
+  setTimeout(() => inp.focus(), 0);
+  return box;
 }
 // Set up a workspace from its shared document: read it, show the folder and repos, then create and clone.
 let mountPlan = null;
@@ -6119,7 +6151,7 @@ async function mountRead() {
       go.disabled = ex.linked === $("#mUrl").value.trim();
       go.onclick = async () => {
         go.disabled = true;
-        if (await linkProjDoc(ex.name, $("#mUrl").value.trim())) { $("#mountDlg").close(); if ($("#prefsDlg").open) renderProjDoc(); openContextView(ex.name); }
+        if (await linkProjDoc(ex.name, $("#mUrl").value.trim())) { $("#mountDlg").close(); if ($("#prefsDlg").open) renderPrefProjects(); openContextView(ex.name); }
         else go.disabled = false;
       };
       exBox.replaceChildren(el("p", null, ex.linked === $("#mUrl").value.trim()
@@ -6148,7 +6180,7 @@ $("#mGo").onclick = async () => {
     mountMsg(lines.join("\n"), bad.length || r.syncError);
     mountPlan = null; $("#mPlan").hidden = true;
     await refreshState().catch(() => {});
-    if ($("#prefsDlg").open) renderProjDoc();
+    if ($("#prefsDlg").open) renderPrefProjects();
     if (!bad.length && !r.syncError) { toast(lines[0], 5000, "success"); $("#mountDlg").close(); openContextView(r.name); }
   } catch (e) { mountMsg(e.message, true); b.disabled = false; }
   $("#mRead").disabled = false;
@@ -6164,8 +6196,9 @@ async function linkProjDoc(project, url) {
 }
 async function saveProjDoc() {
   const docs = state.sharedDocs || {};
-  const changed = [...document.querySelectorAll("#pProjDoc input")].filter((i) => i.value.trim() !== (docs[i.dataset.project]?.url || ""));
-  for (const i of changed) await linkProjDoc(i.dataset.project, i.value.trim());
+  const changed = [...document.querySelectorAll("#pProjects input[data-doc]")].filter((i) => i.value.trim() !== (docs[i.dataset.doc]?.url || ""));
+  for (const i of changed) await linkProjDoc(i.dataset.doc, i.value.trim());
+  projDocEdit.clear();
 }
 // ---------- Contexto del proyecto: what the panel downloaded from the shared document, as Claude finds it ----------
 let ctxProject = "", ctxFile = "";
@@ -6234,18 +6267,48 @@ $("#ctxRefresh").onclick = async () => {
   await refreshState().catch(() => {});
   if ($("#ctxDlg").open) await loadContextView();
 };
+// Preferences → General → Yo soy: who uses this panel. For now it sets what the project overview puts first;
+// QA and EM / PM get their own views next.
+const ROLE_HELP = {
+  dev: "Tareas, ramas, PR y calidad: el panel tal como lo conoces.",
+  qa: "Primero lo que está para probar: en la Vista del proyecto, «Para QA» va arriba.",
+  em: "Primero cómo va el equipo: en la Vista del proyecto, los bloqueos van arriba.",
+  pm: "Primero el producto: en la Vista del proyecto, las épicas y su avance van arriba.",
+};
+let roleDraft = "dev";
+function renderRole() {
+  document.querySelectorAll("#pRole [data-role]").forEach((b) => { const on = b.dataset.role === roleDraft; b.setAttribute("aria-checked", String(on)); b.setAttribute("aria-pressed", String(on)); b.tabIndex = on ? 0 : -1; });
+  $("#pRoleHelp").textContent = L(ROLE_HELP[roleDraft]);
+}
+document.querySelectorAll("#pRole [data-role]").forEach((b) => { b.onclick = () => { roleDraft = b.dataset.role; renderRole(); }; });
+$("#pRole").addEventListener("keydown", (e) => {
+  const order = ["dev", "qa", "em", "pm"], i = order.indexOf(roleDraft);
+  const j = { ArrowRight: i + 1, ArrowDown: i + 1, ArrowLeft: i - 1, ArrowUp: i - 1 }[e.key];
+  if (j === undefined) return;
+  e.preventDefault(); roleDraft = order[(j + 4) % 4]; renderRole(); $(`#pRole [data-role="${roleDraft}"]`).focus();
+});
+async function saveRole() {
+  if (roleDraft === (state.role || "dev")) return;
+  try {
+    await api("/api/role", { role: roleDraft });
+    state.role = roleDraft; applyRole();
+    if (roleDraft !== "dev") { pvRole = roleDraft; localStorage.setItem("panelPvRole", pvRole); }
+  } catch (e) { toast(e.message, 6000, "error"); }
+}
+function applyRole() { document.body.dataset.role = state.role || "dev"; }
 async function saveProjLang() {
   const map = state.publishLang || {};
-  const changed = [...document.querySelectorAll("#pProjLang select")].filter((s) => s.value !== (map[s.dataset.project] || ""));
+  const changed = [...document.querySelectorAll("#pProjects select[data-lang]")].filter((s) => s.value !== (map[s.dataset.lang] || ""));
   for (const s of changed) {
-    try { await api("/api/projects/lang", { project: s.dataset.project, lang: s.value }); }
-    catch (e) { toast(L("No se pudo guardar el idioma de {p}: {e}", { p: s.dataset.project, e: e.message }), 6000, "error"); }
+    try { await api("/api/projects/lang", { project: s.dataset.lang, lang: s.value }); }
+    catch (e) { toast(L("No se pudo guardar el idioma de {p}: {e}", { p: s.dataset.lang, e: e.message }), 6000, "error"); }
   }
   if (changed.length) await refreshState().catch(() => {});
 }
 $("#pRootBtn").onclick = () => pickRoot();
 $("#pSetup").onclick = () => { $("#prefsDlg").close(); openSetup(); };
 $("#pSave").onclick = async () => {
+  await saveRole();
   await saveProjLang();
   await saveProjDoc();
   prefs = { model: $("#pModel").value, autoModel: $("#pAuto").value, autoAccept: $("#pAutoAccept").value === "auto", effort: $("#pEffort").value, mode: $("#pMode").value, worktree: $("#pWorktree").value, plus: $("#pPlus").value, merge: $("#pMerge").value, mascot: $("#pMascot").value === "on" };
@@ -6720,6 +6783,8 @@ function pvAgo(d) {
 function openProjectView(project) {
   if (pvProject !== project) pvDraft = {};
   pvProject = project; pvData = null;
+  // Until you pick one here, the overview starts from who you are (Preferences → General → Yo soy).
+  if (!localStorage.getItem("panelPvRole") && PV_ORDER[state.role]) pvRole = state.role;
   $("#pvSub").textContent = project;
   $("#pvBody").replaceChildren(loading(L("Cargando…")));
   pvRoles();
@@ -8122,7 +8187,7 @@ function alertUser(title, body, id, cat) {
   if ("Notification" in window && Notification.permission === "granted") { const n = new Notification(title, { body, tag: id }); n.onclick = () => { window.focus(); openChat(id); }; }
   beep();
 }
-async function refreshState() { state = await api("/api/state"); state.ready = true; applyRoot(); renderSide(); }
+async function refreshState() { state = await api("/api/state"); state.ready = true; applyRoot(); applyRole(); renderSide(); }
 
 const es = new EventSource("/api/events");
 es.onmessage = (ev) => {

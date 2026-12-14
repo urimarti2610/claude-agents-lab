@@ -466,6 +466,7 @@ const EN = {
   "enlazado a {p}": "linked to {p}",
   "Ya no lo encuentro en este ordenador": "I can no longer find it on this computer",
   "Índice": "Index",
+  "Rol no válido": "Invalid role",
   "Ese fichero no está en el contexto": "That file is not in the context",
   "Aún no hay copia local: pulsa Actualizar": "No local copy yet: press Refresh",
   "Ese tipo de incidencia no se puede crear en {k}": "That issue type can't be created in {k}",
@@ -1892,6 +1893,7 @@ async function contextSweep() {
   for (const [project, url] of Object.entries(panelConfig.sharedDoc || {})) await projectContext.sync(project, url).catch(() => {});
 }
 // Setting up a workspace from its document: the folder name, what is already cloned somewhere, and the clone itself.
+const ROLES = new Set(["dev", "qa", "em", "pm"]);
 const GH_REPO_RE = /^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9._-]{1,100}$/;
 const FOLDER_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/;
 const setupBusy = new Set();
@@ -3632,7 +3634,7 @@ const server = http.createServer(async (req, res) => {
       // Archived tasks opened from the right panel, so its rows can still link to them.
       const archivedLinks = [...chats.values()].filter((c) => c.archived && (c.sources?.length || c.jiraKey))
         .map((c) => ({ id: c.id, title: c.title, project: c.project, repo: c.repo || "", updated: c.updated, archived: true, sources: c.sources || [], jiraKey: c.jiraKey || "", qa: c.qa || "" }));
-      return sendJSON(res, 200, { chats: list, projects: projs, spendToday: spend[today()] || 0, spendTotal: total, chromeDefault: chromeOn({}), archivedCount, archivedLinks, jiraSite: jiraConfig()?.site || "", root: tilde(DEV), rootLocked: ROOT_FROM_ENV, onboarded: !!panelConfig.onboarded, publishLang: panelConfig.publishLang || {}, sharedDocs: sharedDocs(), started: BOOT, version, updatePending: update.pending ? { commits: update.pending.commits } : null });
+      return sendJSON(res, 200, { chats: list, projects: projs, spendToday: spend[today()] || 0, spendTotal: total, chromeDefault: chromeOn({}), archivedCount, archivedLinks, jiraSite: jiraConfig()?.site || "", root: tilde(DEV), rootLocked: ROOT_FROM_ENV, onboarded: !!panelConfig.onboarded, publishLang: panelConfig.publishLang || {}, role: ROLES.has(panelConfig.role) ? panelConfig.role : "dev", sharedDocs: sharedDocs(), started: BOOT, version, updatePending: update.pending ? { commits: update.pending.commits } : null });
     }
     if (parts[0] === "api" && parts[1] === "chats" && parts[2] && parts.length === 3) {
       const c = chats.get(parts[2]);
@@ -4159,6 +4161,13 @@ const server = http.createServer(async (req, res) => {
     return sendJSON(res, 404, { error: "not found" });
   }
 
+  // Who uses this panel (Preferences → General → Yo soy): dev, qa, em or pm. It changes what the page puts first.
+  if (url.pathname === "/api/role") {
+    const role = String(body.role || "");
+    if (!ROLES.has(role)) return sendJSON(res, 400, { error: L("Rol no válido") });
+    saveConfig({ role });
+    return sendJSON(res, 200, { ok: true, role });
+  }
   // Figma: the token goes from the form to a 0600 file, checked against Figma first.
   if (url.pathname === "/api/projects/lang") {
     const project = String(body.project || ""), lang = String(body.lang || "");
