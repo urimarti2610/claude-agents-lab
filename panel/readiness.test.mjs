@@ -1,0 +1,263 @@
+// node --test: "Listo para probar" and "Comprobaciones del DEV" with fake Jira, fake `gh` and fake data.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import * as quality from "./quality.mjs";
+import {
+  QUALITY_MARKER, isReadyText, lastStatusChange, readyComment, ciSummary, parseQualityComment, devChecks, verdict,
+  createReadiness, compact, findPlaywright, testingTools,
+} from "./readiness.mjs";
+
+const t = (text) => ({ type: "text", text });
+const doc = (text) => ({ type: "doc", version: 1, content: [{ type: "paragraph", content: [t(text)] }] });
+const fmt = (s, v) => (v ? s.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? "") : s);
+
+test("ready comments: the usual phrases, any case and accents, only after the last status change", () => {
+  for (const s of ["Listo para QA", "LISTA PARA qa 👍", "listó para Qa", "Ready for QA!", "ya está para probar", "Ready to test.", "¿Listo para probar?", "ok, listo  para\nQA"])
+    assert.ok(isReadyText(s), s);
+  for (const s of ["no está listo", "QA pendiente", "ready for review", "prueba de carga", "listo para qatar"]) assert.ok(!isReadyText(s), s);
+
+  const histories = [
+    { created: "2026-12-01T10:00:00.000+0000", items: [{ field: "status", fromString: "To Do", toString: "In Progress" }] },
+    { created: "2026-12-05T10:00:00.000+0000", items: [{ field: "assignee" }] },
+    { created: "2026-12-03T10:00:00.000+0000", items: [{ field: "status", fromString: "In Progress", toString: "Review" }] },
+  ];
+  const since = lastStatusChange(histories);
+  assert.equal(since, "2026-12-03T10:00:00.000+0000");
+  assert.equal(lastStatusChange([]), null);
+  const comments = [
+    { author: { displayName: "Ana" }, created: "2026-12-02T10:00:00.000+0000", body: doc("Listo para QA") }, // before the change: ignored
+    { author: { displayName: "Bo" }, created: "2026-12-04T10:00:00.000+0000", body: doc("Ya está para probar en staging") },
+    { author: { displayName: "Cy" }, created: "2026-12-06T10:00:00.000+0000", body: doc("Una duda sobre el texto") },
+  ];
+  const c = readyComment(comments, since);
+  assert.equal(c.author, "Bo");
+  assert.match(c.text, /para probar en staging/);
+  assert.equal(readyComment(comments.slice(0, 1), since), null);
+  assert.equal(readyComment(comments.slice(0, 1), null).author, "Ana");
+});
+
+test("CI of the head: green, red, running or none", () => {
+  assert.equal(ciSummary([]).state, "none");
+  assert.equal(ciSummary([{ conclusion: "SUCCESS" }, { state: "SUCCESS" }, { conclusion: "SKIPPED" }]).state, "success");
+  assert.equal(ciSummary([{ conclusion: "SUCCESS" }, { status: "IN_PROGRESS" }]).state, "pending");
+  const red = ciSummary([{ conclusion: "SUCCESS" }, { name: "e2e", conclusion: "FAILURE" }, { status: "QUEUED" }]);
+  assert.equal(red.state, "failure");
+  assert.deepEqual(red.failed, ["e2e"]);
+  assert.deepEqual([red.total, red.ok, red.fail, red.pending], [3, 1, 1, 1]);
+});
+
+// The report as the panel posts it (quality.prReport), so the parser follows the real format.
+const ITEMS = [
+  { name: "Tests", kind: "command", run: "pnpm test", state: "pass", ms: 2100 },
+  { name: "Lint | estilo", kind: "command", run: "pnpm lint", state: "fail", code: 1, ms: 900, out: "error en a.ts", blocking: false },
+  { name: "Revisión visual", kind: "manual", state: "todo" },
+  { name: "Capturas", kind: "screens", state: "pass", dir: "d1", ms: 5000, shots: [{ page: "/", vp: 375, file: "a.png" }, { page: "/", vp: 1440, file: "b.png", scheme: "dark" }, { page: "/x", vp: 375, file: "c.png", errors: ["boom"] }] },
+  { name: "Diseño", kind: "design", state: "fail", dir: "d2", maxDiff: 3, shots: [{ page: "/", vp: 1440, ref: "r.png", file: "p.png", diff: "x.png", pct: 7.5 }] },
+  { name: "Solo en el back", kind: "command", run: "go test", state: "skip" },
+];
+const img = (it, f) => (f === "c.png" ? null : `https://github.com/acme/web/blob/abc123/pr-7/${it.dir}/${f}?raw=true`);
+
+test("parses the panel's quality report on a PR: standards, states, screenshots and the commit checked", () => {
+  const body = quality.prReport(ITEMS, { img, sha: "1a2b3c4", prSha: "9f8e7d6c5b4a", dirty: true, when: "14 dic 2026", L: fmt });
+  assert.equal(QUALITY_MARKER, quality.PR_MARKER);
+  const r = parseQualityComment(body);
+  assert.equal(r.sha, "1a2b3c4");
+  assert.equal(r.prSha, "9f8e7d6");
+  assert.equal(r.dirty, true);
+  assert.deepEqual(r.items.map((i) => [i.name, i.state]), [["Tests", "pass"], ["Lint | estilo", "fail"], ["Revisión visual", "pending"], ["Capturas", "pass"], ["Diseño", "fail"], ["Solo en el back", "skip"]]);
+  assert.deepEqual([r.pass, r.fail, r.pending, r.total], [2, 2, 1, 5]);
+  assert.equal(r.items[1].warnOnly, true);
+  assert.match(r.items[0].result, /pnpm test/);
+  const caps = r.items.find((i) => i.name === "Capturas").shots;
+  assert.deepEqual(caps.map((s) => s.url), ["https://github.com/acme/web/blob/abc123/pr-7/d1/a.png?raw=true", "https://github.com/acme/web/blob/abc123/pr-7/d1/b.png?raw=true"]);
+  assert.match(caps[0].label, /375 px/);
+  assert.match(caps[1].label, /oscuro/);
+  const design = r.items.find((i) => i.name === "Diseño").shots;
+  assert.equal(design.length, 3);
+  assert.deepEqual(design.map((s) => s.label.split(" · ").pop()), ["Diseño", "Página", "Diferencias"]);
+  assert.ok(design.every((s) => s.failed));
+  assert.equal(parseQualityComment("Un comentario cualquiera"), null);
+  assert.equal(parseQualityComment(""), null);
+});
+
+test("the report in English, clean and at the PR's head, and links that are not GitHub's are dropped", () => {
+  const EN = { "Comprobado en {sha}": "Checked at {sha}", "Estándares de calidad: {p} de {n} cumplidos": "Quality standards: {p} of {n} met", "Estándar": "Standard", "Resultado": "Result" };
+  const L = (s, v) => fmt(EN[s] ?? s, v);
+  const body = quality.prReport(ITEMS.slice(0, 1), { img, sha: "1a2b3c4", prSha: "1a2b3c4ffff", dirty: false, when: "Dec 14", L });
+  const r = parseQualityComment(body);
+  assert.match(r.title, /Quality standards: 1 of 1 met/);
+  assert.deepEqual([r.sha, r.prSha, r.dirty, r.pass, r.total], ["1a2b3c4", "", false, 1, 1]);
+
+  const evil = `${QUALITY_MARKER}\n### ✅ x\n<sub>Comprobado en \`abcdef1\`</sub>\n\n| | Estándar | Resultado |\n|---|---|---|\n| ✅ | Shots | 1 |\n\n#### ✅ Shots\n\n| |\n|---|\n| <a href="javascript:alert(1)"><img src="x" width="240" alt="a"></a> | <a href="https://evil.example/x.png"><img src="y" width="240" alt="b"></a> |`;
+  assert.deepEqual(parseQualityComment(evil).items[0].shots, []);
+});
+
+test("the dev's checks on a PR: the newest report, and whether it was checked at the PR's head", () => {
+  const old = quality.prReport(ITEMS.slice(0, 2), { img, sha: "0000000", prSha: "", dirty: false, when: "", L: fmt });
+  const fresh = quality.prReport(ITEMS.slice(0, 1), { img, sha: "1a2b3c4", prSha: "", dirty: false, when: "", L: fmt });
+  const comments = [
+    { author: { login: "ana" }, body: old, createdAt: "2026-12-01T00:00:00Z", url: "https://github.com/acme/web/pull/7#issuecomment-1" },
+    { author: { login: "bo" }, body: "LGTM", createdAt: "2026-12-03T00:00:00Z" },
+    { author: { login: "ana" }, body: fresh, createdAt: "2026-12-02T00:00:00Z", url: "https://github.com/acme/web/pull/7#issuecomment-2" },
+  ];
+  const at = devChecks(comments, "1a2b3c4deadbeef");
+  assert.equal(at.url, "https://github.com/acme/web/pull/7#issuecomment-2");
+  assert.equal(at.stale, false);
+  assert.equal(at.total, 1);
+  const moved = devChecks(comments, "ffffffffffff");
+  assert.equal(moved.stale, true);
+  assert.equal(devChecks([{ body: "nada" }], "abc"), null);
+  assert.equal(devChecks(undefined, ""), null);
+});
+
+const pr = (o) => ({ repo: "acme/web", number: 7, state: "OPEN", draft: false, ci: { state: "success", failed: [] }, checks: null, ...o });
+test("verdict: green, yellow and grey with their reasons", () => {
+  const grey = verdict({ status: "In Progress", category: "indeterminate", prs: [] });
+  assert.equal(grey.level, "grey");
+  assert.equal(grey.label, "Aún no");
+  assert.ok(grey.reasons.some((r) => r.t === "Sin PR enlazado"));
+  assert.equal(verdict({ status: "QA", qa: true, prs: [pr({ state: "CLOSED" })] }).level, "grey");
+
+  assert.equal(verdict({ status: "QA", qa: true, prs: [pr({ state: "MERGED" })] }).level, "green");
+  const byComment = verdict({ status: "In Progress", prs: [pr()], comment: { author: "Bo", text: "listo para QA" } });
+  assert.equal(byComment.level, "green");
+  assert.equal(byComment.label, "Listo para probar");
+  assert.ok(byComment.reasons.some((r) => r.t === "{a} comentó «{x}»" && r.v.a === "Bo"));
+  assert.equal(verdict({ status: "QA", qa: true, prs: [pr({ ci: { state: "none", failed: [] } })] }).level, "green", "no CI at all doesn't block");
+
+  const red = verdict({ status: "QA", qa: true, prs: [pr({ ci: { state: "failure", failed: ["e2e"], fail: 1 } })] });
+  assert.equal(red.level, "yellow");
+  assert.equal(red.label, "Casi");
+  assert.ok(red.reasons.some((r) => r.t === "{p} abierto, CI en rojo: {f}" && r.v.p === "web#7" && r.v.f === "e2e"));
+  assert.equal(verdict({ status: "QA", qa: true, prs: [pr({ ci: { state: "pending", failed: [] } })] }).level, "yellow");
+  assert.equal(verdict({ status: "QA", qa: true, prs: [pr({ draft: true })] }).level, "yellow");
+  assert.equal(verdict({ status: "In Progress", prs: [pr()] }).level, "yellow", "no QA status nor ready comment");
+
+  // The dev's checks: failing ones hold it back; stale ones are said.
+  const failing = verdict({ status: "QA", qa: true, prs: [pr({ checks: { pass: 1, fail: 1, total: 2, sha: "abc1234", head: "abc1234ff", stale: false } })] });
+  assert.equal(failing.level, "yellow");
+  assert.ok(failing.reasons.some((r) => r.t === "Comprobaciones del dev: {f} de {n} fallan"));
+  const stale = verdict({ status: "QA", qa: true, prs: [pr({ checks: { pass: 2, fail: 0, total: 2, sha: "abc1234", head: "fff0000aaa", stale: true } })] });
+  assert.equal(stale.level, "green");
+  assert.ok(stale.reasons.some((r) => r.t === "Las comprobaciones son de {a}; la PR va por {b}" && r.v.b === "fff0000"));
+  assert.ok(verdict({ status: "QA", qa: true, prs: [pr()] }).reasons.some((r) => r.t === "El dev no ha adjuntado comprobaciones"));
+});
+
+test("every verdict text has its English in index.html", () => {
+  const src = fs.readFileSync(new URL("./readiness.mjs", import.meta.url), "utf8");
+  const html = fs.readFileSync(new URL("./index.html", import.meta.url), "utf8");
+  const texts = [...src.matchAll(/R\("([^"]+)"/g)].map((m) => m[1]).concat(["Listo para probar", "Casi", "Aún no"]);
+  assert.ok(texts.length > 15);
+  for (const s of texts) assert.ok(html.includes(JSON.stringify(s) + ":"), `EN for ${s}`);
+});
+
+// ---------- batched gathering ----------
+function fakes() {
+  const calls = { search: [], gh: [], dev: [] };
+  const report = quality.prReport(ITEMS.slice(0, 1), { img, sha: "aaaa111", prSha: "", dirty: false, when: "", L: fmt });
+  const issues = {
+    "UM-1": { id: "101", key: "UM-1", fields: { status: { name: "Ready for QA", statusCategory: { key: "indeterminate" } }, comment: { comments: [] } }, changelog: { histories: [] } },
+    "UM-2": { id: "102", key: "UM-2", fields: { status: { name: "In Progress", statusCategory: { key: "indeterminate" } },
+      comment: { comments: [{ author: { displayName: "Ana" }, created: "2026-12-10T00:00:00.000+0000", body: doc("Ready for QA") }] } }, changelog: { histories: [{ created: "2026-12-09T00:00:00.000+0000", items: [{ field: "status" }] }] } },
+    "UM-3": { id: "103", key: "UM-3", fields: { status: { name: "To Do", statusCategory: { key: "new" } }, comment: { comments: [] } }, changelog: { histories: [] } },
+  };
+  const search = async (body) => {
+    calls.search.push(body);
+    const keys = /key in \(([^)]*)\)/.exec(body.jql)[1].split(", ");
+    return { issues: keys.map((k) => issues[k]).filter(Boolean) };
+  };
+  const gh = async (args) => {
+    calls.gh.push(args);
+    if (args[1] === "list") return JSON.stringify([
+      { number: 7, title: "UM-1: pausa", state: "MERGED", url: "https://github.com/acme/web/pull/7", headRefName: "UM-1-pausa", body: "", isDraft: false, updatedAt: "2026-12-10T00:00:00Z" },
+      { number: 8, title: "Arreglo", state: "OPEN", url: "https://github.com/acme/web/pull/8", headRefName: "UM-2-fix", body: "", isDraft: false, updatedAt: "2026-12-11T00:00:00Z" },
+      { number: 9, title: "UM-10 otra", state: "OPEN", url: "https://github.com/acme/web/pull/9", headRefName: "x", body: "", isDraft: false, updatedAt: "2026-12-11T00:00:00Z" },
+    ]);
+    if (args[1] === "view") {
+      const n = Number(args[2].split("/").pop());
+      return JSON.stringify({
+        number: n, state: n === 7 ? "MERGED" : "OPEN", isDraft: false, headRefOid: n === 7 ? "aaaa111bbbb" : "cccc222",
+        statusCheckRollup: n === 8 ? [{ name: "test", conclusion: "FAILURE" }] : [{ name: "test", conclusion: "SUCCESS" }],
+        comments: n === 7 ? [{ author: { login: "ana" }, body: report, createdAt: "2026-12-10T00:00:00Z", url: "https://github.com/acme/web/pull/7#issuecomment-5" }] : [],
+      });
+    }
+    throw new Error("unexpected gh " + args.join(" "));
+  };
+  const devPrs = async (id) => {
+    calls.dev.push(id);
+    return { prs: id === "103" ? [{ repo: "acme/api", number: 3, title: "Old", state: "OPEN", url: "https://github.com/acme/api/pull/3", branch: "b", updated: "" }] : [] };
+  };
+  return { calls, search, gh, devPrs };
+}
+
+test("readiness of the tickets on screen: one Jira search, one PR list per repo, then each matched PR; cached 60 s", async () => {
+  const f = fakes();
+  let clock = 1_000_000;
+  const rd = createReadiness({ search: f.search, gh: f.gh, devPrs: f.devPrs, now: () => clock });
+  const r = await rd.forIssues(["UM-1", "UM-2", "UM-3", "bad key", "UM-1"], { repos: ["acme/web", "nope; rm -rf /"] });
+  assert.deepEqual(Object.keys(r).sort(), ["UM-1", "UM-2", "UM-3"]);
+  assert.equal(f.calls.search.length, 1);
+  assert.equal(f.calls.search[0].jql, "key in (UM-1, UM-2, UM-3)");
+  assert.deepEqual(f.calls.search[0].fields, ["status", "comment"]);
+  assert.equal(f.calls.gh.filter((a) => a[1] === "list").length, 1, "invalid repos are skipped, one list per repo");
+  assert.deepEqual(f.calls.gh.find((a) => a[1] === "list").slice(0, 8), ["pr", "list", "--repo", "acme/web", "--state", "all", "--limit", "100"]);
+  // Only UM-3 found nothing on GitHub: only it asks Jira's development panel.
+  assert.deepEqual(f.calls.dev, ["103"]);
+
+  assert.equal(r["UM-1"].verdict.level, "green"); // merged + QA status
+  assert.deepEqual(r["UM-1"].prs.map((p) => p.number), [7]); // #9 says UM-10, not UM-1
+  assert.equal(r["UM-1"].prs[0].checks.total, 1);
+  assert.equal(r["UM-1"].prs[0].checks.stale, false);
+  assert.equal(r["UM-2"].verdict.level, "yellow"); // ready comment, but CI red
+  assert.equal(r["UM-2"].comment.author, "Ana");
+  assert.equal(r["UM-2"].prs[0].ci.state, "failure");
+  assert.equal(r["UM-3"].prs[0].url, "https://github.com/acme/api/pull/3");
+  assert.equal(r["UM-3"].verdict.level, "yellow"); // PR open and green, status To Do
+
+  // The list gets counts, not the standards.
+  const c = compact(r["UM-1"]);
+  assert.equal(c.prs[0].checks.items, undefined);
+  assert.equal(c.prs[0].checks.total, 1);
+
+  // Within a minute nothing is asked again; after it, again.
+  const before = f.calls.gh.length;
+  await rd.forIssues(["UM-1", "UM-2"], { repos: ["acme/web"] });
+  assert.equal(f.calls.search.length, 1);
+  assert.equal(f.calls.gh.length, before);
+  clock += 61_000;
+  await rd.forIssues(["UM-1"], { repos: ["acme/web"] });
+  assert.equal(f.calls.search.length, 2);
+  assert.equal(f.calls.search[1].jql, "key in (UM-1)");
+  // Read only: gh only lists and views.
+  assert.ok(f.calls.gh.every((a) => a[0] === "pr" && ["list", "view"].includes(a[1])));
+});
+
+test("Playwright configs: at the root or two folders down, never in node_modules", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "pw-test-"));
+  const mk = (p) => { fs.mkdirSync(path.dirname(path.join(root, p)), { recursive: true }); fs.writeFileSync(path.join(root, p), ""); };
+  mk("a/playwright.config.ts");
+  mk("b/apps/web/playwright.config.mjs");
+  mk("b/node_modules/x/playwright.config.js");
+  mk("b/.cache/playwright.config.js");
+  mk("c/deep/er/still/playwright.config.ts");
+  mk("c/playwright.config.json");
+  assert.deepEqual(findPlaywright([path.join(root, "a")]), [{ dir: path.join(root, "a"), config: "playwright.config.ts" }]);
+  assert.deepEqual(findPlaywright([path.join(root, "b")]).map((x) => x.config), [path.join("apps", "web", "playwright.config.mjs")]);
+  assert.deepEqual(findPlaywright([path.join(root, "c"), path.join(root, "missing")]), []);
+  fs.rmSync(root, { recursive: true, force: true });
+});
+
+test("testing skills and plugins, by name or description", () => {
+  const cat = {
+    skills: [{ name: "webapp-testing", description: "Test web apps", enabled: false }, { name: "e2e-runner", description: "", enabled: true },
+      { name: "deploy", description: "Ships it" }, { name: "qa-helper", description: "Ayuda" }, { name: "pw", description: "Runs Playwright specs" }],
+    plugins: [{ name: "playwright@official", enabled: false }, { name: "github@official", enabled: true }],
+  };
+  const r = testingTools(cat);
+  assert.deepEqual(r.skills.map((s) => [s.name, s.enabled]), [["webapp-testing", false], ["e2e-runner", true], ["qa-helper", true], ["pw", true]]);
+  assert.deepEqual(r.plugins, [{ name: "playwright@official", enabled: false }]);
+  assert.deepEqual(testingTools(null), { skills: [], plugins: [] });
+});

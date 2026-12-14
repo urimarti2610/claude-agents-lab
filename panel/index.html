@@ -597,6 +597,58 @@
   .jissue .jmeta { color: var(--fg-muted); margin-left: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .jissue .jsum { font-size: 13px; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
   .jissue .jbtns { display: flex; gap: 6px; flex-wrap: wrap; }
+  /* QA in the Jira tab: "Listo para probar", the dev's checks (qaDecorateRow / qaRenderDetail) */
+  .jissue .qr-line { display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; padding: 0; border: 0; background: none; font: inherit; font-size: 12px; color: var(--fg-muted); text-align: left; cursor: pointer; }
+  .jissue .qr-line:hover .qr-why { color: var(--fg); }
+  .jissue .qr-line > .oct { width: 12px; height: 12px; flex: none; margin-left: auto; transition: transform .15s; }
+  .jissue .qr-line[aria-expanded="true"] > .oct { transform: rotate(180deg); }
+  .qr-badge { display: inline-flex; align-items: center; gap: 3px; flex: none; font-size: 11px; font-weight: 500; line-height: 18px; padding: 0 7px; border-radius: 2em; border: 1px solid transparent; white-space: nowrap; }
+  .qr-badge .oct { width: 12px; height: 12px; }
+  .qr-badge.qr-green { background: var(--success-subtle); color: var(--success); }
+  .qr-badge.qr-yellow { background: var(--attention-subtle); color: var(--attention); }
+  .qr-badge.qr-grey, .qr-badge.qr-wait { background: var(--canvas-subtle); color: var(--fg-muted); border-color: var(--border); }
+  .qr-why { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .qr-detail { display: grid; gap: 8px; padding: 8px 10px; border: 1px solid var(--border-muted); border-radius: var(--radius); background: var(--canvas-subtle); font-size: 12px; min-width: 0; }
+  .qr-reasons { margin: 0; padding-left: 16px; color: var(--fg-muted); display: grid; gap: 2px; overflow-wrap: anywhere; }
+  .qr-pr { display: grid; gap: 6px; padding-top: 8px; border-top: 1px solid var(--border-muted); min-width: 0; }
+  .qr-prhead { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .qr-prhead > .oct { width: 14px; height: 14px; flex: none; color: var(--fg-muted); }
+  .qr-prnum { font: 12px var(--mono); color: var(--accent); text-decoration: none; flex: none; }
+  .qr-prnum:hover { text-decoration: underline; }
+  .qr-prtitle { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .qr-pills { display: flex; flex-wrap: wrap; gap: 4px; }
+  .qr-pill { font-size: 11px; font-weight: 500; line-height: 18px; padding: 0 7px; border-radius: 2em; border: 1px solid var(--border); color: var(--fg-muted); background: var(--canvas); white-space: nowrap; }
+  .qr-pill.qr-open, .qr-pill.qr-ci-success { color: var(--success); border-color: transparent; background: var(--success-subtle); }
+  .qr-pill.qr-merged { color: var(--done); border-color: transparent; background: var(--agent-subtle); }
+  .qr-pill.qr-ci-failure { color: var(--danger); border-color: transparent; background: var(--danger-subtle); }
+  .qr-pill.qr-ci-pending { color: var(--attention); border-color: transparent; background: var(--attention-subtle); }
+  .qr-checks { display: grid; gap: 4px; min-width: 0; }
+  .qr-chtitle { display: flex; align-items: center; gap: 4px; }
+  .qr-chtitle .oct { width: 14px; height: 14px; color: var(--fg-muted); }
+  .qr-none, .qr-chsum, .qr-fresh { color: var(--fg-muted); overflow-wrap: anywhere; }
+  .qr-chsum code { font: 11px var(--mono); background: var(--canvas); border: 1px solid var(--border-muted); border-radius: 4px; padding: 0 4px; margin-left: 3px; }
+  .qr-chsum a, .qr-shots a { color: var(--accent); text-decoration: none; }
+  .qr-chsum a:hover, .qr-shots a:hover { text-decoration: underline; }
+  .qr-stale { display: flex; align-items: flex-start; gap: 4px; color: var(--attention); }
+  .qr-stale .oct { width: 14px; height: 14px; flex: none; margin-top: 1px; }
+  .qr-stds { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  .qr-stdtop { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .qr-stdtop .oct { width: 14px; height: 14px; flex: none; color: var(--fg-muted); }
+  .qr-std.qr-pass .qr-stdtop .oct { color: var(--success); }
+  .qr-std.qr-fail .qr-stdtop .oct { color: var(--danger); }
+  .qr-std.qr-pending .qr-stdtop .oct { color: var(--attention); }
+  .qr-stdname { min-width: 0; overflow-wrap: anywhere; }
+  .qr-stdres { color: var(--fg-muted); padding-left: 20px; overflow-wrap: anywhere; }
+  .qr-shots { display: flex; flex-wrap: wrap; gap: 2px 10px; padding-left: 20px; }
+  .qr-shots a { display: inline-flex; align-items: center; gap: 3px; }
+  .qr-shots a .oct { width: 12px; height: 12px; }
+  .qr-shots a.qr-shotbad { color: var(--danger); }
+  .qr-note { color: var(--fg-muted); font-size: 11px; }
+  #jira .qr-tools { margin-bottom: 8px; }
+  #jira .qr-tools .qr-enable { margin: 0; display: inline-flex; align-items: center; gap: 4px; }
+  #jira .qr-tools .qr-enable .oct { width: 14px; height: 14px; }
+  #jira .qr-chip { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; }
+  #jira .qr-chip .oct { width: 12px; height: 12px; }
   .blank { padding: 32px 24px; text-align: center; color: var(--fg-muted); }
   .blank .oct { width: 24px; height: 24px; margin-bottom: 8px; }
   .blank h2 { font-size: 16px; color: var(--fg); margin: 0 0 4px; font-weight: 600; }
@@ -1309,6 +1361,48 @@
   .pvform .input { width: 100%; min-width: 0; max-width: 100%; }
   .pvform .jbtns { display: flex; gap: 8px; flex-wrap: wrap; }
   @media (max-width: 600px) { .pvform { grid-template-columns: minmax(0, 1fr); } #pvDlg .main { padding: 12px; } .pvbody { padding: 4px 12px 8px; } .pvbox > h3 { padding: 8px 12px; } }
+  /* Estado del proyecto: sprint, epics, context health, PRs and QA, with Claude actions (EM / PM) */
+  #stDlg { width: min(880px, 96vw); }
+  #stDlg .dlg > header { display: flex; align-items: center; gap: 8px 12px; }
+  #stDlg .dlg > header > div:first-child { margin-right: auto; display: grid; gap: 2px; min-width: 0; }
+  #stDlg .dlg > header p { margin: 0; font-size: 12px; color: var(--fg-muted); overflow-wrap: anywhere; }
+  #stDlg .main { max-height: min(72vh, 900px); overflow: auto; gap: 16px; padding: 16px; }
+  #stDlg .jnote { font-size: 13px; color: var(--fg-muted); }
+  #stDlg footer small { margin-right: auto; color: var(--fg-muted); font-size: 12px; min-width: 0; }
+  .esline { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 8px 0 4px; font-size: 13px; min-width: 0; overflow-wrap: anywhere; }
+  .esline .muted { color: var(--fg-muted); font-size: 12px; }
+  .esline .linkbtn { margin: 0; display: inline-flex; gap: 4px; align-items: center; }
+  .esbar { display: flex; gap: 2px; height: 8px; border-radius: 6px; overflow: hidden; background: var(--track); margin: 8px 0 6px; }
+  .esbar i { display: block; height: 100%; }
+  .eslegend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; font-weight: 600; }
+  .eslegend span { display: inline-flex; align-items: center; gap: 6px; }
+  .eslegend span::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+  .eslegend em { font-style: normal; font-weight: 400; color: var(--fg-muted); }
+  .esstats { display: flex; flex-wrap: wrap; row-gap: 12px; padding: 12px 0 4px; }
+  .esstat { flex: 1 1 120px; padding: 0 12px; border-left: 1px solid var(--border-muted); min-width: 0; }
+  .esstat:first-child { padding-left: 0; border-left: 0; }
+  .esstat b { display: block; font-size: 20px; line-height: 28px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .esstat.warn b { color: var(--attention); }
+  .esstat.bad b { color: var(--danger); }
+  .esstat span { font-size: 12px; color: var(--fg-muted); }
+  .esmore { margin-top: 8px; border-top: 1px solid var(--border-muted); }
+  .esmore > summary { cursor: pointer; font-size: 12px; font-weight: 600; color: var(--fg-muted); padding: 8px 0 4px; }
+  .esacts { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; margin: 6px 0 8px; }
+  .esact { text-align: left; font: inherit; display: grid; align-content: start; gap: 2px; padding: 8px 12px; border: 1px solid var(--btn-border); border-radius: 6px; background: var(--btn); color: var(--fg); cursor: pointer; min-width: 0; }
+  .esact:hover { background: var(--btn-hover); }
+  .esact:disabled { opacity: .6; cursor: progress; }
+  .esact:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .esact b { font-size: 13px; font-weight: 600; }
+  .esact span { font-size: 12px; color: var(--fg-muted); }
+  #sbEstado { display: grid; gap: 6px; }
+  #sbEstado .esopen { justify-self: start; margin-top: 2px; display: inline-flex; align-items: center; gap: 6px; }
+  #sbEstado .bar > i { background: var(--success); }
+  body:not([data-role="em"]):not([data-role="pm"]) #sbEstadoBox { display: none; }
+  /* EM / PM: what is for developers in Detalles goes below (and starts folded, see estadoRoleDefaults) */
+  body[data-role="em"] #sbDetails:not([hidden]), body[data-role="pm"] #sbDetails:not([hidden]) { display: flex; flex-direction: column; }
+  body[data-role="em"] #sbDetails > [data-k="qual"], body[data-role="pm"] #sbDetails > [data-k="qual"],
+  body[data-role="em"] #sbDetails > [data-k="ext"], body[data-role="pm"] #sbDetails > [data-k="ext"] { order: 1; }
+  @media (max-width: 600px) { #stDlg .main { padding: 12px; } .esacts { grid-template-columns: minmax(0, 1fr); } .esstat { flex-basis: 40%; } }
   /* Consumo: where the credits went (GitHub Box style) */
   #spendDlg { width: min(1040px, 96vw); }
   #spendDlg .dlg > header { display: flex; align-items: center; gap: 12px; }
@@ -1477,6 +1571,7 @@
             <button type="button" class="iconbtn sm" id="sbClose" aria-label="Ocultar panel" title="Ocultar panel"><span data-oct="x"></span></button>
           </div>
           <div id="sbDetails">
+            <details class="sb" data-k="estado" open id="sbEstadoBox"><summary><span data-oct="chevron-down"></span><h2>Estado del proyecto</h2></summary><div id="sbEstado"></div></details>
             <details class="sb" data-k="qual" open><summary><span data-oct="chevron-down"></span><h2>Calidad</h2><button class="linkbtn" type="button" id="qualManage" title="Estándares que el panel comprueba antes de dar una tarea por terminada"><span data-oct="checklist"></span>Estándares</button></summary><div id="sbQual"></div></details>
             <details class="sb" data-k="ctx" open><summary><span data-oct="chevron-down"></span><h2>Contexto</h2></summary><div id="sbContext"></div></details>
             <details class="sb" data-k="tok" open><summary><span data-oct="chevron-down"></span><h2>Tokens de esta sesión</h2></summary><dl id="sbTokens"></dl></details>
@@ -1651,6 +1746,16 @@
     <div class="trichips" id="triChips" role="group" aria-label="Filtrar"></div>
     <div class="main" id="triBody"><div class="jnote">Cargando…</div></div>
     <footer><small>Los cambios van a Jira al momento. Claude solo propone: no toca Jira sin que se lo digas.</small><button class="btn primary" value="ok">Hecho</button></footer>
+  </form>
+</dialog>
+<dialog id="stDlg" aria-labelledby="stTitle">
+  <form class="dlg" method="dialog">
+    <header>
+      <div><h2 id="stTitle">Estado del proyecto</h2><p id="stSub"></p></div>
+      <button class="iconbtn sm" type="button" id="stRefresh" title="Volver a leer Jira y GitHub" aria-label="Refrescar el estado del proyecto"><span data-oct="sync"></span></button>
+    </header>
+    <div class="main" id="stBody"><div class="jnote">Cargando…</div></div>
+    <footer><small id="stFoot"></small><button class="btn primary" value="ok">Hecho</button></footer>
   </form>
 </dialog>
 <dialog id="ctxDlg" aria-labelledby="ctxTitle">
@@ -3182,8 +3287,6 @@ const EN = {
   "Completo": "Complete",
   "{k} actualizado en Jira": "{k} updated in Jira",
   "Prioridad": "Priority",
-  "Épica": "Epic",
-  "Sprint": "Sprint",
   "Asignármelo": "Assign to me",
   "Lo tiene {p}": "{p} has it",
   "Pedir lo que falta": "Ask for what's missing",
@@ -3217,9 +3320,9 @@ const EN = {
   "Plantilla copiada": "Template copied",
   "No se pudo copiar: selecciona el texto y cópialo": "Couldn't copy: select the text and copy it",
   "Tareas, ramas, PR y calidad: el panel tal como lo conoces.": "Tasks, branches, PRs and quality: the panel as you know it.",
-  "Primero lo que está para probar: en la Vista del proyecto, «Para QA» va arriba.": "What's ready to test first: in the project overview, \"For QA\" goes on top.",
-  "Primero cómo va el equipo: en la Vista del proyecto, los bloqueos van arriba.": "How the team is doing first: in the project overview, blockers go on top.",
-  "Primero el producto: en la Vista del proyecto, las épicas y su avance van arriba.": "The product first: in the project overview, epics and their progress go on top.",
+  "Primero lo que está para probar: en Jira, cada ticket dice si está listo (estado, PR y CI, comentarios «listo para QA» y las comprobaciones del dev), con el filtro «Para probar» y, si el proyecto tiene Playwright, escribir o ejecutar sus e2e con un clic. En la Vista del proyecto, «Para QA» va arriba.": "What's ready to test first: in Jira, each ticket says whether it's ready (status, PR and CI, \"ready for QA\" comments and the dev's checks), with the \"To test\" filter and, when the project has Playwright, writing or running its e2e tests in one click. In the project overview, \"For QA\" goes on top.",
+  "Primero cómo va el equipo: en Detalles, el Estado del proyecto (sprint, bloqueos, PRs) y Claude para el informe del sprint, la daily, la retro o un mensaje al equipo. Calidad y MCP van abajo.": "How the team is doing first: in Details, the project status (sprint, blockers, PRs) and Claude for the sprint report, the daily, the retro or a message to the team. Quality and MCP go below.",
+  "Primero el producto: en Detalles, el Estado del proyecto (épicas, sprint, contexto) y Claude para el informe a stakeholders, las notas de la release o la documentación que falta. Calidad y MCP van abajo.": "The product first: in Details, the project status (epics, sprint, context) and Claude for the stakeholder report, the release notes or the missing documentation. Quality and MCP go below.",
   "Publica en el idioma de la app ({l})": "Publishes in the app's language ({l})",
   "Publica en español": "Publishes in Spanish",
   "Publica en inglés": "Publishes in English",
@@ -3329,10 +3432,138 @@ const EN = {
   "Épica (opcional)": "Epic (optional)",
   "Jira no está conectado.": "Jira is not connected.",
   "{p} · proyecto de Jira {k}": "{p} · Jira project {k}",
+  "Abrir el estado del proyecto": "Open the project status",
+  "Avance de las épicas, riesgos y fechas, para negocio": "Epic progress, risks and dates, for the business",
+  "Avance del sprint": "Sprint progress",
+  "Avance, alcance añadido, bloqueos y riesgo": "Progress, scope added, blockers and risk",
+  "Añadido después de empezar ({n})": "Added after it started ({n})",
+  "Aún no hay copia local: pulsa Actualizar": "No local copy yet: press Refresh",
+  "Bloqueada": "Blocked",
+  "Cada una abre una tarea en {p} con un mensaje corto: los datos de esta pantalla van en ficheros que Claude lee.": "Each one opens a task in {p} with a short message: the data on this screen goes in files Claude reads.",
+  "Documentación que falta": "Missing documentation",
+  "Enlaces que fallan ({n})": "Failing links ({n})",
+  "Equipo": "Team",
+  "Estado del proyecto": "Project status",
+  "Informe del sprint": "Sprint report",
+  "Informe para stakeholders": "Stakeholder report",
+  "La última comprobación falló: {e}": "The last check failed: {e}",
+  "Leído {a}. Se guarda un minuto; ↻ lo vuelve a leer.": "Read {a}. Kept for a minute; ↻ reads it again.",
+  "Lo terminado y los PRs fusionados, para quien lo usa": "What was finished and the merged PRs, for its users",
+  "Mensaje al equipo": "Message to the team",
+  "Ningún PR abierto lleva {d}+ días ni espera revisión.": "No open PR is {d}+ days old or waiting for review.",
+  "Notas de la release": "Release notes",
+  "Objetivo: {g}": "Goal: {g}",
+  "Parado ({n})": "Stuck ({n})",
+  "Pedir a Claude": "Ask Claude",
+  "Por persona: qué se movió, en qué está, qué la bloquea": "Per person: what moved, what they are on, what blocks them",
+  "Preparar la daily": "Prepare the daily",
+  "Preparar la retro": "Prepare the retro",
+  "Propone los criterios o a quién pedir el diseño": "Proposes the criteria or who to ask for the design",
+  "Qué fue bien y qué no, con datos": "What went well and what didn't, with data",
+  "Qué lleva días parado y por qué": "What has been stuck for days, and why",
+  "Redacta lo que falta o la petición a quien deba darlo": "Drafts what is missing or the request to whoever should provide it",
+  "Refrescar el estado del proyecto": "Refresh the project status",
+  "Salud del contexto": "Context health",
+  "Se comprueba cuando hay copia local y se leen las épicas.": "Checked once there is a local copy and the epics can be read.",
+  "Sin revisión": "No review",
+  "Sprint": "Sprint",
+  "Sprint, épicas, contexto, PRs y QA de un vistazo, y Claude para informes, la daily, la retro o mensajes.": "Sprint, epics, context, PRs and QA at a glance, and Claude for reports, the daily, the retro or messages.",
+  "Sprint, épicas, salud del contexto, PRs y QA de {p}, con acciones de Claude para informes": "Sprint, epics, context health, PRs and QA of {p}, with Claude actions for reports",
+  "También en curso: {s}": "Also running: {s}",
+  "Tickets en curso sin moverse y PRs sin revisión": "Tickets in progress that don't move and PRs without review",
+  "Tickets sin criterios de aceptación o sin diseño": "Tickets without acceptance criteria or design",
+  "Todas las épicas abiertas salen en el documento.": "Every open epic is in the document.",
+  "Todos los enlaces se leen bien.": "Every link reads fine.",
+  "Un borrador corto sobre cómo va el sprint": "A short draft about how the sprint is going",
+  "Vincula un proyecto de Jira para comprobarlo.": "Link a Jira project to check it.",
+  "Volver a leer Jira y GitHub": "Read Jira and GitHub again",
+  "añadidos después de empezar": "added after it started",
+  "bloqueados": "blocked",
+  "borradores: nada se publica sin preguntarte": "drafts: nothing is published without asking you",
+  "comprobado {a}": "checked {a}",
+  "creada el {d}": "created on {d}",
+  "en curso sin moverse {n}+ días": "in progress, unchanged {n}+ days",
+  "hecho ({d} de {t} tickets)": "done ({d} of {t} tickets)",
+  "metida el {d}": "added on {d}",
+  "puntos": "points",
+  "queda 1 día": "1 day left",
+  "quedan {n} días": "{n} days left",
+  "sin cambios desde hace {n} días": "unchanged for {n} days",
+  "sin documento compartido": "no shared document",
+  "termina hoy": "ends today",
+  "terminó hace {n} días": "ended {n} days ago",
+  "{d} de {t} hechos · {b} bloqueados": "{d} of {t} done · {b} blocked",
+  "{n} PRs viejos o sin revisión": "{n} old PRs or without review",
+  "{n} abiertos · {d}+ días o sin revisión": "{n} open · {d}+ days or without review",
+  "{n} días": "{n} days",
+  "{n} pt": "{n} pt",
+  "{n} épicas fuera del documento": "{n} epics not in the document",
+  "{p} no tiene documento compartido: Claude no tiene el contexto del proyecto.": "{p} has no shared document: Claude doesn't have the project's context.",
+  "{p} no tiene repos en GitHub (o gh no tiene sesión).": "{p} has no GitHub repos (or gh is not signed in).",
+  "{x}: tarea nueva en {p}": "{x}: new task in {p}",
+  "Épica": "Epic",
+  "Épicas que el documento no menciona": "Epics the document doesn't mention",
+  "Épicas que el documento no menciona ({n})": "Epics the document doesn't mention ({n})",
+  "último cambio: {a}": "last change: {a}",
   "Vista del proyecto": "Project overview",
   "Producto": "Product",
   "Qué ves primero": "What you see first",
   "Primero lo que está para probar": "What is ready to test first",
+  "Ver por qué y las comprobaciones del dev": "See why, and the dev's checks",
+  "Sin datos": "No data",
+  "Para probar": "To test",
+  "Solo las que están listas o casi listas para probar, las listas primero": "Only those ready or almost ready to test, the ready ones first",
+  "Ninguna está lista para probar todavía.": "None is ready to test yet.",
+  "Escribir el test e2e de este ticket": "Write this ticket's e2e test",
+  "Ejecutar los e2e": "Run the e2e tests",
+  "Abre una tarea en la que Claude escribe un spec de Playwright que cubre los criterios de aceptación ({w})": "Opens a task where Claude writes a Playwright spec covering the acceptance criteria ({w})",
+  "Abre una tarea en la que Claude lanza los e2e de Playwright relacionados con el ticket y hace un informe ({w})": "Opens a task where Claude runs the Playwright e2e tests related to the ticket and writes a report ({w})",
+  "Abrir el test e2e": "Open the e2e test",
+  "Abrir los e2e": "Open the e2e run",
+  "Abrir la tarea de {k}": "Open the task of {k}",
+  "Activar {n} en este proyecto": "Turn on {n} in this project",
+  "Para los e2e tienes skills de pruebas apagadas aquí: {l}.": "For the e2e tests you have testing skills switched off here: {l}.",
+  "Activar {c} skills de pruebas en este proyecto": "Turn on {c} testing skills in this project",
+  "{n} activada en {p}": "{n} turned on in {p}",
+  "{c} activadas en {p}": "{c} turned on in {p}",
+  "{x}: tarea para escribir su test e2e": "{x}: task to write its e2e test",
+  "{x}: tarea para ejecutar los e2e": "{x}: task to run the e2e tests",
+  "Sin PR enlazado: no hay comprobaciones del dev que mirar.": "No linked PR: no dev checks to look at.",
+  "Fusionado": "Merged",
+  "Abierto": "Open",
+  "CI en verde": "CI green",
+  "CI en rojo": "CI red",
+  "CI en curso": "CI running",
+  "Sin CI": "No CI",
+  "Comprobaciones del DEV": "The dev's checks",
+  "El dev no ha adjuntado comprobaciones": "The dev hasn't attached any checks",
+  "{f} de {n} fallan": "{f} of {n} fail",
+  "{p} de {n} cumplidas": "{p} of {n} met",
+  "comprobado en": "checked at",
+  "con cambios sin commit": "with uncommitted changes",
+  "ver en GitHub": "see on GitHub",
+  "La PR va por {b}: lo comprobado puede no ser lo último": "The PR is at {b}: what was checked may not be the latest",
+  "Es el último commit de la PR": "It's the PR's latest commit",
+  "y {n} más": "and {n} more",
+  "Listo para probar": "Ready to test",
+  "Casi": "Almost",
+  "Aún no": "Not yet",
+  "Ya está hecha en Jira ({s})": "Already done in Jira ({s})",
+  "Estado de Jira «{s}»: es de QA": "Jira status \"{s}\": a QA one",
+  "Estado de Jira «{s}»: aún no es de QA": "Jira status \"{s}\": not a QA one yet",
+  "{p} fusionado, con el CI en rojo": "{p} merged, with CI red",
+  "{p} fusionado": "{p} merged",
+  "{p} abierto en borrador": "{p} open as a draft",
+  "{p} abierto, CI en verde": "{p} open, CI green",
+  "{p} abierto, CI en rojo: {f}": "{p} open, CI red: {f}",
+  "{p} abierto, CI en curso": "{p} open, CI running",
+  "{p} abierto, sin CI": "{p} open, no CI",
+  "Sus PR están cerrados sin fusionar": "Its PRs were closed without merging",
+  "Sin PR enlazado": "No linked PR",
+  "{a} comentó «{x}»": "{a} commented \"{x}\"",
+  "Comprobaciones del dev: {f} de {n} fallan": "The dev's checks: {f} of {n} fail",
+  "Comprobaciones del dev: {p} de {n} cumplidas": "The dev's checks: {p} of {n} met",
+  "Las comprobaciones son de {a}; la PR va por {b}": "The checks are from {a}; the PR is at {b}",
   "Primero las épicas y su avance": "Epics and their progress first",
   "Primero los bloqueos": "Blockers first",
   "Refrescar la vista del proyecto": "Refresh the project overview",
@@ -4205,6 +4436,7 @@ function renderHeader() {
 }
 // The Detalles tab. With an open folder and no task yet, c is just { project }: it shows its empty state.
 function renderDetails(c) {
+  renderSbEstado(c);
   const ctx = $("#sbContext"); ctx.replaceChildren();
   if (c.context) {
     const pct = c.context.pct;
@@ -6410,9 +6642,9 @@ $("#ctxRefresh").onclick = async () => {
 // QA and EM / PM get their own views next.
 const ROLE_HELP = {
   dev: "Tareas, ramas, PR y calidad: el panel tal como lo conoces.",
-  qa: "Primero lo que está para probar: en la Vista del proyecto, «Para QA» va arriba.",
-  em: "Primero cómo va el equipo: en la Vista del proyecto, los bloqueos van arriba.",
-  pm: "Primero el producto: en la Vista del proyecto, las épicas y su avance van arriba.",
+  qa: "Primero lo que está para probar: en Jira, cada ticket dice si está listo (estado, PR y CI, comentarios «listo para QA» y las comprobaciones del dev), con el filtro «Para probar» y, si el proyecto tiene Playwright, escribir o ejecutar sus e2e con un clic. En la Vista del proyecto, «Para QA» va arriba.",
+  em: "Primero cómo va el equipo: en Detalles, el Estado del proyecto (sprint, bloqueos, PRs) y Claude para el informe del sprint, la daily, la retro o un mensaje al equipo. Calidad y MCP van abajo.",
+  pm: "Primero el producto: en Detalles, el Estado del proyecto (épicas, sprint, contexto) y Claude para el informe a stakeholders, las notas de la release o la documentación que falta. Calidad y MCP van abajo.",
 };
 let roleDraft = "dev";
 function renderRole() {
@@ -6923,6 +7155,10 @@ async function refreshJira(fresh) {
   tri.title = state.teamBoard ? L("Backlog de {b}: lo que falta por triar", { b: state.teamBoard.name }) : L("Elige el tablero del equipo en Preferencias → Equipo");
   tri.onclick = () => openTriage(project);
   if (state.role === "em") links.prepend(tri); else links.append(tri);
+  const est = el("button", "linkbtn"); est.type = "button"; est.append(oct("pulse"), document.createTextNode(L("Estado del proyecto")));
+  est.title = L("Sprint, épicas, salud del contexto, PRs y QA de {p}, con acciones de Claude para informes", { p: project });
+  est.onclick = () => openEstado(project);
+  links.append(est);
   const unlink = el("button", "linkbtn", L("Cambiar")); unlink.type = "button"; unlink.style.marginTop = "0";
   unlink.onclick = async () => { try { await api("/api/jira/link", { project, key: "" }); refreshJira(true); } catch (e) { toast(e.message, "error"); } };
   links.append(unlink);
@@ -6994,7 +7230,7 @@ async function refreshJira(fresh) {
     if (owner && !owner.archived) row.classList.add("owned");
     else if (i.category !== "done") btns.append(give);
     // QA: for every issue, highlighted when its status reads like QA or review. An open QA task is opened instead.
-    const qaTask = linkedTask(project, (c) => c.qa && jiraKeyOf(c) === i.key);
+    const qaTask = linkedTask(project, (c) => c.qa && !c.qaKind && jiraKeyOf(c) === i.key); // e2e tasks (qaKind) have their own buttons
     const qa = el("button", "btn sm jqa" + (QA_STATUS_RE.test(i.status) ? " primary" : "")); qa.type = "button";
     qa.append(oct("checklist"), document.createTextNode(L(qaTask && !qaTask.archived ? "Abrir QA" : "Probar (QA)")));
     qa.title = qaTask && !qaTask.archived ? L("Abrir la tarea de QA de {k}", { k: i.key })
@@ -7008,6 +7244,7 @@ async function refreshJira(fresh) {
     }
     row.append(top, el("div", "jsum", i.summary), ...(own ? [own] : []), ...(btns.childElementCount ? [btns] : []));
     list.append(row);
+    qaDecorateRow(row, i, project); // role QA: "Listo para probar" and the e2e buttons (its own block below)
   }
 
   const add = el("button", "linkbtn", L("+ Nueva incidencia")); add.type = "button";
@@ -7031,6 +7268,7 @@ async function refreshJira(fresh) {
   add.onclick = () => { form.hidden = !form.hidden; add.hidden = !form.hidden; if (!form.hidden) sum.focus(); };
 
   box.replaceChildren(links, list, add, form);
+  qaAfterJira(list, project, fresh);
 }
 // Status pill -> the statuses Jira allows from here; picking one moves the issue.
 async function issueStatusMenu(i, btn, row) {
@@ -7126,6 +7364,238 @@ $("#jiraQ").addEventListener("keydown", (e) => {
   if (e.key === "Escape" && e.target.value) { e.preventDefault(); e.stopPropagation(); e.target.value = ""; clearTimeout(jiraQTimer); jiraQ = ""; refreshJira(); }
 });
 $("#jiraEpic").onchange = (e) => { if (e.target.value) jiraEpics.set(jiraFor, e.target.value); else jiraEpics.delete(jiraFor); refreshJira(); };
+
+// ---------- QA (Preferences → Yo soy: QA): "Listo para probar", the dev's checks and Playwright, in the Jira tab ----------
+// Its own block: refreshJira only calls qaDecorateRow for each ticket and qaAfterJira once the list is on screen.
+// Readiness is asked lazily for the tickets on screen, in one request (the server caches it 60 s, and so does the page).
+const qaRole = () => state.role === "qa";
+let qaReadyOnly = localStorage.getItem("panelQaReady") === "1"; // "Para probar": only green and yellow, green first
+const qaReadyMem = new Map(); // "project|KEY" -> { t, data } (list view: counts only)
+const qaTicketMem = new Map(); // "project|KEY" -> { t, data } (detail: with the dev's standards and screenshots)
+const qaSetupMem = new Map(); // project -> { t, p } : Playwright configs and testing skills
+const QA_TTL = 60_000;
+const QR_RANK = { green: 0, yellow: 1, grey: 2 };
+const QR_ICON = { green: "check-circle-fill", yellow: "clock", grey: "dot-fill" };
+const QR_STD_ICON = { pass: "check-circle-fill", fail: "x-circle-fill", pending: "clock", skip: "skip" };
+const qrReason = (r) => L(r.t, r.v);
+const qaMemGet = (m, k) => { const h = m.get(k); return h && Date.now() - h.t < QA_TTL ? h.data : null; };
+
+function qaDecorateRow(row, i, project) {
+  if (!qaRole()) return;
+  row.dataset.key = i.key;
+  row.dataset.pos = String(row.parentNode ? row.parentNode.querySelectorAll(".jissue").length : 0);
+  const line = el("button", "qr-line"); line.type = "button"; line.setAttribute("aria-expanded", "false");
+  line.append(el("span", "qr-badge qr-wait", L("Comprobando…")), el("span", "qr-why"), oct("chevron-down"));
+  line.title = L("Ver por qué y las comprobaciones del dev");
+  line.onclick = () => qaToggleDetail(row, i, project, line);
+  row.querySelector(".jsum").after(line);
+  const known = qaMemGet(qaReadyMem, `${project}|${i.key}`);
+  if (known) qaPaintRow(row, known);
+}
+function qaPaintRow(row, r) {
+  const line = row.querySelector(".qr-line");
+  if (!line) return;
+  const badge = line.querySelector(".qr-badge"), why = line.querySelector(".qr-why");
+  if (!r || r.error || !r.verdict) {
+    badge.className = "qr-badge qr-grey"; badge.replaceChildren(document.createTextNode(L("Sin datos")));
+    why.textContent = r?.error && r.error !== "not found" ? r.error : ""; row.dataset.level = "grey"; return;
+  }
+  const v = r.verdict;
+  row.dataset.level = v.level;
+  badge.className = "qr-badge qr-" + v.level;
+  badge.replaceChildren(oct(QR_ICON[v.level]), document.createTextNode(L(v.label)));
+  // The line shows the most telling reason (the PR one, else the status); the title has all of them.
+  const main = v.reasons.find((x) => /^\{p\}/.test(x.t)) || v.reasons[0];
+  why.textContent = main ? qrReason(main) : "";
+  line.title = v.reasons.map(qrReason).join("\n");
+}
+async function qaAfterJira(list, project, fresh) {
+  if (!qaRole()) return;
+  const rows = [...list.querySelectorAll(".jissue[data-key]")];
+  qaFilterChip(list);
+  if (!rows.length) return;
+  const seq = (qaAfterJira.seq = (qaAfterJira.seq || 0) + 1);
+  // Playwright and skills: once per project (5 min), they don't change with the list.
+  qaSetupFor(project).then((s) => { if (!list.isConnected) return; for (const row of rows) qaE2eButtons(row, project, s); qaToolsNote(list, project, s); }).catch(() => {});
+  const keys = rows.map((r) => r.dataset.key).filter((k) => fresh || !qaMemGet(qaReadyMem, `${project}|${k}`));
+  if (keys.length) {
+    try {
+      const r = await api(`/api/jira/ready?project=${encodeURIComponent(project)}&keys=${keys.map(encodeURIComponent).join(",")}${fresh ? "&fresh=1" : ""}`);
+      for (const [k, v] of Object.entries(r.items || {})) qaReadyMem.set(`${project}|${k}`, { t: Date.now(), data: v });
+    } catch (e) {
+      if (seq !== qaAfterJira.seq || !list.isConnected) return;
+      for (const row of rows) { const b = row.querySelector(".qr-badge"); if (b && b.classList.contains("qr-wait")) { b.className = "qr-badge qr-grey"; b.textContent = L("Sin datos"); row.querySelector(".qr-why").textContent = e.message; } }
+      return;
+    }
+  }
+  if (seq !== qaAfterJira.seq || !list.isConnected) return;
+  for (const row of rows) qaPaintRow(row, qaMemGet(qaReadyMem, `${project}|${row.dataset.key}`));
+  qaApplyFilter(list);
+}
+// "Para probar": a chip next to the status filters. On: green first, then yellow; "Aún no" hidden.
+function qaFilterChip(list) {
+  let bar = list.querySelector(".jcats");
+  if (!bar) { bar = el("div", "jcats"); list.prepend(bar); }
+  const b = el("button", "jscope qr-chip"); b.type = "button"; b.setAttribute("aria-pressed", String(qaReadyOnly));
+  b.append(oct("checklist"), document.createTextNode(L("Para probar")));
+  b.title = L("Solo las que están listas o casi listas para probar, las listas primero");
+  b.onclick = () => { qaReadyOnly = !qaReadyOnly; localStorage.setItem("panelQaReady", qaReadyOnly ? "1" : "0"); b.setAttribute("aria-pressed", String(qaReadyOnly)); qaApplyFilter(list); };
+  bar.append(b);
+}
+function qaApplyFilter(list) {
+  const rows = [...list.querySelectorAll(".jissue[data-key]")];
+  const rank = (r) => (qaReadyOnly && r.dataset.level ? QR_RANK[r.dataset.level] : 0);
+  rows.sort((a, b) => rank(a) - rank(b) || Number(a.dataset.pos) - Number(b.dataset.pos));
+  for (const r of rows) { r.hidden = qaReadyOnly && r.dataset.level === "grey"; list.append(r); }
+  list.querySelector(".qr-empty")?.remove();
+  if (qaReadyOnly && rows.length && rows.every((r) => r.hidden)) list.append(el("div", "jnote qr-empty", L("Ninguna está lista para probar todavía.")));
+}
+
+function qaSetupFor(project, fresh) {
+  const hit = qaSetupMem.get(project);
+  if (!fresh && hit && Date.now() - hit.t < 300_000) return hit.p;
+  const p = api(`/api/qa/setup?project=${encodeURIComponent(project)}`);
+  qaSetupMem.set(project, { t: Date.now(), p });
+  p.catch(() => qaSetupMem.delete(project));
+  return p;
+}
+// With a Playwright config in the project: "Escribir el test e2e de este ticket" and "Ejecutar los e2e", next to "Probar (QA)".
+function qaE2eButtons(row, project, setup) {
+  if (!setup?.playwright?.length || row.querySelector(".qr-e2e")) return;
+  let btns = row.querySelector(".jbtns");
+  if (!btns) { btns = el("div", "jbtns"); row.append(btns); }
+  const key = row.dataset.key, summary = row.querySelector(".jsum")?.textContent || "";
+  const where = setup.playwright.map((x) => (x.repo ? `${x.repo}/` : "") + x.config).join(", ");
+  for (const [mode, icon, label, help] of [
+    ["e2e-write", "pencil", "Escribir el test e2e de este ticket", "Abre una tarea en la que Claude escribe un spec de Playwright que cubre los criterios de aceptación ({w})"],
+    ["e2e-run", "play", "Ejecutar los e2e", "Abre una tarea en la que Claude lanza los e2e de Playwright relacionados con el ticket y hace un informe ({w})"],
+  ]) {
+    const t = linkedTask(project, (c) => c.qaKind === mode && jiraKeyOf(c) === key);
+    const b = el("button", "btn sm qr-e2e"); b.type = "button";
+    b.append(oct(icon), document.createTextNode(t && !t.archived ? L(mode === "e2e-write" ? "Abrir el test e2e" : "Abrir los e2e") : L(label)));
+    b.title = t && !t.archived ? L("Abrir la tarea de {k}", { k: key }) : L(help, { w: where });
+    b.onclick = () => (t && !t.archived ? openLinked(t) : qaE2e({ key, summary }, b, mode));
+    btns.append(b);
+  }
+}
+// Testing skills or plugins switched off in this project: one line above the list, with a one-click enable.
+function qaToolsNote(list, project, setup) {
+  list.querySelector(".qr-tools")?.remove();
+  const off = [...setup.skills.filter((x) => !x.enabled).map((x) => ["skill", x.name]), ...setup.plugins.filter((x) => !x.enabled).map((x) => ["plugin", x.name])];
+  if (!setup.playwright?.length || !off.length) return;
+  const note = el("div", "jnote qr-tools");
+  note.append(document.createTextNode(L("Para los e2e tienes skills de pruebas apagadas aquí: {l}.", { l: off.map((x) => x[1]).join(", ") }) + " "));
+  const on = el("button", "linkbtn qr-enable"); on.type = "button";
+  on.append(oct("plug"), document.createTextNode(off.length === 1 ? L("Activar {n} en este proyecto", { n: off[0][1] }) : L("Activar {c} skills de pruebas en este proyecto", { c: off.length })));
+  on.onclick = () => qaEnableTools(project, off, on);
+  note.append(on);
+  (list.querySelector(".jcats") || list.firstChild)?.after(note);
+}
+async function qaEnableTools(project, list, btn) {
+  btn.disabled = true;
+  try {
+    for (const [kind, name] of list) await api("/api/tools", { project, kind, name, enabled: true });
+    toast(L(list.length === 1 ? "{n} activada en {p}" : "{c} activadas en {p}", { n: list[0][1], c: list.length, p: project }));
+    await qaSetupFor(project, true);
+    refreshJira();
+  } catch (e) { toast(e.message, 6000, "error"); btn.disabled = false; }
+}
+// Same path as "Probar (QA)": the server gathers the ticket into files, then a task in its own copy gets a short message.
+async function qaE2e(i, btn, mode) {
+  const cur = sideChat();
+  if (!cur || btn.disabled) return;
+  const project = cur.project;
+  const ws = state.projects.find((x) => x.name === project)?.workspace;
+  const repo = cur.pseudo ? (ws ? ghRepoName : "") : cur.repo || "";
+  const isRepo = cur.pseudo ? !ws || !!repo : cur.isRepo !== false;
+  const was = [...btn.childNodes];
+  btn.disabled = true; btn.replaceChildren(oct("sync", "spin"), document.createTextNode(L("Reuniendo…")));
+  try {
+    const g = await api("/api/jira/qa", { project, repo, key: i.key, mode });
+    const branch = mode === "e2e-write" ? `e2e/${i.key}` : `qa/${i.key}-e2e`;
+    const { id } = await api("/api/chats", { project, repo, title: `${i.key} · e2e · ${i.summary}`.slice(0, 80), jiraKey: i.key, qa: g.id, text: g.text,
+      chrome: mode === "e2e-write", mode: prefs.mode, ...newModel(), worktree: isRepo, branch: isRepo ? branch : "" });
+    toast(L(mode === "e2e-write" ? "{x}: tarea para escribir su test e2e" : "{x}: tarea para ejecutar los e2e", { x: i.key }));
+    await refreshState(); openChat(id); location.hash = id;
+  } catch (e) { toast(e.message, 6000, "error"); }
+  finally { btn.disabled = false; btn.replaceChildren(...was); }
+  refreshJira(true);
+}
+
+// The expandable line: why, the PRs with their CI, and "Comprobaciones del DEV" (the quality report the dev attached to the PR).
+async function qaToggleDetail(row, i, project, line) {
+  const open = row.querySelector(".qr-detail");
+  if (open) { open.remove(); line.setAttribute("aria-expanded", "false"); return; }
+  const box = el("div", "qr-detail"); box.append(loading(L("Cargando…")));
+  line.after(box); line.setAttribute("aria-expanded", "true");
+  const k = `${project}|${i.key}`;
+  let r = qaMemGet(qaTicketMem, k);
+  try {
+    if (!r) { r = await api(`/api/jira/ticket?project=${encodeURIComponent(project)}&key=${encodeURIComponent(i.key)}`); qaTicketMem.set(k, { t: Date.now(), data: r }); }
+  } catch (e) { box.replaceChildren(el("div", "jnote", e.message)); return; }
+  if (!box.isConnected) return;
+  qaRenderDetail(box, r);
+}
+function qrLink(href, text, cls) { const a = el("a", cls || null, text); a.href = href; a.target = "_blank"; a.rel = "noopener noreferrer"; return a; }
+function qaRenderDetail(box, r) {
+  box.replaceChildren();
+  if (r.error || !r.verdict) { box.append(el("div", "jnote", r.error || L("Sin datos"))); return; }
+  const ul = el("ul", "qr-reasons");
+  for (const x of r.verdict.reasons) ul.append(el("li", null, qrReason(x)));
+  box.append(ul);
+  const live = (r.prs || []).filter((p) => p.state !== "CLOSED");
+  if (!live.length) { box.append(el("div", "jnote", L("Sin PR enlazado: no hay comprobaciones del dev que mirar."))); return; }
+  for (const p of live) {
+    const pr = el("div", "qr-pr");
+    const head = el("div", "qr-prhead");
+    head.append(oct(p.state === "MERGED" ? "git-merge" : "git-pull-request"), qrLink(p.url, `${p.repo.split("/").pop()}#${p.number}`, "qr-prnum"), el("span", "qr-prtitle", p.title || ""));
+    const st = el("span", "qr-pill " + (p.state === "MERGED" ? "qr-merged" : p.draft ? "qr-draft" : "qr-open"), L(p.state === "MERGED" ? "Fusionado" : p.draft ? "Borrador" : "Abierto"));
+    const ci = p.ci || { state: "none" };
+    const ciPill = el("span", "qr-pill qr-ci-" + ci.state, L({ success: "CI en verde", failure: "CI en rojo", pending: "CI en curso", none: "Sin CI" }[ci.state] || "Sin CI"));
+    if (ci.failed?.length) ciPill.title = ci.failed.join("\n");
+    const pills = el("div", "qr-pills"); pills.append(st, ciPill);
+    pr.append(head, pills);
+    if (p.error) pr.append(el("div", "jnote", p.error));
+    pr.append(qaChecksBlock(p));
+    box.append(pr);
+  }
+}
+function qaChecksBlock(p) {
+  const wrap = el("div", "qr-checks");
+  const title = el("div", "qr-chtitle"); title.append(oct("shield-check"), el("b", null, L("Comprobaciones del DEV")));
+  wrap.append(title);
+  const c = p.checks;
+  if (!c) { wrap.append(el("div", "qr-none", L("El dev no ha adjuntado comprobaciones"))); return wrap; }
+  const sum = el("div", "qr-chsum");
+  sum.append(document.createTextNode(c.fail ? L("{f} de {n} fallan", { f: c.fail, n: c.total }) : L("{p} de {n} cumplidas", { p: c.pass, n: c.total })));
+  if (c.sha) sum.append(document.createTextNode(" · " + L("comprobado en")), el("code", null, c.sha));
+  if (c.dirty) sum.append(document.createTextNode(" " + L("con cambios sin commit")));
+  if (c.url) sum.append(document.createTextNode(" · "), qrLink(c.url, L("ver en GitHub")));
+  wrap.append(sum);
+  if (c.stale) {
+    const w = el("div", "qr-stale"); w.append(oct("alert"), document.createTextNode(L("La PR va por {b}: lo comprobado puede no ser lo último", { b: (c.head || "").slice(0, 7) })));
+    wrap.append(w);
+  } else if (c.sha && c.head) wrap.append(el("div", "qr-fresh", L("Es el último commit de la PR")));
+  const list = el("ul", "qr-stds");
+  for (const it of c.items || []) {
+    const li = el("li", "qr-std qr-" + it.state);
+    const top = el("div", "qr-stdtop"); top.append(oct(QR_STD_ICON[it.state] || "clock"), el("span", "qr-stdname", it.name));
+    if (it.warnOnly) top.append(el("span", "qr-note", L("solo avisa")));
+    li.append(top);
+    if (it.result) li.append(el("div", "qr-stdres", it.result));
+    if (it.shots?.length) {
+      const shots = el("div", "qr-shots");
+      for (const s of it.shots.slice(0, 12)) { const a = qrLink(s.url, s.label || L("captura"), s.failed ? "qr-shotbad" : ""); a.prepend(oct("eye")); shots.append(a); }
+      if (it.shots.length > 12) shots.append(el("span", "qr-note", L("y {n} más", { n: it.shots.length - 12 })));
+      li.append(shots);
+    }
+    list.append(li);
+  }
+  wrap.append(list);
+  return wrap;
+}
+// Changing "Yo soy" in Preferences redraws the Jira tab with or without the QA view.
+new MutationObserver(() => { if (jiraFor) refreshJira(); }).observe(document.body, { attributes: true, attributeFilter: ["data-role"] });
 
 // ---------- Vista del proyecto (from the Jira tab): blockers, epics and QA, ordered by role ----------
 // One dialog for QA, product and EMs over the same Jira project; the role only changes what comes first.
@@ -7278,6 +7748,225 @@ document.querySelectorAll("#pvDlg [data-role]").forEach((b) => b.onclick = () =>
   $("#pvBody").scrollTop = 0;
 });
 $("#pvRefresh").onclick = () => loadProjectView(true);
+
+// ---------- Estado del proyecto: sprint, epics, context health, PRs and QA in one screen, with Claude actions ----------
+// For EMs and PMs it is the first thing in Detalles; anyone opens it from the Jira tab. Both roles see every section and
+// both groups of actions: PM gets "Producto" first, EM "Equipo" first. An action asks the server to write the data it
+// gathered into files and starts a task (at a workspace's root) whose first message only says what to produce and where.
+const ES_ACTIONS = {
+  product: [
+    ["stakeholders", "Informe para stakeholders", "Avance de las épicas, riesgos y fechas, para negocio"],
+    ["release", "Notas de la release", "Lo terminado y los PRs fusionados, para quien lo usa"],
+    ["readiness", "Tickets sin criterios de aceptación o sin diseño", "Propone los criterios o a quién pedir el diseño"],
+    ["docs", "Documentación que falta", "Redacta lo que falta o la petición a quien deba darlo"],
+  ],
+  team: [
+    ["sprint", "Informe del sprint", "Avance, alcance añadido, bloqueos y riesgo"],
+    ["daily", "Preparar la daily", "Por persona: qué se movió, en qué está, qué la bloquea"],
+    ["retro", "Preparar la retro", "Qué fue bien y qué no, con datos"],
+    ["stuck", "Qué lleva días parado y por qué", "Tickets en curso sin moverse y PRs sin revisión"],
+    ["message", "Mensaje al equipo", "Un borrador corto sobre cómo va el sprint"],
+  ],
+};
+let esProject = null, esData = null, esSeq = 0;
+const esCache = new Map(); // project -> { t, data }: also feeds the summary in Detalles
+const esLoading = new Set();
+const esManager = () => state.role === "em" || state.role === "pm";
+function openEstado(project) {
+  esProject = project; esData = esCache.get(project)?.data || null;
+  $("#stSub").textContent = project; $("#stFoot").textContent = "";
+  $("#stBody").replaceChildren(loading(L("Cargando…")));
+  if (!$("#stDlg").open) $("#stDlg").showModal();
+  if (esData) renderEstado();
+  loadEstado(false);
+}
+async function loadEstado(fresh) {
+  const project = esProject, seq = ++esSeq, box = $("#stBody");
+  setBusy($("#stRefresh"), box, true);
+  try { esData = await api(`/api/estado?project=${encodeURIComponent(project)}${fresh ? "&fresh=1" : ""}`); esCache.set(project, { t: Date.now(), data: esData }); }
+  catch (e) { if (seq === esSeq) box.replaceChildren(el("div", "jnote", e.message)); return; }
+  finally { if (seq === esSeq) setBusy($("#stRefresh"), box, false); }
+  if (seq !== esSeq) return;
+  renderEstado();
+  if (sideChat()?.project === project) renderSbEstado(sideChat());
+}
+function esDaysLeft(s) {
+  if (s.daysLeft == null) return "";
+  return s.daysLeft > 1 ? L("quedan {n} días", { n: s.daysLeft }) : s.daysLeft === 1 ? L("queda 1 día") : s.daysLeft === 0 ? L("termina hoy") : L("terminó hace {n} días", { n: -s.daysLeft });
+}
+function esStat(value, label, kind) { const d = el("div", "esstat" + (kind ? " " + kind : "")); d.append(el("b", "num", String(value)), el("span", null, label)); return d; }
+function esMore(title, rows) { const d = el("details", "esmore"); d.append(el("summary", null, title), ...rows); return d; }
+const ES_CATS = [["new", "Por hacer", "var(--fg-muted)"], ["indeterminate", "En curso", "var(--accent)"], ["done", "Hechas", "var(--success)"]];
+const esSections = {
+  sprint(d) {
+    const s = d.sprint;
+    const { box, body } = pvBox("clock", L("Sprint"), null, s?.name && s.start && s.end ? `${pvDate(s.start)} → ${pvDate(s.end)}` : "");
+    if (!d.jira.configured) { body.append(el("div", "jnote", L("Jira no está conectado."))); return box; }
+    if (!d.jira.linked) { body.append(el("div", "jnote", L("{p} aún no tiene un proyecto de Jira.", { p: d.project }))); return box; }
+    if (!s || s.error || s.none) { body.append(el("div", "jnote", s?.error || s?.none || L("No hay ningún sprint en curso."))); return box; }
+    const head = el("div", "esline"); head.append(el("b", null, s.name));
+    const left = esDaysLeft(s); if (left) head.append(el("span", s.daysLeft < 0 ? "pvtag danger" : s.daysLeft <= 2 ? "pvtag attention" : "muted", left));
+    if (s.goal) head.append(el("span", "muted", L("Objetivo: {g}", { g: s.goal })));
+    body.append(head);
+    // Progress by status category: by points when the site has them, else by tickets.
+    const pts = s.hasPoints && s.points > 0, total = pts ? s.points : s.issues;
+    const bar = el("div", "esbar"); bar.setAttribute("role", "img");
+    bar.setAttribute("aria-label", ES_CATS.map(([k, label]) => `${L(label)}: ${s.totals[k].issues}`).join(", "));
+    const legend = el("div", "eslegend");
+    for (const [k, label, c] of ES_CATS) {
+      const v = pts ? s.totals[k].points : s.totals[k].issues;
+      if (total && v) { const i = el("i"); i.style.width = (100 * v / total) + "%"; i.style.background = c; bar.append(i); }
+      const sp = el("span"); sp.style.setProperty("--c", c);
+      sp.append(document.createTextNode(`${L(label)} ${s.totals[k].issues}`));
+      if (s.hasPoints) sp.append(el("em", null, L("{n} pt", { n: s.totals[k].points })));
+      legend.append(sp);
+    }
+    body.append(bar, legend);
+    const stats = el("div", "esstats");
+    stats.append(esStat(`${s.donePct} %`, L("hecho ({d} de {t} tickets)", { d: s.totals.done.issues, t: s.issues })));
+    if (s.hasPoints) stats.append(esStat(s.points, L("puntos")));
+    stats.append(esStat(s.added.length + (s.hasPoints && s.addedPoints ? ` · ${s.addedPoints} pt` : ""), L("añadidos después de empezar"), s.added.length ? "warn" : ""));
+    stats.append(esStat(s.blockers, L("bloqueados"), s.blockers ? "bad" : ""));
+    stats.append(esStat(s.stale.length, L("en curso sin moverse {n}+ días", { n: s.staleDays }), s.stale.length ? "warn" : ""));
+    body.append(stats);
+    if (s.added.length) body.append(esMore(L("Añadido después de empezar ({n})", { n: s.added.length }),
+      s.added.map((a) => pvIssue(a, [], [a.how === "created" ? L("creada el {d}", { d: pvDate(a.at) }) : L("metida el {d}", { d: pvDate(a.at) }), a.points != null && L("{n} pt", { n: a.points })]))));
+    if (s.stale.length) body.append(esMore(L("Parado ({n})", { n: s.stale.length }),
+      s.stale.map((x) => pvIssue({ ...x, category: "indeterminate" }, x.blocked ? [el("span", "pvtag danger", L("Bloqueada"))] : [], [x.assignee || L("Sin asignar"), L("sin cambios desde hace {n} días", { n: x.idleDays })]))));
+    if (s.others?.length) body.append(el("div", "jnote", L("También en curso: {s}", { s: s.others.join(", ") })));
+    return box;
+  },
+  actions(d) {
+    const { box, body } = pvBox("sparkle-fill", L("Pedir a Claude"), null, L("borradores: nada se publica sin preguntarte"));
+    for (const g of state.role === "pm" ? ["product", "team"] : ["team", "product"]) {
+      body.append(el("h4", null, L(g === "product" ? "Producto" : "Equipo")));
+      const grid = el("div", "esacts");
+      for (const [k, title, what] of ES_ACTIONS[g]) {
+        const b = el("button", "esact"); b.type = "button"; b.dataset.action = k;
+        b.append(el("b", null, L(title)), el("span", null, L(what)));
+        b.onclick = () => estadoAction(k, title, b);
+        grid.append(b);
+      }
+      body.append(grid);
+    }
+    body.append(el("div", "jnote", L("Cada una abre una tarea en {p} con un mensaje corto: los datos de esta pantalla van en ficheros que Claude lee.", { p: d.project })));
+    return box;
+  },
+  epics(d) { return d.overview ? pvSections.epics(d.overview) : null; },
+  context(d) {
+    const c = d.context, { box, body } = pvBox("file", L("Salud del contexto"), null, c.linked && c.checkedAt ? L("comprobado {a}", { a: ago(c.checkedAt) }) : "");
+    if (!c.linked) {
+      body.append(el("div", "jnote", L("{p} no tiene documento compartido: Claude no tiene el contexto del proyecto.", { p: d.project })));
+      const add = el("button", "linkbtn"); add.type = "button";
+      add.append(oct("plus"), document.createTextNode(L("Añadir desde un documento externo")));
+      add.onclick = () => add.replaceWith(docEditor(d.project, null, (ok) => (ok ? loadEstado(true) : renderEstado())));
+      body.append(add);
+      return box;
+    }
+    const head = el("div", "esline"); head.append(extLink(c.url, c.title || c.url));
+    const view = el("button", "linkbtn"); view.type = "button"; view.append(oct("eye"), document.createTextNode(L("Ver contexto"))); view.onclick = () => openContextView(d.project);
+    head.append(view); body.append(head);
+    if (!c.checkedAt) body.append(el("div", "jnote", L("Aún no hay copia local: pulsa Actualizar")));
+    if (c.error) body.append(el("div", "jnote", L("La última comprobación falló: {e}", { e: c.error })));
+    body.append(el("h4", null, L("Enlaces que fallan ({n})", { n: c.failing.length })));
+    if (!c.failing.length) body.append(el("div", "jnote", L("Todos los enlaces se leen bien.")));
+    for (const f of c.failing) { const r = el("div", "jissue"); r.append(el("div", "jsum", f.title), el("div", "pvby", f.error)); body.append(r); }
+    const miss = c.missingEpics;
+    if (miss?.length) {
+      // A long list folds: the count is what matters at a glance.
+      const more = esMore(L("Épicas que el documento no menciona ({n})", { n: miss.length }), miss.map((e) => pvIssue({ ...e, status: L("Épica"), category: "new" })));
+      more.open = miss.length <= 3; body.append(more);
+    } else {
+      body.append(el("h4", null, L("Épicas que el documento no menciona")));
+      body.append(el("div", "jnote", !miss ? (d.jira.linked ? L("Se comprueba cuando hay copia local y se leen las épicas.") : L("Vincula un proyecto de Jira para comprobarlo.")) : L("Todas las épicas abiertas salen en el documento.")));
+    }
+    return box;
+  },
+  prs(d) {
+    const p = d.prs;
+    const { box, body } = pvBox("git-pull-request", "PRs", p.error ? null : p.flagged.length, p.error ? "" : L("{n} abiertos · {d}+ días o sin revisión", { n: p.open, d: p.days }));
+    if (p.error) { body.append(el("div", "jnote", p.error)); return box; }
+    if (!p.repos?.length) body.append(el("div", "jnote", L("{p} no tiene repos en GitHub (o gh no tiene sesión).", { p: d.project })));
+    else if (!p.flagged.length) body.append(el("div", "jnote", L("Ningún PR abierto lleva {d}+ días ni espera revisión.", { d: p.days })));
+    for (const x of p.flagged) {
+      const row = el("div", "jissue"), top = el("div", "jtop");
+      const a = extLink(x.url, `${String(x.repo).split("/")[1] || x.repo}#${x.number}`, "jkey");
+      top.append(a);
+      if (x.draft) top.append(el("span", "jstat new", L("Borrador")));
+      if (x.noReview) top.append(el("span", "pvtag attention", L("Sin revisión")));
+      if (x.old) top.append(el("span", "pvtag " + (x.ageDays >= 2 * p.days ? "danger" : "attention"), L("{n} días", { n: x.ageDays })));
+      top.append(el("span", "jmeta", [x.author, x.idleDays != null && L("último cambio: {a}", { a: pvAgo(Date.now() - x.idleDays * 86_400_000) })].filter(Boolean).join(" · ")));
+      row.append(top, el("div", "jsum", x.title));
+      body.append(row);
+    }
+    for (const n of p.notes || []) body.append(el("div", "jnote", n));
+    return box;
+  },
+  qa(d) { return d.overview ? pvSections.qa(d.overview) : null; },
+};
+function renderEstado() {
+  const d = esData, box = $("#stBody");
+  if (!d) return;
+  $("#stSub").textContent = d.jira?.linked ? L("{p} · proyecto de Jira {k}", { p: esProject, k: d.jira.linked }) : esProject;
+  box.replaceChildren(...["sprint", "actions", "epics", "context", "prs", "qa"].map((k) => esSections[k](d)).filter(Boolean));
+  if (d.jira?.error) box.prepend(el("div", "jnote", d.jira.error));
+  $("#stFoot").textContent = L("Leído {a}. Se guarda un minuto; ↻ lo vuelve a leer.", { a: ago(d.at) });
+}
+$("#stRefresh").onclick = () => loadEstado(true);
+// A Claude action: the server writes the data into estado/<project>-<hex>/, then a task starts with a short message.
+async function estadoAction(action, title, btn) {
+  if (btn.disabled) return;
+  const project = esProject, was = [...btn.childNodes];
+  btn.disabled = true; btn.replaceChildren(el("b", null, L(title)), el("span", null, L("Reuniendo…")));
+  try {
+    const g = await api("/api/estado/prepare", { project, action });
+    const { id } = await api("/api/chats", { project, repo: "", title: g.title, estado: g.id, text: g.text, mode: prefs.mode, ...newModel() });
+    $("#stDlg").close();
+    toast(L("{x}: tarea nueva en {p}", { x: L(title), p: project }));
+    await refreshState(); openChat(id); location.hash = id;
+  } catch (e) { toast(e.message, 6000, "error"); }
+  finally { btn.disabled = false; btn.replaceChildren(...was); }
+}
+// Detalles, for EM and PM: a short summary and the way in.
+function renderSbEstado(c) {
+  const box = $("#sbEstado"), project = c?.project;
+  if (!box) return;
+  if (!esManager() || !project || !state.projects?.some((p) => p.name === project)) { box.replaceChildren(); return; }
+  const hit = esCache.get(project), d = hit?.data;
+  box.replaceChildren();
+  const s = d?.sprint;
+  if (s?.name) {
+    box.append(el("div", null, [s.name, esDaysLeft(s)].filter(Boolean).join(" · ")));
+    const bar = el("div", "bar"), f = el("i"); f.style.width = s.donePct + "%"; bar.append(f);
+    bar.setAttribute("role", "progressbar"); bar.setAttribute("aria-valuemin", "0"); bar.setAttribute("aria-valuemax", "100"); bar.setAttribute("aria-valuenow", String(s.donePct));
+    bar.setAttribute("aria-label", L("Avance del sprint"));
+    box.append(bar, el("div", "muted", L("{d} de {t} hechos · {b} bloqueados", { d: s.totals.done.issues, t: s.issues, b: s.blockers })));
+  }
+  if (d) {
+    const bits = [];
+    if (d.prs?.flagged?.length) bits.push(L("{n} PRs viejos o sin revisión", { n: d.prs.flagged.length }));
+    if (d.context?.missingEpics?.length) bits.push(L("{n} épicas fuera del documento", { n: d.context.missingEpics.length }));
+    if (!d.context?.linked) bits.push(L("sin documento compartido"));
+    if (bits.length) box.append(el("div", "muted", bits.join(" · ")));
+  } else box.append(el("div", "muted", L("Sprint, épicas, contexto, PRs y QA de un vistazo, y Claude para informes, la daily, la retro o mensajes.")));
+  const open = el("button", "btn sm primary esopen"); open.type = "button";
+  open.append(oct("pulse"), document.createTextNode(L("Abrir el estado del proyecto")));
+  open.onclick = () => openEstado(project);
+  box.append(open);
+  if ((!hit || Date.now() - hit.t > 60_000) && !esLoading.has(project)) {
+    esLoading.add(project);
+    api(`/api/estado?project=${encodeURIComponent(project)}`).then((data) => esCache.set(project, { t: Date.now(), data }), () => esCache.set(project, { t: Date.now(), data: null }))
+      .finally(() => { esLoading.delete(project); if (sideChat()?.project === project) renderSbEstado(sideChat()); });
+  }
+}
+// EM / PM: Calidad and MCP y skills (for developers) go below and start folded, once; back to DEV or QA they open again.
+function estadoRoleDefaults() {
+  const mgr = esManager(), was = localStorage.getItem("panelRoleFolded") === "1";
+  if (mgr === was) return;
+  for (const k of ["qual", "ext"]) { const d = document.querySelector(`details.sb[data-k="${k}"]`); if (d) d.open = !mgr; }
+  if (mgr) localStorage.setItem("panelRoleFolded", "1"); else localStorage.removeItem("panelRoleFolded");
+}
+new MutationObserver(() => { estadoRoleDefaults(); const c = sideChat(); if (c) renderSbEstado(c); }).observe(document.body, { attributes: true, attributeFilter: ["data-role"] });
 
 // ---------- GitHub (right sidebar): PRs, Actions, Dependabot ----------
 let ghFor = null, ghSeq = 0;

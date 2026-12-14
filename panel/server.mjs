@@ -24,7 +24,9 @@ import { createContext } from "./context.mjs";
 import { parseTeamDoc, skillsFor, writePlugin } from "./team.mjs";
 import { createTriage, BOARD_ID_RE } from "./triage.mjs";
 import { createJira, JIRA_KEY_RE, JIRA_ISSUE_RE } from "./jira.mjs";
-import { createQa } from "./qa.mjs";
+import { createQa, QA_MODES } from "./qa.mjs";
+import { createReadiness, compact as readyCompact, findPlaywright, testingTools } from "./readiness.mjs";
+import { createStatus, epicsNotInDoc, ESTADO_ACTIONS } from "./status.mjs";
 import * as copilot from "./copilot.mjs";
 
 const PORT = Number(process.env.CLAUDE_PANEL_PORT || 4777);
@@ -47,6 +49,8 @@ fs.mkdirSync(EVIDENCE, { recursive: true });
 // "Probar (QA)" from the Jira tab: one folder per QA task with the issue, its comments and its PRs as Markdown (qa.mjs).
 const QA_DIR = path.join(DATA, "qa");
 const TRIAGE_DIR = path.join(DATA, "triage");
+// "Estado del proyecto" → a Claude action (report, daily, retro…): one folder per task with the data the panel gathered (status.mjs).
+const ESTADO_DIR = path.join(DATA, "estado");
 const UPLOAD_MAX = 30 * 1024 * 1024;
 // Images Claude can see as images (the API takes these four, up to ~5 MB each); any other file goes by its path.
 const IMAGE_TYPES = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp" };
@@ -91,6 +95,28 @@ const EN = {
   "Los conectores de claude.ai se quitan en claude.ai → Ajustes → Conectores": "claude.ai connectors are removed on claude.ai → Settings → Connectors",
   "Este servidor no lo añadiste tú: apágalo en todo, o quita el plugin que lo trae con /plugin": "You didn't add this server: turn it off everywhere, or remove the plugin that brings it with /plugin",
   "Acción no válida": "Invalid action",
+  "{k} no tiene tablero": "{k} has no board",
+  "No hay ningún sprint en curso.": "No sprint is running.",
+  "Sprint no válido": "Invalid sprint",
+  "Informe para stakeholders": "Stakeholder report",
+  "Notas de la release": "Release notes",
+  "Tickets sin criterios de aceptación o sin diseño": "Tickets without acceptance criteria or design",
+  "Documentación que falta": "Missing documentation",
+  "Informe del sprint": "Sprint report",
+  "Preparar la daily": "Prepare the daily",
+  "Preparar la retro": "Prepare the retro",
+  "Qué lleva días parado y por qué": "What has been stuck for days, and why",
+  "Mensaje al equipo": "Message to the team",
+  "Escribe un informe para stakeholders de {p}: avance de las épicas, riesgos y fechas, en lenguaje de negocio.": "Write a stakeholder report for {p}: epic progress, risks and dates, in business language.",
+  "Redacta las notas de la release de {p} con lo terminado y los PRs fusionados: qué cambia para quien lo usa, agrupado.": "Draft the release notes of {p} from what was finished and the merged PRs: what changes for its users, grouped.",
+  "Revisa los tickets abiertos de {p} sin criterios de aceptación o sin diseño (tickets.json): propón los criterios que faltan o a quién pedir el diseño.": "Review the open tickets of {p} without acceptance criteria or design (tickets.json): propose the missing criteria or who to ask for the design.",
+  "Busca la documentación que le falta a {p} (épicas que el documento compartido no menciona, enlaces que fallan, huecos) y redacta lo que falta o la petición a quien deba darlo.": "Find the documentation {p} is missing (epics the shared document doesn't mention, failing links, gaps) and draft what is missing or the request to whoever should provide it.",
+  "Escribe el informe del sprint de {p}: avance, alcance añadido, bloqueos y riesgo de no llegar a la fecha.": "Write the sprint report of {p}: progress, scope added, blockers and the risk of missing the date.",
+  "Prepara la daily de {p}: por persona, qué se movió desde ayer, en qué está y qué la bloquea, y los temas a hablar.": "Prepare the daily of {p}: per person, what moved since yesterday, what they are on and what blocks them, and the topics to discuss.",
+  "Prepara la retro del sprint de {p}: qué fue bien y qué no, con datos (alcance añadido, bloqueos, lo parado) y preguntas para el equipo.": "Prepare the sprint retro of {p}: what went well and what didn't, with data (scope added, blockers, what got stuck) and questions for the team.",
+  "Averigua qué lleva días parado en {p} (tickets en curso sin moverse, PRs sin revisión) y por qué, con git y gh; propón cómo desbloquearlo.": "Find out what has been stuck for days in {p} (tickets in progress that don't move, PRs without review) and why, with git and gh; propose how to unblock it.",
+  "Redacta un mensaje al equipo de {p} sobre cómo va el sprint: corto, claro y con lo que necesita cada uno.": "Draft a message to the {p} team about how the sprint is going: short, clear and with what each person needs.",
+  "Los datos ya los ha reunido el panel en {dir}: empieza por ESTADO.md. Deja el borrador en drafts/{out} de esa carpeta. Lo que vaya fuera (Jira, Confluence, mensajes) es solo un borrador: pregúntame antes de publicar nada.": "The panel already gathered the data in {dir}: start with ESTADO.md. Leave the draft in drafts/{out} in that folder. Anything that goes outward (Jira, Confluence, messages) is only a draft: ask me before publishing anything.",
   "Arregla lo que falla de los estándares de calidad del proyecto:": "Fix what fails in the project's quality standards:",
   "comparado con el diseño": "compared with the design",
   "Imágenes (míralas con Read; en la de diferencias, lo rojo es distinto):": "Images (look at them with Read; in the differences one, red is what differs):",
@@ -474,11 +500,8 @@ const EN = {
   "Tablero no válido": "Invalid board",
   "Ticket no válido": "Invalid issue",
   "Prioridad no válida": "Invalid priority",
-  "Épica no válida": "Invalid epic",
-  "Sprint no válido": "Invalid sprint",
   "Persona no válida": "Invalid person",
   "El comentario está vacío": "The comment is empty",
-  "Acción no válida": "Invalid action",
   "sin épica": "no epic",
   "sin estimar": "not estimated",
   "sin criterios de aceptación": "no acceptance criteria",
@@ -507,7 +530,14 @@ const EN = {
   "Tipo de incidencia no válido": "Invalid issue type",
   "Épica no válida": "Invalid epic",
   "Prueba {key} como QA: \"{sum}\". El material está en {dir}: empieza por INDEX.md (incidencia, criterios, comentarios y PRs). 1) Lista los casos de prueba manuales. 2) Pruébalos en el navegador con Claude in Chrome si la app arranca en local. 3) Lanza los e2e de Playwright relacionados, si los hay. 4) Acaba con un informe: pasa / falla / no se puede probar, con las rutas de las evidencias. Pregúntame antes de ejecutar nada que escriba en entornos compartidos.":
-    "QA-test {key}: \"{sum}\". The material is in {dir}: start with INDEX.md (issue, criteria, comments and PRs). 1) List the manual test cases. 2) Run them in the browser with Claude in Chrome if the app runs locally. 3) Run the related Playwright e2e tests, if any. 4) Finish with a report: passed / failed / not testable, with the paths of the evidence. Ask me before running anything that writes to shared environments."
+    "QA-test {key}: \"{sum}\". The material is in {dir}: start with INDEX.md (issue, criteria, comments and PRs). 1) List the manual test cases. 2) Run them in the browser with Claude in Chrome if the app runs locally. 3) Run the related Playwright e2e tests, if any. 4) Finish with a report: passed / failed / not testable, with the paths of the evidence. Ask me before running anything that writes to shared environments.",
+  "Tipo de tarea no válido": "Invalid task type",
+  "Este proyecto no tiene configuración de Playwright": "This project has no Playwright config",
+  "Skills de pruebas que puedes usar: {list}.": "Testing skills you can use: {list}.",
+  "Escribe el test e2e de Playwright de {key}: \"{sum}\". El material está en {dir}: empieza por INDEX.md (incidencia, criterios, PRs y dónde está la configuración de Playwright). 1) Sigue el estilo de los specs que ya hay. 2) Un test por criterio de aceptación. 3) Ejecútalo hasta que pase con el código del PR; si falla por un bug de la app, dilo. 4) Guarda la salida en evidence/ y haz commit del spec en esta rama; no abras PR sin preguntarme.":
+    "Write the Playwright e2e test for {key}: \"{sum}\". The material is in {dir}: start with INDEX.md (issue, criteria, PRs and where the Playwright config is). 1) Follow the style of the existing specs. 2) One test per acceptance criterion. 3) Run it until it passes against the PR's code; if it fails because of an app bug, say so. 4) Save the output in evidence/ and commit the spec on this branch; don't open a PR without asking me.",
+  "Ejecuta los e2e de Playwright para {key}: \"{sum}\". El material está en {dir}: empieza por INDEX.md. 1) Trae el código del PR como dice prs.md. 2) Lanza primero los specs relacionados con el ticket y luego el resto. 3) Acaba con un informe: pasan / fallan / inestables, con las rutas de las trazas y capturas en evidence/. No cambies el código para que pasen.":
+    "Run the Playwright e2e tests for {key}: \"{sum}\". The material is in {dir}: start with INDEX.md. 1) Bring in the PR's code as prs.md says. 2) Run the specs related to the ticket first, then the rest. 3) Finish with a report: passing / failing / flaky, with the paths of the traces and screenshots in evidence/. Don't change the code to make them pass.",
 };
 function tr(lang, es, vars) {
   const s = lang === "en" ? EN[es] ?? es : es;
@@ -1009,6 +1039,7 @@ function purgeUploads() {
   const dirsOf = (list) => new Set(list.flatMap((c) => c.log || []).flatMap((e) => e.files || []).map((f) => path.dirname(String(f.path || ""))));
   const open = dirsOf([...chats.values()].filter((c) => !c.archived)), any = dirsOf([...chats.values()]);
   purgeEvidence(); // first: it must run even when there is no uploads folder yet
+  purgeEstado();
   let n = 0;
   let names = [];
   try { names = fs.readdirSync(UPLOADS); } catch { return 0; }
@@ -1036,6 +1067,20 @@ function purgeEvidence() {
   try { names = fs.readdirSync(QA_DIR); } catch { names = []; }
   for (const id of names) {
     const c = used.get(id), dir = path.join(QA_DIR, id);
+    try {
+      if (c ? !c.archived : Date.now() - fs.statSync(dir).mtimeMs < 86400000) continue;
+      fs.rmSync(dir, { recursive: true, force: true });
+    } catch {}
+  }
+}
+
+// "Estado del proyecto" folders: kept while their task is open; one no task uses (prepared but never started) waits a day.
+function purgeEstado() {
+  const used = new Map([...chats.values()].filter((c) => c.estado).map((c) => [c.estado, c]));
+  let names = [];
+  try { names = fs.readdirSync(ESTADO_DIR); } catch { return; }
+  for (const id of names) {
+    const c = used.get(id), dir = path.join(ESTADO_DIR, id);
     try {
       if (c ? !c.archived : Date.now() - fs.statSync(dir).mtimeMs < 86400000) continue;
       fs.rmSync(dir, { recursive: true, force: true });
@@ -1201,7 +1246,7 @@ function startRuntime(chat) {
       // Pasted files live in the panel's own folder: Claude may read them without asking.
       // The project's shared context too: Claude reads those files instead of asking Confluence or Jira.
       // A QA task's material (issue, comments, PRs), where Claude also leaves its evidence.
-      additionalDirectories: [UPLOADS, EVIDENCE, ...(shared ? [projectContext.folder(chat.project)] : []), ...(chat.qaDir && fs.existsSync(chat.qaDir) ? [chat.qaDir] : [])],
+      additionalDirectories: [UPLOADS, EVIDENCE, ...(shared ? [projectContext.folder(chat.project)] : []), ...(chat.qaDir && fs.existsSync(chat.qaDir) ? [chat.qaDir] : []), ...(chat.estadoDir && fs.existsSync(chat.estadoDir) ? [chat.estadoDir] : [])],
       // After each turn, a guess of what you'll ask next (rides on the prompt cache, so nearly free).
       promptSuggestions: true,
       agentProgressSummaries: true,
@@ -2535,7 +2580,15 @@ const triageOf = (body) => {
 };
 const qaOf = (body) => {
   const dir = body.qa ? qaTools().folderOf(String(body.qa)) : null;
-  return dir ? { qa: String(body.qa), qaDir: dir } : {};
+  if (!dir) return {};
+  // e2e tasks (write / run Playwright) use the same folders; their kind is read from the folder, not from the page.
+  const mode = qaTools().modeOf(String(body.qa));
+  return { qa: String(body.qa), qaDir: dir, ...(mode && mode !== "qa" && { qaKind: mode }) };
+};
+// A task started from "Estado del proyecto": the folder the panel wrote for it with /api/estado/prepare, found again by its id.
+const estadoOf = (body) => {
+  const dir = body.estado ? statusApi.folderOf(String(body.estado)) : null;
+  return dir ? { estado: String(body.estado), estadoDir: dir } : {};
 };
 // What a task was opened for from the right panel ("Que lo arregle Claude" on a PR, a failed run, an alert…):
 // keys like "gh:owner/repo#12". The panel finds the task again from that row, archived or not.
@@ -2819,14 +2872,114 @@ async function jiraTransition(issueKey, id) {
 function qaTools(cfg = jiraConfig()) {
   return createQa({ dir: QA_DIR, site: cfg?.site || "", L, jira: (apiPath) => jira(cfg, "GET", apiPath), gh: (args) => gh(args) });
 }
-async function jiraQa(projectName, repo, key) {
+// GitHub repos (owner/name) to search: the task's repo, or every repo of a workspace.
+async function qaRepos(projectName, repo) {
+  const { proj, target } = projectTarget(projectName, repo);
+  const names = target ? [target === proj ? "" : target.name] : (proj.repos || []).map((r) => r.name);
+  return (await Promise.all(names.map((n) => projectRepo(projectName, n).catch(() => null)))).map((r) => r?.repo).filter(Boolean);
+}
+async function jiraQa(projectName, repo, key, mode = "qa") {
   const cfg = jiraConfig();
   if (!cfg) throw new Error(L("Jira no está configurado"));
   // GitHub repos to search when Jira's development panel has no PRs: the task's repo, or every repo of a workspace.
-  const { proj, target } = projectTarget(projectName, repo);
-  const names = target ? [target === proj ? "" : target.name] : (proj.repos || []).map((r) => r.name);
-  const repos = (await Promise.all(names.map((n) => projectRepo(projectName, n).catch(() => null)))).map((r) => r?.repo).filter(Boolean);
-  return qaTools(cfg).gather(key, { repos });
+  const repos = await qaRepos(projectName, repo);
+  // Playwright configs and the person's testing skills, mentioned to Claude (paths inside each repo, never from the page).
+  // "Probar (QA)" doesn't wait for a catalog nobody asked for yet: it uses it only when it's already there.
+  const setup = await qaSetup(projectName, mode === "qa" ? { cachedOnly: true } : { wait: 8000 }).catch(() => ({ playwright: [], skills: [] }));
+  if (mode !== "qa" && !setup.playwright.length) throw new Error(L("Este proyecto no tiene configuración de Playwright"));
+  return qaTools(cfg).gather(key, { repos, mode, playwright: setup.playwright, skills: setup.skills.filter((x) => x.enabled).map((x) => x.name) });
+}
+
+// ---------- "Listo para probar" and Playwright for QA (readiness.mjs) ----------
+// Read only: Jira's search (cached 60 s, like the rest of the tab), its development panel and `gh`.
+const readiness = createReadiness({
+  search: (body) => { const cfg = jiraConfig(); if (!cfg) throw new Error(L("Jira no está configurado")); return jiraCached(cfg, "/rest/api/3/search/jql", 60_000, body); },
+  devPrs: (id) => qaTools().linkedPrs(id),
+  gh: (args) => gh(args),
+});
+async function jiraReady(projectName, keys, fresh) {
+  if (!jiraConfig()) throw new Error(L("Jira no está configurado"));
+  const repos = await qaRepos(projectName, "");
+  return readiness.forIssues(keys, { repos, fresh });
+}
+// Where the project's Playwright configs are (its repo, or each repo of a workspace) and its testing skills and plugins.
+// The tool catalog needs an idle Claude Code (no model call), cached 10 min; `wait` caps how long to wait for it.
+async function qaSetup(projectName, { wait = 0, cachedOnly = false } = {}) {
+  const proj = projects().find((p) => p.name === projectName);
+  if (!proj) throw new Error(L("Proyecto desconocido"));
+  const dirs = proj.workspace ? proj.repos.filter((r) => !r.worktreeOf).map((r) => ({ name: r.name, path: r.path })) : [{ name: "", path: proj.path }];
+  const playwright = dirs.flatMap((d) => findPlaywright([d.path]).map((x) => ({ repo: d.name, config: x.config })));
+  let cat = null, catError = "";
+  if (cachedOnly && !catalogCache.has(proj.path)) return { playwright, ...testingTools(null) };
+  const p = toolCatalog(proj.name).catch((e) => { catError = short(e.message, 200); return null; });
+  cat = wait ? await Promise.race([p, new Promise((r) => setTimeout(() => r(null), wait))]) : await p;
+  return { playwright, ...testingTools(cat), ...(catError && { toolsError: catError }) };
+}
+
+// ---------- "Estado del proyecto" (status.mjs): sprint, epics, context health, PRs and QA in one screen ----------
+const statusApi = createStatus({ jira: jiraApi, gh: (args) => gh(args), dir: ESTADO_DIR, L });
+const estadoCache = new Map(); // project -> { t, data, inflight }
+// GitHub repos of a project: its own, or every repo of a workspace (a worktree of a sibling shares its repo).
+async function projectRepos(projectName) {
+  const proj = projects().find((p) => p.name === projectName);
+  if (!proj) return [];
+  const names = proj.workspace ? proj.repos.map((r) => r.name) : [""];
+  return [...new Set((await Promise.all(names.map((n) => projectRepo(projectName, n).catch(() => null)))).map((r) => r?.repo).filter(Boolean))];
+}
+// Every section on its own: one that fails shows its error and the others still load. Cached a minute per project.
+async function gatherStatus(project) {
+  const cfg = jiraConfig(), key = cfg ? jiraLinks[project] || null : null;
+  const part = (p) => p.then((data) => ({ data }), (e) => ({ error: short(e.message, 300) }));
+  const ovP = cfg && key ? part(jiraApi.overview(cfg, key)) : Promise.resolve({ data: null });
+  const [ov, sp, pr] = await Promise.all([
+    ovP,
+    cfg && key ? part(statusApi.sprint(cfg, key, ovP.then((r) => (r.data?.blocked?.issues || []).map((i) => i.key)))) : Promise.resolve({ data: null }),
+    part(projectRepos(project).then((repos) => statusApi.prs(repos))),
+  ]);
+  const url = sharedDoc(project), st = url ? projectContext.status(project) : null;
+  const epics = ov.data?.epics?.items || [];
+  const context = {
+    linked: !!url, url, title: st?.title || "", checkedAt: st?.checkedAt || 0, error: st?.error || "", failing: st?.failing || [],
+    folder: url ? projectContext.folder(project) : "",
+    // Only once there is a local copy and the epics could be read.
+    missingEpics: url && st?.checkedAt && !ov.data?.epics?.error ? epicsNotInDoc(epics, statusApi.contextText(projectContext.folder(project))) : null,
+    epicsChecked: epics.length,
+  };
+  const o = ov.data;
+  return {
+    project, at: Date.now(),
+    jira: { configured: !!cfg, linked: key, site: cfg?.site || "", projectUrl: o?.projectUrl || "", error: ov.error || "" },
+    sprint: sp.error ? { error: sp.error } : sp.data,
+    overview: o ? { linked: o.linked, site: o.site, blocked: o.blocked, epics: o.epics, qa: o.qa } : null,
+    context, prs: pr.error ? { error: pr.error, flagged: [], all: [], open: 0 } : pr.data,
+  };
+}
+function projectStatus(project, fresh) {
+  const hit = estadoCache.get(project);
+  if (fresh) { jiraCache.clear(); estadoCache.delete(project); }
+  else if (hit?.inflight) return hit.inflight;
+  else if (hit && Date.now() - hit.t < 60_000) return Promise.resolve(hit.data);
+  const run = gatherStatus(project).then((data) => { estadoCache.set(project, { t: Date.now(), data }); return data; })
+    .catch((e) => { estadoCache.delete(project); throw e; });
+  estadoCache.set(project, { ...(hit || {}), inflight: run });
+  return run;
+}
+// What the page shows: the sprint without its full ticket list.
+const statusForPage = (d) => ({ ...d, sprint: d.sprint?.list ? { ...d.sprint, list: undefined } : d.sprint, context: { ...d.context, folder: d.context.folder ? tilde(d.context.folder) : "" } });
+// A Claude action: writes what was gathered (plus what only that action needs) and returns its first message.
+async function prepareStatus(project, action) {
+  const a = ESTADO_ACTIONS[action];
+  const d = await projectStatus(project, false);
+  const cfg = jiraConfig(), key = d.jira.linked;
+  const ov = d.overview;
+  const extra = {};
+  if (a.needs?.includes("tickets") && cfg && key) extra.tickets = await statusApi.tickets(cfg, key, d.sprint?.id).catch((e) => ({ error: short(e.message, 300) }));
+  if (a.needs?.includes("merged")) extra.merged = await statusApi.merged(d.prs?.repos || []).catch(() => []);
+  const w = statusApi.write(project, action, {
+    jiraKey: key, sprint: d.sprint, blocked: ov?.blocked?.issues || [], epics: ov?.epics?.items || [], qa: ov?.qa || null,
+    context: d.context, prs: d.prs, ...extra,
+  });
+  return { id: w.id, text: w.text, title: short(`${L(a.title)} · ${project}`, 80) };
 }
 
 // Moves an issue to the first "done" status, if Jira is connected. Used when its PR is merged from the panel.
@@ -3829,11 +3982,34 @@ const server = http.createServer(async (req, res) => {
       try { return sendJSON(res, 200, { boards: await triage.boards(cfg, url.searchParams.get("q") || "") }); }
       catch (e) { return sendJSON(res, 200, { boards: [], error: short(e.message, 300) }); }
     }
+    if (url.pathname === "/api/estado") {
+      const project = String(url.searchParams.get("project") || "");
+      if (!projects().some((p) => p.name === project)) return sendJSON(res, 400, { error: L("Proyecto desconocido") });
+      try { return sendJSON(res, 200, statusForPage(await projectStatus(project, url.searchParams.has("fresh")))); }
+      catch (e) { return sendJSON(res, 502, { error: short(e.message, 300) }); }
+    }
     if (url.pathname === "/api/jira/overview") {
       const project = String(url.searchParams.get("project") || "");
       if (!projects().some((p) => p.name === project)) return sendJSON(res, 400, { error: L("Proyecto desconocido") });
       try { return sendJSON(res, 200, await jiraOverview(project, url.searchParams.has("fresh"))); }
       catch (e) { return sendJSON(res, 502, { error: short(e.message, 300) }); }
+    }
+    // "Listo para probar" of the tickets on screen (keys=A-1,A-2…), or one ticket in full (key=A-1) with the dev's checks.
+    if (url.pathname === "/api/jira/ready" || url.pathname === "/api/jira/ticket") {
+      const project = String(url.searchParams.get("project") || "");
+      if (!projects().some((p) => p.name === project)) return sendJSON(res, 400, { error: L("Proyecto desconocido") });
+      const one = url.pathname === "/api/jira/ticket";
+      const keys = one ? [String(url.searchParams.get("key") || "")] : String(url.searchParams.get("keys") || "").split(",").slice(0, 60);
+      if (!keys.length || !keys.every((k) => JIRA_ISSUE_RE.test(k))) return sendJSON(res, 400, { error: L("Incidencia no válida") });
+      try {
+        const got = await jiraReady(project, keys, url.searchParams.has("fresh"));
+        if (one) return sendJSON(res, 200, got[keys[0]] || { error: L("Incidencia no válida") });
+        return sendJSON(res, 200, { items: Object.fromEntries(Object.entries(got).map(([k, v]) => [k, readyCompact(v)])) });
+      } catch (e) { return sendJSON(res, 502, { error: short(e.message, 300) }); }
+    }
+    if (url.pathname === "/api/qa/setup") {
+      try { return sendJSON(res, 200, await qaSetup(String(url.searchParams.get("project") || ""))); }
+      catch (e) { return sendJSON(res, 400, { error: short(e.message, 300) }); }
     }
     if (url.pathname === "/api/jira") {
       const project = String(url.searchParams.get("project") || "");
@@ -4034,7 +4210,7 @@ const server = http.createServer(async (req, res) => {
     // Workspace root: Claude sees every repo, but there is no git there to branch or copy.
     if (!proj) {
       if (body.worktree || branch) return sendJSON(res, 400, { error: L("En la raíz de {p} no hay git: elige un repo para trabajar en una rama o copia aparte.", { p: ws.name }) });
-      const chat = createChat(ws, short(body.title, 80), body.mode, { ...jiraOf(body), ...qaOf(body), ...triageOf(body), ...sourcesOf(body), ...modelOf(body), ...draftOf(body), ...(typeof body.chrome === "boolean" && { chrome: body.chrome }) });
+      const chat = createChat(ws, short(body.title, 80), body.mode, { ...jiraOf(body), ...qaOf(body), ...triageOf(body), ...estadoOf(body), ...sourcesOf(body), ...modelOf(body), ...draftOf(body), ...(typeof body.chrome === "boolean" && { chrome: body.chrome }) });
       startWith(chat, body);
       return sendJSON(res, 200, { id: chat.id });
     }
@@ -4068,7 +4244,7 @@ const server = http.createServer(async (req, res) => {
           fs.appendFileSync(abs, (cur && !cur.endsWith("\n") ? "\n" : "") + "/.claude/worktrees/\n");
         }
       } catch {}
-      const chat = createChat(where, short(body.title, 80), body.mode, { cwd: dir, worktree: { path: dir, branch }, ...jiraOf(body), ...qaOf(body), ...triageOf(body), ...sourcesOf(body), ...modelOf(body), ...draftOf(body), ...(typeof body.chrome === "boolean" && { chrome: body.chrome }) });
+      const chat = createChat(where, short(body.title, 80), body.mode, { cwd: dir, worktree: { path: dir, branch }, ...jiraOf(body), ...qaOf(body), ...triageOf(body), ...estadoOf(body), ...sourcesOf(body), ...modelOf(body), ...draftOf(body), ...(typeof body.chrome === "boolean" && { chrome: body.chrome }) });
       startWith(chat, body);
       return sendJSON(res, 200, { id: chat.id });
     }
@@ -4081,7 +4257,7 @@ const server = http.createServer(async (req, res) => {
       if (!r.ok) return sendJSON(res, 409, { error: "git: " + r.out });
       invalidateGit();
     }
-    const chat = createChat(where, short(body.title, 80), body.mode, { ...jiraOf(body), ...qaOf(body), ...triageOf(body), ...sourcesOf(body), ...modelOf(body), ...draftOf(body), ...(typeof body.chrome === "boolean" && { chrome: body.chrome }) });
+    const chat = createChat(where, short(body.title, 80), body.mode, { ...jiraOf(body), ...qaOf(body), ...triageOf(body), ...estadoOf(body), ...sourcesOf(body), ...modelOf(body), ...draftOf(body), ...(typeof body.chrome === "boolean" && { chrome: body.chrome }) });
     startWith(chat, body);
     return sendJSON(res, 200, { id: chat.id });
   }
@@ -4298,6 +4474,14 @@ const server = http.createServer(async (req, res) => {
       const r = triage.prepare(data, triageSkill());
       return sendJSON(res, 200, { id: r.id, text: r.text, count: data.issues.length, board: data.board.name });
     } catch (e) { return sendJSON(res, 400, { error: short(e.message, 300) }); }
+  // "Estado del proyecto" → a Claude action: the panel writes the data, the page then starts the task with { estado: id }.
+  }
+  if (url.pathname === "/api/estado/prepare") {
+    const project = String(body.project || ""), action = String(body.action || "");
+    if (!projects().some((p) => p.name === project)) return sendJSON(res, 400, { error: L("Proyecto desconocido") });
+    if (!Object.hasOwn(ESTADO_ACTIONS, action)) return sendJSON(res, 400, { error: L("Acción no válida") });
+    try { return sendJSON(res, 200, await prepareStatus(project, action)); }
+    catch (e) { return sendJSON(res, 502, { error: short(e.message, 300) }); }
   }
   // The team's document: link (or unlink with url ""), check it now, or read one skill.
   if (url.pathname === "/api/team") {
@@ -4517,8 +4701,10 @@ const server = http.createServer(async (req, res) => {
         const key = String(body.key || "");
         if (!JIRA_ISSUE_RE.test(key)) return sendJSON(res, 400, { error: L("Incidencia no válida") });
         if (!projects().some((p) => p.name === project)) return sendJSON(res, 400, { error: L("Proyecto desconocido") });
-        const g = await jiraQa(project, String(body.repo || ""), key);
-        return sendJSON(res, 200, { id: g.id, text: g.text, issue: g.issue, prs: g.prs, comments: g.comments });
+        const mode = String(body.mode || "qa");
+        if (!QA_MODES.has(mode)) return sendJSON(res, 400, { error: L("Tipo de tarea no válido") });
+        const g = await jiraQa(project, String(body.repo || ""), key, mode);
+        return sendJSON(res, 200, { id: g.id, mode: g.mode, text: g.text, issue: g.issue, prs: g.prs, comments: g.comments });
       }
       if (parts[2] === "start") {
         const key = String(body.key || "");
