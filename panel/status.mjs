@@ -1,0 +1,358 @@
+// "Estado del proyecto": the screen EMs and PMs open on a project (anyone can, from the Jira tab), and the Claude
+// actions it offers (reports, daily, retro, release notes, missing documentation…).
+//
+// The panel gathers everything itself, through Jira's REST API with the person's token and the `gh` CLI (never an
+// MCP, so no AI tokens): the active sprint with its progress and the scope added after it started, open PRs that are
+// old or have no review, and whether the shared document mentions the open epics. An action writes that data as
+// files in the data folder (`estado/<project>-<hex>/`) and the task's first message only says what to produce and
+// where the files are: the owner's rule is that tasks never get big context inline.
+//
+// Read only: Jira and GitHub are only asked. Whatever goes outward is drafted in the folder, never published.
+import fs from "node:fs";
+import path from "node:path";
+import crypto from "node:crypto";
+import { adfToMarkdown } from "./context.mjs";
+
+const DAY = 86_400_000;
+const STALE_DAYS = 3; // an issue in progress with no change for this long is "stopped"
+const PR_DAYS = 3; // an open PR older than this is flagged
+const MAX_PAGES = 5; // sprint issues: 100 per page
+const GRACE = 10 * 60_000; // created or moved in within 10 minutes of the start counts as planned, not added
+const MAX_TEXT = 4 << 20; // context text read to look for epics
+// One folder per action: <project>-<8 hex>. The page sends it back when it creates the task, so it is checked again.
+export const ESTADO_ID_RE = /^[A-Za-z0-9_][A-Za-z0-9._-]{0,39}-[0-9a-f]{8}$/;
+const REPO_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
+const AC_RE = /(acceptance criteria|criterios? de aceptaci[oó]n|crit[eè]ris d'acceptaci[oó]|hecho cuando|done when|definition of done)/i;
+const DESIGN_RE = /figma\.com|zeplin\.io|invisionapp|\bmockups?\b|\bwireframes?\b|\bmaquetas?\b|\bdise[ñn]os?\b|\bdesigns?\b/i;
+const SP_NAME_RE = /^(story points?|story point estimate|puntos de historia|estimaci[oó]n de puntos de historia)$/i;
+
+const day = (d) => (d ? String(d).slice(0, 10) : null);
+const ms = (d) => (d ? Date.parse(d) : NaN);
+const cats = () => ({ new: { issues: 0, points: 0 }, indeterminate: { issues: 0, points: 0 }, done: { issues: 0, points: 0 } });
+
+// The Claude actions of the screen, in two groups. PM sees "product" first, EM sees "team" first; both see both.
+// `out`: the draft's file name in the folder. `needs`: extra data gathered only for that action.
+export const ESTADO_ACTIONS = {
+  stakeholders: { group: "product", title: "Informe para stakeholders", out: "informe-stakeholders.md" },
+  release: { group: "product", title: "Notas de la release", out: "notas-release.md", needs: ["merged"] },
+  readiness: { group: "product", title: "Tickets sin criterios de aceptación o sin diseño", out: "tickets-sin-criterios.md", needs: ["tickets"] },
+  docs: { group: "product", title: "Documentación que falta", out: "documentacion-que-falta.md" },
+  sprint: { group: "team", title: "Informe del sprint", out: "informe-sprint.md" },
+  daily: { group: "team", title: "Preparar la daily", out: "daily.md" },
+  retro: { group: "team", title: "Preparar la retro", out: "retro.md" },
+  stuck: { group: "team", title: "Qué lleva días parado y por qué", out: "parado.md" },
+  message: { group: "team", title: "Mensaje al equipo", out: "mensaje-equipo.md" },
+};
+// What each action asks for. Short: the data is in the files.
+export const WHAT = {
+  stakeholders: "Escribe un informe para stakeholders de {p}: avance de las épicas, riesgos y fechas, en lenguaje de negocio.",
+  release: "Redacta las notas de la release de {p} con lo terminado y los PRs fusionados: qué cambia para quien lo usa, agrupado.",
+  readiness: "Revisa los tickets abiertos de {p} sin criterios de aceptación o sin diseño (tickets.json): propón los criterios que faltan o a quién pedir el diseño.",
+  docs: "Busca la documentación que le falta a {p} (épicas que el documento compartido no menciona, enlaces que fallan, huecos) y redacta lo que falta o la petición a quien deba darlo.",
+  sprint: "Escribe el informe del sprint de {p}: avance, alcance añadido, bloqueos y riesgo de no llegar a la fecha.",
+  daily: "Prepara la daily de {p}: por persona, qué se movió desde ayer, en qué está y qué la bloquea, y los temas a hablar.",
+  retro: "Prepara la retro del sprint de {p}: qué fue bien y qué no, con datos (alcance añadido, bloqueos, lo parado) y preguntas para el equipo.",
+  stuck: "Averigua qué lleva días parado en {p} (tickets en curso sin moverse, PRs sin revisión) y por qué, con git y gh; propón cómo desbloquearlo.",
+  message: "Redacta un mensaje al equipo de {p} sobre cómo va el sprint: corto, claro y con lo que necesita cada uno.",
+};
+export const TAIL = "Los datos ya los ha reunido el panel en {dir}: empieza por ESTADO.md. Deja el borrador en drafts/{out} de esa carpeta. " +
+  "Lo que vaya fuera (Jira, Confluence, mensajes) es solo un borrador: pregúntame antes de publicar nada.";
+
+/** The task's first message: what to produce and where the files are, a few hundred characters. */
+export function actionMessage(action, { project, folder, L = (s, v) => s.replace(/\{(\w+)\}/g, (_, k) => v?.[k] ?? "") }) {
+  const a = ESTADO_ACTIONS[action];
+  if (!a) throw new Error(L("Acción no válida"));
+  return L(WHAT[action], { p: String(project).slice(0, 60) }) + " " + L(TAIL, { dir: folder, out: a.out });
+}
+
+// The story points of an issue: the first numeric value among the site's story point fields.
+function pointsOf(f, spFields) {
+  for (const id of spFields) if (typeof f?.[id] === "number" && Number.isFinite(f[id])) return f[id];
+  return null;
+}
+
+/**
+ * The active sprint from its issues (as Jira's search returns them, with `expand: changelog`).
+ * Pure: everything it needs comes in, so it can be tested with fake data.
+ */
+export function computeSprint({ sprint, issues = [], spFields = [], blockedKeys = [], site = "", now = Date.now(), staleDays = STALE_DAYS }) {
+  const start = ms(sprint.activatedDate || sprint.startDate), end = ms(sprint.endDate);
+  const today = new Date(now); today.setHours(0, 0, 0, 0);
+  const endDay = Number.isFinite(end) ? new Date(end) : null; endDay?.setHours(0, 0, 0, 0);
+  const daysLeft = endDay ? Math.round((endDay - today) / DAY) : null;
+  const totalDays = Number.isFinite(start) && Number.isFinite(end) ? Math.max(1, Math.round((end - start) / DAY)) : null;
+  const elapsed = totalDays ? Math.min(100, Math.max(0, Math.round((100 * (now - start)) / (end - start)))) : null;
+  const totals = cats(), blocked = new Set(blockedKeys);
+  const list = [], added = [], stale = [], people = new Map();
+  let anyPoints = false;
+  for (const i of issues) {
+    const f = i.fields || {};
+    if (f.issuetype?.hierarchyLevel > 0) continue; // epics are containers
+    const cat = ["new", "indeterminate", "done"].includes(f.status?.statusCategory?.key) ? f.status.statusCategory.key : "new";
+    const points = pointsOf(f, spFields);
+    if (points != null) anyPoints = true;
+    totals[cat].issues++; totals[cat].points += points || 0;
+    const row = {
+      key: i.key, summary: f.summary || "", status: f.status?.name || "?", category: cat, type: f.issuetype?.name || "",
+      assignee: f.assignee?.displayName || "", points, created: f.created || null, updated: f.updated || null,
+      inStatusSince: f.statuscategorychangedate || null, blocked: blocked.has(i.key), url: site ? `https://${site}/browse/${i.key}` : "",
+    };
+    list.push(row);
+    const who = row.assignee || "—";
+    if (!people.has(who)) people.set(who, { name: who, ...Object.fromEntries(["new", "indeterminate", "done"].map((k) => [k, 0])) });
+    people.get(who)[cat]++;
+    // Added after the start: created later, or moved into this sprint later (the changelog's Sprint field).
+    if (Number.isFinite(start)) {
+      let at = null, how = "";
+      if (ms(f.created) > start + GRACE) { at = f.created; how = "created"; }
+      else {
+        const id = String(sprint.id);
+        const ids = (s) => String(s || "").split(/\s*,\s*/).filter(Boolean);
+        for (const h of i.changelog?.histories || []) {
+          if (!(ms(h.created) > start + GRACE)) continue;
+          for (const it of h.items || []) {
+            if (!/^sprint$/i.test(it.field || "")) continue;
+            if (ids(it.to).includes(id) && !ids(it.from).includes(id) && (!at || ms(h.created) < ms(at))) { at = h.created; how = "moved"; }
+          }
+        }
+      }
+      if (at) added.push({ key: row.key, summary: row.summary, status: row.status, category: cat, points, at, how, url: row.url });
+    }
+    // Stopped: in progress and nothing changed for days.
+    if (cat === "indeterminate") {
+      const last = ms(f.updated), since = ms(f.statuscategorychangedate);
+      const idle = Number.isFinite(last) ? Math.floor((now - last) / DAY) : null;
+      const inStatus = Number.isFinite(since) ? Math.floor((now - since) / DAY) : null;
+      if (idle != null && idle >= staleDays) stale.push({ key: row.key, summary: row.summary, status: row.status, assignee: row.assignee, idleDays: idle, inStatusDays: inStatus, blocked: row.blocked, url: row.url });
+    }
+  }
+  added.sort((a, b) => String(a.at).localeCompare(String(b.at)));
+  stale.sort((a, b) => b.idleDays - a.idleDays);
+  const all = totals.new.issues + totals.indeterminate.issues + totals.done.issues;
+  return {
+    id: sprint.id, name: sprint.name || "", goal: sprint.goal || "", start: sprint.activatedDate || sprint.startDate || null, end: sprint.endDate || null,
+    daysLeft, totalDays, elapsedPct: elapsed,
+    issues: all, points: anyPoints ? totals.new.points + totals.indeterminate.points + totals.done.points : null, hasPoints: anyPoints,
+    totals, donePct: all ? Math.round((100 * totals.done.issues) / all) : 0,
+    added, addedPoints: anyPoints ? added.reduce((s, a) => s + (a.points || 0), 0) : null,
+    blockers: list.filter((r) => r.blocked && r.category !== "done").length,
+    stale, staleDays, people: [...people.values()].sort((a, b) => (a.name === "—") - (b.name === "—") || a.name.localeCompare(b.name)), list,
+  };
+}
+
+/** Open PRs (as `gh pr list --json` returns them) that are old or have no review yet. */
+export function prHealth(prs = [], { repo = "", now = Date.now(), days = PR_DAYS } = {}) {
+  return prs.map((p) => {
+    const age = Math.floor((now - ms(p.createdAt)) / DAY), idle = Math.floor((now - ms(p.updatedAt)) / DAY);
+    const reviewed = (p.latestReviews || []).some((r) => r.state && r.state !== "PENDING") || ["APPROVED", "CHANGES_REQUESTED"].includes(p.reviewDecision);
+    const review = p.reviewDecision === "APPROVED" ? "approved" : p.reviewDecision === "CHANGES_REQUESTED" ? "changes" : reviewed ? "commented" : "none";
+    return {
+      repo: p.repo || repo, number: p.number, title: p.title || "", url: p.url || "", author: p.author?.login || "", draft: !!p.isDraft,
+      branch: p.headRefName || "", ageDays: Number.isFinite(age) ? age : null, idleDays: Number.isFinite(idle) ? idle : null,
+      review, old: age >= days, noReview: review === "none" && !p.isDraft,
+    };
+  });
+}
+
+/** Which open epics the shared document (and what it links, downloaded locally) never mentions, by key or title. */
+export function epicsNotInDoc(epics = [], text = "") {
+  const low = String(text).toLowerCase().replace(/\s+/g, " ");
+  return epics.filter((e) => {
+    if (new RegExp(`(^|[^A-Z0-9_-])${e.key}([^0-9]|$)`).test(text)) return false;
+    const s = String(e.summary || "").toLowerCase().replace(/\s+/g, " ").trim();
+    return !(s.length >= 6 && low.includes(s));
+  }).map((e) => ({ key: e.key, summary: e.summary, url: e.url || "" }));
+}
+
+/** Whether a ticket has acceptance criteria and a design reference. `names`: field id → name, from `expand=names`. */
+export function ticketReadiness(issue, names = {}) {
+  const f = issue.fields || {};
+  const desc = adfToMarkdown(f.description) || (typeof f.description === "string" ? f.description : "");
+  let criteria = false;
+  for (const [id, name] of Object.entries(names)) {
+    if (!AC_RE.test(name) || f[id] == null) continue;
+    const v = f[id], t = typeof v === "string" ? v : v?.type === "doc" ? adfToMarkdown(v) : JSON.stringify(v);
+    if (String(t).trim() && t !== "null") { criteria = true; break; }
+  }
+  if (!criteria) criteria = descriptionHasCriteria(desc);
+  const design = DESIGN_RE.test(desc) || (f.attachment || []).some((a) => /^image\//.test(a.mimeType || "") || /\.(fig|sketch|xd)$/i.test(a.filename || ""))
+    || (f.issuelinks || []).some((l) => DESIGN_RE.test(l.type?.name || ""));
+  return { criteria, design };
+}
+// A heading or a bold / "label:" line that names the criteria, with something under it.
+function descriptionHasCriteria(md) {
+  const lines = String(md || "").split("\n");
+  const at = lines.findIndex((l) => AC_RE.test(l.slice(0, 80)) && /^(\s*#{1,6} |\s*[*_]{1,2}|[^:]{0,60}:)/.test(l));
+  if (at < 0) return false;
+  const rest = lines[at].replace(AC_RE, "").replace(/[#*_:\s]/g, "");
+  return !!rest || lines.slice(at + 1).some((l) => l.trim() && !/^#{1,6} /.test(l));
+}
+
+/**
+ * jira: the jira.mjs client (its `cached`, shared with the Jira tab). gh(args) → stdout, run with execFile.
+ * dir: where each action's folder goes.
+ */
+export function createStatus({ jira, gh, dir, L = (s, v) => (v ? s.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? "") : s), now = () => Date.now() }) {
+  const search = (cfg, body, ttl = 60_000) => jira.cached(cfg, "/rest/api/3/search/jql", ttl, body);
+
+  async function fields(cfg) {
+    const all = await jira.cached(cfg, "/rest/api/3/field", DAY).catch(() => []);
+    const list = Array.isArray(all) ? all : [];
+    const sp = list.filter((f) => /jsw-story-points$/.test(f.schema?.custom || "") || SP_NAME_RE.test(f.name || "")).map((f) => f.id).filter((id) => /^[\w-]{1,40}$/.test(id));
+    const ac = list.filter((f) => AC_RE.test(f.name || "") && /^customfield_\d+$/.test(f.id)).map((f) => f.id);
+    return { sp: [...new Set(sp)].slice(0, 4), ac: ac.slice(0, 4), names: Object.fromEntries(list.filter((f) => ac.includes(f.id)).map((f) => [f.id, f.name])) };
+  }
+
+  // The board of the Jira project (the same request as the Jira tab, so they share the cache) and its active sprint.
+  async function activeSprint(cfg, key) {
+    const boards = await jira.cached(cfg, `/rest/agile/1.0/board?projectKeyOrId=${encodeURIComponent(key)}&maxResults=50`, 600_000).catch(() => ({}));
+    const board = boards.values?.find((b) => b.location?.projectKey === key) || boards.values?.[0];
+    if (!board) return { none: L("{k} no tiene tablero", { k: key }) };
+    const r = await jira.cached(cfg, `/rest/agile/1.0/board/${board.id}/sprint?state=active`, 60_000).catch(() => null);
+    if (!r) return { none: L("El tablero de {k} no tiene sprints", { k: key }) };
+    const list = (r.values || []).sort((a, b) => String(a.endDate).localeCompare(String(b.endDate)));
+    if (!list.length) return { none: L("No hay ningún sprint en curso.") };
+    return { sprint: list[0], others: list.slice(1).map((s) => s.name), board: board.id };
+  }
+
+  // The active sprint with its issues (paged, with the changelog for the scope added), computed.
+  async function sprint(cfg, key, blockedKeys = []) {
+    const a = await activeSprint(cfg, key);
+    if (a.none) return { none: a.none };
+    if (!/^\d{1,12}$/.test(String(a.sprint.id))) throw new Error(L("Sprint no válido"));
+    const f = await fields(cfg);
+    const want = ["summary", "status", "issuetype", "assignee", "created", "updated", "statuscategorychangedate", ...f.sp];
+    const issues = [];
+    let token;
+    for (let page = 0; page < MAX_PAGES; page++) {
+      const r = await search(cfg, { jql: `sprint = ${a.sprint.id} ORDER BY rank ASC`, maxResults: 100, fields: want, expand: "changelog", ...(token && { nextPageToken: token }) });
+      issues.push(...(r.issues || []));
+      token = r.nextPageToken;
+      if (!token || r.isLast) break;
+    }
+    // The blockers come from the overview, gathered at the same time: `blockedKeys` may be a promise.
+    return { ...computeSprint({ sprint: a.sprint, issues, spFields: f.sp, blockedKeys: await blockedKeys, site: cfg.site, now: now() }), others: a.others };
+  }
+
+  // Open tickets (of the sprint, else of the project) with whether they have criteria and design. Only for that action.
+  async function tickets(cfg, key, sprintId) {
+    const f = await fields(cfg);
+    const scope = /^\d{1,12}$/.test(String(sprintId || "")) ? `sprint = ${sprintId}` : `project = "${key}"`;
+    const r = await search(cfg, { jql: `${scope} AND statusCategory != Done ORDER BY rank ASC`, maxResults: 100,
+      fields: ["summary", "status", "issuetype", "assignee", "description", "attachment", "issuelinks", ...f.ac] });
+    return (r.issues || []).filter((i) => !(i.fields?.issuetype?.hierarchyLevel > 0)).map((i) => ({
+      key: i.key, summary: i.fields?.summary || "", type: i.fields?.issuetype?.name || "", status: i.fields?.status?.name || "",
+      assignee: i.fields?.assignee?.displayName || "", url: `https://${cfg.site}/browse/${i.key}`, ...ticketReadiness(i, f.names),
+    }));
+  }
+
+  // Open PRs of each repo, one `gh pr list` per repo, in parallel.
+  async function prs(repos = [], days = PR_DAYS) {
+    const list = [...new Set(repos)].filter((r) => REPO_RE.test(r)).slice(0, 20);
+    const notes = [], out = [];
+    await Promise.all(list.map(async (repo) => {
+      try {
+        const raw = JSON.parse((await gh(["pr", "list", "--repo", repo, "--state", "open", "--limit", "100", "--json", "number,title,url,author,createdAt,updatedAt,isDraft,reviewDecision,latestReviews,headRefName"])) || "[]");
+        out.push(...prHealth(raw, { repo, now: now(), days }));
+      } catch (e) { notes.push(`${repo}: ${String(e.message).slice(0, 200)}`); }
+    }));
+    out.sort((a, b) => (b.ageDays ?? 0) - (a.ageDays ?? 0));
+    return { repos: list, days, open: out.length, flagged: out.filter((p) => p.old || p.noReview), all: out, notes };
+  }
+
+  // PRs merged in the last `days` days, for release notes. Only for that action.
+  async function merged(repos = [], days = 14) {
+    const since = new Date(now() - days * DAY).toISOString().slice(0, 10);
+    const out = [];
+    await Promise.all([...new Set(repos)].filter((r) => REPO_RE.test(r)).slice(0, 20).map(async (repo) => {
+      const raw = JSON.parse((await gh(["pr", "list", "--repo", repo, "--state", "merged", "--limit", "100", "--search", `merged:>=${since}`, "--json", "number,title,url,author,mergedAt,headRefName"]).catch(() => "[]")) || "[]");
+      out.push(...raw.map((p) => ({ repo, number: p.number, title: p.title, url: p.url, author: p.author?.login || "", mergedAt: p.mergedAt, branch: p.headRefName })));
+    }));
+    return out.sort((a, b) => String(b.mergedAt).localeCompare(String(a.mergedAt)));
+  }
+
+  // The text of the local copy of the shared document (Markdown files), to look for the epics in it.
+  function contextText(folder) {
+    let text = "", size = 0;
+    const walk = (d, depth) => {
+      let names = [];
+      try { names = fs.readdirSync(d, { withFileTypes: true }); } catch { return; }
+      for (const n of names) {
+        if (size > MAX_TEXT) return;
+        const p = path.join(d, n.name);
+        if (n.isDirectory() && depth < 3) walk(p, depth + 1);
+        else if (n.isFile() && n.name.endsWith(".md")) { try { const t = fs.readFileSync(p, "utf8"); size += t.length; text += "\n" + t; } catch {} }
+      }
+    };
+    if (folder) walk(folder, 0);
+    return text;
+  }
+
+  // ---------- an action's folder ----------
+  const fileOf = (name, v) => [name, JSON.stringify(v, null, 1)];
+  function estadoMd(project, data, action, folder) {
+    const s = data.sprint || {}, t = s.totals, ctx = data.context || {}, pr = data.prs || {};
+    const n = (x, unit) => (x == null ? "" : ` (${x} ${unit})`);
+    const sprintLines = s.name ? [
+      `- ${s.name}: ${day(s.start) || "?"} → ${day(s.end) || "?"}` + (s.daysLeft == null ? "" : s.daysLeft >= 0 ? `, quedan ${s.daysLeft} días` : `, terminó hace ${-s.daysLeft} días`),
+      ...(s.goal ? [`- Objetivo: ${s.goal}`] : []),
+      `- ${s.issues} tickets${s.hasPoints ? `, ${s.points} puntos` : ""}: por hacer ${t.new.issues}${s.hasPoints ? n(t.new.points, "pt") : ""} · en curso ${t.indeterminate.issues}${s.hasPoints ? n(t.indeterminate.points, "pt") : ""} · hechos ${t.done.issues}${s.hasPoints ? n(t.done.points, "pt") : ""}`,
+      `- Añadido después de empezar: ${s.added.length} tickets${s.hasPoints ? n(s.addedPoints, "pt") : ""}`,
+      `- Bloqueados: ${s.blockers} · Parados ${s.staleDays}+ días: ${s.stale.length}`,
+    ] : [`- ${s.none || s.error || "Sin sprint"}`];
+    const ep = data.epics || [], late = ep.filter((e) => e.warn).length;
+    const files = [
+      ["sprint.json", "el sprint activo: fechas, totales por estado, alcance añadido, parados, por persona y la lista de tickets"],
+      ["blockers.json", "tickets bloqueados o con impedimento, con desde cuándo"],
+      ["epics.json", "épicas abiertas con su avance y fecha"],
+      ["qa.json", "cola de QA y lo terminado hace poco"],
+      ["context.json", "el documento compartido: si está, errores, enlaces que fallan y épicas que no menciona"],
+      ["prs.json", `PRs abiertos de los repos, marcados si tienen ${pr.days ?? PR_DAYS}+ días o no tienen revisión`],
+      ...(data.tickets ? [["tickets.json", "tickets abiertos con si tienen criterios de aceptación y diseño"]] : []),
+      ...(data.merged ? [["merged.json", "PRs fusionados en los últimos 14 días"]] : []),
+    ];
+    return [
+      `# Estado de ${project}`, "",
+      `Reunido por el panel el ${new Date(now()).toISOString().slice(0, 16).replace("T", " ")} (solo lectura de Jira y GitHub)` + (data.jiraKey ? `; proyecto de Jira ${data.jiraKey}.` : "; sin Jira vinculado."), "",
+      "## Sprint", "", ...sprintLines, "",
+      "## Resumen", "",
+      `- Épicas abiertas: ${ep.length}${late ? ` (${late} vencidas o en riesgo)` : ""}`,
+      `- Cola de QA: ${data.qa?.issues?.length ?? 0}`,
+      `- Documento compartido: ${ctx.linked ? `«${ctx.title || ctx.url}»` + (ctx.failing?.length ? `, ${ctx.failing.length} enlaces fallan` : "") + (ctx.missingEpics?.length ? `, no menciona ${ctx.missingEpics.length} épicas` : "") : "no hay"}`,
+      `- PRs abiertos: ${pr.open ?? 0}, ${pr.flagged?.length ?? 0} viejos o sin revisión`, "",
+      "## Ficheros", "", ...files.map(([f, what]) => `- ${f} — ${what}`), "- drafts/ — deja aquí tus borradores", "",
+      "## Reglas", "",
+      "- Todo lo que vaya fuera (comentarios en Jira, páginas de Confluence, mensajes, correos) es un borrador en drafts/: pregunta antes de publicar nada.",
+      "- No cambies tickets, PRs ni código salvo que te lo pidan.",
+      ...(ctx.linked && ctx.folder ? [`- El contexto del proyecto está en ${ctx.folder} (empieza por INDEX.md).`] : []),
+      "", `Encargo: ${ESTADO_ACTIONS[action] ? `drafts/${ESTADO_ACTIONS[action].out}` : ""}`, `Carpeta: ${folder}`, "",
+    ].join("\n");
+  }
+
+  return {
+    sprint, tickets, prs, merged, contextText,
+    /** Writes the gathered data for one action and returns its id, folder and Claude's first message. */
+    write(project, action, data) {
+      const a = ESTADO_ACTIONS[action];
+      if (!a) throw new Error(L("Acción no válida"));
+      const slug = String(project).replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^[.-]+/, "").slice(0, 40) || "proyecto";
+      const id = `${slug}-${crypto.randomBytes(4).toString("hex")}`;
+      const folder = path.join(dir, id);
+      fs.mkdirSync(path.join(folder, "drafts"), { recursive: true });
+      const files = Object.fromEntries([
+        fileOf("sprint.json", data.sprint || null), fileOf("blockers.json", data.blocked || []), fileOf("epics.json", data.epics || []),
+        fileOf("qa.json", data.qa || null), fileOf("context.json", data.context || null), fileOf("prs.json", data.prs || null),
+        ...(data.tickets ? [fileOf("tickets.json", data.tickets)] : []), ...(data.merged ? [fileOf("merged.json", data.merged)] : []),
+      ]);
+      files["ESTADO.md"] = estadoMd(project, data, action, folder);
+      for (const [name, text] of Object.entries(files)) fs.writeFileSync(path.join(folder, name), text);
+      return { id, folder, files: Object.keys(files), text: actionMessage(action, { project, folder, L }) };
+    },
+    /** The folder of an id, if the panel wrote it (never a path from the page). */
+    folderOf(id) {
+      if (!ESTADO_ID_RE.test(String(id || ""))) return null;
+      const f = path.join(dir, id);
+      return fs.existsSync(path.join(f, "ESTADO.md")) ? f : null;
+    },
+  };
+}

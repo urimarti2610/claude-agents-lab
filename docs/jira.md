@@ -65,6 +65,36 @@ Searches are cached for 60 seconds, like the rest of the tab; ↻ reads them aga
 fields have a different id on each site: the panel finds them once a day in `/rest/api/3/field`. Calendars (sprint
 reviews, release dates) are not part of it.
 
+## Project status (EM, PM)
+
+**Estado del proyecto** puts the state of the sprint, the product and the project's context on one screen, with Claude
+actions for the people who manage it. Anyone opens it from the Jira tab (next to *Vista del proyecto*). With Preferences →
+General → Yo soy set to **EM** or **PM**, Detalles starts with an *Estado del proyecto* box (the sprint in one line, its
+progress, blockers, PRs waiting and epics missing from the document) and its **Abrir el estado del proyecto** button; *Calidad*
+and *MCP y skills* move below and start folded (once; they open again when you go back to DEV or QA). DEV sees no change.
+
+| Section | What it shows | Where it comes from |
+| --- | --- | --- |
+| **Sprint** | The board's active sprint: name, goal, dates, days left; progress by status category (to do / in progress / done) in tickets and story points when the site has that field; scope added after it started (created later, or moved into it later per the changelog's *Sprint* field); blocked tickets in it; tickets in progress with no change for 3+ days. | Board and active sprint (agile API), 1 search `sprint = <id>` with the changelog (paged by 100) |
+| **Ask Claude** | Two groups, both always there: **Producto** (stakeholder report, release notes, tickets without acceptance criteria or design, missing documentation) and **Equipo** (sprint report, prepare the daily, prepare the retro, what has been stuck for days and why, message to the team). PM sees *Producto* first; everyone else *Equipo* first. | — |
+| **Epics** | The overview's epics with progress. | Same as *Vista del proyecto* (shared cache) |
+| **Context health** | Whether the project has a shared document, its last check and error, links that fail, and the open epics it never mentions (by key or title, in the local copy of the document and what it links). | The local copy (`context/<project>/`) |
+| **PRs** | Open PRs of the project's repos (every repo of a workspace) that are 3+ days old or have no review yet (drafts don't wait for review). | `gh pr list` per repo, in parallel |
+| **QA queue** | The overview's *For QA*. | Same as *Vista del proyecto* |
+
+Every section loads on its own (one failing shows its error), the whole screen is cached for 60 seconds per project and ↻
+reads it again. Nothing is written to Jira or GitHub.
+
+**Claude actions.** Each one starts a task in the project (at a workspace's root, in the main folder of a single repo).
+First the panel writes what it gathered into a folder of the data folder, `estado/<project>-<id>/`: `ESTADO.md` (a short
+summary, the list of files and the rules), `sprint.json`, `blockers.json`, `epics.json`, `qa.json`, `context.json`,
+`prs.json`, plus `tickets.json` (open tickets with whether they have acceptance criteria and a design reference) for the
+tickets action and `merged.json` (PRs merged in the last 14 days) for the release notes, and an empty `drafts/`. Claude
+may read that folder without asking. Its first message is short (a few hundred characters): what to produce, the folder,
+and where to leave the draft (`drafts/<name>.md`). Anything that goes outward (Jira comments, Confluence pages, messages)
+is only a draft and Claude must ask before publishing it. The project's shared document still reaches Claude as its short
+map. Archiving the task deletes its folder; one prepared but never started is deleted a day later.
+
 ## Actions
 
 | Action | What it does |
