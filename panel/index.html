@@ -2517,6 +2517,12 @@ const EN = {
   "No hay incidencias abiertas.": "No open issues.",
   "Sin asignar": "Unassigned",
   "Dar a Claude": "Give to Claude",
+  "Probar (QA)": "Test (QA)",
+  "Abrir QA": "Open QA",
+  "Abrir la tarea de QA de {k}": "Open the QA task of {k}",
+  "Abre una tarea en la que Claude prueba la incidencia: casos de prueba, navegador con Claude in Chrome, e2e e informe": "Opens a task where Claude tests the issue: test cases, browser with Claude in Chrome, e2e and a report",
+  "Reuniendo…": "Gathering…",
+  "{x}: tarea de QA con {n} PR": "{x}: QA task with {n} PR(s)",
   "La marca en curso, te la asigna y abre una tarea nueva de Claude para ella, en su propia rama": "Marks it in progress, assigns it to you and opens a new Claude task for it, on its own branch",
   "Abrir {k} en Jira": "Open {k} in Jira",
   "Esta tarea trabaja en {k}": "This task works on {k}",
@@ -6190,10 +6196,18 @@ async function refreshJira(fresh) {
     give.onclick = () => giveToClaude(i, give);
     // Already with a Claude task: say so and open it, instead of offering to start another.
     // Archived: still linked, and "Dar a Claude" stays to start a new one.
-    const owner = linkedTask(project, (c) => jiraKeyOf(c) === i.key);
+    const owner = linkedTask(project, (c) => jiraKeyOf(c) === i.key && !c.qa);
     const own = owner && ownerButton(owner, i.key, i.key);
     if (owner && !owner.archived) row.classList.add("owned");
     else if (i.category !== "done") btns.append(give);
+    // QA: for every issue, highlighted when its status reads like QA or review. An open QA task is opened instead.
+    const qaTask = linkedTask(project, (c) => c.qa && jiraKeyOf(c) === i.key);
+    const qa = el("button", "btn sm jqa" + (QA_STATUS_RE.test(i.status) ? " primary" : "")); qa.type = "button";
+    qa.append(oct("checklist"), document.createTextNode(L(qaTask && !qaTask.archived ? "Abrir QA" : "Probar (QA)")));
+    qa.title = qaTask && !qaTask.archived ? L("Abrir la tarea de QA de {k}", { k: i.key })
+      : L("Abre una tarea en la que Claude prueba la incidencia: casos de prueba, navegador con Claude in Chrome, e2e e informe");
+    qa.onclick = () => (qaTask && !qaTask.archived ? openLinked(qaTask) : qaIssue(i, qa));
+    btns.append(qa);
     if (i.category === "new") {
       const start = el("button", "btn sm", L("Empezar")); start.type = "button"; start.title = L("Solo la marca en curso y te la asigna");
       start.onclick = () => startIssue(i, start).then(() => refreshJira(true));
@@ -6259,6 +6273,29 @@ async function startIssue(i, btn) {
 function issueBranch(i) {
   const slug = (i.summary || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40).replace(/-$/, "");
   return slug ? `${i.key}-${slug}` : i.key;
+}
+// "Probar (QA)": the server gathers the issue, its comments and its PRs into files (read only), then a task in its own copy
+// on branch qa/KEY, with Claude in Chrome on, starts with a short message pointing at them. Jira is not touched.
+const QA_STATUS_RE = /\b(qa|review|revisi[oó]n|test|testing|prueba|pruebas|verif|validat|validaci[oó]n|uat)/i;
+async function qaIssue(i, btn) {
+  const cur = sideChat();
+  if (!cur || btn.disabled) return;
+  const project = cur.project;
+  const ws = state.projects.find((x) => x.name === project)?.workspace;
+  const repo = cur.pseudo ? (ws ? ghRepoName : "") : cur.repo || "";
+  const isRepo = cur.pseudo ? !ws || !!repo : cur.isRepo !== false;
+  const was = [...btn.childNodes];
+  btn.disabled = true; btn.replaceChildren(oct("sync", "spin"), document.createTextNode(L("Reuniendo…")));
+  try {
+    const g = await api("/api/jira/qa", { project, repo, key: i.key });
+    const branch = `qa/${i.key}`;
+    const { id } = await api("/api/chats", { project, repo, title: `${i.key} · QA · ${i.summary}`.slice(0, 80), jiraKey: i.key, qa: g.id, text: g.text,
+      chrome: true, mode: prefs.mode, ...newModel(), worktree: isRepo, branch: isRepo ? branch : "" });
+    toast(L("{x}: tarea de QA con {n} PR", { x: i.key, n: g.prs.length }));
+    await refreshState(); openChat(id); location.hash = id;
+  } catch (e) { toast(e.message, 6000, "error"); }
+  finally { btn.disabled = false; btn.replaceChildren(...was); }
+  refreshJira(true);
 }
 // Jira -> its own agent on its own branch (git worktree) -> PR. The merge stays a human click in the GitHub tab.
 async function giveToClaude(i, btn) {
