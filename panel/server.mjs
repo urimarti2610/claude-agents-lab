@@ -672,7 +672,8 @@ for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(sig, () => { flush
 // Restart from the page (kill + start). Under systemd (INVOCATION_ID is set) systemd does it; otherwise
 // (start.sh, by hand) a detached copy starts once this one is gone.
 const BOOT = Date.now();
-// Stop from the page: close the app window (its own Chrome profile, see app.sh) and stop the server.
+// Stop from the page: close the app window (its own Chrome profile, see app.sh; the native windows close
+// themselves when the page tells them) and stop the server.
 // Under systemd, a stop (not a crash) so Restart=on-failure doesn't bring it back.
 function stopSelf() {
   flushSaves();

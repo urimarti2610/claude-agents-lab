@@ -1,0 +1,24 @@
+# The native macOS window (panel/desktop-mac.swift) is built on people's Macs by `make start-mac`:
+# compile it here so a change that breaks it is caught before it reaches them.
+name: Mac app
+
+on:
+  pull_request:
+    paths: [panel/desktop-mac.swift, panel/Info.plist.in, Makefile, .github/workflows/mac-app.yml]
+  push:
+    branches: [main]
+    paths: [panel/desktop-mac.swift, panel/Info.plist.in, Makefile, .github/workflows/mac-app.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile the native window
+        run: xcrun swiftc -O -swift-version 5 -o "$RUNNER_TEMP/ClaudePanel" panel/desktop-mac.swift
+      - name: Check Info.plist
+        run: sed 's|@PANEL_DIR@|/tmp/panel|' panel/Info.plist.in > "$RUNNER_TEMP/Info.plist" && plutil -lint "$RUNNER_TEMP/Info.plist"
