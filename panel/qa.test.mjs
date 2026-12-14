@@ -1,0 +1,188 @@
+// node --test: "Probar (QA)" against a fake Jira (fetch) and a fake `gh`.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { createQa, criteriaIn, QA_ID_RE } from "./qa.mjs";
+
+const SITE = "acme.atlassian.net";
+const t = (text) => ({ type: "text", text });
+const p = (...c) => ({ type: "paragraph", content: c });
+const h = (text) => ({ type: "heading", attrs: { level: 2 }, content: [t(text)] });
+const doc = (...c) => ({ type: "doc", version: 1, content: c });
+
+function fakeJira({ devStatus = true, acField = true } = {}) {
+  const calls = [];
+  const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+  const fetchImpl = async (url, opts = {}) => {
+    const u = new URL(url);
+    calls.push({ method: opts.method || "GET", path: u.pathname + u.search });
+    if (u.pathname === "/rest/api/3/issue/UM-7") {
+      return json({
+        id: "10007", key: "UM-7",
+        names: { summary: "Summary", customfield_100: acField ? "Acceptance Criteria" : "Other" },
+        fields: {
+          summary: "Pausar | reanudar", status: { name: "Ready for QA", statusCategory: { key: "indeterminate" } }, issuetype: { name: "Historia" },
+          priority: { name: "Alta" }, assignee: { displayName: "Ana" }, reporter: { displayName: "Bea" }, labels: ["player"],
+          parent: { key: "UM-1", fields: { summary: "Reproductor" } },
+          description: doc(p(t("El botón pausa el vídeo.")), h("Criterios de aceptación"), { type: "bulletList", content: [{ type: "listItem", content: [p(t("Pausa al pulsar"))] }] }, h("Notas"), p(t("Nada más."))),
+          customfield_100: acField ? doc(p(t("Dado un vídeo, al pulsar pausa se detiene."))) : null,
+          issuelinks: [{ type: { outward: "blocks", inward: "is blocked by" }, outwardIssue: { key: "UM-8", fields: { summary: "Otra", status: { name: "To Do" } } } }],
+          subtasks: [], attachment: [{ filename: "bug.png", size: 10, mimeType: "image/png" }],
+        },
+      });
+    }
+    if (u.pathname === "/rest/api/3/issue/UM-7/comment") {
+      const at = Number(u.searchParams.get("startAt"));
+      const all = [1, 2, 3].map((n) => ({ author: { displayName: `P${n}` }, created: `2026-12-0${n}T10:00:00.000+0000`, body: doc(p(t(`Comentario ${n}`))) }));
+      return json({ total: 3, startAt: at, comments: all.slice(at, at + 2) }); // two per page: paging must go on
+    }
+    if (u.pathname === "/rest/dev-status/latest/issue/summary") {
+      return json({ summary: { pullrequest: { overall: { count: devStatus ? 1 : 0 }, byInstanceType: devStatus ? { "oAuth-com.github.integration.production": { count: 1, name: "GitHub" } } : {} } } });
+    }
+    if (u.pathname === "/rest/dev-status/latest/issue/detail") {
+      if (!devStatus || u.searchParams.get("applicationType") !== "oAuth-com.github.integration.production") return json({ detail: [] });
+      return json({ detail: [{ pullRequests: [
+        { id: "#12", name: "UM-7: pausa", status: "MERGED", url: "https://github.com/acme/um-web/pull/12", source: { branch: "UM-7-pausa" }, destination: { branch: "main" }, repositoryName: "acme/um-web", lastUpdate: "2026-12-10T00:00:00Z", author: { name: "Ana" } },
+        { id: "#13", name: "UM-7: arreglo", status: "OPEN", url: "https://github.com/acme/um-web/pull/13", source: { branch: "UM-7-fix" }, destination: { branch: "main" }, repositoryName: "acme/um-web", lastUpdate: "2026-12-11T00:00:00Z" },
+      ] }] });
+    }
+    return json({ errorMessages: ["not found"] }, 404);
+  };
+  // Same contract as the server's jira(cfg, "GET", path): JSON or an Error.
+  const jira = async (apiPath) => {
+    const r = await fetchImpl(`https://${SITE}${apiPath}`);
+    const j = await r.json();
+    if (!r.ok) throw new Error(`Jira ${r.status}: ${(j.errorMessages || []).join(" ")}`);
+    return j;
+  };
+  return { jira, calls };
+}
+
+function fakeGh() {
+  const calls = [];
+  const gh = async (args) => {
+    calls.push(args);
+    if (args[0] === "pr" && args[1] === "view") {
+      const n = Number(args[2].split("/").pop());
+      return JSON.stringify({ number: n, title: n === 12 ? "UM-7: pausa" : "UM-7: arreglo", state: n === 12 ? "MERGED" : "OPEN", url: args[2], headRefName: n === 12 ? "UM-7-pausa" : "UM-7-fix",
+        baseRefName: "main", isDraft: false, mergedAt: n === 12 ? "2026-12-10T00:00:00Z" : null, additions: 10, deletions: 2, changedFiles: 2,
+        files: [{ path: "src/player.ts", additions: 8, deletions: 2 }, { path: "e2e/player.spec.ts", additions: 2, deletions: 0 }], body: "Cambia el reproductor." });
+    }
+    if (args[0] === "pr" && args[1] === "list") {
+      return JSON.stringify([
+        { number: 40, title: "Pausa (UM-7)", state: "OPEN", url: "https://github.com/acme/um-api/pull/40", headRefName: "feat/pausa", baseRefName: "main", author: { login: "ana" }, updatedAt: "2026-12-12T00:00:00Z", body: "" },
+        { number: 41, title: "Otra cosa", state: "MERGED", url: "https://github.com/acme/um-api/pull/41", headRefName: "x", baseRefName: "main", author: { login: "bo" }, updatedAt: "2026-12-12T00:00:00Z", body: "UM-70" },
+      ]);
+    }
+    throw new Error("unexpected gh " + args.join(" "));
+  };
+  return { gh, calls };
+}
+
+const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), "qa-test-"));
+
+test("gathers the issue, comments and PRs from Jira's development panel into files", async () => {
+  const dir = tmp();
+  const j = fakeJira(), g = fakeGh();
+  const qa = createQa({ dir, site: SITE, jira: j.jira, gh: g.gh });
+  const r = await qa.gather("UM-7", { repos: ["acme/um-web"] });
+
+  assert.match(r.id, QA_ID_RE);
+  assert.equal(r.folder, path.join(dir, r.id));
+  assert.deepEqual(r.files.sort(), ["INDEX.md", "comments.md", "issue.md", "prs.md"]);
+  assert.ok(fs.statSync(path.join(r.folder, "evidence")).isDirectory());
+  assert.equal(qa.folderOf(r.id), r.folder);
+  assert.equal(qa.folderOf("../etc"), null);
+  assert.equal(qa.folderOf("UM-7-00000000"), null);
+
+  const issue = fs.readFileSync(path.join(r.folder, "issue.md"), "utf8");
+  assert.match(issue, /^# UM-7 — Pausar \| reanudar/);
+  assert.match(issue, /\| Estado \| Ready for QA \|/);
+  assert.match(issue, /Campo «Acceptance Criteria»/);
+  assert.match(issue, /al pulsar pausa se detiene/);
+  assert.match(issue, /blocks: UM-8 — Otra/);
+  assert.match(issue, /bug\.png/);
+
+  const comments = fs.readFileSync(path.join(r.folder, "comments.md"), "utf8");
+  assert.match(comments, /3 comentario\(s\)/);
+  assert.ok(comments.indexOf("Comentario 1") < comments.indexOf("Comentario 3"));
+
+  const prs = fs.readFileSync(path.join(r.folder, "prs.md"), "utf8");
+  assert.match(prs, /panel de desarrollo de Jira/);
+  assert.match(prs, /\[acme\/um-web#13\]\(https:\/\/github.com\/acme\/um-web\/pull\/13\) \| OPEN \| `UM-7-fix` → `main`/);
+  assert.match(prs, /\[acme\/um-web#12\].*MERGED/);
+  assert.ok(prs.indexOf("#13]") < prs.indexOf("#12]"), "open PRs first");
+  assert.match(prs, /- e2e\/player\.spec\.ts/);
+  assert.match(prs, /fusionado 2026-12-10/);
+  assert.deepEqual(r.prs.map((x) => [x.number, x.state, x.branch]), [[13, "OPEN", "UM-7-fix"], [12, "MERGED", "UM-7-pausa"]]);
+
+  const index = fs.readFileSync(path.join(r.folder, "INDEX.md"), "utf8");
+  for (const f of ["issue.md", "comments.md", "prs.md", "evidence/"]) assert.ok(index.includes(f), f);
+  assert.match(index, /Claude in Chrome/);
+  assert.match(index, /Playwright/);
+  assert.match(index, /Pregunta a la persona antes de ejecutar nada que escriba en entornos compartidos/);
+
+  // Only reads: every Jira call is a GET; gh only lists and views.
+  assert.ok(j.calls.every((c) => c.method === "GET"));
+  assert.ok(g.calls.every((a) => a[0] === "pr" && ["view", "list"].includes(a[1])));
+  // Jira had them: no GitHub search.
+  assert.ok(!g.calls.some((a) => a[1] === "list"));
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test("the first message is short and only points at the files", async () => {
+  const dir = tmp();
+  const qa = createQa({ dir, site: SITE, jira: fakeJira().jira, gh: fakeGh().gh });
+  const r = await qa.gather("UM-7");
+  const expected = `Prueba UM-7 como QA: "Pausar | reanudar". El material está en ${r.folder}: empieza por INDEX.md (incidencia, criterios, comentarios y PRs). ` +
+    "1) Lista los casos de prueba manuales. 2) Pruébalos en el navegador con Claude in Chrome si la app arranca en local. " +
+    "3) Lanza los e2e de Playwright relacionados, si los hay. 4) Acaba con un informe: pasa / falla / no se puede probar, con las rutas de las evidencias. " +
+    "Pregúntame antes de ejecutar nada que escriba en entornos compartidos.";
+  assert.equal(r.text, expected);
+  assert.ok(r.text.length - r.folder.length < 600, `message too long: ${r.text.length}`);
+  assert.ok(!r.text.includes("Comentario 1") && !r.text.includes("al pulsar pausa"), "no issue content inline");
+  // Its English is in server.mjs's EN map (the server passes its L to createQa).
+  const src = fs.readFileSync(new URL("./server.mjs", import.meta.url), "utf8");
+  const key = expected.replace(r.folder, "{dir}").replace("UM-7", "{key}").replace("Pausar | reanudar", "{sum}");
+  assert.ok(src.includes(JSON.stringify(key) + ":"), "EN translation of the QA message");
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test("falls back to gh search when Jira has no PRs, and keeps only PRs that name the key", async () => {
+  const dir = tmp();
+  const g = fakeGh();
+  const qa = createQa({ dir, site: SITE, jira: fakeJira({ devStatus: false, acField: false }).jira, gh: g.gh });
+  const r = await qa.gather("UM-7", { repos: ["acme/um-api", "bad repo; rm -rf"] });
+  const list = g.calls.filter((a) => a[1] === "list");
+  assert.equal(list.length, 1, "invalid repo names are skipped");
+  assert.deepEqual(list[0].slice(0, 10), ["pr", "list", "--repo", "acme/um-api", "--state", "all", "--limit", "20", "--search", '"UM-7"']);
+  assert.deepEqual(r.prs.map((x) => x.number), [40]); // #41 says UM-70, not UM-7
+  const prs = fs.readFileSync(path.join(r.folder, "prs.md"), "utf8");
+  assert.match(prs, /`gh pr list --search "UM-7"`/);
+  // No acceptance criteria field: the description's section is used.
+  const issue = fs.readFileSync(path.join(r.folder, "issue.md"), "utf8");
+  assert.match(issue, /Sacados de la descripción/);
+  assert.match(issue, /## Criterios de aceptación\n\n_\(Sacados de la descripción.\)_\n\n- Pausa al pulsar\n/);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test("no PRs anywhere and an invalid key", async () => {
+  const dir = tmp();
+  const qa = createQa({ dir, site: SITE, jira: fakeJira({ devStatus: false }).jira, gh: async () => "[]" });
+  const r = await qa.gather("UM-7", { repos: [] });
+  assert.equal(r.prs.length, 0);
+  assert.match(fs.readFileSync(path.join(r.folder, "prs.md"), "utf8"), /No he encontrado PRs enlazados/);
+  await assert.rejects(qa.gather("um-7"), /no válida/);
+  await assert.rejects(qa.gather("UM-7/../x"), /no válida/);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test("acceptance criteria are found under a heading, a bold label or an inline \"Hecho cuando\"", () => {
+  assert.equal(criteriaIn("Intro\n\n## Criterios de aceptación\n\n- A\n- B\n\n## Notas\n\nx"), "- A\n- B");
+  assert.equal(criteriaIn("Intro\n\n**Acceptance criteria**\n\n- A\n\n# Other\n\nx"), "- A");
+  assert.equal(criteriaIn("Intro\n\n**Hecho cuando**: acaba en menos de 15 min.\n\nOtra cosa."), "acaba en menos de 15 min.");
+  assert.equal(criteriaIn("Done when: it works\nand is fast\n\nMore"), "it works\nand is fast");
+  assert.equal(criteriaIn("Nada que ver.\n\nSin criterios."), "");
+});
