@@ -5,7 +5,7 @@
 // - The person's own, in the panel's data folder: they apply to every project.
 //
 // A standard: { id, name, kind: "command" | "manual" | "screens", run?, files?, blocking?, note?, timeout? }
-// - command: the panel runs `run` in the task's folder (no shell: split into words, run with execFile).
+// - command: the panel runs `run` in the task's folder (no shell: split into words, run in its own process group).
 //   Exit code 0 = met. A repo's commands run only once the person trusts that exact file (see trust).
 // - screens: the panel opens the app in Chrome (playwright-core, the Chrome already installed) at each page × width
 //   (× light/dark) and saves a screenshot of each one, as evidence for people and for Claude. It fails on a page that
@@ -17,11 +17,12 @@
 // - manual: a person ticks it ("QA lo ha aprobado"). Never blocks Claude, who can't do it.
 // - files: globs; the standard applies only when the task changed a matching file. Empty = any change.
 // - blocking (default true): a failing command sends Claude back to work (Stop hook), up to MAX_ATTEMPTS times.
+//   All checks run at once (screenshots one after another); the first blocking failure stops the rest.
 // - note: what Claude should know about it, shown to Claude up front and when it fails.
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
-import { execFile, spawn } from "node:child_process";
+import { spawn } from "node:child_process";
 import { PNG } from "pngjs";
 import pixelmatch from "pixelmatch";
 
@@ -199,20 +200,33 @@ export function standardsFor(cwd, mine) {
 }
 
 // Run one command standard. Resolves { ok, code, out, ms }; never rejects.
+// It runs in its own process group so a stop (or the timeout) also ends what it started (npm → vitest, make → …).
 export function runCommand(std, cwd, signal, L) {
   let cmd, args;
   try { [cmd, ...args] = splitCommand(std.run); } catch { return Promise.resolve({ ok: false, code: null, out: L("comando no válido"), ms: 0 }); }
-  const t0 = Date.now();
+  const t0 = Date.now(), secs = std.timeout || TIMEOUT_DEFAULT;
+  if (signal?.aborted) return Promise.resolve({ ok: false, code: null, out: "", ms: 0 });
   return new Promise((resolve) => {
-    execFile(cmd, args, {
-      cwd, signal, timeout: (std.timeout || TIMEOUT_DEFAULT) * 1000, maxBuffer: 20 << 20,
-      env: { ...process.env, CI: "1", FORCE_COLOR: "0", NO_COLOR: "1" },
-    }, (err, stdout, stderr) => {
-      const out = tail(String(stdout || "") + (stderr ? "\n" + stderr : ""));
-      const code = err ? (typeof err.code === "number" ? err.code : null) : 0;
-      const why = !err ? "" : err.killed || err.signal ? `timeout ${std.timeout || TIMEOUT_DEFAULT} s` : err.code === "ENOENT" ? L("no existe: {c}", { c: cmd }) : "";
-      resolve({ ok: !err, code, out: why ? `${why}\n${out}`.trim() : out, ms: Date.now() - t0 });
-    });
+    let why = "", out = "", done = false;
+    const keep = (d) => { out += d; if (out.length > 4 << 20) out = out.slice(-(2 << 20)); };
+    const child = spawn(cmd, args, { cwd, detached: true, stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, CI: "1", FORCE_COLOR: "0", NO_COLOR: "1" } });
+    child.stdout.setEncoding("utf8").on("data", keep);
+    child.stderr.setEncoding("utf8").on("data", keep);
+    const finish = (ok, code) => {
+      if (done) return; done = true;
+      clearTimeout(timer); signal?.removeEventListener("abort", onAbort);
+      const o = tail(out);
+      resolve({ ok, code, out: why ? `${why}\n${o}`.trim() : o, ms: Date.now() - t0 });
+    };
+    // The whole group: what the command left in the background must not outlive the check.
+    const kill = () => { try { process.kill(-child.pid, "SIGTERM"); } catch { try { child.kill("SIGTERM"); } catch {} } };
+    const onAbort = () => { why ||= L("parado"); kill(); };
+    const timer = setTimeout(() => { why = `timeout ${secs} s`; kill(); }, secs * 1000);
+    signal?.addEventListener("abort", onAbort, { once: true });
+    child.on("error", (e) => { why ||= e.code === "ENOENT" ? L("no existe: {c}", { c: cmd }) : e.message; finish(false, null); });
+    // Once it exits, whatever it left running in the background goes too (it would hold the output open forever).
+    child.on("exit", () => { try { process.kill(-child.pid, "SIGTERM"); } catch {} });
+    child.on("close", (code) => finish(code === 0 && !why, code));
   });
 }
 const tail = (s) => {
@@ -481,13 +495,14 @@ export function briefing(all) {
 }
 
 // The message that sends Claude back to work.
-export function failReason(failed, attempt, L) {
+export function failReason(failed, attempt, L, stopped = []) {
   return L("Todavía no has terminado: no se cumplen los estándares de calidad del proyecto.") + "\n\n" +
     failed.map(({ std, res }) => (std.kind === "design"
       ? `✗ ${std.name} (${L("comparado con el diseño")}):\n\`\`\`\n${res.out || L("(sin salida)")}\n\`\`\`` + (res.dir && res.shots?.length ? "\n" + L("Imágenes (míralas con Read; en la de diferencias, lo rojo es distinto):") + "\n" + res.shots.filter((x) => x.file && x.ref).map((x) => `- ${x.page} ${x.vp} px: ` + L("diseño {d}, página {p}, diferencias {x}", { d: path.join(res.dir, x.ref), p: path.join(res.dir, x.file), x: path.join(res.dir, x.diff) })).join("\n") : "")
       : std.kind === "screens"
       ? `✗ ${std.name} (${L("capturas de {u}", { u: std.url })}):\n\`\`\`\n${res.out || L("(sin salida)")}\n\`\`\`` + (res.dir && res.shots?.length ? "\n" + L("Capturas (míralas con Read):") + " " + res.shots.filter((x) => !x.failed).map((x) => path.join(res.dir, x.file)).join(", ") : "")
       : `✗ ${std.name} (${L("{r} salió con código {c}", { r: "`" + std.run + "`", c: res.code ?? "?" })}):\n\`\`\`\n${res.out || L("(sin salida)")}\n\`\`\``) + (std.note ? `\n${L("Nota:")} ${std.note}` : "")).join("\n\n") +
+    (stopped.length ? "\n\n" + L("Sin comprobar todavía (se paró al fallar «{x}»): {l}. Se comprobarán todos cuando termines otra vez.", { x: stopped[0].stoppedBy, l: stopped.map((i) => i.name).join(", ") }) : "") +
     "\n\n" + L("Arréglalo y termina otra vez; el panel lo volverá a comprobar (intento {a} de {m}). Si no se puede cumplir (p. ej. el fallo no tiene que ver con tu cambio), explícalo y para.", { a: attempt, m: MAX_ATTEMPTS });
 }
 
@@ -496,7 +511,7 @@ export function failReason(failed, attempt, L) {
 export const PR_MARKER = "<!-- claude-panel-quality -->";
 // The evidence images a report shows: [item, file] for each image of the last check.
 export const reportFiles = (items) => items.flatMap((it) => (it.shots || []).flatMap((x) => [x.ref, x.file, x.diff].filter(Boolean).map((f) => [it, f])));
-const PR_ICON = { pass: "✅", fail: "❌", todo: "⏳", queued: "⏳", running: "⏳", skip: "⏭️", untrusted: "🔒", setup: "⚙️" };
+const PR_ICON = { pass: "✅", fail: "❌", todo: "⏳", queued: "⏳", running: "⏳", skip: "⏭️", untrusted: "🔒", setup: "⚙️", stopped: "⏹️" };
 const cell = (s) => String(s ?? "").replace(/\|/g, "\\|").replace(/\r?\n/g, " ").slice(0, 300);
 const fence = (s) => { const t = String(s || "").slice(-3000); const n = Math.max(3, ...[...t.matchAll(/`+/g)].map((m) => m[0].length + 1)); return "`".repeat(n) + "\n" + t + "\n" + "`".repeat(n); };
 const secs = (ms) => (ms < 1000 ? `${ms} ms` : ms < 60_000 ? `${Math.round(ms / 100) / 10} s` : `${Math.floor(ms / 60_000)} min ${Math.round((ms % 60_000) / 1000)} s`);
@@ -514,6 +529,7 @@ export function prReport(items, { img, sha, prSha, dirty, when, L }) {
   for (const it of items) {
     const pcts = (it.shots || []).map((x) => x.pct).filter((x) => x != null);
     const res = it.state === "skip" ? L("saltado en esta tarea")
+      : it.state === "stopped" ? L("sin comprobar: falló «{x}» antes", { x: it.stoppedBy || "?" })
       : it.state === "untrusted" ? L("comandos del repo sin aprobar")
       : it.state === "setup" ? L("falta configurarlo")
       : it.kind === "manual" ? (it.state === "pass" ? L("confirmado por una persona") : L("pendiente de que lo confirme una persona"))

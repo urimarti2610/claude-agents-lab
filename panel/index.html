@@ -236,7 +236,7 @@
   .qi details > summary { cursor: pointer; color: var(--fg-muted); font-size: 11px; }
   .qi pre { margin: 4px 0 0; max-height: 220px; overflow: auto; font: 11px/1.45 var(--mono); background: var(--canvas-subtle); border: 1px solid var(--border-muted); border-radius: var(--radius); padding: 6px 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
   .qi.pass > .oct { color: var(--success); } .qi.fail > .oct { color: var(--danger); } .qi.todo > .oct, .qi.untrusted > .oct { color: var(--attention); }
-  .qi.running > .oct, .qi.queued > .oct, .qi.skip > .oct { color: var(--fg-muted); }
+  .qi.running > .oct, .qi.queued > .oct, .qi.skip > .oct, .qi.stopped > .oct { color: var(--fg-muted); }
   .qi.skip .qn { opacity: .6; text-decoration: line-through; }
   .qacts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
   .qacts .qpr { display: inline-flex; align-items: center; gap: 10px; font-size: 12px; }
@@ -2628,6 +2628,7 @@ const EN = {
   "si cambian {g}": "if {g} change",
   "Si falla, Claude sigue trabajando para arreglarlo. Si no, solo se avisa.": "If it fails, Claude keeps working to fix it. Otherwise it only warns.",
   "Sin comprobar": "Not checked",
+  "se paró al fallar «{x}»": "stopped when “{x}” failed",
   "solo avisa": "only warns",
   "Solo si cambian estos archivos": "Only if these files change",
   "Te toca confirmarlo": "Yours to confirm",
@@ -4246,8 +4247,8 @@ $("#chromeBtn").onclick = async () => {
 $("#extManage").onclick = (ev) => { ev.preventDefault(); const c = sideChat(); if (c) openTools(c.project); };
 $("#toolsBtn").onclick = () => { $("#moreMenu").open = false; if (current) openTools(current.project); };
 // ---------- quality standards (Detalles → Calidad, header chip, dialog) ----------
-const Q_ICON = { pass: "check-circle-fill", fail: "x-circle-fill", todo: "circle", running: "sync", queued: "circle", skip: "skip", untrusted: "lock", setup: "gear" };
-const Q_STATE = { pass: L("Cumple"), fail: L("Falla"), todo: L("Te toca confirmarlo"), running: L("Comprobando…"), queued: L("Sin comprobar"), skip: L("Saltado en esta tarea"), untrusted: L("Comando del repo sin aprobar"), setup: L("Falta configurarlo") };
+const Q_ICON = { pass: "check-circle-fill", fail: "x-circle-fill", todo: "circle", running: "sync", queued: "circle", skip: "skip", untrusted: "lock", setup: "gear", stopped: "stop" };
+const Q_STATE = { pass: L("Cumple"), fail: L("Falla"), todo: L("Te toca confirmarlo"), running: L("Comprobando…"), queued: L("Sin comprobar"), skip: L("Saltado en esta tarea"), untrusted: L("Comando del repo sin aprobar"), setup: L("Falta configurarlo"), stopped: L("Sin comprobar") };
 function qualityTally(q) {
   const items = (q?.items || []).filter((i) => i.state !== "skip");
   const n = (s) => items.filter((i) => i.state === s).length;
@@ -4388,6 +4389,7 @@ function renderQuality(c) {
     } else meta.append(el("span", null, L("lo confirma una persona")));
     if (it.ms != null && it.state !== "running") meta.append(el("span", "num", fmtSecs(it.ms)));
     if (it.state === "fail" && !it.blocking) meta.append(el("span", null, L("solo avisa")));
+    if (it.state === "stopped" && it.stoppedBy) meta.append(el("span", null, L("se paró al fallar «{x}»", { x: it.stoppedBy })));
     meta.append(el("span", null, it.scope === "repo" ? L("del repo") : L("tuyo")));
     li.append(meta);
     if ((it.kind === "screens" || it.kind === "design") && it.shots?.length && it.state !== "running") li.append(shotStrip(c, it));

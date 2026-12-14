@@ -83,6 +83,9 @@ const EN = {
   "Nota:": "Note:",
   "comando no válido": "invalid command",
   "no existe: {c}": "not found: {c}",
+  "parado": "stopped",
+  "sin comprobar: falló «{x}» antes": "not checked: “{x}” failed first",
+  "Sin comprobar todavía (se paró al fallar «{x}»): {l}. Se comprobarán todos cuando termines otra vez.": "Not checked yet (stopped when “{x}” failed): {l}. They all get checked when you finish again.",
   "salió con código {c}": "exited with code {c}",
   "cancelado": "cancelled",
   "{s} {why} antes de que respondiera {u}": "{s} {why} before {u} answered",
@@ -144,7 +147,6 @@ const EN = {
   "Diseño": "Design",
   "Página": "Page",
   "Diferencias": "Differences",
-  "Comparando con el diseño: {x}": "Comparing with the design: {x}",
   "Pega el token completo": "Paste the whole token",
   "Ese enlace de Figma no apunta a un frame: cópialo con clic derecho en el frame → Copiar enlace (lleva node-id)": "That Figma link doesn't point to a frame: copy it with right-click on the frame → Copy link to selection (it has node-id)",
   "La referencia es un enlace de Figma o un PNG dentro del repo (p. ej. design/checkout-375.png)": "The reference is a Figma link or a PNG inside the repo (e.g. design/checkout-375.png)",
@@ -383,7 +385,6 @@ const EN = {
   "Compila": "Builds",
   "Comprobaciones del proyecto": "Project checks",
   "Formato correcto": "Formatting is correct",
-  "Haciendo capturas: {x}": "Taking screenshots: {x}",
   "Esa captura ya no existe": "That screenshot no longer exists",
   "Capturas de la app en móvil y escritorio": "App screenshots on mobile and desktop",
   "Tiene interfaz y el script «{k}»: el panel la abre en Chrome, guarda capturas y falla con errores de JavaScript o scroll horizontal": "It has a UI and a “{k}” script: the panel opens it in Chrome, saves screenshots and fails on JavaScript errors or horizontal scroll",
@@ -1473,35 +1474,50 @@ async function runQuality(chat, { force = false, signal } = {}) {
   chat.quality = { ...(chat.quality || {}), items, at: Date.now(), running: true };
   const failed = [];
   const activity = chat.activity, icon = chat.activityIcon;
+  // Everything runs at once, and the first blocking failure stops the rest: Claude is going back anyway, so it
+  // hears about it as soon as possible instead of after the slowest check. "stop" also follows the person's stop (ac).
+  const stop = new AbortController();
+  ac.signal.addEventListener("abort", () => stop.abort());
+  let firstFail = null;
+  const running = new Set();
+  const showActivity = () => {
+    if (!running.size) return;
+    chat.activity = L("Comprobando calidad: {x}", { x: [...running].join(", ") }); chat.activityIcon = "checklist";
+  };
+  const runOne = async (it) => {
+    if (stop.signal.aborted) return;
+    const std = st.applies.find((s) => s.key === it.key);
+    it.state = "running"; running.add(it.name); showActivity(); touch(chat);
+    let res;
+    try {
+      if (std.kind === "screens" || std.kind === "design") {
+        const dir = `${Date.now().toString(36)}-${std.id}`, out = path.join(EVIDENCE, chat.id, dir);
+        res = std.kind === "screens" ? await quality.runScreens(std, chat.cwd, out, stop.signal, L)
+          : await quality.runDesign(std, chat.cwd, out, stop.signal, { figmaToken: figmaConfig()?.token, review: designReview, L });
+        res.dir = out;
+        Object.assign(it, { dir, shots: res.shots.map(({ page, vp, scheme, file, ref, diff, pct, size, review, source, status, errors, overflow, failed }) =>
+          std.kind === "screens" ? { page, vp, scheme, file: failed ? null : file, status, errors: errors.slice(0, 5), overflow, failed }
+            : { page, vp, scheme, file, ref, diff, pct, size, review, source, status, errors: errors.slice(0, 5), failed }) });
+      } else res = await quality.runCommand(std, chat.cwd, stop.signal, L);
+    } catch (e) { res = { ok: false, code: null, out: short(String(e?.message || e), 2000), ms: 0 }; }
+    finally { running.delete(it.name); showActivity(); }
+    // Cut short: by the person (it stays to check) or by another standard's blocking failure.
+    if (stop.signal.aborted) { Object.assign(it, ac.signal.aborted ? { state: "queued" } : { state: "stopped", stoppedBy: firstFail }); touch(chat); return; }
+    if (res.setup) { Object.assign(it, { state: "setup", out: res.out, figma: !!res.figma, ms: res.ms }); touch(chat); return; }
+    Object.assign(it, { state: res.ok ? "pass" : "fail", out: res.out, code: res.code, ms: res.ms });
+    if (!res.ok && it.blocking) { failed.push({ std, res }); firstFail ||= it.name; stop.abort(); }
+    touch(chat);
+  };
+  // Blocking ones first, the quickest last time first. Screenshots and design comparisons go one after another
+  // (they may start the same app on the same port); commands run side by side, as many as the machine has cores.
+  const todo = items.filter((it) => it.state === "queued")
+    .sort((a, b) => (b.blocking - a.blocking) || ((prev.get(a.key)?.ms ?? 1e9) - (prev.get(b.key)?.ms ?? 1e9)));
+  const browser = todo.filter((it) => it.kind === "screens" || it.kind === "design"), commands = todo.filter((it) => it.kind === "command");
+  const lane = async (list) => { while (list.length && !stop.signal.aborted) await runOne(list.shift()); };
   try {
-    for (const it of items) {
-      if (it.state !== "queued" || ac.signal.aborted) continue;
-      it.state = "running";
-      chat.activity = L("Comprobando calidad: {x}", { x: it.name }); chat.activityIcon = "checklist";
-      touch(chat);
-      const std = st.applies.find((s) => s.key === it.key);
-      let res;
-      if (std.kind === "screens") {
-        chat.activity = L("Haciendo capturas: {x}", { x: it.name });
-        const dir = `${Date.now().toString(36)}-${std.id}`;
-        res = await quality.runScreens(std, chat.cwd, path.join(EVIDENCE, chat.id, dir), ac.signal, L);
-        res.dir = path.join(EVIDENCE, chat.id, dir);
-        Object.assign(it, { dir, shots: res.shots.map(({ page, vp, scheme, file, status, errors, overflow, failed }) => ({ page, vp, scheme, file: failed ? null : file, status, errors: errors.slice(0, 5), overflow, failed })) });
-      } else if (std.kind === "design") {
-        chat.activity = L("Comparando con el diseño: {x}", { x: it.name });
-        touch(chat);
-        const dir = `${Date.now().toString(36)}-${std.id}`;
-        res = await quality.runDesign(std, chat.cwd, path.join(EVIDENCE, chat.id, dir), ac.signal, { figmaToken: figmaConfig()?.token, review: designReview, L });
-        res.dir = path.join(EVIDENCE, chat.id, dir);
-        Object.assign(it, { dir, shots: res.shots.map(({ page, vp, scheme, file, ref, diff, pct, size, review, source, status, errors, failed }) =>
-          ({ page, vp, scheme, file, ref, diff, pct, size, review, source, status, errors: errors.slice(0, 5), failed })) });
-      } else res = await quality.runCommand(std, chat.cwd, ac.signal, L);
-      if (ac.signal.aborted) { it.state = "queued"; break; }
-      if (res.setup) { Object.assign(it, { state: "setup", out: res.out, figma: !!res.figma, ms: res.ms }); touch(chat); continue; }
-      Object.assign(it, { state: res.ok ? "pass" : "fail", out: res.out, code: res.code, ms: res.ms });
-      if (!res.ok && it.blocking) failed.push({ std, res });
-      touch(chat);
-    }
+    await Promise.all([lane(browser), ...Array.from({ length: Math.max(1, Math.min(commands.length, os.availableParallelism?.() || os.cpus().length)) }, () => lane(commands))]);
+    // Never started because a blocking one had already failed.
+    if (firstFail && !ac.signal.aborted) for (const it of todo) if (it.state === "queued") Object.assign(it, { state: "stopped", stoppedBy: firstFail });
   } finally {
     qualityRuns.delete(chat.id);
     chat.quality.running = false;
@@ -1756,7 +1772,7 @@ async function qualityStop(chat, input, signal) {
   q.blockedSig = sig; chat.qualityEdited = false;
   chat.qualityDirty = true; // the fix may come through Bash, which we don't see: check again at the next stop
   touch(chat, { t: "system", icon: "alert", text: L("Calidad: falla {x}. Claude sigue para arreglarlo ({a} de {n}).", { x: failed.map((f) => f.std.name).join(", "), a: q.attempts, n: quality.MAX_ATTEMPTS }) });
-  return { decision: "block", reason: quality.failReason(failed, q.attempts, L) };
+  return { decision: "block", reason: quality.failReason(failed, q.attempts, L, q.items.filter((i) => i.state === "stopped")) };
 }
 
 // Ready-made proposals for this folder, read from its build files: each with why it is proposed.
