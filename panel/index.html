@@ -652,7 +652,12 @@
   .who-line { display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--fg-muted); margin-bottom: 4px; }
   .who-line b { color: var(--fg); font-weight: 600; }
   .msgacts { margin-left: auto; display: inline-flex; gap: 12px; opacity: 0; transition: opacity .12s; }
-  .mine:hover .msgacts, .msgacts:focus-within { opacity: 1; }
+  .mine:hover .msgacts, .msgacts:focus-within, .msgacts.on { opacity: 1; }
+  .msgstate { font-size: 11px; padding: 0 6px; border-radius: 10px; border: 1px solid var(--border); color: var(--fg-muted); }
+  .mine.queued .prompt { border-style: dashed; }
+  .mine.queued .prompt .oct { color: var(--fg-muted); }
+  .mine.unsent .prompt { opacity: .6; text-decoration: line-through; }
+  .mine.unsent .prompt .oct { color: var(--fg-muted); }
   @media (hover: none) { .msgacts { opacity: 1; } }
   .msgacts .linkbtn { margin: 0; display: inline-flex; gap: 4px; align-items: center; color: var(--fg-muted); }
   .msgacts .linkbtn:hover { color: var(--accent); }
@@ -1797,6 +1802,13 @@ const EN = {
   "ruta": "path",
   "Claude cree que esto es lo siguiente que le pedirás. Pulsa para enviarlo ya (o Tab con el cuadro vacío para escribirlo y cambiarlo antes).": "Claude thinks this is what you'll ask next. Click to send it now (or Tab with the box empty to write it and edit it first).",
   "Deshacer desde aquí": "Undo from here",
+  "En cola": "Queued",
+  "No enviado": "Not sent",
+  "Cancelar envío": "Cancel sending",
+  "Claude no lo leerá. El texto vuelve al cuadro de mensaje para cambiarlo o enviarlo luego.": "Claude won't read it. The text goes back to the message box to change it or send it later.",
+  "Recuperar el texto": "Get the text back",
+  "Lo pone otra vez en el cuadro de mensaje.": "Puts it back in the message box.",
+  "No se ha enviado. El texto está otra vez en el cuadro de mensaje.": "Not sent. The text is back in the message box.",
   "Bifurcar desde aquí": "Fork from here",
   "Devuelve los archivos a como estaban antes de este mensaje. La conversación se queda como está.": "Puts the files back as they were before this message. The conversation stays as it is.",
   "Tarea nueva con la conversación hasta justo antes de este mensaje, para probar otro camino. Esta se queda igual.": "A new task with the conversation up to just before this message, to try another way. This one stays as it is.",
@@ -3822,23 +3834,58 @@ function addLogEntry(box, e) {
   c.tools = null;
   if (e.t === "user") {
     c.msgs++;
-    const w = el("div", "mine"); const who = el("div", "who-line"); who.append(el("b", null, L("Tú")), timeEl(e.ts)); w.append(who);
-    if (e.uuid) {
-      // Undo the file changes made from this message on, or start a new task from just before it.
-      const acts = el("span", "msgacts");
-      const u = el("button", "linkbtn"); u.type = "button"; u.append(oct("history"), document.createTextNode(L("Deshacer desde aquí"))); u.title = L("Devuelve los archivos a como estaban antes de este mensaje. La conversación se queda como está.");
-      u.onclick = () => undoFrom(e);
-      const f = el("button", "linkbtn"); f.type = "button"; f.append(oct("git-branch"), document.createTextNode(L("Bifurcar desde aquí"))); f.title = L("Tarea nueva con la conversación hasta justo antes de este mensaje, para probar otro camino. Esta se queda igual.");
-      f.onclick = () => forkFrom(e);
-      acts.append(u, f); who.append(acts);
-    }
-    if (e.text || !e.files?.length) { const p = el("div", "prompt"); p.append(oct("chevron-right"), el("span", null, e.text)); w.append(p); }
-    if (e.files?.length) w.append(attList(e.files));
+    const w = userRow(e);
+    if (e.id) c.rows.set(e.id, w);
     box.append(w);
   } else if (e.t === "claude") {
     c.msgs++;
     const w = el("div"); const who = el("div", "who-line"); who.append(oct("cpu"), el("b", null, "Claude"), timeEl(e.ts)); w.append(who, renderMarkdown(e.text)); box.append(w);
   } else box.append(eventRow(e));
+}
+function msgBtn(icon, label, title, onclick) {
+  const b = el("button", "linkbtn"); b.type = "button"; b.append(oct(icon), document.createTextNode(label)); b.title = title; b.onclick = onclick;
+  return b;
+}
+function userRow(e) {
+  const w = el("div", "mine" + (e.queued ? " queued" : e.cancelled ? " unsent" : "")); const who = el("div", "who-line"); who.append(el("b", null, L("Tú")), timeEl(e.ts)); w.append(who);
+  if (e.queued) {
+    // Sent while Claude works: it waits until Claude reads it, and until then it can be taken back.
+    who.append(el("span", "msgstate", L("En cola")));
+    const acts = el("span", "msgacts on");
+    acts.append(msgBtn("x", L("Cancelar envío"), L("Claude no lo leerá. El texto vuelve al cuadro de mensaje para cambiarlo o enviarlo luego."), (ev) => unsendMsg(e, ev.currentTarget)));
+    who.append(acts);
+  } else if (e.cancelled) {
+    who.append(el("span", "msgstate", L("No enviado")));
+    const acts = el("span", "msgacts");
+    acts.append(msgBtn("pencil", L("Recuperar el texto"), L("Lo pone otra vez en el cuadro de mensaje."), () => toComposer(e.text, e.files)));
+    who.append(acts);
+  } else if (e.uuid) {
+    // Undo the file changes made from this message on, or start a new task from just before it.
+    const acts = el("span", "msgacts");
+    acts.append(
+      msgBtn("history", L("Deshacer desde aquí"), L("Devuelve los archivos a como estaban antes de este mensaje. La conversación se queda como está."), () => undoFrom(e)),
+      msgBtn("git-branch", L("Bifurcar desde aquí"), L("Tarea nueva con la conversación hasta justo antes de este mensaje, para probar otro camino. Esta se queda igual."), () => forkFrom(e)));
+    who.append(acts);
+  }
+  if (e.text || !e.files?.length) { const p = el("div", "prompt"); p.append(oct(e.queued ? "clock" : e.cancelled ? "skip" : "chevron-right"), el("span", null, e.text)); w.append(p); }
+  if (e.files?.length) w.append(attList(e.files));
+  return w;
+}
+async function unsendMsg(e, btn) {
+  const id = current.id;
+  btn.disabled = true;
+  try {
+    const r = await api(`/api/chats/${id}/unsend`, { uuid: e.uuid });
+    if (current?.id === id) toComposer(r.text, r.files);
+    toast(L("No se ha enviado. El texto está otra vez en el cuadro de mensaje."), "success");
+  } catch (err) { btn.disabled = false; toast(err.message, 6000, "error"); }
+}
+// Back into the message box, after whatever is already written there.
+function toComposer(text, files) {
+  const t = $("#text");
+  if (text) t.value = t.value.trim() ? t.value.replace(/\s+$/, "") + "\n\n" + text : text;
+  if (files?.length) putBackAttachments(files.filter((f) => !attachments.some((a) => a.path === f.path)));
+  autosize(); histMark(); t.focus();
 }
 // Opening a task loads and paints only its last LOG_TAIL entries; the rest come on demand.
 const LOG_TAIL = 120;
@@ -3859,7 +3906,7 @@ function renderLog(scroll, changed) {
     // Incremental: re-draw only the tool rows whose result arrived, then append what is new.
     for (const id of changed) {
       const old = c.rows.get(id), e = current.log.find((x) => x.id === id);
-      if (old && e) { const row = toolRow(e); old.replaceWith(row); c.rows.set(id, row); }
+      if (old && e) { const row = e.t === "user" ? userRow(e) : toolRow(e); old.replaceWith(row); c.rows.set(id, row); }
     }
     for (let i = c.n; i < current.log.length; i++) addLogEntry(box, current.log[i]);
   } else {

@@ -307,6 +307,9 @@ const EN = {
   "Permitido": "Allowed",
   "No permitido": "Denied",
   "Parado por ti": "Stopped by you",
+  "Parado por ti. {n} mensaje(s) en cola sin enviar.": "Stopped by you. {n} queued message(s) not sent.",
+  "Mensaje no encontrado": "Message not found",
+  "Claude ya lo ha leído. Si no quieres que siga con ello, pulsa Parar.": "Claude has already read it. If you don't want it to go on with it, press Stop.",
   "Modo no válido": "Invalid mode",
   "Archivo no válido": "Invalid file",
   "No encuentro {f}": "Can't find {f}",
@@ -647,6 +650,8 @@ for (const f of fs.readdirSync(CHATS)) {
   }
   c.pending = null;
   c.modelOffer = null;
+  // A message still queued when the panel stopped went with the old session: it is no longer waiting.
+  for (const e of c.log) if (e.queued) delete e.queued;
   c.awaitingAgents = false;
   // A quality check cut by the restart: whatever was still running is unchecked again.
   if (c.quality?.running) { c.quality.running = false; for (const i of c.quality.items || []) if (i.state === "running") i.state = "queued"; c.qualityDirty = true; }
@@ -978,6 +983,15 @@ function makeInput() {
       closed = true;
       wake?.();
     },
+    // Takes back a message the session has not read yet (its uuid, or every one): true / the uuids taken.
+    drop(uuid) {
+      const i = buf.findIndex((m) => m.uuid === uuid);
+      if (i >= 0) buf.splice(i, 1);
+      return i >= 0;
+    },
+    dropAll() {
+      return buf.splice(0).map((m) => m.uuid).filter(Boolean);
+    },
     async *iter() {
       for (;;) {
         while (buf.length) yield buf.shift();
@@ -1081,6 +1095,7 @@ function startRuntime(chat) {
       chat.status = "idle";
       chat.activity = "";
       chat.pending = null;
+      for (const e of chat.log) if (e.queued) setEntry(chat, e, { queued: false });
       touch(chat);
     }
   })();
@@ -1088,6 +1103,8 @@ function startRuntime(chat) {
 }
 
 function handleMessage(chat, msg) {
+  // The first reply to a message carries its uuid: Claude has taken it (and everything queued before it).
+  if (msg.type === "assistant" && msg.user_message_uuid && !msg.parent_tool_use_id) pickedUp(chat, msg.user_message_uuid);
   if (msg.uuid && !msg.parent_tool_use_id && (msg.type === "assistant" || msg.type === "user")) chat.lastUuid = msg.uuid;
   if (msg.type === "system" && msg.subtype === "init") {
     chat.sdkSessionId = msg.session_id;
@@ -2133,7 +2150,10 @@ function send(chat, text, files = []) {
   if (chat.autoModel && !chat.sdkSessionId && !runtime.has(chat.id) && !autoPicks.has(chat.id)) {
     autoPicks.set(chat.id, pickModel(chat, text, files).finally(() => autoPicks.delete(chat.id)));
   }
-  chat.asks.push({ ts: Date.now(), text });
+  // Sent while Claude works: it waits in Claude Code's queue, and can still be taken back (POST …/unsend) until Claude reads it.
+  const queued = chat.status !== "idle";
+  const uuid = crypto.randomUUID();
+  chat.asks.push({ ts: Date.now(), text, uuid });
   // A new message from the person: Claude gets its full number of tries at the quality standards again.
   if (chat.quality) { chat.quality.attempts = 0; chat.quality.gaveUp = false; chat.quality.blockedSig = null; }
   if (!chat.title) chat.title = short(text || files.map((f) => f.name).join(", "), 70);
@@ -2142,7 +2162,6 @@ function send(chat, text, files = []) {
   chat.awaitingAgents = false;
   // uuid: what "Deshacer desde aquí" rewinds to; prev: the last message before it, where "Bifurcar desde aquí" cuts.
   chat.suggestion = null;
-  const uuid = crypto.randomUUID();
   let content = text;
   if (files.length) {
     // Images go in as images (Claude sees them); every file also goes by its path, so Claude can open it with its tools.
@@ -2154,9 +2173,41 @@ function send(chat, text, files = []) {
   }
   // While the model is being chosen, later messages wait behind it, in order.
   const pick = autoPicks.get(chat.id);
-  if (pick) { chat.activity = L("Eligiendo modelo"); chat.activityIcon = "sync"; pick.then(() => { if (chat.activity === L("Eligiendo modelo")) chat.activity = L("Pensando"); deliver(chat, content, uuid); }); }
-  else deliver(chat, content, uuid);
-  touch(chat, { t: "user", text, uuid, prev: chat.lastUuid || null, ...(files.length && { files: files.map(({ path: p, name, image }) => ({ path: p, name, image })) }) });
+  if (pick) {
+    chat.activity = L("Eligiendo modelo"); chat.activityIcon = "sync";
+    held.set(uuid, chat.id);
+    pick.then(() => {
+      if (!held.delete(uuid)) return; // taken back meanwhile
+      if (chat.activity === L("Eligiendo modelo")) chat.activity = L("Pensando");
+      deliver(chat, content, uuid);
+    });
+  } else deliver(chat, content, uuid);
+  touch(chat, { t: "user", text, uuid, prev: chat.lastUuid || null, ...(queued && { id: uuid, queued: true }), ...(files.length && { files: files.map(({ path: p, name, image }) => ({ path: p, name, image })) }) });
+}
+const held = new Map(); // uuid -> chat id: messages waiting in the panel while the model is chosen
+
+// Changes a log entry already on screen (it needs an id): the open task redraws just that row.
+function setEntry(chat, entry, fields) {
+  Object.assign(entry, fields);
+  save(chat);
+  broadcast({ type: "chat", chat: summary(chat), update: { id: entry.id, ...fields } });
+}
+function pickedUp(chat, uuid) {
+  const at = chat.log.findIndex((e) => e.t === "user" && e.uuid === uuid);
+  if (at < 0) return;
+  for (let i = 0; i <= at; i++) if (chat.log[i].queued) setEntry(chat, chat.log[i], { queued: false });
+}
+// A queued message that will not reach Claude: marked "not sent", and gone from the list of what you asked.
+function unsent(chat, entry) {
+  setEntry(chat, entry, { queued: false, cancelled: true });
+  chat.asks = chat.asks.filter((a) => a.uuid !== entry.uuid);
+}
+// Takes back one queued message: true if Claude will not see it.
+async function unsend(chat, entry) {
+  if (held.get(entry.uuid) === chat.id) { held.delete(entry.uuid); return true; }
+  const rt = runtime.get(chat.id);
+  if (rt?.input.drop(entry.uuid)) return true;
+  return rt ? await rt.q.cancelAsyncMessage(entry.uuid).catch(() => false) : false;
 }
 
 // A new task's first message (with whatever was pasted), or nothing yet.
@@ -3942,10 +3993,31 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (action === "stop") {
+    // Stop means stop: the messages still queued behind the turn are dropped too, instead of running next.
     const rt = runtime.get(chat.id);
-    if (rt) await rt.q.interrupt().catch(() => {});
-    touch(chat, { t: "system", icon: "stop", text: L("Parado por ti") });
-    return sendJSON(res, 200, { ok: true });
+    const gone = new Set(rt?.input.dropAll());
+    for (const [u, id] of held) if (id === chat.id) { held.delete(u); gone.add(u); }
+    if (rt) {
+      const r = await rt.q.interrupt({ cancelQueued: true }).catch(() => null);
+      for (const u of r?.cancelled || []) gone.add(u);
+    }
+    let n = 0;
+    for (const e of chat.log) if (e.queued && gone.has(e.uuid)) { unsent(chat, e); n++; }
+    touch(chat, { t: "system", icon: "stop", text: n ? L("Parado por ti. {n} mensaje(s) en cola sin enviar.", { n }) : L("Parado por ti") });
+    return sendJSON(res, 200, { ok: true, unsent: n });
+  }
+
+  // A message sent while Claude works, taken back before Claude reads it. Its text goes back to the message box.
+  if (action === "unsend") {
+    const entry = chat.log.find((e) => e.t === "user" && e.uuid && e.uuid === body.uuid);
+    if (!entry) return sendJSON(res, 404, { error: L("Mensaje no encontrado") });
+    if (entry.queued && await unsend(chat, entry)) {
+      unsent(chat, entry);
+      touch(chat);
+      return sendJSON(res, 200, { ok: true, text: entry.text, files: entry.files || [] });
+    }
+    if (entry.queued) setEntry(chat, entry, { queued: false });
+    return sendJSON(res, 409, { error: L("Claude ya lo ha leído. Si no quieres que siga con ello, pulsa Parar.") });
   }
 
   if (action === "chrome") {
