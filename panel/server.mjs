@@ -436,7 +436,12 @@ const EN = {
   "documento del proyecto": "project document",
   "Ficheros": "Files",
   "Otros enlaces (no descargados)": "Other links (not downloaded)",
-  "Confluence no acepta tu cuenta (401): puede que este sitio no tenga Confluence o que tu usuario no tenga acceso": "Confluence doesn't accept your account (401): this site may not have Confluence, or your user has no access to it"
+  "Confluence no acepta tu cuenta (401): puede que este sitio no tenga Confluence o que tu usuario no tenga acceso": "Confluence doesn't accept your account (401): this site may not have Confluence, or your user has no access to it",
+  "Pega el enlace a la página del documento": "Paste the link to the document's page",
+  "El nombre de la carpeta solo puede llevar letras, números, puntos, guiones y guiones bajos": "The folder name can only have letters, numbers, dots, hyphens and underscores",
+  "Ya existe una carpeta {n} con cosas dentro: elige otro nombre": "There is already a folder {n} with things in it: pick another name",
+  "Ya se está montando {n}": "{n} is already being set up",
+  "ya estaba": "already there"
 };
 function tr(lang, es, vars) {
   const s = lang === "en" ? EN[es] ?? es : es;
@@ -559,8 +564,10 @@ async function scanProjects() {
       .filter((d) => d.isDirectory() && !d.name.startsWith(".") && fs.existsSync(path.join(p, d.name, ".git")))
       .map((d) => repoInfo(d.name, path.join(p, d.name)))))
       .sort((a, b) => a.name.localeCompare(b.name));
-    if (!repos.length) continue;
-    out.push({ name, path: p, branch: "", workspace: true, repos, lastCommit: Math.max(...repos.map((r) => r.lastCommit)) });
+    // A folder with no repo counts when it has a shared document: a workspace with only the project's context
+    // (e.g. for someone in product with no GitHub access), worked on from its root.
+    if (!repos.length && !panelConfig.sharedDoc?.[name]) continue;
+    out.push({ name, path: p, branch: "", workspace: true, repos, lastCommit: repos.length ? Math.max(...repos.map((r) => r.lastCommit)) : 0 });
   }
   out.sort((a, b) => b.lastCommit - a.lastCommit);
   return out;
@@ -1839,6 +1846,35 @@ const sharedDocs = () => Object.fromEntries(Object.entries(panelConfig.sharedDoc
 const CONTEXT_EVERY = 5 * 60_000;
 async function contextSweep() {
   for (const [project, url] of Object.entries(panelConfig.sharedDoc || {})) await projectContext.sync(project, url).catch(() => {});
+}
+// Setting up a workspace from its document: the folder name, what is already cloned somewhere, and the clone itself.
+const GH_REPO_RE = /^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9._-]{1,100}$/;
+const FOLDER_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/;
+const setupBusy = new Set();
+function freeFolderName(title) {
+  const base = String(title || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60).replace(/-+$/, "") || "proyecto";
+  for (let i = 1; i < 100; i++) {
+    const n = i === 1 ? base : `${base}-${i}`;
+    if (!fs.existsSync(path.join(DEV, n))) return n;
+  }
+  return `${base}-${Date.now()}`;
+}
+// owner/repo (lowercase) -> where it is already cloned in the projects folder (from localRepos below).
+async function clonedRepos() {
+  const out = new Map();
+  for (const [name, sub, r] of await localRepos()) if (r?.repo) out.set(String(r.repo).toLowerCase(), path.join(DEV, name, sub || ""));
+  return out;
+}
+// With gh (it knows the person's GitHub login, private repos included); plain git over HTTPS when gh is not installed.
+function cloneRepo(repo, dest) {
+  return new Promise((resolve, reject) => {
+    const env = { ...process.env, GH_PROMPT_DISABLED: "1", GIT_TERMINAL_PROMPT: "0", NO_COLOR: "1" };
+    const done = (err, _out, stderr) => err ? reject(new Error(String(stderr || err.message).trim().replace(/^gh: /, ""))) : resolve();
+    execFile("gh", ["repo", "clone", repo, dest, "--", "--quiet"], { cwd: DEV, timeout: 600_000, env }, (err, out, stderr) => {
+      if (err?.code === "ENOENT") return execFile("git", ["clone", "--quiet", `https://github.com/${repo}.git`, dest], { cwd: DEV, timeout: 600_000, env }, done);
+      done(err, out, stderr);
+    });
+  });
 }
 setTimeout(() => contextSweep().catch(() => {}), 15_000).unref();
 setInterval(() => contextSweep().catch(() => {}), CONTEXT_EVERY).unref();
@@ -3954,6 +3990,50 @@ const server = http.createServer(async (req, res) => {
     if (lang) map[project] = lang; else delete map[project];
     saveConfig({ publishLang: map });
     return sendJSON(res, 200, { ok: true });
+  }
+  // Set up a workspace from a shared document: first what it would take (plan), then do it (setup):
+  // a folder in the projects folder, each repo the document lists cloned inside, and the document linked to it.
+  if (url.pathname === "/api/context/plan") {
+    const link = String(body.url || "").trim();
+    if (!link || link.length > 2000) return sendJSON(res, 400, { error: L("Pega el enlace a la página del documento") });
+    let doc;
+    try { doc = await projectContext.preview(link); } catch (e) { return sendJSON(res, 400, { error: short(e.message, 300) }); }
+    const name = freeFolderName(doc.title);
+    const local = await clonedRepos();
+    return sendJSON(res, 200, {
+      title: doc.title, url: doc.url, links: doc.links, name, root: tilde(DEV),
+      repos: doc.repos.filter((r) => GH_REPO_RE.test(r)).map((r) => ({ repo: r, elsewhere: local.get(r.toLowerCase()) ? tilde(local.get(r.toLowerCase())) : "" })),
+    });
+  }
+  if (url.pathname === "/api/context/setup") {
+    const link = String(body.url || "").trim(), name = String(body.name || "").trim();
+    const repos = (Array.isArray(body.repos) ? body.repos : []).map(String).filter((r) => GH_REPO_RE.test(r)).slice(0, 30);
+    if (!link || link.length > 2000) return sendJSON(res, 400, { error: L("Pega el enlace a la página del documento") });
+    if (!FOLDER_RE.test(name)) return sendJSON(res, 400, { error: L("El nombre de la carpeta solo puede llevar letras, números, puntos, guiones y guiones bajos") });
+    const dir = path.join(DEV, name);
+    let existing = [];
+    try { existing = fs.readdirSync(dir); } catch {}
+    if (fs.existsSync(dir) && (!fs.statSync(dir).isDirectory() || existing.some((f) => !f.startsWith(".")))) return sendJSON(res, 409, { error: L("Ya existe una carpeta {n} con cosas dentro: elige otro nombre", { n: name }) });
+    if (setupBusy.has(name)) return sendJSON(res, 409, { error: L("Ya se está montando {n}", { n: name }) });
+    setupBusy.add(name);
+    try {
+      // The document must be readable before anything is created.
+      try { await projectContext.preview(link); } catch (e) { return sendJSON(res, 400, { error: short(e.message, 300) }); }
+      fs.mkdirSync(dir, { recursive: true });
+      const results = [];
+      for (const r of repos) {
+        const dest = path.join(dir, r.split("/")[1].replace(/\.git$/, ""));
+        if (fs.existsSync(dest)) { results.push({ repo: r, ok: true, note: L("ya estaba") }); continue; }
+        try { await cloneRepo(r, dest); results.push({ repo: r, ok: true }); }
+        catch (e) { fs.rmSync(dest, { recursive: true, force: true }); results.push({ repo: r, ok: false, error: short(e.message, 300) }); }
+      }
+      const map = { ...panelConfig.sharedDoc, [name]: link };
+      saveConfig({ sharedDoc: map });
+      invalidateGit();
+      let syncError = "";
+      try { await projectContext.sync(name, link, { force: true }); } catch (e) { syncError = short(e.message, 300); }
+      return sendJSON(res, 200, { ok: true, name, path: tilde(dir), results, syncError });
+    } finally { setupBusy.delete(name); }
   }
   // Shared project context: link (or unlink, with url "") a team document, check it now, or forget the local copy.
   if (url.pathname === "/api/context") {
