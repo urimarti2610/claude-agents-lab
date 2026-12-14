@@ -22,6 +22,7 @@ import { createUsage } from "./usage.mjs";
 import * as quality from "./quality.mjs";
 import { createContext } from "./context.mjs";
 import { parseTeamDoc, skillsFor, writePlugin } from "./team.mjs";
+import { createTriage, BOARD_ID_RE } from "./triage.mjs";
 import { createJira, JIRA_KEY_RE, JIRA_ISSUE_RE } from "./jira.mjs";
 import { createQa, QA_MODES } from "./qa.mjs";
 import { createReadiness, compact as readyCompact, findPlaywright, testingTools } from "./readiness.mjs";
@@ -47,6 +48,7 @@ const EVIDENCE = path.join(DATA, "evidence");
 fs.mkdirSync(EVIDENCE, { recursive: true });
 // "Probar (QA)" from the Jira tab: one folder per QA task with the issue, its comments and its PRs as Markdown (qa.mjs).
 const QA_DIR = path.join(DATA, "qa");
+const TRIAGE_DIR = path.join(DATA, "triage");
 // "Estado del proyecto" → a Claude action (report, daily, retro…): one folder per task with the data the panel gathered (status.mjs).
 const ESTADO_DIR = path.join(DATA, "estado");
 const UPLOAD_MAX = 30 * 1024 * 1024;
@@ -494,6 +496,30 @@ const EN = {
   "Ya no lo encuentro en este ordenador": "I can no longer find it on this computer",
   "Índice": "Index",
   "Rol no válido": "Invalid role",
+  "Conecta Jira primero": "Connect Jira first",
+  "Tablero no válido": "Invalid board",
+  "Ticket no válido": "Invalid issue",
+  "Prioridad no válida": "Invalid priority",
+  "Persona no válida": "Invalid person",
+  "El comentario está vacío": "The comment is empty",
+  "sin épica": "no epic",
+  "sin estimar": "not estimated",
+  "sin criterios de aceptación": "no acceptance criteria",
+  "sin descripción": "no description",
+  "sin asignar": "unassigned",
+  "Triaje de {b}": "Triage of {b}",
+  "{n} tickets en el backlog, sin sprint. Sprints: {s}. Épicas abiertas: {e}.": "{n} issues in the backlog, in no sprint. Sprints: {s}. Open epics: {e}.",
+  "Ticket": "Issue",
+  "Tipo": "Type",
+  "Prioridad": "Priority",
+  "Épica": "Epic",
+  "Edad": "Age",
+  "Le falta": "Missing",
+  "Detalle de cada ticket (descripción incluida): backlog.json.": "Each issue in detail (description included): backlog.json.",
+  "Haz el triaje del backlog del tablero {b}: {n} tickets en {f}/BACKLOG.md (detalle en backlog.json). {s}Por ticket, propón prioridad, épica, sprint, estimación y quién lo coge, y qué le falta; si le falta información, redacta el comentario para pedirla. Primero la propuesta en una tabla; no cambies nada en Jira hasta que te diga qué aplicar.": "Triage the backlog of the {b} board: {n} issues in {f}/BACKLOG.md (details in backlog.json). {s}For each issue, propose priority, epic, sprint, estimate and who takes it, and what it is missing; if it lacks information, draft the comment asking for it. First the proposal as a table; don't change anything in Jira until I say what to apply.",
+  "Sigue la skill {k} del equipo. ": "Follow the team's {k} skill. ",
+  "Elige primero el tablero del equipo (Preferencias → Equipo)": "Pick the team's board first (Preferences → Team)",
+  "No hay nada pendiente de triaje en {b}": "Nothing waiting for triage in {b}",
   "Aún no hay documento del equipo": "No team document yet",
   "Esa skill no existe": "That skill doesn't exist",
   "El documento no tiene apartados: pon un título por cada cosa (por ejemplo «Definition of Done») y, si quieres, agrúpalos en «Para todos», «DEV», «QA», «EM» y «PM».": "The document has no sections: give each thing a heading (for example \"Definition of Done\") and, if you like, group them under \"Para todos\", \"DEV\", \"QA\", \"EM\" and \"PM\".",
@@ -2546,6 +2572,12 @@ let chromeDefault = { t: 0, on: false };
 // The Jira issue a task works on ("Dar a Claude"): shown in the list, the header and the Jira tab.
 const jiraOf = (body) => (JIRA_ISSUE_RE.test(String(body.jiraKey || "")) ? { jiraKey: String(body.jiraKey) } : {});
 // A QA task ("Probar (QA)"): the folder the panel wrote for it with /api/jira/qa, found again by its id (never a path from the page).
+// "Que Claude haga el triaje": the backlog files the panel wrote, found again by their id. They ride in the same
+// read-only extra folder as a QA task's material.
+const triageOf = (body) => {
+  const dir = body.triage ? triage.folderOf(String(body.triage)) : null;
+  return dir ? { triage: String(body.triage), qaDir: dir } : {};
+};
 const qaOf = (body) => {
   const dir = body.qa ? qaTools().folderOf(String(body.qa)) : null;
   if (!dir) return {};
@@ -2701,6 +2733,14 @@ const jiraApi = createJira({ L, configPath: JIRA_CONFIG });
 const jiraCache = jiraApi.cache; // url -> { t, data }
 const jira = jiraApi.request, jiraCached = jiraApi.cached;
 
+const triage = createTriage({ jira: jiraApi, dir: TRIAGE_DIR, L });
+// The team's board (Preferences → Equipo): where triage looks. Defaults to nothing until someone picks it.
+const teamBoard = () => (BOARD_ID_RE.test(String(panelConfig.teamBoard?.id || "")) ? panelConfig.teamBoard : null);
+// The team's triage skill, if its document has one (a heading with "triaje" / "triage").
+const triageSkill = () => {
+  const s = team?.plugin && skillsFor(team.skills || [], myRole()).find((x) => /triaj|triage/i.test(x.name));
+  return s ? `${team.plugin}:${s.name}` : "";
+};
 function jiraConfig() {
   const c = readJSON(JIRA_CONFIG, null);
   if (!c?.site || !c?.email || !c?.token) return null;
@@ -3841,7 +3881,7 @@ const server = http.createServer(async (req, res) => {
       // Archived tasks opened from the right panel, so its rows can still link to them.
       const archivedLinks = [...chats.values()].filter((c) => c.archived && (c.sources?.length || c.jiraKey))
         .map((c) => ({ id: c.id, title: c.title, project: c.project, repo: c.repo || "", updated: c.updated, archived: true, sources: c.sources || [], jiraKey: c.jiraKey || "", qa: c.qa || "" }));
-      return sendJSON(res, 200, { chats: list, projects: projs, spendToday: spend[today()] || 0, spendTotal: total, chromeDefault: chromeOn({}), archivedCount, archivedLinks, jiraSite: jiraConfig()?.site || "", root: tilde(DEV), rootLocked: ROOT_FROM_ENV, onboarded: !!panelConfig.onboarded, publishLang: panelConfig.publishLang || {}, role: ROLES.has(panelConfig.role) ? panelConfig.role : "dev", team: teamStatus(), sharedDocs: sharedDocs(), started: BOOT, version, updatePending: update.pending ? { commits: update.pending.commits } : null });
+      return sendJSON(res, 200, { chats: list, projects: projs, spendToday: spend[today()] || 0, spendTotal: total, chromeDefault: chromeOn({}), archivedCount, archivedLinks, jiraSite: jiraConfig()?.site || "", root: tilde(DEV), rootLocked: ROOT_FROM_ENV, onboarded: !!panelConfig.onboarded, publishLang: panelConfig.publishLang || {}, role: ROLES.has(panelConfig.role) ? panelConfig.role : "dev", team: teamStatus(), teamBoard: teamBoard(), sharedDocs: sharedDocs(), started: BOOT, version, updatePending: update.pending ? { commits: update.pending.commits } : null });
     }
     if (parts[0] === "api" && parts[1] === "chats" && parts[2] && parts.length === 3) {
       const c = chats.get(parts[2]);
@@ -3927,6 +3967,20 @@ const server = http.createServer(async (req, res) => {
       } catch (e) {
         return sendJSON(res, 200, { error: short(e.message, 300) });
       }
+    }
+    // Triage of the team's board: its backlog with what each ticket is missing; the boards to pick it from.
+    if (url.pathname === "/api/triage") {
+      const cfg = jiraConfig(), b = teamBoard();
+      if (!cfg) return sendJSON(res, 200, { configured: false });
+      if (!b) return sendJSON(res, 200, { configured: true, board: null });
+      try { return sendJSON(res, 200, { configured: true, ...(await triage.load(cfg, b.id, { fresh: url.searchParams.has("fresh") })), skill: triageSkill() }); }
+      catch (e) { return sendJSON(res, 200, { configured: true, board: b, error: short(e.message, 300) }); }
+    }
+    if (url.pathname === "/api/triage/boards") {
+      const cfg = jiraConfig();
+      if (!cfg) return sendJSON(res, 200, { boards: [] });
+      try { return sendJSON(res, 200, { boards: await triage.boards(cfg, url.searchParams.get("q") || "") }); }
+      catch (e) { return sendJSON(res, 200, { boards: [], error: short(e.message, 300) }); }
     }
     if (url.pathname === "/api/estado") {
       const project = String(url.searchParams.get("project") || "");
@@ -4156,7 +4210,7 @@ const server = http.createServer(async (req, res) => {
     // Workspace root: Claude sees every repo, but there is no git there to branch or copy.
     if (!proj) {
       if (body.worktree || branch) return sendJSON(res, 400, { error: L("En la raíz de {p} no hay git: elige un repo para trabajar en una rama o copia aparte.", { p: ws.name }) });
-      const chat = createChat(ws, short(body.title, 80), body.mode, { ...jiraOf(body), ...qaOf(body), ...estadoOf(body), ...sourcesOf(body), ...modelOf(body), ...draftOf(body), ...(typeof body.chrome === "boolean" && { chrome: body.chrome }) });
+      const chat = createChat(ws, short(body.title, 80), body.mode, { ...jiraOf(body), ...qaOf(body), ...triageOf(body), ...estadoOf(body), ...sourcesOf(body), ...modelOf(body), ...draftOf(body), ...(typeof body.chrome === "boolean" && { chrome: body.chrome }) });
       startWith(chat, body);
       return sendJSON(res, 200, { id: chat.id });
     }
@@ -4190,7 +4244,7 @@ const server = http.createServer(async (req, res) => {
           fs.appendFileSync(abs, (cur && !cur.endsWith("\n") ? "\n" : "") + "/.claude/worktrees/\n");
         }
       } catch {}
-      const chat = createChat(where, short(body.title, 80), body.mode, { cwd: dir, worktree: { path: dir, branch }, ...jiraOf(body), ...qaOf(body), ...estadoOf(body), ...sourcesOf(body), ...modelOf(body), ...draftOf(body), ...(typeof body.chrome === "boolean" && { chrome: body.chrome }) });
+      const chat = createChat(where, short(body.title, 80), body.mode, { cwd: dir, worktree: { path: dir, branch }, ...jiraOf(body), ...qaOf(body), ...triageOf(body), ...estadoOf(body), ...sourcesOf(body), ...modelOf(body), ...draftOf(body), ...(typeof body.chrome === "boolean" && { chrome: body.chrome }) });
       startWith(chat, body);
       return sendJSON(res, 200, { id: chat.id });
     }
@@ -4203,7 +4257,7 @@ const server = http.createServer(async (req, res) => {
       if (!r.ok) return sendJSON(res, 409, { error: "git: " + r.out });
       invalidateGit();
     }
-    const chat = createChat(where, short(body.title, 80), body.mode, { ...jiraOf(body), ...qaOf(body), ...estadoOf(body), ...sourcesOf(body), ...modelOf(body), ...draftOf(body), ...(typeof body.chrome === "boolean" && { chrome: body.chrome }) });
+    const chat = createChat(where, short(body.title, 80), body.mode, { ...jiraOf(body), ...qaOf(body), ...triageOf(body), ...estadoOf(body), ...sourcesOf(body), ...modelOf(body), ...draftOf(body), ...(typeof body.chrome === "boolean" && { chrome: body.chrome }) });
     startWith(chat, body);
     return sendJSON(res, 200, { id: chat.id });
   }
@@ -4391,7 +4445,37 @@ const server = http.createServer(async (req, res) => {
     return sendJSON(res, 404, { error: "not found" });
   }
 
+  // Triage: pick the team's board, change one ticket, or prepare the files for Claude to propose the triage.
+  if (url.pathname === "/api/triage/board") {
+    const id = String(body.id ?? "");
+    if (!id) { saveConfig({ teamBoard: null }); return sendJSON(res, 200, { ok: true, board: null }); }
+    const cfg = jiraConfig();
+    if (!cfg) return sendJSON(res, 400, { error: L("Conecta Jira primero") });
+    if (!BOARD_ID_RE.test(id)) return sendJSON(res, 400, { error: L("Tablero no válido") });
+    try {
+      const b = await jiraCached(cfg, `/rest/agile/1.0/board/${id}`, 600_000);
+      const board = { id: String(b.id), name: String(b.name || "").slice(0, 120), type: b.type };
+      saveConfig({ teamBoard: board });
+      return sendJSON(res, 200, { ok: true, board });
+    } catch (e) { return sendJSON(res, 400, { error: short(e.message, 300) }); }
+  }
+  if (url.pathname === "/api/triage/act") {
+    const cfg = jiraConfig();
+    if (!cfg) return sendJSON(res, 400, { error: L("Conecta Jira primero") });
+    try { await triage.act(cfg, { key: body.key, action: String(body.action || ""), value: body.value }); return sendJSON(res, 200, { ok: true }); }
+    catch (e) { return sendJSON(res, 400, { error: short(e.message, 300) }); }
+  }
+  if (url.pathname === "/api/triage/claude") {
+    const cfg = jiraConfig(), b = teamBoard();
+    if (!cfg || !b) return sendJSON(res, 400, { error: L("Elige primero el tablero del equipo (Preferencias → Equipo)") });
+    try {
+      const data = await triage.load(cfg, b.id);
+      if (!data.issues.length) return sendJSON(res, 400, { error: L("No hay nada pendiente de triaje en {b}", { b: data.board.name }) });
+      const r = triage.prepare(data, triageSkill());
+      return sendJSON(res, 200, { id: r.id, text: r.text, count: data.issues.length, board: data.board.name });
+    } catch (e) { return sendJSON(res, 400, { error: short(e.message, 300) }); }
   // "Estado del proyecto" → a Claude action: the panel writes the data, the page then starts the task with { estado: id }.
+  }
   if (url.pathname === "/api/estado/prepare") {
     const project = String(body.project || ""), action = String(body.action || "");
     if (!projects().some((p) => p.name === project)) return sendJSON(res, 400, { error: L("Proyecto desconocido") });

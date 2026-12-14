@@ -139,6 +139,13 @@ real emails), doesn't comment on or move the issue or the PRs unless you ask, an
 To test an open PR's code, Claude fetches its branch into the copy (`git fetch origin <branch>`, `git switch --detach FETCH_HEAD`).
 Archiving the task deletes its folder; one gathered but never started is deleted a day later.
 
+## Triage of the team's board (EM)
+
+Choose the team's board in Preferences → Equipo. The **Triaje** button in the Jira tab (first for EM) lists what's pending on it: the backlog when the board has sprints (Jira Agile `/board/{id}/backlog`), otherwise every open issue on the board. Epics are left out.
+
+- Each issue shows what's missing to plan it: no epic, no estimate (only when the board has an estimation field), no description, no acceptance criteria (looked for in the description: *criterios de aceptación*, *acceptance criteria*, *AC:*, *DoD*, *dado/cuando/entonces*, *given/when/then*; bugs are exempt), no assignee. Issues created in the last 7 days are *Nuevos*. Chips filter by each gap, with counts.
+- On each issue: priority, epic and sprint (applied in Jira when changed), **Asignármelo**, and **Pedir lo que falta**: an editable draft comment to the reporter, published only when you press *Publicar en Jira*.
+- **Que Claude haga el triaje** writes the list to a folder in the data folder (`triage/<board>-<id>/BACKLOG.md` and `backlog.json`, purged after 7 days) and starts a task with a short message pointing to it, plus the team's triage skill when the team document has one. Claude proposes; it doesn't change Jira until you tell it.
 ## For QA: ready to test, the dev's checks and Playwright
 
 With **Preferences → General → Yo soy: QA**, the Jira tab helps whoever tests. DEV, EM and PM see it as before.

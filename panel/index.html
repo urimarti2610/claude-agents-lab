@@ -1232,6 +1232,34 @@
     .pagehead, .tabnav, .content, #composer { padding-left: 16px; padding-right: 16px; }
     .actions .lbl, .brand .name { display: none; }
   }
+  /* Triaje: the team board's backlog, what each ticket lacks, and quick changes */
+  #triDlg { width: min(1000px, 96vw); }
+  #triDlg .dlg > header { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; }
+  #triDlg .dlg > header > div:first-child { margin-right: auto; display: grid; gap: 2px; min-width: 0; }
+  #triDlg .dlg > header p { margin: 0; font-size: 12px; color: var(--fg-muted); overflow-wrap: anywhere; }
+  #triDlg .dlg > header p a { color: var(--accent); }
+  .trichips { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 16px; border-bottom: 1px solid var(--border); }
+  .trichips button { font: inherit; font-size: 12px; border: 1px solid var(--border); background: var(--canvas); color: var(--fg); border-radius: 999px; padding: 2px 10px; cursor: pointer; }
+  .trichips button[aria-pressed="true"] { background: var(--accent-subtle); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  #triDlg .main { max-height: min(66vh, 860px); overflow: auto; padding: 0; display: block; }
+  .tri { padding: 10px 16px; display: grid; gap: 6px; min-width: 0; }
+  .tri + .tri { border-top: 1px solid var(--border-muted); }
+  .tri .trihd { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; min-width: 0; font-size: 13px; }
+  .tri .trihd a { color: var(--accent); font-weight: 600; flex: none; }
+  .tri .trihd .tsum { flex: 1 1 240px; min-width: 0; overflow-wrap: anywhere; }
+  .tri .trihd small { color: var(--fg-muted); font-size: 12px; }
+  .tri .tgaps { display: flex; flex-wrap: wrap; gap: 4px; }
+  .tri .tgap { font-size: 11px; border-radius: 999px; padding: 1px 8px; background: var(--attention-subtle, #fff8c5); color: var(--attention-fg, #9a6700); border: 1px solid transparent; }
+  .tri .tgap.ok { background: var(--success-subtle, #dafbe1); color: var(--success-fg, #1a7f37); }
+  .tri .tgap.new { background: var(--accent-subtle); color: var(--accent); }
+  .tri .tacts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .tri .tacts select { width: auto; max-width: 200px; font-size: 12px; padding-top: 2px; padding-bottom: 2px; }
+  .tri .tacts .linkbtn { font-size: 12px; margin: 0; }
+  .tri textarea { width: 100%; min-height: 80px; font: inherit; font-size: 13px; }
+  .tri .tcomment { display: grid; gap: 6px; }
+  .tri .tcomment > div { display: flex; gap: 6px; flex-wrap: wrap; }
+  #triDlg footer { display: flex; align-items: center; gap: 12px; }
+  #triDlg footer small { margin-right: auto; color: var(--fg-muted); font-size: 12px; min-width: 0; }
   /* Contexto del proyecto: the list of downloaded files on the left, the one open on the right */
   #ctxDlg { width: min(1100px, 96vw); }
   #ctxDlg .dlg > header { display: flex; align-items: center; gap: 8px 12px; }
@@ -1708,6 +1736,18 @@
     <footer><button class="btn primary" value="ok">Hecho</button></footer>
   </form>
 </dialog>
+<dialog id="triDlg" aria-labelledby="triTitle">
+  <form class="dlg" method="dialog">
+    <header>
+      <div><h2 id="triTitle">Triaje</h2><p id="triSub"></p></div>
+      <button class="btn sm primary" type="button" id="triClaude"><span data-oct="sparkle-fill"></span>Que Claude haga el triaje</button>
+      <button class="iconbtn sm" type="button" id="triRefresh" title="Volver a leer el tablero" aria-label="Refrescar el triaje"><span data-oct="sync"></span></button>
+    </header>
+    <div class="trichips" id="triChips" role="group" aria-label="Filtrar"></div>
+    <div class="main" id="triBody"><div class="jnote">Cargando…</div></div>
+    <footer><small>Los cambios van a Jira al momento. Claude solo propone: no toca Jira sin que se lo digas.</small><button class="btn primary" value="ok">Hecho</button></footer>
+  </form>
+</dialog>
 <dialog id="stDlg" aria-labelledby="stTitle">
   <form class="dlg" method="dialog">
     <header>
@@ -1868,6 +1908,8 @@
         <section role="tabpanel" id="ppTeam" aria-labelledby="ptTeam" hidden>
           <div class="psec"><h3>Equipo</h3><p>Cómo trabaja tu equipo, en un documento que todos editan (Confluence o un fichero Markdown en GitHub): cómo se crean los tickets, qué procesos hay, cuándo algo está hecho… Cada apartado se convierte en una skill de Claude. Tienes las de «Para todos» y las de tu rol (Yo soy, en General). Claude solo ve el nombre y una línea de cada una, y lee el resto cuando le hace falta. Lo de un proyecto concreto va en su documento compartido, en Proyectos.</p></div>
           <div class="pcard" id="pTeam"></div>
+          <div class="pcard"><div class="prow"><div class="plbl"><label for="pBoard">Tablero del equipo</label><small>Su backlog es lo que sale en Triaje (pestaña Jira).</small></div>
+            <div class="pctl"><select id="pBoard" class="input"><option value="">Ninguno</option></select><button class="linkbtn" type="button" id="pBoardOpen" hidden>Abrir el triaje</button></div></div></div>
           <details class="pteamtpl"><summary>Cómo escribir el documento del equipo</summary>
             <p>Un título por cada cosa, agrupados en «Para todos», «DEV», «QA», «EM» y «PM». Cada título de dentro es una skill; su primera frase dice a Claude cuándo usarla. Puedes copiar esta plantilla en una página de Confluence.</p>
             <pre id="pTeamTpl" class="mono"></pre>
@@ -3212,6 +3254,52 @@ const EN = {
   "Documento compartido": "Shared document",
   "Sin documento compartido.": "No shared document.",
   "Yo soy": "I am",
+  "Tablero del equipo": "Team board",
+  "Su backlog es lo que sale en Triaje (pestaña Jira).": "Its backlog is what Triage shows (Jira tab).",
+  "Abrir el triaje": "Open triage",
+  "Triaje": "Triage",
+  "Que Claude haga el triaje": "Let Claude triage",
+  "Volver a leer el tablero": "Read the board again",
+  "Refrescar el triaje": "Refresh triage",
+  "Filtrar": "Filter",
+  "Los cambios van a Jira al momento. Claude solo propone: no toca Jira sin que se lo digas.": "Changes go to Jira right away. Claude only proposes: it doesn't touch Jira unless you tell it to.",
+  "Sin épica": "No epic",
+  "Sin estimar": "Not estimated",
+  "Sin criterios de aceptación": "No acceptance criteria",
+  "Sin descripción": "No description",
+  "Todos": "All",
+  "Nuevos (7 días)": "New (7 days)",
+  "Sin criterios": "No criteria",
+  "Tablero del equipo: {b}": "Team board: {b}",
+  "Sin tablero del equipo": "No team board",
+  "Conecta Jira para ver el triaje.": "Connect Jira to see triage.",
+  "Elegir el tablero del equipo…": "Pick the team board…",
+  "No se pudo leer el tablero: {e}": "Couldn't read the board: {e}",
+  "Aún no has elegido el tablero del equipo: su backlog es lo que se tría.": "You haven't picked the team board yet: its backlog is what gets triaged.",
+  "{n} en el backlog, sin sprint": "{n} in the backlog, in no sprint",
+  "{n} por hacer": "{n} to do",
+  "skill del equipo: {k}": "team skill: {k}",
+  "Nada con ese filtro.": "Nothing with that filter.",
+  "No hay nada pendiente de triaje.": "Nothing waiting for triage.",
+  "hace 1 día": "1 day ago",
+  "de {p}": "by {p}",
+  "Nuevo": "New",
+  "Completo": "Complete",
+  "{k} actualizado en Jira": "{k} updated in Jira",
+  "Prioridad": "Priority",
+  "Asignármelo": "Assign to me",
+  "Lo tiene {p}": "{p} has it",
+  "Pedir lo que falta": "Ask for what's missing",
+  "Hola {p}, ": "Hi {p}, ",
+  "para poder planificar este ticket nos falta:": "to plan this issue we still need:",
+  "¿Puedes completarlo? Gracias.": "Could you add it? Thanks.",
+  "Comentario para {k}": "Comment for {k}",
+  "Publicar en Jira": "Post to Jira",
+  "Abre un proyecto primero": "Open a project first",
+  "Triaje · {b}": "Triage · {b}",
+  "Triaje de {n} tickets: Claude prepara la propuesta": "Triage of {n} issues: Claude is preparing the proposal",
+  "Backlog de {b}: lo que falta por triar": "{b}'s backlog: what still needs triage",
+  "Elige el tablero del equipo en Preferencias → Equipo": "Pick the team board in Preferences → Team",
   "Equipo": "Team",
   "Para todos": "Everyone",
   "Cómo trabaja tu equipo, en un documento que todos editan (Confluence o un fichero Markdown en GitHub): cómo se crean los tickets, qué procesos hay, cuándo algo está hecho… Cada apartado se convierte en una skill de Claude. Tienes las de «Para todos» y las de tu rol (Yo soy, en General). Claude solo ve el nombre y una línea de cada una, y lee el resto cuando le hace falta. Lo de un proyecto concreto va en su documento compartido, en Proyectos.": "How your team works, in a document everyone edits (Confluence or a Markdown file on GitHub): how tickets are created, which processes there are, when something is done… Each section becomes a Claude skill. You get the ones under \"Para todos\" and your role's (I am, in General). Claude only sees each one's name and one line, and reads the rest when it needs it. What belongs to a specific project goes in its shared document, under Projects.",
@@ -3572,7 +3660,7 @@ mascotReduce.addEventListener("change", updateMascot);
 addEventListener("resize", () => { if (mascotOn()) { const max = mascotMax(); for (const m of mascots.values()) mascotPlace(m, max); } });
 // Tasks that sent a notice and have not been opened since: they pulse in the left list.
 const attention = new Set();
-const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text instanceof Node) e.append(text); else if (text != null) e.textContent = text; return e; };
 const hue = (s) => { let h = 0; for (const ch of s || "") h = (h * 31 + ch.charCodeAt(0)) % 360; return h; };
 const initial = (s) => (s || "?").replace(/^www\./, "")[0].toUpperCase();
 const noEmoji = (s) => String(s || "").replace(/^[\p{Extended_Pictographic}️‍]+\s*/u, "");
@@ -6310,7 +6398,7 @@ $("#prefsBtn").onclick = () => {
   keysDraft = JSON.parse(JSON.stringify(keys)); recording = null; renderKeys();
   chatTextControls(chatText);
   renderVersion(); $("#pUpdMsg").textContent = "";
-  renderPrefProjects(); roleDraft = state.role || "dev"; renderRole(); renderTeam();
+  renderPrefProjects(); roleDraft = state.role || "dev"; renderRole(); renderTeam(); loadBoards();
   $("#prefsDlg").showModal();
 };
 // Preferences tabs: click, or arrows / Home / End on the list (vertical, and horizontal when the window is narrow).
@@ -6669,6 +6757,130 @@ Qué se repasa y en qué orden.
 ### Cómo escribimos una épica
 Objetivo, alcance, métricas, diseño enlazado.
 `;
+// ---------- Triaje: the team board's backlog (Preferences → Equipo → Tablero del equipo) ----------
+const TRI_GAP = { epic: "Sin épica", estimate: "Sin estimar", criteria: "Sin criterios de aceptación", description: "Sin descripción", assignee: "Sin asignar" };
+const TRI_FILTERS = [["all", "Todos"], ["new", "Nuevos (7 días)"], ["epic", "Sin épica"], ["estimate", "Sin estimar"], ["criteria", "Sin criterios"], ["assignee", "Sin asignar"]];
+let triData = null, triFilter = "all", triProject = "", triSeq = 0;
+async function loadBoards() {
+  const sel = $("#pBoard"), cur = state.teamBoard;
+  sel.replaceChildren(new Option(L("Ninguno"), ""));
+  if (cur) sel.append(new Option(cur.name, cur.id));
+  sel.value = cur?.id || "";
+  $("#pBoardOpen").hidden = !cur;
+  try {
+    const r = await fetch("/api/triage/boards").then((x) => x.json());
+    const opts = (r.boards || []).map((b) => new Option(`${b.name}${b.project ? " · " + b.project : ""}`, String(b.id)));
+    sel.replaceChildren(new Option(L("Ninguno"), ""), ...opts);
+    if (cur && !opts.some((o) => o.value === String(cur.id))) sel.append(new Option(cur.name, cur.id));
+    sel.value = cur?.id || "";
+  } catch {}
+}
+$("#pBoard").onchange = async (e) => {
+  try { const r = await api("/api/triage/board", { id: e.target.value }); state.teamBoard = r.board; toast(r.board ? L("Tablero del equipo: {b}", { b: r.board.name }) : L("Sin tablero del equipo"), 3000, "success"); }
+  catch (err) { toast(err.message, 6000, "error"); }
+  $("#pBoardOpen").hidden = !state.teamBoard;
+};
+$("#pBoardOpen").onclick = () => { $("#prefsDlg").close(); openTriage(jiraFor || state.projects[0]?.name || ""); };
+function openTriage(project) {
+  triProject = project; triData = null;
+  $("#triBody").replaceChildren(loading(L("Cargando…")));
+  if (!$("#triDlg").open) $("#triDlg").showModal();
+  loadTriage(false);
+}
+async function loadTriage(fresh) {
+  const seq = ++triSeq;
+  $("#triRefresh").disabled = true;
+  let d;
+  try { d = await fetch("/api/triage" + (fresh ? "?fresh" : "")).then((r) => r.json()); }
+  catch (e) { d = { error: e.message }; }
+  $("#triRefresh").disabled = false;
+  if (seq !== triSeq) return;
+  triData = d;
+  renderTriage();
+}
+function renderTriage() {
+  const d = triData, body = $("#triBody"), sub = $("#triSub");
+  sub.replaceChildren(); $("#triClaude").hidden = true;
+  if (!d?.configured) { $("#triChips").replaceChildren(); body.replaceChildren(el("div", "jnote", L("Conecta Jira para ver el triaje."))); return; }
+  if (!d.board || !d.issues) {
+    $("#triChips").replaceChildren();
+    const go = el("button", "btn sm", L("Elegir el tablero del equipo…")); go.type = "button";
+    go.onclick = () => { $("#triDlg").close(); $("#prefsBtn").click(); $("#ptTeam").click(); };
+    body.replaceChildren(el("div", "tri", el("div", "jnote", d.error ? L("No se pudo leer el tablero: {e}", { e: d.error }) : L("Aún no has elegido el tablero del equipo: su backlog es lo que se tría."))), el("div", "tri", go));
+    return;
+  }
+  const a = el("a", null, d.board.name); a.href = d.board.url; a.target = "_blank"; a.rel = "noopener noreferrer";
+  sub.append(a, document.createTextNode(" · " + L(d.board.withSprints ? "{n} en el backlog, sin sprint" : "{n} por hacer", { n: d.issues.length }) + (d.skill ? " · " + L("skill del equipo: {k}", { k: d.skill }) : "")));
+  $("#triClaude").hidden = !d.issues.length;
+  const count = (k) => k === "all" ? d.issues.length : k === "new" ? d.issues.filter((i) => i.isNew).length : d.issues.filter((i) => i.gaps.includes(k)).length;
+  $("#triChips").replaceChildren(...TRI_FILTERS.filter(([k]) => k !== "estimate" || d.estimateField).map(([k, label]) => {
+    const b = el("button", null, `${L(label)} ${count(k)}`); b.type = "button"; b.setAttribute("aria-pressed", String(triFilter === k));
+    b.onclick = () => { triFilter = k; renderTriage(); };
+    return b;
+  }));
+  const list = d.issues.filter((i) => triFilter === "all" || (triFilter === "new" ? i.isNew : i.gaps.includes(triFilter)));
+  if (!list.length) { body.replaceChildren(el("div", "tri", el("div", "jnote", L(d.issues.length ? "Nada con ese filtro." : "No hay nada pendiente de triaje.")))); return; }
+  body.replaceChildren(...list.map((i) => triRow(i, d)));
+}
+function triRow(i, d) {
+  const row = el("div", "tri"), hd = el("div", "trihd"), a = el("a", null, i.key);
+  a.href = i.url; a.target = "_blank"; a.rel = "noopener noreferrer";
+  hd.append(a, el("span", "tsum", i.summary), el("small", null, [i.type, i.status, i.days === 0 ? L("hoy") : L(i.days === 1 ? "hace 1 día" : "hace {n} días", { n: i.days }), i.reporter && L("de {p}", { p: i.reporter })].filter(Boolean).join(" · ")));
+  const gaps = el("div", "tgaps");
+  if (i.isNew) gaps.append(el("span", "tgap new", L("Nuevo")));
+  for (const g of i.gaps) gaps.append(el("span", "tgap", L(TRI_GAP[g])));
+  if (!i.gaps.length) gaps.append(el("span", "tgap ok", L("Completo")));
+  const acts = el("div", "tacts");
+  const change = async (action, value, ctl) => {
+    ctl.disabled = true;
+    try { await api("/api/triage/act", { key: i.key, action, value }); toast(L("{k} actualizado en Jira", { k: i.key }), 2500, "success"); await loadTriage(true); }
+    catch (e) { toast(e.message, 8000, "error"); ctl.disabled = false; }
+  };
+  const pick = (label, opts, cur, action) => {
+    const sel = el("select", "input"); sel.setAttribute("aria-label", L(label) + " · " + i.key);
+    sel.append(new Option(L(label) + "…", ""), ...opts.map(([v, t]) => new Option(t, v)));
+    sel.value = cur || "";
+    sel.onchange = () => { if (sel.value !== (cur || "")) change(action, sel.value, sel); };
+    return sel;
+  };
+  if (d.priorities.length) acts.append(pick("Prioridad", d.priorities.map((p) => [p.id, p.name]), i.priorityId, "priority"));
+  if (d.epics.length) acts.append(pick("Épica", d.epics.map((e) => [e.key, `${e.key} · ${e.summary}`.slice(0, 60)]), i.epic?.key, "epic"));
+  if (d.sprints.length) acts.append(pick("Sprint", d.sprints.map((x) => [String(x.id), x.name]), "", "sprint"));
+  if (!i.assignee) { const me = el("button", "linkbtn", L("Asignármelo")); me.type = "button"; me.onclick = () => change("assign", "me", me); acts.append(me); }
+  else acts.append(el("small", null, L("Lo tiene {p}", { p: i.assignee })));
+  // Asking for what is missing: a draft you can edit, published only when you press Publicar.
+  const ask = el("button", "linkbtn", L("Pedir lo que falta")); ask.type = "button";
+  ask.onclick = () => {
+    ask.hidden = true;
+    const box = el("div", "tcomment"), ta = el("textarea", "input");
+    const miss = i.gaps.filter((g) => g !== "assignee" && g !== "epic").map((g) => "- " + L(TRI_GAP[g]).toLowerCase());
+    ta.value = (i.reporter ? L("Hola {p}, ", { p: i.reporter.split(" ")[0] }) : "") + L("para poder planificar este ticket nos falta:") + "\n" + (miss.join("\n") || "- ") + "\n\n" + L("¿Puedes completarlo? Gracias.");
+    ta.setAttribute("aria-label", L("Comentario para {k}", { k: i.key }));
+    const pub = el("button", "btn sm primary", L("Publicar en Jira")); pub.type = "button";
+    const no = el("button", "btn sm", L("Cancelar")); no.type = "button";
+    pub.onclick = () => change("comment", ta.value, pub);
+    no.onclick = () => { box.remove(); ask.hidden = false; };
+    const btns = el("div"); btns.append(pub, no);
+    box.append(ta, btns); row.append(box); ta.focus();
+  };
+  if (i.gaps.some((g) => g === "description" || g === "criteria" || g === "estimate")) acts.append(ask);
+  row.append(hd, gaps, acts);
+  return row;
+}
+$("#triRefresh").onclick = () => loadTriage(true);
+$("#triClaude").onclick = async () => {
+  const b = $("#triClaude"), project = triProject || jiraFor || state.projects[0]?.name;
+  if (!project) return toast(L("Abre un proyecto primero"), 4000, "warning");
+  b.disabled = true;
+  try {
+    const g = await api("/api/triage/claude", {});
+    const { id } = await api("/api/chats", { project, title: L("Triaje · {b}", { b: g.board }).slice(0, 80), triage: g.id, text: g.text, mode: prefs.mode, ...newModel(), worktree: false });
+    toast(L("Triaje de {n} tickets: Claude prepara la propuesta", { n: g.count }));
+    $("#triDlg").close();
+    await refreshState(); openChat(id); location.hash = id;
+  } catch (e) { toast(e.message, 8000, "error"); }
+  b.disabled = false;
+};
 async function saveProjLang() {
   const map = state.publishLang || {};
   const changed = [...document.querySelectorAll("#pProjects select[data-lang]")].filter((s) => s.value !== (map[s.dataset.lang] || ""));
@@ -6938,6 +7150,11 @@ async function refreshJira(fresh) {
   view.title = L("Bloqueos, épicas y lo que está para QA de {x}, para QA, producto y EM", { x: j.linked });
   view.onclick = () => openProjectView(project);
   links.append(view);
+  // Triage of the team's board: for everyone, first for an EM.
+  const tri = el("button", "linkbtn"); tri.type = "button"; tri.append(oct("tasklist"), document.createTextNode(L("Triaje")));
+  tri.title = state.teamBoard ? L("Backlog de {b}: lo que falta por triar", { b: state.teamBoard.name }) : L("Elige el tablero del equipo en Preferencias → Equipo");
+  tri.onclick = () => openTriage(project);
+  if (state.role === "em") links.prepend(tri); else links.append(tri);
   const est = el("button", "linkbtn"); est.type = "button"; est.append(oct("pulse"), document.createTextNode(L("Estado del proyecto")));
   est.title = L("Sprint, épicas, salud del contexto, PRs y QA de {p}, con acciones de Claude para informes", { p: project });
   est.onclick = () => openEstado(project);
