@@ -739,6 +739,9 @@
   .asklist .n { color: var(--fg-muted); font: 12px var(--mono); padding-top: 2px; }
   .asklist time { display: block; color: var(--fg-muted); font-size: 12px; }
   .asklist .txt { font: 13px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .asklist li.queued .txt { color: var(--fg-muted); }
+  .asklist .askstate { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin-top: 6px; }
+  .asklist .askstate .linkbtn { margin: 0; display: inline-flex; gap: 4px; align-items: center; }
 
   /* sidebar */
   .sidebar { padding: 0 10px 16px 0; font-size: 12px; position: sticky; top: 0; align-self: start; height: var(--sc-h, 70vh); overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
@@ -841,6 +844,20 @@
   .linkbtn:hover { text-decoration: underline; }
 
   /* pending (merge box) + composer */
+  /* Messages sent while Claude works, pinned above the box until Claude reads them. */
+  #queue { display: grid; gap: 6px; }
+  #queue[hidden] { display: none; }
+  #queue .qhead { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--fg-muted); }
+  #queue .qmsg { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: start; padding: 6px 10px;
+    border: 1px dashed var(--border); border-radius: var(--radius); background: var(--canvas-subtle); }
+  #queue .qmsg > .oct { color: var(--fg-muted); margin-top: 3px; }
+  #queue .qtxt { font: 13px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  #queue .qtxt small { display: block; color: var(--fg-muted); font-size: 12px; }
+  #queue .qacts { display: inline-flex; gap: 12px; }
+  #queue .qacts .linkbtn { margin: 0; display: inline-flex; gap: 4px; align-items: center; color: var(--fg-muted); }
+  #queue .qacts .linkbtn:hover { color: var(--accent); }
+  #queue .qacts .oct { width: 12px; height: 12px; }
+  @media (max-width: 600px) { #queue .qmsg { grid-template-columns: auto minmax(0, 1fr); } #queue .qacts { grid-column: 2; } }
   #composer { padding: 12px 24px 16px; border-top: 1px solid var(--border); position: relative; }
   #toBottom { position: absolute; top: -44px; left: 50%; transform: translateX(-50%); z-index: 2; box-shadow: var(--shadow-overlay); border-radius: 2em; }
   .composer-inner { display: grid; gap: 12px; transition: width .24s cubic-bezier(.2, .8, .2, 1); }
@@ -1294,6 +1311,7 @@
           <div id="pending"></div>
           <div id="suggest" hidden></div>
           <div id="agentDock" hidden></div>
+          <div id="queue" hidden aria-live="polite"></div>
           <div id="archBar" role="status" hidden><span data-oct="archive"></span><span><b>Tarea archivada: desactivada.</b> Puedes leerla, pero no escribirle. Al reactivarla se desarchiva y vuelve a la lista con todo su historial.</span>
             <button id="unarchBtn" class="btn primary sm" type="button"><span data-oct="play"></span>Reactivar</button></div>
           <div class="editor">
@@ -1887,6 +1905,11 @@ const EN = {
   "En cola": "Queued",
   "No enviado": "Not sent",
   "Cancelar envío": "Cancel sending",
+  "Cancelado: Claude no lo leerá.": "Cancelled: Claude will not read it.",
+  "Claude no lo leerá. Si cambias de idea, recupera el texto desde la conversación.": "Claude will not read it. If you change your mind, recover the text from the conversation.",
+  "{n} en cola: Claude los leerá cuando acabe el paso en curso": "{n} queued: Claude will read them when the current step ends",
+  "{n} adjunto(s)": "{n} attachment(s)",
+  "En cola · sin enviar": "Queued · not sent yet",
   "Claude no lo leerá. El texto vuelve al cuadro de mensaje para cambiarlo o enviarlo luego.": "Claude won't read it. The text goes back to the message box to change it or send it later.",
   "Recuperar el texto": "Get the text back",
   "Lo pone otra vez en el cuadro de mensaje.": "Puts it back in the message box.",
@@ -3935,7 +3958,7 @@ function addLogEntry(box, e) {
   }
   c.tools = null;
   if (e.t === "user") {
-    c.msgs++;
+    if (!e.queued) c.msgs++; // a queued message counts once it shows up here (Claude read it, or it was taken back)
     const w = userRow(e);
     if (e.id) c.rows.set(e.id, w);
     box.append(w);
@@ -3950,6 +3973,8 @@ function msgBtn(icon, label, title, onclick) {
 }
 function userRow(e) {
   const w = el("div", "mine" + (e.queued ? " queued" : e.cancelled ? " unsent" : "")); const who = el("div", "who-line"); who.append(el("b", null, L("Tú")), timeEl(e.ts)); w.append(who);
+  // Still waiting: shown pinned above the message box (renderQueue), and here once Claude reads it.
+  w.hidden = !!e.queued;
   if (e.queued) {
     // Sent while Claude works: it waits until Claude reads it, and until then it can be taken back.
     who.append(el("span", "msgstate", L("En cola")));
@@ -3973,14 +3998,33 @@ function userRow(e) {
   if (e.files?.length) w.append(attList(e.files));
   return w;
 }
-async function unsendMsg(e, btn) {
+// back: the text returns to the message box to change it. Without it, it is just not sent (it can be recovered from the conversation).
+async function unsendMsg(e, btn, back = true) {
   const id = current.id;
   btn.disabled = true;
   try {
     const r = await api(`/api/chats/${id}/unsend`, { uuid: e.uuid });
-    if (current?.id === id) toComposer(r.text, r.files);
-    toast(L("No se ha enviado. El texto está otra vez en el cuadro de mensaje."), "success");
+    if (back && current?.id === id) toComposer(r.text, r.files);
+    toast(back ? L("No se ha enviado. El texto está otra vez en el cuadro de mensaje.") : L("Cancelado: Claude no lo leerá."), "success");
   } catch (err) { btn.disabled = false; toast(err.message, 6000, "error"); }
+}
+function queuedActs(e) {
+  return [
+    msgBtn("pencil", L("Editar"), L("Claude no lo leerá. El texto vuelve al cuadro de mensaje para cambiarlo o enviarlo luego."), (ev) => unsendMsg(e, ev.currentTarget)),
+    msgBtn("x", L("Cancelar"), L("Claude no lo leerá. Si cambias de idea, recupera el texto desde la conversación."), (ev) => unsendMsg(e, ev.currentTarget, false))];
+}
+// The messages waiting for Claude, stacked above the message box in the order they will be read.
+function renderQueue() {
+  const box = $("#queue"), q = (current?.log || []).filter((e) => e.t === "user" && e.queued);
+  box.hidden = !q.length;
+  if (!q.length) return box.replaceChildren();
+  const head = el("div", "qhead"); head.append(oct("clock"), el("span", null, L("{n} en cola: Claude los leerá cuando acabe el paso en curso", { n: q.length })));
+  box.replaceChildren(head, ...q.map((e) => {
+    const r = el("div", "qmsg"), t = el("div", "qtxt", e.text);
+    if (e.files?.length) t.append(el("small", null, L("{n} adjunto(s)", { n: e.files.length })));
+    const a = el("span", "qacts"); a.append(...queuedActs(e));
+    r.append(oct("clock"), t, a); return r;
+  }));
 }
 // Back into the message box, after whatever is already written there.
 function toComposer(text, files) {
@@ -4008,7 +4052,11 @@ function renderLog(scroll, changed) {
     // Incremental: re-draw only the tool rows whose result arrived, then append what is new.
     for (const id of changed) {
       const old = c.rows.get(id), e = current.log.find((x) => x.id === id);
-      if (old && e) { const row = e.t === "user" ? userRow(e) : toolRow(e); old.replaceWith(row); c.rows.set(id, row); }
+      if (old && e) {
+        const row = e.t === "user" ? userRow(e) : toolRow(e);
+        if (e.t === "user") c.msgs += !row.hidden - !old.hidden; // out of the queue: it counts now
+        old.replaceWith(row); c.rows.set(id, row);
+      }
     }
     for (let i = c.n; i < current.log.length; i++) addLogEntry(box, current.log[i]);
   } else {
@@ -4023,7 +4071,8 @@ function renderLog(scroll, changed) {
       dayFmt: new Intl.DateTimeFormat(LANG, { weekday: "long", day: "numeric", month: "long" }) };
     for (const e of current.log) addLogEntry(box, e);
     // Messages in the part of the log not loaded yet still count in the tab.
-    logCtx.hiddenMsgs = Math.max(0, (current.msgCount || 0) - logCtx.msgs);
+    // The server's count includes the queued ones, which only count once they leave the queue.
+    logCtx.hiddenMsgs = Math.max(0, (current.msgCount || 0) - logCtx.msgs - current.log.filter((e) => e.t === "user" && e.queued).length);
     if (!current.log.length) { const b = el("div", "blank"); b.append(el("p", null, L("Escribe abajo qué quieres que haga Claude en este proyecto."))); box.append(b); }
   }
   $("#cntConv").textContent = logCtx.msgs + logCtx.hiddenMsgs;
@@ -4050,9 +4099,16 @@ function renderAsks() {
   $("#cntAsks").textContent = asks.length;
   const list = $("#askTab"); list.replaceChildren();
   if (!asks.length) list.append(el("li", "muted", L("Todavía no le has pedido nada en esta tarea.")));
+  const byUuid = new Map((current.log || []).filter((e) => e.t === "user" && e.uuid).map((e) => [e.uuid, e]));
   asks.forEach((a, i) => {
-    const li = el("li"); li.append(el("span", "n num", "#" + (i + 1)));
-    const d = el("div"); d.append(timeEl(a.ts, `${ago(a.ts)} · ${hhmm(a.ts)}`), el("div", "txt", a.text)); li.append(d); list.append(li);
+    const e = a.uuid && byUuid.get(a.uuid);
+    if (e?.cancelled) return; // taken back: the server drops it from this list too
+    const li = el("li", e?.queued ? "queued" : null); li.append(el("span", "n num", "#" + (i + 1)));
+    const d = el("div"); d.append(timeEl(a.ts, `${ago(a.ts)} · ${hhmm(a.ts)}`), el("div", "txt", a.text));
+    if (e?.queued) {
+      const st = el("div", "askstate"); st.append(el("span", "msgstate", L("En cola · sin enviar")), ...queuedActs(e)); d.append(st);
+    }
+    li.append(d); list.append(li);
   });
 }
 
@@ -4152,7 +4208,7 @@ function renderOffer(box) {
 }
 
 function renderPending() {
-  renderSuggest();
+  renderSuggest(); renderQueue();
   const box = $("#pending"); box.replaceChildren();
   renderOffer(box);
   const p = current.pending; if (!p) return;
