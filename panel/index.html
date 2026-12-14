@@ -2678,7 +2678,9 @@ const EN = {
   "Borra la lista": "Clears the list",
   "Abrir": "Open",
   "Ver consumo": "See spend",
-  "Nada por aquí. Aquí quedan las tareas que te necesitan, los avisos de gasto, las vulnerabilidades y los PR que te piden revisar.": "Nothing here. Tasks that need you, spend alerts, vulnerabilities and PRs you are asked to review stay here.",
+  "Nada por aquí. Aquí quedan las tareas en las que Claude te pide algo, los avisos para optimizar MCP, los errores y las versiones nuevas del panel.": "Nothing here. Tasks where Claude asks you something, MCP optimization alerts, errors and new panel versions stay here.",
+  "Claude Panel actualizado con {n} cambios nuevos": "Claude Panel updated with {n} new changes",
+  "Claude Panel actualizado a una versión nueva": "Claude Panel updated to a new version",
   "Gasto en MCP": "MCP spend",
   "No se ha usado en las últimas {n} tareas de {p}. ¿Apagarlo?": "Not used in the last {n} tasks of {p}. Turn it off?",
   "Solo aquí": "Only here",
@@ -2970,6 +2972,8 @@ const TOAST_ICON = { success: "check-circle-fill", info: "info", warning: "alert
 function toast(msg, ms, kind) {
   if (typeof ms === "string") [ms, kind] = [0, ms];
   kind = TOAST_ICON[kind] ? kind : "success";
+  // Errors also stay in the bell (before the bell is ready, at load, just the toast).
+  if (kind === "error") try { return inboxAdd({ kind, cat: "error", text: String(msg), ms }); } catch {}
   showToast(msg, ms, kind);
 }
 function showToast(msg, ms, kind) {
@@ -2993,23 +2997,26 @@ function showToast(msg, ms, kind) {
   clearTimeout(t._t); t._t = setTimeout(t._close, ms);
 }
 
-// ---------- notifications (bottom-right): only what needs you — tasks waiting, spend alerts, vulnerabilities, PRs to review ----------
-// Kept in this browser (localStorage), newest first, at most 60. An item: { id, ts, kind, text, read, n, act }
+// ---------- notifications (bottom-right): only four things — Claude asks you something, MCP spend to optimize, errors,
+// and a new version of the panel. A task that finished, a vulnerability or a PR to review is a toast or a system notice only.
+// Kept in this browser (localStorage), newest first, at most 60. An item: { id, ts, kind, cat, text, read, n, act }
 // where act is what its button does: { chat } opens a task, { spend: true } opens Consumo.
 const INBOX_MAX = 60;
 // Read ones go away after a day; the button hides when nothing is left.
 const INBOX_READ_TTL = 86400_000;
+const INBOX_CATS = new Set(["ask", "mcp", "error", "system"]);
 let inbox = (() => { try { return JSON.parse(localStorage.getItem("panelInbox") || "[]"); } catch { return []; } })()
-  .filter((x) => x.kind === "info" || x.act); // before, every toast warning and error landed here too
+  .filter((x) => INBOX_CATS.has(x.cat)); // older ones had no cat: "done", vulnerabilities, PRs… go
 function inboxPrune() { const now = Date.now(); inbox = inbox.filter((x) => !x.read || now - x.ts < INBOX_READ_TTL); }
 function inboxSave() { localStorage.setItem("panelInbox", JSON.stringify(inbox.slice(0, INBOX_MAX))); }
 // toastToo: also show it now as a toast (the ones that come from toast() already are).
 function inboxAdd(it, toastToo = true) {
+  if (!INBOX_CATS.has(it.cat)) return toastToo && showToast(it.text, it.ms || 0, it.kind || "info");
   const open = !$("#inbox").hidden;
   // The same text again within 10 minutes (a reconnect loop, a retry) bumps the one there instead of piling up.
   const same = inbox.find((x) => x.text === it.text && x.kind === it.kind && Date.now() - x.ts < 600_000);
   if (same) { same.ts = Date.now(); same.n = (same.n || 1) + 1; same.read = open; inbox = [same, ...inbox.filter((x) => x !== same)]; }
-  else inbox.unshift({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), ts: Date.now(), kind: it.kind || "info", text: it.text, act: it.act || null, read: open });
+  else inbox.unshift({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), ts: Date.now(), kind: it.kind || "info", cat: it.cat, text: it.text, act: it.act || null, read: open });
   inbox = inbox.slice(0, INBOX_MAX); inboxSave(); renderInbox();
   if (toastToo) showToast(it.text, it.ms || 0, it.kind || "info");
 }
@@ -3077,7 +3084,7 @@ function renderInboxBtn() {
 }
 function renderInboxList() {
   const ol = $("#inboxList"); ol.replaceChildren();
-  if (!inbox.length) { ol.append(el("li", "iempty", L("Nada por aquí. Aquí quedan las tareas que te necesitan, los avisos de gasto, las vulnerabilidades y los PR que te piden revisar."))); return; }
+  if (!inbox.length) { ol.append(el("li", "iempty", L("Nada por aquí. Aquí quedan las tareas en las que Claude te pide algo, los avisos para optimizar MCP, los errores y las versiones nuevas del panel."))); return; }
   for (const x of inbox) {
     const li = el("li", x.kind + (x.read ? "" : " unread"));
     li.append(oct(TOAST_ICON[x.kind] || "info"), el("div", "itxt", x.text));
@@ -3129,7 +3136,7 @@ async function spendWatch() {
     const s = seen[key];
     if (s && cost < s.cost * 2 && now - s.ts < 7 * 86400_000) return;
     seen[key] = { cost, ts: now };
-    inboxAdd({ kind: "warning", text, act, ms: 9000 });
+    inboxAdd({ kind: "warning", cat: "mcp", text, act, ms: 9000 });
     if (document.visibilityState !== "visible" && "Notification" in window && Notification.permission === "granted") new Notification(L("Gasto en MCP"), { body: text, tag: key });
   };
   for (const m of d.mcp) {
@@ -6872,10 +6879,10 @@ document.addEventListener("click", (ev) => { const d = $("#foldMenu"); if (d.ope
 // ---------- live updates & alerts ----------
 function beep() { try { const c = new AudioContext(), o = c.createOscillator(), g = c.createGain(); o.frequency.value = 880; g.gain.value = .07; o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime + .18); } catch {} }
 // Page in front: a toast only. Page hidden or another window focused: system notification with sound.
-// keep: it also stays in the notifications (only what needs you: a task waiting, a vulnerability, a PR to review).
-function alertUser(title, body, id, keep = true) {
+// cat: it also stays in the bell under that category (see INBOX_CATS); without one it does not.
+function alertUser(title, body, id, cat) {
   if (id && current?.id !== id) { attention.add(id); renderSide(); }
-  if (keep) inboxAdd({ kind: "info", text: `${title}${body ? " · " + body : ""}`, act: id ? { chat: id } : null }, false);
+  if (cat) inboxAdd({ kind: "info", cat, text: `${title}${body ? " · " + body : ""}`, act: id ? { chat: id } : null }, false);
   if (document.visibilityState === "visible" && document.hasFocus()) { toast(`${title}${body ? " · " + body : ""}`, 5000, "info"); return; }
   if ("Notification" in window && Notification.permission === "granted") { const n = new Notification(title, { body, tag: id }); n.onclick = () => { window.focus(); openChat(id); }; }
   beep();
@@ -6939,13 +6946,13 @@ es.onmessage = (ev) => {
     api(`/api/chats/${qualFor}/quality`).then((d) => { if (d.publish?.state === "running" || !$("#qualDlg").open) return; qualData = d; if (!document.querySelector("#qualBody > .qform")) renderQualList(); }, () => {});
   if (msg.security) {
     const s = msg.security;
-    alertUser(L(s.count > 1 ? "{p}: {n} vulnerabilidades nuevas" : "{p}: {n} vulnerabilidad nueva", { p: s.project, n: s.count }), `${s.top.severity} · ${s.top.package}: ${s.top.summary || ""}`, null);
+    alertUser(L(s.count > 1 ? "{p}: {n} vulnerabilidades nuevas" : "{p}: {n} vulnerabilidad nueva", { p: s.project, n: s.count }), `${s.top.severity} · ${s.top.package}: ${s.top.summary || ""}`);
     if (sideChat()?.project === s.project) refreshGh(true);
     return;
   }
   if (msg.reviews) {
     const r = msg.reviews;
-    alertUser(L(r.count > 1 ? "Te piden revisar {n} PR" : "Te piden revisar un PR", { n: r.count }), `${r.top.repo}#${r.top.number} · ${r.top.title}`, null);
+    alertUser(L(r.count > 1 ? "Te piden revisar {n} PR" : "Te piden revisar un PR", { n: r.count }), `${r.top.repo}#${r.top.number} · ${r.top.title}`);
     loadReviews();
     return;
   }
@@ -6961,8 +6968,8 @@ es.onmessage = (ev) => {
   const prev = lastStatus[chat.id]; lastStatus[chat.id] = chat.status;
   const watching = current?.id === chat.id && document.hasFocus();
   if (prev && prev !== chat.status && !watching) {
-    if (chat.status === "waiting") alertUser(L("{p} te necesita", { p: chat.project }), noEmoji(chat.pending?.title) || chat.title, chat.id);
-    else if (chat.status === "idle" && prev === "working") alertUser(L("{p} ha terminado", { p: chat.project }), chat.title, chat.id, false);
+    if (chat.status === "waiting") alertUser(L("{p} te necesita", { p: chat.project }), noEmoji(chat.pending?.title) || chat.title, chat.id, "ask");
+    else if (chat.status === "idle" && prev === "working") alertUser(L("{p} ha terminado", { p: chat.project }), chat.title, chat.id);
   }
   if (prev === "working" && chat.status === "idle") { mascotParty(chat); refreshUsage(); if (current?.id === chat.id) refreshBranch(); }
   if (current?.id === chat.id) {
@@ -7051,6 +7058,15 @@ window.addEventListener("hashchange", () => {
 
 // Self-update when the app opens: if main has something new, pull it and restart the server, with the window covered meanwhile.
 // Wait for a new server (another start time), then reload the page with it.
+// The reload after a new version leaves a note, read on the next load, so the bell says what came in.
+const UPDATED_KEY = "panelUpdated";
+const markUpdated = (commits) => localStorage.setItem(UPDATED_KEY, JSON.stringify({ commits: commits || 0 }));
+(() => {
+  let u; try { u = JSON.parse(localStorage.getItem(UPDATED_KEY) || "null"); } catch {}
+  if (!u) return;
+  localStorage.removeItem(UPDATED_KEY);
+  inboxAdd({ kind: "success", cat: "system", text: u.commits ? L("Claude Panel actualizado con {n} cambios nuevos", { n: u.commits }) : L("Claude Panel actualizado a una versión nueva") }, false);
+})();
 async function waitNewServer(started) {
   const t0 = Date.now();
   while (Date.now() - t0 < 30_000) {
@@ -7085,6 +7101,7 @@ async function selfUpdate() {
   if (r.status === "pending") { $("#updating").hidden = true; return showUpdatePending(r.commits); }
   if (r.status !== "updated") { $("#updating").hidden = true; return; }
   $("#updatingMsg").textContent = L("Reiniciando con la versión nueva…");
+  markUpdated(r.commits ?? c.commits);
   waitNewServer(r.started);
 }
 // A new version is downloaded but tasks are working: the server restarts by itself when they finish.
@@ -7105,7 +7122,7 @@ function showUpdatePending(commits) {
   let started = state.started;
   fetch("/api/state", { cache: "no-store" }).then((x) => x.json()).then((s) => { started = s.started; }, () => {});
   pendingWatch = setInterval(async () => {
-    try { const s = await fetch("/api/state", { cache: "no-store" }).then((x) => x.json()); if (s.started && started && s.started !== started) location.reload(); } catch {}
+    try { const s = await fetch("/api/state", { cache: "no-store" }).then((x) => x.json()); if (s.started && started && s.started !== started) { markUpdated(commits); location.reload(); } } catch {}
   }, 3000);
 }
 async function restartOldServer() {
