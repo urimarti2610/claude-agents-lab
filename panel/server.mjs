@@ -708,16 +708,16 @@ const BOOT_HTML = fs.readFileSync(path.join(HERE, "index.html"));
 const busyChats = () => [...chats.values()].filter((x) => !x.archived && runtime.has(x.id) && x.status !== "idle");
 // Checks, downloads and restarts. With tasks working, it downloads now and restarts by itself once they are all done.
 async function runUpdate() {
-  const c = await updateCheck();
+  const c = await withVersions(await updateCheck());
   if (c.status !== "available") return c;
   if (update.pending?.to === c.to) return { ...c, status: "pending", busy: busyChats().length };
   await updateApply(c);
   if (busyChats().length) {
     update.pending = c;
-    console.log(`Descargado ${c.from.slice(0, 7)} → ${c.to.slice(0, 7)}: se reinicia cuando terminen las tareas`);
+    console.log(`Descargado ${c.fromVersion} → ${c.toVersion}: se reinicia cuando terminen las tareas`);
     return { ...c, status: "pending", busy: busyChats().length };
   }
-  console.log(`Actualizado ${c.from.slice(0, 7)} → ${c.to.slice(0, 7)} (${c.commits} commits), reiniciando`);
+  console.log(`Actualizado ${c.fromVersion} → ${c.toVersion} (${c.commits} commits), reiniciando`);
   setTimeout(restartSelf, 300);
   return { ...c, status: "updated", started: BOOT };
 }
@@ -725,7 +725,35 @@ async function runUpdate() {
 setInterval(() => { if (update.pending && !update.restarting && !busyChats().length) { update.restarting = true; console.log("Tareas terminadas: reiniciando con la versión nueva"); restartSelf(); } }, 5000).unref();
 // The commit this server started from: if the folder moved since (a pull by hand), a restart alone brings the new code.
 let bootHead = null;
-git(REPO, "rev-parse", "HEAD").then((r) => { if (r.ok) bootHead = r.out; });
+// The version shown in Preferences: the release tag (vX.Y.Z) of the commit this server runs. Every push to main
+// publishes one (.github/workflows/release.yml). A commit after the last tag (by hand, or its release not fetched
+// yet) shows as that tag plus how many commits ahead. Read again after each update check, which brings the tags.
+let version = null;
+async function loadVersion() {
+  const r = await git(REPO, "log", "-1", "--format=%H%x00%cI", bootHead || "HEAD");
+  if (!r.ok) return;
+  const [commit, date] = r.out.split("\0");
+  if (!bootHead) bootHead = commit;
+  const [d, origin] = await Promise.all([
+    git(REPO, "describe", "--tags", "--long", "--match", "v[0-9]*.[0-9]*.[0-9]*", commit),
+    git(REPO, "remote", "get-url", "origin"),
+  ]);
+  const m = d.ok && d.out.match(/^(v\d+\.\d+\.\d+)-(\d+)-g[0-9a-f]+$/);
+  const gh = origin.ok && origin.out.match(/github\.com[:/]([^/]+\/[^/]+?)(?:\.git)?$/)?.[1];
+  version = { tag: m ? m[1] : null, ahead: m ? Number(m[2]) : 0, commit, date, url: gh ? `https://github.com/${gh}` : null };
+}
+loadVersion();
+// A commit's version name: its tag, or the last tag + commits after it ("v0.3.0+2") when its release isn't out yet.
+async function versionOf(commit) {
+  const d = await git(REPO, "describe", "--tags", "--long", "--match", "v[0-9]*.[0-9]*.[0-9]*", commit);
+  const m = d.ok && d.out.match(/^(v\d+\.\d+\.\d+)-(\d+)-g[0-9a-f]+$/);
+  return m ? (m[2] === "0" ? m[1] : `${m[1]}+${m[2]}`) : commit.slice(0, 7);
+}
+// The jump an update makes, for the page and the log: from the running version to the new one.
+async function withVersions(c) {
+  if (c.status === "available") [c.fromVersion, c.toVersion] = await Promise.all([versionOf(bootHead || c.from), versionOf(c.to)]);
+  return c;
+}
 // A task working right now inside the panel's own folder (not in a copy of it): switching its branch under it would break its work.
 const busyInRepo = () => [...chats.values()].some((x) => !x.archived && runtime.has(x.id) && x.status !== "idle" && !x.worktree && x.cwd && (path.resolve(x.cwd) === REPO || path.resolve(x.cwd).startsWith(REPO + path.sep)));
 async function updateCheck() {
@@ -741,6 +769,9 @@ async function updateCheck() {
   if (needsPrep && busyInRepo()) return { status: "skipped", reason: prep.from ? L("la carpeta del panel está en la rama {b} y una tarea trabaja en ella", { b: prep.from }) : L("hay cambios sin guardar en la carpeta del panel y una tarea trabaja en ella") };
   try { await gitLong(REPO, "fetch", "--quiet", "origin", UPDATE_BRANCH); }
   catch (e) { return { status: "offline", reason: short(e.message, 200) }; }
+  // The release tags, for the version in Preferences; best effort (a local tag clashing with origin's must not block updates).
+  await git(REPO, "fetch", "--quiet", "--tags", "origin");
+  await loadVersion();
   const remote = await git(REPO, "rev-parse", "FETCH_HEAD");
   // Where main is locally (it may not exist yet: then it starts at origin's).
   const local = await git(REPO, "rev-parse", "--verify", "--quiet", `refs/heads/${UPDATE_BRANCH}`);
@@ -3270,7 +3301,7 @@ const server = http.createServer(async (req, res) => {
       // Archived tasks opened from the right panel, so its rows can still link to them.
       const archivedLinks = [...chats.values()].filter((c) => c.archived && (c.sources?.length || c.jiraKey))
         .map((c) => ({ id: c.id, title: c.title, project: c.project, repo: c.repo || "", updated: c.updated, archived: true, sources: c.sources || [], jiraKey: c.jiraKey || "" }));
-      return sendJSON(res, 200, { chats: list, projects: projs, spendToday: spend[today()] || 0, spendTotal: total, chromeDefault: chromeOn({}), archivedCount, archivedLinks, jiraSite: jiraConfig()?.site || "", root: tilde(DEV), rootLocked: ROOT_FROM_ENV, onboarded: !!panelConfig.onboarded, started: BOOT, updatePending: update.pending ? { commits: update.pending.commits } : null });
+      return sendJSON(res, 200, { chats: list, projects: projs, spendToday: spend[today()] || 0, spendTotal: total, chromeDefault: chromeOn({}), archivedCount, archivedLinks, jiraSite: jiraConfig()?.site || "", root: tilde(DEV), rootLocked: ROOT_FROM_ENV, onboarded: !!panelConfig.onboarded, started: BOOT, version, updatePending: update.pending ? { commits: update.pending.commits } : null });
     }
     if (parts[0] === "api" && parts[1] === "chats" && parts[2] && parts.length === 3) {
       const c = chats.get(parts[2]);
@@ -3514,7 +3545,7 @@ const server = http.createServer(async (req, res) => {
     if (update.busy) return sendJSON(res, 409, { error: L("Ya se está actualizando") });
     update.busy = true;
     try {
-      if (!body.apply) return sendJSON(res, 200, await updateCheck());
+      if (!body.apply) return sendJSON(res, 200, { ...(await withVersions(await updateCheck())), version });
       return sendJSON(res, 200, await runUpdate());
     } catch (e) {
       return sendJSON(res, 500, { error: L("No se pudo actualizar: ") + short(e.message, 300) });
@@ -4237,7 +4268,7 @@ server.listen(PORT, "127.0.0.1", () => {
   setTimeout(async () => {
     if (update.busy) return;
     update.busy = true;
-    try { const r = await runUpdate(); if (r.status === "updated" || r.status === "pending") console.log("Actualización al arrancar:", r.status); }
+    try { const r = await runUpdate(); if (r.status === "updated" || r.status === "pending") console.log(`Actualización al arrancar (${r.fromVersion} → ${r.toVersion}):`, r.status); }
     catch (e) { console.log("No se pudo actualizar al arrancar:", short(e.message, 200)); }
     finally { update.busy = false; }
   }, 1500);
