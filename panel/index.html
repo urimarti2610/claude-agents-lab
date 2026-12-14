@@ -966,6 +966,9 @@
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
   /* projects folder: the row in New task / Preferences, the folder picker and the setup wizard */
   .rootrow { display: flex; align-items: center; gap: 6px; font-weight: 400; font-size: 13px; color: var(--fg-muted); min-width: 0; }
+  .verrow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-weight: 400; font-size: 13px; color: var(--fg-muted); }
+  .verrow #pUpdMsg[data-kind="ok"] { color: var(--success); }
+  .verrow #pUpdMsg[data-kind="error"] { color: var(--danger); }
   .rootrow .mono { color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
   .rootrow .linkbtn { margin: 0 0 0 auto; flex: none; }
   .rootrow .rootlbl { color: var(--fg); font-weight: 600; font-size: 14px; margin-right: 6px; }
@@ -1401,6 +1404,10 @@
   <form class="dlg" method="dialog" id="prefsForm">
     <header><h2 id="prefsTitle">Preferencias</h2></header>
     <div class="main">
+      <div class="field" id="pVerBox">Versión <small>Se actualiza sola al abrir el panel, con lo último de main.</small>
+        <div class="rootrow"><span data-oct="git-branch"></span><span class="mono" id="pVer"></span></div>
+        <div class="verrow"><button class="btn sm" type="button" id="pUpd"><span data-oct="sync"></span>Buscar actualizaciones</button>
+          <span id="pUpdMsg" role="status" aria-live="polite"></span></div></div>
       <div class="field">Carpeta de proyectos <small>Cada carpeta que haya dentro es un proyecto.</small>
         <div class="rootrow"><span data-oct="file-directory"></span><span class="mono" id="pRoot"></span>
           <button class="linkbtn" type="button" id="pRootBtn">Cambiar…</button></div>
@@ -1466,9 +1473,7 @@
         <button class="linkbtn" type="button" id="pKeysReset" style="justify-self:start">Volver a los atajos de siempre</button></div>
     </div>
     <footer>
-      <button class="btn danger" type="button" id="pStop" title="Para el servidor del panel y cierra esta ventana. Las tareas que estén trabajando se cortan; las conversaciones no se pierden. Vuelve a arrancar al abrir la app desde su icono."><span data-oct="stop"></span>Parar y cerrar</button>
-      <button class="btn danger" type="button" id="pRestart" style="margin-right:auto" title="Para el servidor del panel y lo vuelve a arrancar (kill + start). Las tareas que estén trabajando se cortan; las conversaciones no se pierden."><span data-oct="sync"></span>Reiniciar servidor</button>
-      <button class="btn" value="cancel" formnovalidate>Cancelar</button>
+      <button class="btn" value="cancel" formnovalidate style="margin-left:auto">Cancelar</button>
       <button class="btn primary" id="pSave" value="ok">Guardar</button>
     </footer>
   </form>
@@ -2215,10 +2220,10 @@ const EN = {
   "Este proyecto no tiene repo en GitHub": "This project has no GitHub repo",
   "Cargando GitHub…": "Loading GitHub…",
   "Abre una tarea para ver su repo de GitHub": "Open a task to see its GitHub repo",
-  "Reiniciar servidor": "Restart server",
   "Actualizando Claude Panel…": "Updating Claude Panel…",
   "Descargando {n} cambios nuevos de main": "Downloading {n} new changes from main",
   "Descargando los cambios nuevos de main": "Downloading the new changes from main",
+  "Descargando 1 cambio nuevo de main": "Downloading 1 new change from main",
   "Pasando de {b} a main y descargando lo nuevo": "Switching from {b} to main and downloading what's new",
   "Guardando tus cambios con git stash y descargando lo nuevo de main": "Keeping your changes with git stash and downloading what's new from main",
   " · tus cambios quedan en git stash": " · your changes are kept in git stash",
@@ -2241,17 +2246,25 @@ const EN = {
   "Ver cuáles": "See which",
   "Se quedan {n}:": "{n} stay:",
   "No se ha actualizado: {r}": "Not updated: {r}",
-  "Parar y cerrar": "Stop and close",
-  "¿Parar y cerrar? Pulsa otra vez": "Stop and close? Click again",
-  "Servidor parado": "Server stopped",
-  "Puedes cerrar esta ventana. Para volver, abre la app desde su icono.": "You can close this window. To come back, open the app from its icon.",
-  "Para el servidor del panel y cierra esta ventana. Las tareas que estén trabajando se cortan; las conversaciones no se pierden. Vuelve a arrancar al abrir la app desde su icono.": "Stops the panel's server and closes this window. Working tasks are cut off; conversations are kept. It starts again when you open the app from its icon.",
-  "¿Reiniciar? Pulsa otra vez": "Restart? Click again",
-  "¿Igualmente?": "Go ahead?",
-  "Reiniciando…": "Restarting…",
-  "Reiniciando el servidor…": "Restarting the server…",
+  "Versión": "Version",
+  "De {a} a {b}": "From {a} to {b}",
+  "Claude Panel actualizado de {a} a {b}": "Claude Panel updated from {a} to {b}",
+  "Se actualiza sola al abrir el panel, con lo último de main.": "It updates itself when the panel opens, with the latest from main.",
+  "Buscar actualizaciones": "Check for updates",
+  "Buscando…": "Checking…",
+  "desconocida (la carpeta del panel no es un repo git)": "unknown (the panel's folder is not a git repo)",
+  "sin versión publicada": "no release yet",
+  "Notas de la versión": "Release notes",
+  " + 1 cambio ({c})": " + 1 change ({c})",
+  " + {n} cambios ({c})": " + {n} changes ({c})",
+  "No se pudo comprobar": "Couldn't check",
+  "No se pudo comprobar: el servidor no responde": "Couldn't check: the server doesn't answer",
+  "No se puede actualizar: {r}": "Can't update: {r}",
+  "Ya hay una versión nueva descargada: se instala cuando terminen las tareas.": "A new version is already downloaded: it installs when the tasks finish.",
+  "Estás en la última versión": "You're on the latest version",
+  "Sin conexión con GitHub: {r}": "No connection to GitHub: {r}",
+  "Las actualizaciones están desactivadas en este panel (CLAUDE_PANEL_NO_UPDATE)": "Updates are turned off in this panel (CLAUDE_PANEL_NO_UPDATE)",
   "El servidor no ha vuelto en 30 s. Ábrelo de nuevo desde el icono del panel.": "The server didn't come back in 30 s. Open it again from the panel's icon.",
-  "Para el servidor del panel y lo vuelve a arrancar (kill + start). Las tareas que estén trabajando se cortan; las conversaciones no se pierden.": "Stops the panel's server and starts it again (kill + start). Working tasks are cut off; conversations are kept.",
   "Tarea nueva en su propia copia": "New task in its own copy",
   "Tarea nueva": "New task",
   "Ningún repo de {d} coincide.": "No repo in {d} matches.",
@@ -5381,6 +5394,7 @@ $("#prefsBtn").onclick = () => {
   $("#pLang").value = LANG; $("#pMode").value = prefs.mode; $("#pWorktree").value = prefs.worktree; $("#pPlus").value = prefs.plus; $("#pMerge").value = prefs.merge; $("#pMascot").value = prefs.mascot === false ? "off" : "on";
   keysDraft = JSON.parse(JSON.stringify(keys)); recording = null; renderKeys();
   chatTextControls(chatText);
+  renderVersion(); $("#pUpdMsg").textContent = "";
   $("#prefsDlg").showModal();
 };
 $("#pRootBtn").onclick = () => pickRoot();
@@ -6932,56 +6946,6 @@ function alertUser(title, body, id, cat) {
   if ("Notification" in window && Notification.permission === "granted") { const n = new Notification(title, { body, tag: id }); n.onclick = () => { window.focus(); openChat(id); }; }
   beep();
 }
-// Restart the server from Preferences: two clicks; if tasks are working, a third one that says so.
-$("#pRestart").onclick = async (e) => {
-  const b = e.currentTarget, lbl = b.lastChild;
-  if (b.dataset.step !== "armed" && b.dataset.step !== "force") {
-    b.dataset.step = "armed"; lbl.textContent = L("¿Reiniciar? Pulsa otra vez");
-    clearTimeout(b._t); b._t = setTimeout(() => { b.dataset.step = ""; lbl.textContent = L("Reiniciar servidor"); }, 6000);
-    return;
-  }
-  clearTimeout(b._t); b.disabled = true;
-  let r;
-  try { r = await api("/api/restart", { force: b.dataset.step === "force" }); }
-  catch (err) {
-    b.disabled = false;
-    if (/trabajando|working/.test(err.message)) { b.dataset.step = "force"; lbl.textContent = err.message + ". " + L("¿Igualmente?"); b._t = setTimeout(() => { b.dataset.step = ""; lbl.textContent = L("Reiniciar servidor"); }, 8000); }
-    else { b.dataset.step = ""; lbl.textContent = L("Reiniciar servidor"); toast(err.message, "error"); }
-    return;
-  }
-  lbl.textContent = L("Reiniciando…"); toast(L("Reiniciando el servidor…"), 20_000, "info");
-  // Wait for a new server (different start time), then reload the page.
-  const t0 = Date.now();
-  while (Date.now() - t0 < 30_000) {
-    await new Promise((ok) => setTimeout(ok, 700));
-    try { const s = await fetch("/api/state", { cache: "no-store" }).then((x) => x.json()); if (s.started && s.started !== r.started) return location.reload(); } catch {}
-  }
-  b.disabled = false; b.dataset.step = ""; lbl.textContent = L("Reiniciar servidor");
-  toast(L("El servidor no ha vuelto en 30 s. Ábrelo de nuevo desde el icono del panel."), "error");
-};
-// Stop the server and close the app: same clicks as restarting.
-$("#pStop").onclick = async (e) => {
-  const b = e.currentTarget, lbl = b.lastChild;
-  if (b.dataset.step !== "armed" && b.dataset.step !== "force") {
-    b.dataset.step = "armed"; lbl.textContent = L("¿Parar y cerrar? Pulsa otra vez");
-    clearTimeout(b._t); b._t = setTimeout(() => { b.dataset.step = ""; lbl.textContent = L("Parar y cerrar"); }, 6000);
-    return;
-  }
-  clearTimeout(b._t); b.disabled = true;
-  try { await api("/api/stop", { force: b.dataset.step === "force" }); }
-  catch (err) {
-    b.disabled = false;
-    if (/trabajando|working/.test(err.message)) { b.dataset.step = "force"; lbl.textContent = err.message + ". " + L("¿Igualmente?"); b._t = setTimeout(() => { b.dataset.step = ""; lbl.textContent = L("Parar y cerrar"); }, 8000); }
-    else { b.dataset.step = ""; lbl.textContent = L("Parar y cerrar"); toast(err.message, "error"); }
-    return;
-  }
-  // The server closes the app window itself; this is in case it can't (e.g. opened in a normal browser tab).
-  $("#prefsDlg").close();
-  document.body.replaceChildren(Object.assign(el("div", "blank"), { style: "height:100vh;display:grid;place-content:center;text-align:center" }));
-  document.body.firstChild.append(el("h2", null, L("Servidor parado")), el("p", null, L("Puedes cerrar esta ventana. Para volver, abre la app desde su icono.")));
-  window.webkit?.messageHandlers?.panel?.postMessage("quit"); // native Linux app (desktop.py)
-  window.close();
-};
 async function refreshState() { state = await api("/api/state"); applyRoot(); renderSide(); }
 
 const es = new EventSource("/api/events");
@@ -7112,12 +7076,12 @@ window.addEventListener("hashchange", () => {
 // Wait for a new server (another start time), then reload the page with it.
 // The reload after a new version leaves a note, read on the next load, so the bell says what came in.
 const UPDATED_KEY = "panelUpdated";
-const markUpdated = (commits) => localStorage.setItem(UPDATED_KEY, JSON.stringify({ commits: commits || 0 }));
+const markUpdated = (commits, from, to) => localStorage.setItem(UPDATED_KEY, JSON.stringify({ commits: commits || 0, from, to }));
 (() => {
   let u; try { u = JSON.parse(localStorage.getItem(UPDATED_KEY) || "null"); } catch {}
   if (!u) return;
   localStorage.removeItem(UPDATED_KEY);
-  inboxAdd({ kind: "success", cat: "system", text: u.commits ? L("Claude Panel actualizado con {n} cambios nuevos", { n: u.commits }) : L("Claude Panel actualizado a una versión nueva") }, false);
+  inboxAdd({ kind: "success", cat: "system", text: u.from && u.to && u.from !== u.to ? L("Claude Panel actualizado de {a} a {b}", { a: u.from, b: u.to }) : u.commits ? L("Claude Panel actualizado con {n} cambios nuevos", { n: u.commits }) : L("Claude Panel actualizado a una versión nueva") }, false);
 })();
 async function waitNewServer(started) {
   const t0 = Date.now();
@@ -7133,27 +7097,52 @@ function showUpdating(text) {
   $("#updatingIcon").replaceChildren(oct("sync", "spin"));
   $("#updating").hidden = false;
 }
-async function selfUpdate() {
+// The version this server runs, in Preferences: its release tag (one per push to main), linked to the release notes.
+function renderVersion() {
+  const v = state.version, box = $("#pVer");
+  if (!v) { box.textContent = L("desconocida (la carpeta del panel no es un repo git)"); return; }
+  const day = new Date(v.date).toLocaleDateString(LANG, { day: "numeric", month: "short", year: "numeric" });
+  const name = v.tag || L("sin versión publicada");
+  const head = v.tag && v.url ? Object.assign(el("a", null, name), { href: `${v.url}/releases/tag/${v.tag}`, target: "_blank", rel: "noopener", title: L("Notas de la versión") }) : document.createTextNode(name);
+  const tail = v.ahead === 1 ? L(" + 1 cambio ({c})", { c: v.commit.slice(0, 7) }) : v.ahead ? L(" + {n} cambios ({c})", { n: v.ahead, c: v.commit.slice(0, 7) }) : "";
+  box.replaceChildren(head, document.createTextNode(tail + " · " + day));
+  box.title = v.commit;
+}
+$("#pUpd").onclick = async (e) => {
+  const b = e.currentTarget, msg = $("#pUpdMsg");
+  b.disabled = true; b.firstChild.classList.add("spin"); msg.dataset.kind = ""; msg.textContent = L("Buscando…");
+  const say = (text, kind) => { msg.textContent = text; msg.dataset.kind = kind || ""; };
+  try { await selfUpdate(say); } finally { b.disabled = false; b.firstChild.classList.remove("spin"); }
+};
+// `say`: set when asked from Preferences, to answer there even when there is nothing to do.
+async function selfUpdate(say) {
   let c;
   try {
     const res = await fetch("/api/update", { method: "POST", headers: { "Content-Type": "application/json", "X-Panel-Lang": LANG }, body: '{"apply":false}' });
     // A server from before self-update (this page is newer, read from disk): restart it so the new code runs.
     if (res.status === 404) return restartOldServer();
-    if (!res.ok) return;
+    if (!res.ok) { if (say) say((await res.json().catch(() => ({}))).error || L("No se pudo comprobar"), "error"); return; }
     c = await res.json();
-  } catch { return; }
-  if (c.status === "skipped") return toast(L("No se ha actualizado: {r}", { r: c.reason }), 6000, "info");
-  if (state.updatePending) return showUpdatePending(state.updatePending.commits);
+    if (c.version) { state.version = c.version; if ($("#prefsDlg").open) renderVersion(); }
+  } catch { if (say) say(L("No se pudo comprobar: el servidor no responde"), "error"); return; }
+  if (c.status === "skipped") return say ? say(L("No se puede actualizar: {r}", { r: c.reason }), "error") : toast(L("No se ha actualizado: {r}", { r: c.reason }), 6000, "info");
+  if (state.updatePending) { if (say) say(L("Ya hay una versión nueva descargada: se instala cuando terminen las tareas.")); return showUpdatePending(state.updatePending.commits); }
+  if (say && c.status === "current") return say(L("Estás en la última versión"), "ok");
+  if (say && c.status === "offline") return say(L("Sin conexión con GitHub: {r}", { r: c.reason }), "error");
+  if (say && c.status === "off") return say(L("Las actualizaciones están desactivadas en este panel (CLAUDE_PANEL_NO_UPDATE)"), "error");
   if (c.status !== "available") return;
-  if (c.prep) showUpdating((c.prep.from ? L("Pasando de {b} a main y descargando lo nuevo", { b: c.prep.from }) + (c.prep.stash ? L(" · tus cambios quedan en git stash") : "") : L("Guardando tus cambios con git stash y descargando lo nuevo de main")));
-  else showUpdating(c.restartOnly ? L("Cargando la versión nueva") : c.commits ? L("Descargando {n} cambios nuevos de main", { n: c.commits }) : L("Descargando los cambios nuevos de main"));
+  if (say) $("#prefsDlg").close();
+  // "De v0.2.0 a v0.3.0 · …": the version jump first, then what it is doing.
+  const jump = c.fromVersion && c.toVersion && c.fromVersion !== c.toVersion ? L("De {a} a {b}", { a: c.fromVersion, b: c.toVersion }) + " · " : "";
+  if (c.prep) showUpdating(jump + (c.prep.from ? L("Pasando de {b} a main y descargando lo nuevo", { b: c.prep.from }) + (c.prep.stash ? L(" · tus cambios quedan en git stash") : "") : L("Guardando tus cambios con git stash y descargando lo nuevo de main")));
+  else showUpdating(jump + (c.restartOnly ? L("Cargando la versión nueva") : c.commits === 1 ? L("Descargando 1 cambio nuevo de main") : c.commits ? L("Descargando {n} cambios nuevos de main", { n: c.commits }) : L("Descargando los cambios nuevos de main")));
   let r;
   try { r = await api("/api/update", { apply: true }); }
   catch (e) { $("#updating").hidden = true; return toast(e.message, "error"); }
   if (r.status === "pending") { $("#updating").hidden = true; return showUpdatePending(r.commits); }
   if (r.status !== "updated") { $("#updating").hidden = true; return; }
   $("#updatingMsg").textContent = L("Reiniciando con la versión nueva…");
-  markUpdated(r.commits ?? c.commits);
+  markUpdated(r.commits ?? c.commits, c.fromVersion, c.toVersion);
   waitNewServer(r.started);
 }
 // A new version is downloaded but tasks are working: the server restarts by itself when they finish.

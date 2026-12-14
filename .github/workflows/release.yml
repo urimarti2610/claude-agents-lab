@@ -1,0 +1,52 @@
+# Every push to main publishes a release. The tag (vX.Y.Z) is the panel's version: Preferences shows it.
+# The bump comes from the Conventional Commits since the last tag:
+#   `type!:` or "BREAKING CHANGE" in the body → major · `feat` → minor · anything else → patch.
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+# One at a time and in order, so two quick merges never pick the same number.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+
+      - name: Pick the next version and publish it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [ -n "$(git tag --points-at "$SHA" --list 'v[0-9]*.[0-9]*.[0-9]*')" ]; then
+            echo "This commit already has a release"; exit 0
+          fi
+          last=$(git describe --tags --abbrev=0 --match 'v[0-9]*.[0-9]*.[0-9]*' "$SHA" 2>/dev/null || true)
+          range="${last:+$last..}$SHA"
+          log=$(git log --format='%s%n%b' "$range")
+          if printf '%s\n' "$log" | grep -qE '^[a-z]+(\([^)]*\))?!:|^BREAKING[ -]CHANGE:'; then bump=major
+          elif printf '%s\n' "$log" | grep -qE '^feat(\([^)]*\))?:'; then bump=minor
+          else bump=patch; fi
+          IFS=. read -r major minor patch <<< "${last#v}"
+          major=${major:-0}; minor=${minor:-0}; patch=${patch:-0}
+          case $bump in
+            major) next="v$((major + 1)).0.0" ;;
+            minor) next="v$major.$((minor + 1)).0" ;;
+            patch) next="v$major.$minor.$((patch + 1))" ;;
+          esac
+          echo "$last → $next ($bump)"
+          gh release create "$next" --repo "$GITHUB_REPOSITORY" --target "$SHA" --title "$next" \
+            --generate-notes ${last:+--notes-start-tag "$last"}
