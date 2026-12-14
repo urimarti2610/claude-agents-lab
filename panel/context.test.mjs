@@ -323,7 +323,7 @@ test("a GitHub document works without Jira; linked GitHub files are downloaded; 
   assert.deepEqual(st.repos, ["acme/um-api", "acme/um-web"]);
   const index = fs.readFileSync(path.join(base, "INDEX.md"), "utf8");
   assert.match(index, /- github\/acme__team-docs__docs__guia\.md — Guía de estilo \(GitHub, 1 k\)\n  - Colores/);
-  assert.match(index, new RegExp(`- https://${SITE}/browse/UM-12`));
+  assert.ok(index.includes(`- https://${SITE}/browse/UM-12`), index);
   assert.ok(!idx.items.some((i) => i.url === GH_URL), "the document does not link itself");
   const b = ctx.briefing("um");
   assert.match(b, /«Unified Media» \(https:\/\/github\.com\/acme\/team-docs\/blob\/main\/docs\/unified-media\.md\)/);
