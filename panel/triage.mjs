@@ -52,6 +52,9 @@ export function row(site, i, est, now) {
 // Most to fix first, then the oldest.
 export const order = (a, b) => b.gaps.length - a.gaps.length || new Date(a.created) - new Date(b.created);
 
+// A Markdown table cell: backslashes first, so a trailing "\\" can't swallow the "|" escape; one line.
+export const cell = (v) => String(v ?? "").replace(/\\/g, "\\\\").replace(/\|/g, "\\|").replace(/\s*[\r\n]+\s*/g, " ").trim() || "—";
+
 export function createTriage({ jira, dir, L = (s, v) => (v ? s.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? "") : s), now = () => Date.now() }) {
   const { request, cached } = jira;
 
@@ -130,7 +133,7 @@ export function createTriage({ jira, dir, L = (s, v) => (v ? s.replace(/\{(\w+)\
     fs.mkdirSync(folder, { recursive: true });
     fs.writeFileSync(path.join(folder, "backlog.json"), JSON.stringify(data, null, 1));
     const gapName = { epic: L("sin épica"), estimate: L("sin estimar"), criteria: L("sin criterios de aceptación"), description: L("sin descripción"), assignee: L("sin asignar") };
-    const lines = data.issues.map((i) => `| ${i.key} | ${i.type} | ${i.summary.replace(/\|/g, "\\|")} | ${i.priority || "—"} | ${i.epic?.key || "—"} | ${i.days} d | ${i.gaps.map((g) => gapName[g]).join(", ") || "—"} |`);
+    const lines = data.issues.map((i) => `| ${i.key} | ${cell(i.type)} | ${cell(i.summary)} | ${cell(i.priority)} | ${i.epic?.key || "—"} | ${i.days} d | ${i.gaps.map((g) => gapName[g]).join(", ") || "—"} |`);
     fs.writeFileSync(path.join(folder, "BACKLOG.md"), `# ${L("Triaje de {b}", { b: data.board.name })}\n\n${L("{n} tickets en el backlog, sin sprint. Sprints: {s}. Épicas abiertas: {e}.", { n: data.issues.length, s: data.sprints.map((x) => `${x.name} (${x.id})`).join(", ") || "—", e: data.epics.map((x) => x.key).join(", ") || "—" })}\n\n| ${L("Ticket")} | ${L("Tipo")} | ${L("Título")} | ${L("Prioridad")} | ${L("Épica")} | ${L("Edad")} | ${L("Le falta")} |\n|---|---|---|---|---|---|---|\n${lines.join("\n")}\n\n${L("Detalle de cada ticket (descripción incluida): backlog.json.")}\n`);
     const text = L("Haz el triaje del backlog del tablero {b}: {n} tickets en {f}/BACKLOG.md (detalle en backlog.json). {s}Por ticket, propón prioridad, épica, sprint, estimación y quién lo coge, y qué le falta; si le falta información, redacta el comentario para pedirla. Primero la propuesta en una tabla; no cambies nada en Jira hasta que te diga qué aplicar.", { b: data.board.name, n: data.issues.length, f: folder, s: skill ? L("Sigue la skill {k} del equipo. ", { k: skill }) : "" });
     return { id, folder, text };

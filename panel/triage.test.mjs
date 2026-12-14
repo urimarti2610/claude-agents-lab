@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { createTriage, gaps, adfText, order } from "./triage.mjs";
+import { createTriage, gaps, adfText, order, cell } from "./triage.mjs";
 
 const NOW = Date.parse("2026-12-14T12:00:00Z");
 const doc = (...paras) => ({ type: "doc", content: paras.map((t) => ({ type: "paragraph", content: [{ type: "text", text: t }] })) });
@@ -99,4 +99,13 @@ test("prepare: a folder with the backlog and a short first message; found again 
   assert.match(md, /sin épica, sin criterios de aceptación/);
   assert.equal(t.folderOf(r.id), r.folder);
   for (const bad of ["../x", "7-zz", "", r.id + "/.."]) assert.equal(t.folderOf(bad), null);
+});
+
+test("a table cell escapes backslashes before pipes and stays on one line", () => {
+  assert.equal(cell("a|b"), "a\\|b");
+  assert.equal(cell("C:\\"), "C:\\\\");
+  assert.equal(cell("ends in \\|x"), "ends in \\\\\\|x");
+  assert.equal(cell("two\n  lines"), "two lines");
+  assert.equal(cell(""), "—");
+  assert.equal(cell(null), "—");
 });
