@@ -23,7 +23,8 @@ import * as quality from "./quality.mjs";
 import { createContext } from "./context.mjs";
 import { parseTeamDoc, skillsFor, writePlugin } from "./team.mjs";
 import { createJira, JIRA_KEY_RE, JIRA_ISSUE_RE } from "./jira.mjs";
-import { createQa } from "./qa.mjs";
+import { createQa, QA_MODES } from "./qa.mjs";
+import { createReadiness, compact as readyCompact, findPlaywright, testingTools } from "./readiness.mjs";
 import { createStatus, epicsNotInDoc, ESTADO_ACTIONS } from "./status.mjs";
 import * as copilot from "./copilot.mjs";
 
@@ -503,7 +504,14 @@ const EN = {
   "Tipo de incidencia no válido": "Invalid issue type",
   "Épica no válida": "Invalid epic",
   "Prueba {key} como QA: \"{sum}\". El material está en {dir}: empieza por INDEX.md (incidencia, criterios, comentarios y PRs). 1) Lista los casos de prueba manuales. 2) Pruébalos en el navegador con Claude in Chrome si la app arranca en local. 3) Lanza los e2e de Playwright relacionados, si los hay. 4) Acaba con un informe: pasa / falla / no se puede probar, con las rutas de las evidencias. Pregúntame antes de ejecutar nada que escriba en entornos compartidos.":
-    "QA-test {key}: \"{sum}\". The material is in {dir}: start with INDEX.md (issue, criteria, comments and PRs). 1) List the manual test cases. 2) Run them in the browser with Claude in Chrome if the app runs locally. 3) Run the related Playwright e2e tests, if any. 4) Finish with a report: passed / failed / not testable, with the paths of the evidence. Ask me before running anything that writes to shared environments."
+    "QA-test {key}: \"{sum}\". The material is in {dir}: start with INDEX.md (issue, criteria, comments and PRs). 1) List the manual test cases. 2) Run them in the browser with Claude in Chrome if the app runs locally. 3) Run the related Playwright e2e tests, if any. 4) Finish with a report: passed / failed / not testable, with the paths of the evidence. Ask me before running anything that writes to shared environments.",
+  "Tipo de tarea no válido": "Invalid task type",
+  "Este proyecto no tiene configuración de Playwright": "This project has no Playwright config",
+  "Skills de pruebas que puedes usar: {list}.": "Testing skills you can use: {list}.",
+  "Escribe el test e2e de Playwright de {key}: \"{sum}\". El material está en {dir}: empieza por INDEX.md (incidencia, criterios, PRs y dónde está la configuración de Playwright). 1) Sigue el estilo de los specs que ya hay. 2) Un test por criterio de aceptación. 3) Ejecútalo hasta que pase con el código del PR; si falla por un bug de la app, dilo. 4) Guarda la salida en evidence/ y haz commit del spec en esta rama; no abras PR sin preguntarme.":
+    "Write the Playwright e2e test for {key}: \"{sum}\". The material is in {dir}: start with INDEX.md (issue, criteria, PRs and where the Playwright config is). 1) Follow the style of the existing specs. 2) One test per acceptance criterion. 3) Run it until it passes against the PR's code; if it fails because of an app bug, say so. 4) Save the output in evidence/ and commit the spec on this branch; don't open a PR without asking me.",
+  "Ejecuta los e2e de Playwright para {key}: \"{sum}\". El material está en {dir}: empieza por INDEX.md. 1) Trae el código del PR como dice prs.md. 2) Lanza primero los specs relacionados con el ticket y luego el resto. 3) Acaba con un informe: pasan / fallan / inestables, con las rutas de las trazas y capturas en evidence/. No cambies el código para que pasen.":
+    "Run the Playwright e2e tests for {key}: \"{sum}\". The material is in {dir}: start with INDEX.md. 1) Bring in the PR's code as prs.md says. 2) Run the specs related to the ticket first, then the rest. 3) Finish with a report: passing / failing / flaky, with the paths of the traces and screenshots in evidence/. Don't change the code to make them pass.",
 };
 function tr(lang, es, vars) {
   const s = lang === "en" ? EN[es] ?? es : es;
@@ -2540,7 +2548,10 @@ const jiraOf = (body) => (JIRA_ISSUE_RE.test(String(body.jiraKey || "")) ? { jir
 // A QA task ("Probar (QA)"): the folder the panel wrote for it with /api/jira/qa, found again by its id (never a path from the page).
 const qaOf = (body) => {
   const dir = body.qa ? qaTools().folderOf(String(body.qa)) : null;
-  return dir ? { qa: String(body.qa), qaDir: dir } : {};
+  if (!dir) return {};
+  // e2e tasks (write / run Playwright) use the same folders; their kind is read from the folder, not from the page.
+  const mode = qaTools().modeOf(String(body.qa));
+  return { qa: String(body.qa), qaDir: dir, ...(mode && mode !== "qa" && { qaKind: mode }) };
 };
 // A task started from "Estado del proyecto": the folder the panel wrote for it with /api/estado/prepare, found again by its id.
 const estadoOf = (body) => {
@@ -2821,14 +2832,48 @@ async function jiraTransition(issueKey, id) {
 function qaTools(cfg = jiraConfig()) {
   return createQa({ dir: QA_DIR, site: cfg?.site || "", L, jira: (apiPath) => jira(cfg, "GET", apiPath), gh: (args) => gh(args) });
 }
-async function jiraQa(projectName, repo, key) {
+// GitHub repos (owner/name) to search: the task's repo, or every repo of a workspace.
+async function qaRepos(projectName, repo) {
+  const { proj, target } = projectTarget(projectName, repo);
+  const names = target ? [target === proj ? "" : target.name] : (proj.repos || []).map((r) => r.name);
+  return (await Promise.all(names.map((n) => projectRepo(projectName, n).catch(() => null)))).map((r) => r?.repo).filter(Boolean);
+}
+async function jiraQa(projectName, repo, key, mode = "qa") {
   const cfg = jiraConfig();
   if (!cfg) throw new Error(L("Jira no está configurado"));
   // GitHub repos to search when Jira's development panel has no PRs: the task's repo, or every repo of a workspace.
-  const { proj, target } = projectTarget(projectName, repo);
-  const names = target ? [target === proj ? "" : target.name] : (proj.repos || []).map((r) => r.name);
-  const repos = (await Promise.all(names.map((n) => projectRepo(projectName, n).catch(() => null)))).map((r) => r?.repo).filter(Boolean);
-  return qaTools(cfg).gather(key, { repos });
+  const repos = await qaRepos(projectName, repo);
+  // Playwright configs and the person's testing skills, mentioned to Claude (paths inside each repo, never from the page).
+  // "Probar (QA)" doesn't wait for a catalog nobody asked for yet: it uses it only when it's already there.
+  const setup = await qaSetup(projectName, mode === "qa" ? { cachedOnly: true } : { wait: 8000 }).catch(() => ({ playwright: [], skills: [] }));
+  if (mode !== "qa" && !setup.playwright.length) throw new Error(L("Este proyecto no tiene configuración de Playwright"));
+  return qaTools(cfg).gather(key, { repos, mode, playwright: setup.playwright, skills: setup.skills.filter((x) => x.enabled).map((x) => x.name) });
+}
+
+// ---------- "Listo para probar" and Playwright for QA (readiness.mjs) ----------
+// Read only: Jira's search (cached 60 s, like the rest of the tab), its development panel and `gh`.
+const readiness = createReadiness({
+  search: (body) => { const cfg = jiraConfig(); if (!cfg) throw new Error(L("Jira no está configurado")); return jiraCached(cfg, "/rest/api/3/search/jql", 60_000, body); },
+  devPrs: (id) => qaTools().linkedPrs(id),
+  gh: (args) => gh(args),
+});
+async function jiraReady(projectName, keys, fresh) {
+  if (!jiraConfig()) throw new Error(L("Jira no está configurado"));
+  const repos = await qaRepos(projectName, "");
+  return readiness.forIssues(keys, { repos, fresh });
+}
+// Where the project's Playwright configs are (its repo, or each repo of a workspace) and its testing skills and plugins.
+// The tool catalog needs an idle Claude Code (no model call), cached 10 min; `wait` caps how long to wait for it.
+async function qaSetup(projectName, { wait = 0, cachedOnly = false } = {}) {
+  const proj = projects().find((p) => p.name === projectName);
+  if (!proj) throw new Error(L("Proyecto desconocido"));
+  const dirs = proj.workspace ? proj.repos.filter((r) => !r.worktreeOf).map((r) => ({ name: r.name, path: r.path })) : [{ name: "", path: proj.path }];
+  const playwright = dirs.flatMap((d) => findPlaywright([d.path]).map((x) => ({ repo: d.name, config: x.config })));
+  let cat = null, catError = "";
+  if (cachedOnly && !catalogCache.has(proj.path)) return { playwright, ...testingTools(null) };
+  const p = toolCatalog(proj.name).catch((e) => { catError = short(e.message, 200); return null; });
+  cat = wait ? await Promise.race([p, new Promise((r) => setTimeout(() => r(null), wait))]) : await p;
+  return { playwright, ...testingTools(cat), ...(catError && { toolsError: catError }) };
 }
 
 // ---------- "Estado del proyecto" (status.mjs): sprint, epics, context health, PRs and QA in one screen ----------
@@ -3895,6 +3940,23 @@ const server = http.createServer(async (req, res) => {
       try { return sendJSON(res, 200, await jiraOverview(project, url.searchParams.has("fresh"))); }
       catch (e) { return sendJSON(res, 502, { error: short(e.message, 300) }); }
     }
+    // "Listo para probar" of the tickets on screen (keys=A-1,A-2…), or one ticket in full (key=A-1) with the dev's checks.
+    if (url.pathname === "/api/jira/ready" || url.pathname === "/api/jira/ticket") {
+      const project = String(url.searchParams.get("project") || "");
+      if (!projects().some((p) => p.name === project)) return sendJSON(res, 400, { error: L("Proyecto desconocido") });
+      const one = url.pathname === "/api/jira/ticket";
+      const keys = one ? [String(url.searchParams.get("key") || "")] : String(url.searchParams.get("keys") || "").split(",").slice(0, 60);
+      if (!keys.length || !keys.every((k) => JIRA_ISSUE_RE.test(k))) return sendJSON(res, 400, { error: L("Incidencia no válida") });
+      try {
+        const got = await jiraReady(project, keys, url.searchParams.has("fresh"));
+        if (one) return sendJSON(res, 200, got[keys[0]] || { error: L("Incidencia no válida") });
+        return sendJSON(res, 200, { items: Object.fromEntries(Object.entries(got).map(([k, v]) => [k, readyCompact(v)])) });
+      } catch (e) { return sendJSON(res, 502, { error: short(e.message, 300) }); }
+    }
+    if (url.pathname === "/api/qa/setup") {
+      try { return sendJSON(res, 200, await qaSetup(String(url.searchParams.get("project") || ""))); }
+      catch (e) { return sendJSON(res, 400, { error: short(e.message, 300) }); }
+    }
     if (url.pathname === "/api/jira") {
       const project = String(url.searchParams.get("project") || "");
       const scope = url.searchParams.get("scope") === "mine" ? "mine" : "open";
@@ -4555,8 +4617,10 @@ const server = http.createServer(async (req, res) => {
         const key = String(body.key || "");
         if (!JIRA_ISSUE_RE.test(key)) return sendJSON(res, 400, { error: L("Incidencia no válida") });
         if (!projects().some((p) => p.name === project)) return sendJSON(res, 400, { error: L("Proyecto desconocido") });
-        const g = await jiraQa(project, String(body.repo || ""), key);
-        return sendJSON(res, 200, { id: g.id, text: g.text, issue: g.issue, prs: g.prs, comments: g.comments });
+        const mode = String(body.mode || "qa");
+        if (!QA_MODES.has(mode)) return sendJSON(res, 400, { error: L("Tipo de tarea no válido") });
+        const g = await jiraQa(project, String(body.repo || ""), key, mode);
+        return sendJSON(res, 200, { id: g.id, mode: g.mode, text: g.text, issue: g.issue, prs: g.prs, comments: g.comments });
       }
       if (parts[2] === "start") {
         const key = String(body.key || "");

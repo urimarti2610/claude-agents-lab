@@ -139,6 +139,40 @@ real emails), doesn't comment on or move the issue or the PRs unless you ask, an
 To test an open PR's code, Claude fetches its branch into the copy (`git fetch origin <branch>`, `git switch --detach FETCH_HEAD`).
 Archiving the task deletes its folder; one gathered but never started is deleted a day later.
 
+## For QA: ready to test, the dev's checks and Playwright
+
+With **Preferences → General → Yo soy: QA**, the Jira tab helps whoever tests. DEV, EM and PM see it as before.
+
+**Listo para probar.** Under each ticket's summary, a badge and its main reason; click the line for every reason:
+
+| Badge | When |
+| --- | --- |
+| Green, *Listo para probar* | A merged PR, or an open one (not a draft) whose CI is green or has no checks, **and** a QA status or a "ready for QA" comment. The dev's checks, if attached, don't fail. |
+| Yellow, *Casi* | There is a PR, but its checks fail or are running, it is a draft, there is no QA status nor ready comment yet, or the dev's checks fail. |
+| Grey, *Aún no* | No open or merged PR. |
+
+Where each signal comes from, read only and never through an MCP:
+
+- **Status**: the same QA status detection as the project overview (`QA`, `Review`, `Testing`, `Pruebas`, `Validación`…).
+- **PRs**: the latest 100 PRs of the project's repos (`gh pr list`, one call per repo) whose title, branch or description name the key; a ticket with none there asks Jira's development panel (the same lookup as *Test (QA)*). Then, per PR found, `gh pr view` for its head, the CI of that head (`statusCheckRollup`) and its comments.
+- **Comments**: those written since the ticket's last status change (from its changelog) that say *listo para QA*, *lista para QA*, *ready for QA*, *para probar*, *ready to test* or *listo para probar*, in any case and with or without accents.
+- **The dev's checks**: the quality-standards report the dev's panel posted on the PR (Detalles → Calidad → attach to the PR; found by its hidden marker).
+
+Only the tickets on screen are asked, in one request after the list shows (one Jira search with `key in (…)` for all of them), and the answers are kept 60 seconds like the rest of the tab; ↻ asks again.
+
+**Comprobaciones del DEV.** The ticket's detail lists, per PR, each standard of that report (passed, failed, pending or skipped, *only warns* when it doesn't block), its result and links to its screenshots and design comparisons (on the repo's `claude-panel-evidence` branch), the commit it was checked at and whether the PR has moved on since (*the PR is at …: what was checked may not be the latest*). Without a report: *El dev no ha adjuntado comprobaciones*.
+
+**Para probar.** A switch next to the status filters keeps only green and yellow tickets, green first (remembered in this browser).
+
+**Playwright.** When a repo of the project has a `playwright.config.{ts,js,mjs,cjs}` (at its root or up to two folders down, `node_modules` left out), each ticket also offers:
+
+| Action | What it does |
+| --- | --- |
+| **Escribir el test e2e de este ticket** | Same files as *Test (QA)*, with an `INDEX.md` whose steps are: follow the existing specs' style, one test per acceptance criterion, run it until it passes with the PR's code (or say it's an app bug), commit the spec on branch `e2e/ABC-12`. Claude in Chrome on, to look at the app. |
+| **Ejecutar los e2e** | Same files; the steps: bring in the PR's code, run the specs related to the ticket first and then the rest, report passing / failing / flaky with traces and screenshots in `evidence/`. Branch `qa/ABC-12-e2e`. |
+
+Both start a task whose first message is a few lines: the folder and the steps, never the content. `INDEX.md` says where the Playwright config is. Skills whose name or description mention Playwright, e2e, testing or QA are named in the message of these tasks and of *Test (QA)*; if some (or such plugins) are switched off in this project, a line above the list turns them on with one click (the same switch as *MCP y skills*). An open e2e task shows *Open the e2e test* / *Open the e2e run* instead.
+
 ## Closing the loop
 
 When you merge a PR from the [GitHub tab](github.md) and its title or branch names a Jira issue (`ABC-12`), the panel
