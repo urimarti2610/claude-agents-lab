@@ -387,7 +387,15 @@ const EN = {
   "Capturas de la app en móvil y escritorio": "App screenshots on mobile and desktop",
   "Tiene interfaz y el script «{k}»: el panel la abre en Chrome, guarda capturas y falla con errores de JavaScript o scroll horizontal": "It has a UI and a “{k}” script: the panel opens it in Chrome, saves screenshots and fails on JavaScript errors or horizontal scroll",
   "Pon la dirección de la app, p. ej. http://localhost:5173": "Enter the app's address, e.g. http://localhost:5173",
-  "Solo direcciones de tu equipo (localhost, 127.0.0.1, *.localhost, *.test)": "Only addresses on your computer (localhost, 127.0.0.1, *.localhost, *.test)"
+  "Solo direcciones de tu equipo (localhost, 127.0.0.1, *.localhost, *.test)": "Only addresses on your computer (localhost, 127.0.0.1, *.localhost, *.test)",
+  "Estándares del repo: PR abierta, #{n}": "Repo standards: PR opened, #{n}",
+  "Estándares del repo: PR #{n} actualizada": "Repo standards: PR #{n} updated",
+  "No se pudieron subir los estándares a GitHub: ": "Couldn't upload the standards to GitHub: ",
+  "El archivo ya es igual en {b}.": "The file is already the same on {b}.",
+  "estándares de calidad": "quality standards",
+  "Los estándares de calidad del repo, guardados desde el panel. Con esto, todo el equipo comprueba lo mismo:": "The repo's quality standards, saved from the panel. With this, the whole team checks the same things:",
+  "Si se vuelven a cambiar antes de fusionarla, esta PR se actualiza sola.": "If they change again before it is merged, this PR updates itself.",
+  "Este repo aún no tiene estándares.": "This repo has no standards yet."
 };
 function L(es, vars) {
   const s = uiLang === "en" ? EN[es] ?? es : es;
@@ -1590,6 +1598,98 @@ async function qualityToPr(chat) {
   } finally { prAttaching.delete(chat.id); }
 }
 
+// ---------- the repo's standards go to GitHub by themselves ----------
+// Saving the repo's standards opens (or updates) one PR with just `.claude/quality.json`, from its own branch off the
+// default branch, through GitHub's contents API: the task's folder, branch and index are never touched. While the file
+// is untracked here it goes into .git/info/exclude, so the pull that brings the merged one overwrites it instead of
+// stopping with "untracked files would be overwritten". Without a GitHub remote the file just stays on disk.
+const QUALITY_BRANCH = "claude-panel/quality-standards";
+const publishing = new Map(); // repo root -> { again }: saved again while uploading, so it uploads once more at the end
+const published = new Map(); // repo root -> { state: "running"|"pr"|"same"|"local"|"error", url?, number?, error? }
+const rootOf = new Map(); // task folder -> repo root, so the dialog can show how its last upload went
+async function qualityRoot(cwd) {
+  const r = await git(cwd, "rev-parse", "--show-toplevel", "--show-prefix");
+  if (!r.ok) return null;
+  const [root, prefix = ""] = r.out.split("\n");
+  return { root, file: path.posix.join(prefix, quality.REPO_FILE.split(path.sep).join("/")) };
+}
+// Resolves once the upload has started (so the answer to the save already says "running"); the result comes as a chat event.
+async function qualityPublish(chat) {
+  const where = await qualityRoot(chat.cwd);
+  if (!where) return;
+  rootOf.set(chat.cwd, where.root);
+  const cur = publishing.get(where.root);
+  if (cur) { cur.again = true; return; }
+  const job = { again: false };
+  publishing.set(where.root, job);
+  published.set(where.root, { state: "running" });
+  (async () => {
+    try {
+      do { job.again = false; published.set(where.root, await publishOnce(chat, where)); } while (job.again);
+    } catch (e) { published.set(where.root, { state: "error", error: short(e.message, 300) }); }
+    finally { publishing.delete(where.root); }
+    const p = published.get(where.root);
+    if (p.state === "pr") touch(chat, { t: "system", icon: "check", text: L(p.created ? "Estándares del repo: PR abierta, #{n}" : "Estándares del repo: PR #{n} actualizada", { n: p.number }), url: p.url });
+    else if (p.state === "error") touch(chat, { t: "error", text: L("No se pudieron subir los estándares a GitHub: ") + p.error });
+    else touch(chat);
+  })();
+}
+// Standards saved before this existed (or by hand) and never committed: opening the dialog uploads them too, once per run.
+const caughtUp = new Set();
+async function qualityCatchUp(chat) {
+  if (caughtUp.has(chat.cwd) || rootOf.has(chat.cwd)) return;
+  caughtUp.add(chat.cwd);
+  if (!quality.readRepo(chat.cwd).exists) return;
+  const where = await qualityRoot(chat.cwd);
+  if (where && !(await git(where.root, "ls-files", "--error-unmatch", "--", where.file)).ok) await qualityPublish(chat).catch(() => {});
+}
+async function publishOnce(chat, { root, file }) {
+  const tracked = await git(root, "ls-files", "--error-unmatch", "--", file);
+  if (!tracked.ok) {
+    const ex = await git(root, "rev-parse", "--git-path", "info/exclude");
+    if (ex.ok) {
+      const f = path.resolve(root, ex.out), line = "/" + file;
+      const have = fs.existsSync(f) ? fs.readFileSync(f, "utf8") : "";
+      if (!have.split("\n").includes(line)) { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.appendFileSync(f, (have && !have.endsWith("\n") ? "\n" : "") + line + "\n"); }
+    }
+  }
+  let info;
+  try { info = await ghJSON(["repo", "view", "--json", "nameWithOwner,defaultBranchRef"], { cwd: root }); } catch { return { state: "local" }; }
+  const repo = info?.nameWithOwner, base = info?.defaultBranchRef?.name;
+  if (!REPO_RE.test(repo || "") || !base) return { state: "local" };
+  const content = fs.readFileSync(path.join(chat.cwd, quality.REPO_FILE), "utf8");
+  const url = `repos/${repo}/contents/${file.split("/").map(encodeURIComponent).join("/")}`;
+  const open = (await ghJSON(["pr", "list", "--repo", repo, "--head", QUALITY_BRANCH, "--state", "open", "--json", "number,url"]))?.[0];
+  if ((await ghFile(repo, file, base)) === content) {
+    // Already the same as the default branch: a PR still open for an older version has nothing left to do.
+    if (open) await gh(["pr", "close", String(open.number), "--repo", repo, "--delete-branch", "--comment", L("El archivo ya es igual en {b}.", { b: base })]).catch(() => {});
+    return { state: "same" };
+  }
+  if (!open) {
+    // A fresh branch off the default branch (a leftover one from an older, merged PR is moved back onto it).
+    const sha = (await ghJSON(["api", `repos/${repo}/git/ref/heads/${encodeURIComponent(base)}`])).object.sha;
+    await ghInput(["api", "-X", "POST", `repos/${repo}/git/refs`, "--input", "-"], { ref: `refs/heads/${QUALITY_BRANCH}`, sha })
+      .catch(() => ghInput(["api", "-X", "PATCH", `repos/${repo}/git/refs/heads/${QUALITY_BRANCH}`, "--input", "-"], { sha, force: true }));
+  }
+  const now = await ghJSON(["api", `${url}?ref=${encodeURIComponent(QUALITY_BRANCH)}`]).catch(() => null);
+  if (!now || Buffer.from(now.content || "", "base64").toString("utf8") !== content)
+    await ghInput(["api", "-X", "PUT", url, "--input", "-"], {
+      message: `chore: ${L("estándares de calidad")} (${file})`, content: Buffer.from(content).toString("base64"), branch: QUALITY_BRANCH, ...(now?.sha && { sha: now.sha }),
+    });
+  let names = [];
+  try { names = JSON.parse(content).standards.map((s) => `- ${s.name}`); } catch {}
+  const body = L("Los estándares de calidad del repo, guardados desde el panel. Con esto, todo el equipo comprueba lo mismo:") + "\n\n" + names.join("\n") +
+    "\n\n" + L("Si se vuelven a cambiar antes de fusionarla, esta PR se actualiza sola.");
+  if (open) {
+    await ghInput(["api", "-X", "PATCH", `repos/${repo}/pulls/${open.number}`, "--input", "-"], { body }).catch(() => {});
+    return { state: "pr", number: open.number, url: open.url, created: false };
+  }
+  const pr = await ghInput(["api", "-X", "POST", `repos/${repo}/pulls`, "--input", "-"], {
+    title: `chore: ${L("estándares de calidad")} (${file})`, head: QUALITY_BRANCH, base, body,
+  });
+  return { state: "pr", number: pr.number, url: pr.html_url, created: true };
+}
+
 // ---------- Figma (REST API with the person's own token) and the design reviewer ----------
 // {"token":"figd_…","handle":"…"}; kept out of the repo, chmod 600. Never sent to the page or to Claude.
 const FIGMA_CONFIG = path.join(os.homedir(), ".config/claude-panel/figma.json");
@@ -1775,6 +1875,7 @@ function qualityPayload(chat) {
     figma: figmaConfig() ? { configured: true, handle: figmaConfig().handle || "" } : { configured: false },
     busy: chat.status !== "idle",
     suggestions: qualitySuggestions(chat.cwd),
+    publish: published.get(rootOf.get(chat.cwd)) || null,
   };
 }
 
@@ -1786,9 +1887,13 @@ async function qualityAction(chat, what, body) {
       // Saved from the panel by the person: those commands are theirs, so trusted.
       const hash = quality.writeRepo(chat.cwd, list);
       qualityPrefs.trusted = [...new Set([...qualityPrefs.trusted, hash])].slice(-200);
+      await qualityPublish(chat).catch(() => {});
     } else if (body.scope === "me") qualityPrefs.standards = list;
     else throw new Error(L("Tipo no válido"));
     saveQualityPrefs();
+  } else if (what === "publish") {
+    if (!quality.readRepo(chat.cwd).exists) throw new Error(L("Este repo aún no tiene estándares."));
+    await qualityPublish(chat);
   } else if (what === "propose") {
     return { proposals: await qualityPropose(chat, body.about) };
   } else if (what === "trust") {
@@ -3245,7 +3350,7 @@ const server = http.createServer(async (req, res) => {
     if (parts[0] === "api" && parts[1] === "chats" && parts[3] === "quality" && parts.length === 4) {
       const chat = chats.get(parts[2]);
       if (!chat) return sendJSON(res, 404, { error: L("Tarea no encontrada") });
-      try { return sendJSON(res, 200, qualityPayload(chat)); }
+      try { await qualityCatchUp(chat); return sendJSON(res, 200, qualityPayload(chat)); }
       catch (e) { return sendJSON(res, 500, { error: short(e.message, 300) }); }
     }
     if (parts[0] === "api" && parts[1] === "chats" && parts[3] === "term" && parts.length === 4) {
