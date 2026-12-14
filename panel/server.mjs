@@ -70,6 +70,10 @@ const MODE_LABEL = { default: "Preguntar", acceptEdits: "Aceptar ediciones", pla
 const LANGS = new Set(["es", "en"]);
 let uiLang = "es";
 const EN = {
+  "No encuentro ese servidor MCP": "Can't find that MCP server",
+  "Los conectores de claude.ai se quitan en claude.ai → Ajustes → Conectores": "claude.ai connectors are removed on claude.ai → Settings → Connectors",
+  "Este servidor no lo añadiste tú: apágalo en todo, o quita el plugin que lo trae con /plugin": "You didn't add this server: turn it off everywhere, or remove the plugin that brings it with /plugin",
+  "Acción no válida": "Invalid action",
   "Arregla lo que falla de los estándares de calidad del proyecto:": "Fix what fails in the project's quality standards:",
   "comparado con el diseño": "compared with the design",
   "Imágenes (míralas con Read; en la de diferencias, lo rojo es distinto):": "Images (look at them with Read; in the differences one, red is what differs):",
@@ -1351,6 +1355,49 @@ function applyMcpOff(chat, q) {
     .then(() => q.mcpServerStatus())
     .then((st) => { for (const s of st) if (off.includes(s.name) && s.status !== "disabled") q.toggleMcpServer(s.name, false).catch(() => {}); })
     .catch(() => {});
+}
+
+// ---------- MCP servers for the whole account (every folder, the terminal too) ----------
+// "Off everywhere" = deniedMcpServers in ~/.claude/settings.json: Claude Code merges it from every source, so it blocks
+// the server in every folder, claude.ai connectors included, and taking it out of the list undoes it.
+// "Uninstall" = `claude mcp remove -s user`, only for servers you added yourself (user scope). claude.ai connectors
+// are removed on claude.ai, and plugin ones with /plugin.
+const USER_SETTINGS = path.join(os.homedir(), ".claude", "settings.json");
+const mcpNorm = (s) => String(s).replace(/[^A-Za-z0-9]+/g, "_").replace(/^_|_$/g, ""); // same as usage.mjs
+const deniedMcp = () => (readJSON(USER_SETTINGS, {}).deniedMcpServers || []).map((d) => d.serverName).filter(Boolean);
+let mcpAllCache = null;
+async function mcpAll(fresh) {
+  if (fresh || !mcpAllCache || Date.now() - mcpAllCache.t > 10 * 60_000) {
+    const list = await withProbe(os.homedir(), async (q) => (await q.mcpServerStatus()).map((s) => ({ name: s.name, source: s.source || s.scope || "" })));
+    mcpAllCache = { t: Date.now(), list };
+  }
+  const off = deniedMcp();
+  // A denied server no longer shows up in Claude Code: keep it in the list so it can be turned back on.
+  const list = mcpAllCache.list.filter((m) => !off.includes(m.name)).map((m) => ({ ...m, key: mcpNorm(m.name), off: false }));
+  for (const name of off) list.push({ name, key: mcpNorm(name), source: name.startsWith("claude.ai ") ? "claudeai" : "", off: true });
+  return list;
+}
+async function setMcpGlobal(key, action) {
+  if (!key || key.length > 200) throw new Error(L("Nombre no válido"));
+  const m = (await mcpAll()).find((x) => x.key === mcpNorm(key) || x.name === key);
+  if (!m) throw new Error(L("No encuentro ese servidor MCP"));
+  if (action === "off" || action === "on") {
+    const cur = readJSON(USER_SETTINGS, {});
+    const rest = (cur.deniedMcpServers || []).filter((d) => d.serverName !== m.name);
+    cur.deniedMcpServers = action === "off" ? [...rest, { serverName: m.name }] : rest;
+    if (!cur.deniedMcpServers.length) delete cur.deniedMcpServers;
+    fs.mkdirSync(path.dirname(USER_SETTINGS), { recursive: true });
+    fs.writeFileSync(USER_SETTINGS + ".tmp", JSON.stringify(cur, null, 2) + "\n");
+    fs.renameSync(USER_SETTINGS + ".tmp", USER_SETTINGS);
+    // Tasks already running stop using it now; new ones read the settings.
+    if (action === "off") for (const r of runtime.values()) { try { r.q?.toggleMcpServer(m.name, false).catch(() => {}); } catch {} }
+  } else if (action === "remove") {
+    if (m.source !== "user") throw new Error(m.source === "claudeai" ? L("Los conectores de claude.ai se quitan en claude.ai → Ajustes → Conectores") : L("Este servidor no lo añadiste tú: apágalo en todo, o quita el plugin que lo trae con /plugin"));
+    await new Promise((ok, ko) => execFile(CLAUDE || "claude", ["mcp", "remove", "-s", "user", "--", m.name], { timeout: 30_000, encoding: "utf8" },
+      (err, _o, stderr) => (err ? ko(new Error(short(stderr || err.message, 300))) : ok())));
+  } else throw new Error(L("Acción no válida"));
+  mcpAllCache = null; catalogCache.clear();
+  return { name: m.name };
 }
 
 // ---------- quality standards (see quality.mjs) ----------
@@ -3149,6 +3196,10 @@ const server = http.createServer(async (req, res) => {
         return sendJSON(res, 200, { configured: true, linked: jiraLinks[project] || null, error: short(e.message, 300), issues: [] });
       }
     }
+    if (url.pathname === "/api/mcp/global") {
+      try { return sendJSON(res, 200, { mcp: await mcpAll(url.searchParams.has("fresh")) }); }
+      catch (e) { return sendJSON(res, 500, { error: short(e.message, 300) }); }
+    }
     if (url.pathname === "/api/spend") {
       const days = [7, 30, 90].includes(Number(url.searchParams.get("days"))) ? Number(url.searchParams.get("days")) : 30;
       try {
@@ -3385,6 +3436,11 @@ const server = http.createServer(async (req, res) => {
     } catch (e) {
       return sendJSON(res, 400, { error: short(e.message, 300) });
     }
+  }
+
+  if (url.pathname === "/api/mcp/global") {
+    try { return sendJSON(res, 200, await setMcpGlobal(String(body.name || ""), String(body.action || ""))); }
+    catch (e) { return sendJSON(res, 400, { error: short(e.message, 300) }); }
   }
 
   if (url.pathname === "/api/ports/close") {

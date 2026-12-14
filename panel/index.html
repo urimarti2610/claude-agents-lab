@@ -807,6 +807,7 @@
   .sb .ext .bar { grid-column: 2 / 4; margin: 4px 0 2px; height: 6px; }
   .sb .ext .emeta { grid-column: 2 / 4; font-size: 12px; }
   .sb .ext .etot { display: block; font-size: 12px; }
+  .sb .ext .eacts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
   .sb .ext .eadv { grid-column: 2 / 4; margin-top: 6px; padding: 6px 8px; border: 1px solid var(--attention, var(--border-muted)); border-radius: 6px; font-size: 12px; display: grid; gap: 6px; justify-items: start; }
   .sb .ext details.emeta > summary { cursor: pointer; }
   .sb .ext .eq { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 2px; }
@@ -993,11 +994,38 @@
   .sess .go { color: var(--accent); font-size: 12px; font-weight: 600; padding-top: 2px; }
   #newText { width: 100%; resize: vertical; min-height: 96px; font: 13px/1.5 var(--mono); }
 
-  .toasts { position: fixed; right: 16px; bottom: 16px; z-index: 40; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none; }
+  .toasts { position: fixed; right: 16px; bottom: 64px; z-index: 40; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none; }
   .toast { --tc: var(--success); --tb: var(--success-subtle); pointer-events: auto; display: flex; align-items: flex-start; gap: 8px; width: max-content; max-width: min(420px, calc(100vw - 32px));
     padding: 10px 8px 10px 12px; border-radius: 8px; border: 1px solid var(--border); border-left: 4px solid var(--tc);
     background: linear-gradient(var(--tb), var(--tb)), var(--canvas); color: var(--fg); box-shadow: var(--shadow-overlay); font-size: 13px; line-height: 1.4;
     animation: toastIn .2s ease-out; transition: opacity .18s, transform .18s; }
+  /* Notifications: a round button in the bottom-right corner (like a chat) with the latest ones, kept in this browser. */
+  #inboxBtn { position: fixed; right: 16px; bottom: 16px; z-index: 41; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center;
+    border: 1px solid var(--border); background: var(--canvas); color: var(--fg-muted); box-shadow: var(--shadow-overlay); cursor: pointer; padding: 0; }
+  #inboxBtn:hover { color: var(--fg); background: var(--btn-hover); }
+  #inboxBtn[aria-expanded="true"] { color: var(--accent); }
+  #inboxBtn .counter { position: absolute; top: -4px; right: -4px; min-width: 18px; padding: 0 5px; font-size: 11px; line-height: 18px; background: var(--accent); color: #fff; }
+  #inboxBtn.warning .counter { background: var(--attention); }
+  #inboxBtn.error .counter { background: var(--danger); }
+  #inboxBtn.warning, #inboxBtn.error { color: var(--fg); }
+  #inbox { position: fixed; right: 16px; bottom: 64px; z-index: 42; width: min(400px, calc(100vw - 32px)); max-height: min(70vh, 560px); display: flex; flex-direction: column;
+    border: 1px solid var(--border); border-radius: 12px; background: var(--canvas); box-shadow: var(--shadow-overlay); overflow: hidden; }
+  #inbox > header { display: flex; align-items: center; gap: 4px; padding: 8px 8px 8px 16px; border-bottom: 1px solid var(--border-muted); }
+  #inbox > header h2 { font-size: 14px; margin: 0 auto 0 0; }
+  #inbox ol { list-style: none; margin: 0; padding: 0; overflow: auto; overscroll-behavior: contain; }
+  #inbox li { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 2px 10px; padding: 10px 16px; border-bottom: 1px solid var(--border-muted); font-size: 13px; line-height: 1.4; }
+  #inbox li:last-child { border-bottom: 0; }
+  #inbox li.unread { background: var(--accent-subtle); }
+  #inbox li.unread.warning { background: var(--attention-subtle); }
+  #inbox li.unread.error { background: var(--danger-subtle); }
+  #inbox li > .oct { margin-top: 2px; color: var(--accent); }
+  #inbox li.warning > .oct { color: var(--attention); }
+  #inbox li.error > .oct { color: var(--danger); }
+  #inbox li.success > .oct { color: var(--success); }
+  #inbox .itxt { overflow-wrap: anywhere; white-space: pre-line; }
+  #inbox .imeta { grid-column: 2; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; color: var(--fg-muted); }
+  #inbox .iacts { margin-left: auto; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+  #inbox .iempty { display: block; padding: 24px 16px; text-align: center; color: var(--fg-muted); }
   .toast.out { opacity: 0; transform: translateX(16px); }
   .toast > .oct { color: var(--tc); flex: none; margin-top: 1px; }
   .toast .tmsg { flex: 1; overflow-wrap: anywhere; white-space: pre-line; }
@@ -1504,6 +1532,13 @@
   </form>
 </dialog>
 <div class="toasts" id="toasts"></div>
+<button id="inboxBtn" type="button" aria-label="Notificaciones" title="Notificaciones" aria-expanded="false" aria-controls="inbox"><span data-oct="bell"></span><span class="counter num" id="cntInbox" hidden></span></button>
+<section id="inbox" role="dialog" aria-labelledby="inboxTitle" hidden>
+  <header><h2 id="inboxTitle">Notificaciones</h2>
+    <button class="btn sm" type="button" id="inboxClear" title="Borra la lista">Vaciar</button>
+    <button class="iconbtn" type="button" id="inboxClose" aria-label="Cerrar"><span data-oct="x"></span></button></header>
+  <ol id="inboxList"></ol>
+</section>
 <div class="updating" id="updating" hidden role="status" aria-live="polite"><div><span id="updatingIcon"></span><b>Actualizando Claude Panel…</b><span id="updatingMsg"></span></div></div>
 
 <script>
@@ -2120,8 +2155,6 @@ const EN = {
   "argumentos": "arguments",
   "Gestionar": "Manage",
   "Activar o apagar MCP, plugins y skills en este proyecto": "Turn MCP, plugins and skills on or off in this project",
-  "No se ha usado en las últimas {n} tareas de {p}. ¿Desactivarlo en este proyecto?": "Not used in the last {n} tasks of {p}. Turn it off in this project?",
-  "Desactivar": "Turn off",
   "Deja de cargarse en las tareas de {p}; lo vuelves a activar desde 🔌 del proyecto": "It stops loading in {p}'s tasks; turn it back on from the project's 🔌",
   "Desactivado: deja de cargarse a partir de tu próximo mensaje.": "Turned off: it stops loading from your next message.",
   "ayudante": "subagent",
@@ -2599,7 +2632,33 @@ const EN = {
   "Captura": "Screenshot",
   "Comparar con la anterior": "Compare with the previous one",
   "Ver al lado la misma captura de la comprobación anterior": "Show the same screenshot from the previous check beside it",
-  "Anterior": "Previous"
+  "Anterior": "Previous",
+  "Notificaciones": "Notifications",
+  "Notificaciones: {n} sin leer": "Notifications: {n} unread",
+  "Vaciar": "Clear",
+  "Borra la lista": "Clears the list",
+  "Abrir": "Open",
+  "Ver consumo": "See spend",
+  "Nada por aquí. Aquí quedan los avisos de gasto, los errores y las tareas que terminan.": "Nothing here. Spend alerts, errors and finished tasks stay here.",
+  "Gasto en MCP": "MCP spend",
+  "No se ha usado en las últimas {n} tareas de {p}. ¿Apagarlo?": "Not used in the last {n} tasks of {p}. Turn it off?",
+  "Solo aquí": "Only here",
+  "Apagado en todo": "Off everywhere",
+  "Encender": "Turn on",
+  "Apagar en todo": "Off everywhere",
+  "¿Apagarlo en todos los proyectos?": "Turn it off in every project?",
+  "Deja de cargarse en todos los proyectos y en claude del terminal (se guarda en ~/.claude/settings.json). Se puede volver a encender.": "Stops loading in every project and in claude in the terminal (saved in ~/.claude/settings.json). It can be turned back on.",
+  "Desinstalar": "Uninstall",
+  "¿Seguro? Se borra su configuración": "Sure? Its configuration is deleted",
+  "claude mcp remove -s user: lo quita de tu configuración; para volver a tenerlo hay que añadirlo otra vez": "claude mcp remove -s user: removes it from your configuration; to have it again you have to add it again",
+  "Quitar en claude.ai": "Remove on claude.ai",
+  "Los conectores de claude.ai se desconectan en tu cuenta de claude.ai: abre Ajustes → Conectores": "claude.ai connectors are disconnected in your claude.ai account: opens Settings → Connectors",
+  "{x} apagado en todos los proyectos. Lo vuelves a encender desde las notificaciones.": "{x} turned off in every project. Turn it back on from the notifications.",
+  "{x} encendido otra vez": "{x} turned on again",
+  "{x} desinstalado": "{x} uninstalled",
+  "{s} te ha costado {x} esta semana solo por estar conectado ({n} llamadas). Si no lo usas, apágalo en todos los proyectos o desinstálalo.": "{s} cost you {x} this week just by being connected ({n} calls). If you don't use it, turn it off in every project or uninstall it.",
+  "Las respuestas de {s} han costado {x} esta semana ({p} del total): ocupan mucho contexto.": "{s}'s answers cost {x} this week ({p} of the total): they take up a lot of context.",
+  "Los conectores MCP te han costado {x} esta semana ({p} del total) solo por estar conectados.": "MCP connectors cost you {x} this week ({p} of the total) just by being connected."
 };
 function L(es, vars) {
   const s = LANG === "en" ? EN[es] ?? es : es;
@@ -2872,6 +2931,11 @@ const TOAST_ICON = { success: "check-circle-fill", info: "info", warning: "alert
 function toast(msg, ms, kind) {
   if (typeof ms === "string") [ms, kind] = [0, ms];
   kind = TOAST_ICON[kind] ? kind : "success";
+  // Warnings and errors also stay in the notifications (bottom-right), in case you missed the toast.
+  if (kind === "warning" || kind === "error") inboxAdd({ kind, text: msg }, false);
+  showToast(msg, ms, kind);
+}
+function showToast(msg, ms, kind) {
   ms = Math.max(ms || 0, kind === "error" ? 7000 : kind === "warning" ? 5000 : 2800);
   const box = $("#toasts");
   // The same message again (a reconnect loop, a double click) refreshes the one on screen instead of stacking.
@@ -2891,6 +2955,142 @@ function toast(msg, ms, kind) {
   }
   clearTimeout(t._t); t._t = setTimeout(t._close, ms);
 }
+
+// ---------- notifications (bottom-right): the latest toasts that matter, finished tasks and spend alerts ----------
+// Kept in this browser (localStorage), newest first, at most 60. An item: { id, ts, kind, text, read, n, act }
+// where act is what its button does: { chat } opens a task, { spend: true } opens Consumo.
+const INBOX_MAX = 60;
+let inbox = (() => { try { return JSON.parse(localStorage.getItem("panelInbox") || "[]"); } catch { return []; } })();
+function inboxSave() { localStorage.setItem("panelInbox", JSON.stringify(inbox.slice(0, INBOX_MAX))); }
+// toastToo: also show it now as a toast (the ones that come from toast() already are).
+function inboxAdd(it, toastToo = true) {
+  const open = !$("#inbox").hidden;
+  // The same text again within 10 minutes (a reconnect loop, a retry) bumps the one there instead of piling up.
+  const same = inbox.find((x) => x.text === it.text && x.kind === it.kind && Date.now() - x.ts < 600_000);
+  if (same) { same.ts = Date.now(); same.n = (same.n || 1) + 1; same.read = open; inbox = [same, ...inbox.filter((x) => x !== same)]; }
+  else inbox.unshift({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), ts: Date.now(), kind: it.kind || "info", text: it.text, act: it.act || null, read: open });
+  inbox = inbox.slice(0, INBOX_MAX); inboxSave(); renderInbox();
+  if (toastToo) showToast(it.text, it.ms || 0, it.kind || "info");
+}
+const sbtn = (label, fn, title) => { const b = el("button", "btn sm", label); b.type = "button"; b.onclick = fn; if (title) b.title = title; return b; };
+function inboxAct(x) {
+  const out = [];
+  if (x.act?.chat) out.push(sbtn(L("Abrir"), () => { closeInbox(); openChat(x.act.chat); }));
+  if (x.act?.mcp) out.push(...mcpGlobalButtons(x.act.mcp));
+  if (x.act?.spend) out.push(sbtn(L("Ver consumo"), () => { closeInbox(); $("#spendBtn").click(); }));
+  return out;
+}
+
+// ---------- an MCP server for the whole account: off in every folder (and the terminal), or uninstalled ----------
+let mcpGlobalList = null, mcpGlobalLoading = null;
+function loadMcpGlobal(fresh) {
+  mcpGlobalLoading ||= api("/api/mcp/global" + (fresh ? "?fresh=1" : ""))
+    .then((d) => { mcpGlobalList = d.mcp || []; }, () => { mcpGlobalList ||= []; })
+    .finally(() => { mcpGlobalLoading = null; renderInbox(); if (current?.id) renderDetails(current); });
+  return mcpGlobalLoading;
+}
+const mcpKeyNorm = (k) => String(k).replace(/[^A-Za-z0-9]+/g, "_").replace(/^_|_$/g, "");
+const mcpFind = (key) => mcpGlobalList?.find((m) => m.key === mcpKeyNorm(key));
+async function mcpGlobalSet(key, action) {
+  try {
+    const r = await api("/api/mcp/global", { name: key, action });
+    toast(action === "off" ? L("{x} apagado en todos los proyectos. Lo vuelves a encender desde las notificaciones.", { x: r.name })
+      : action === "on" ? L("{x} encendido otra vez", { x: r.name }) : L("{x} desinstalado", { x: r.name }));
+    await loadMcpGlobal(true);
+  } catch (e) { toast(e.message, 6000, "error"); return false; }
+}
+// The buttons for one server, by where it comes from. Loads the list the first time (then redraws).
+function mcpGlobalButtons(key) {
+  if (!mcpGlobalList) { loadMcpGlobal(); return []; }
+  const m = mcpFind(key);
+  if (!m) return [];
+  if (m.off) return [el("span", null, L("Apagado en todo")), sbtn(L("Encender"), (ev) => { ev.currentTarget.disabled = true; mcpGlobalSet(key, "on"); })];
+  const out = [armedButton(L("Apagar en todo"), L("¿Apagarlo en todos los proyectos?"), () => mcpGlobalSet(key, "off"))];
+  out[0].title = L("Deja de cargarse en todos los proyectos y en claude del terminal (se guarda en ~/.claude/settings.json). Se puede volver a encender.");
+  if (m.source === "user") {
+    const b = armedButton(L("Desinstalar"), L("¿Seguro? Se borra su configuración"), () => mcpGlobalSet(key, "remove"));
+    b.title = L("claude mcp remove -s user: lo quita de tu configuración; para volver a tenerlo hay que añadirlo otra vez");
+    out.push(b);
+  } else if (m.source === "claudeai") {
+    const b = sbtn(L("Quitar en claude.ai"), () => api("/api/open", { url: "https://claude.ai/settings/connectors" }).catch(() => {}),
+      L("Los conectores de claude.ai se desconectan en tu cuenta de claude.ai: abre Ajustes → Conectores"));
+    out.push(b);
+  }
+  return out;
+}
+function renderInbox() {
+  renderInboxBtn();
+  if (!$("#inbox").hidden) renderInboxList();
+}
+// The button's counter: unread ones, coloured by the worst (an error, a warning, or just news).
+function renderInboxBtn() {
+  const unread = inbox.filter((x) => !x.read);
+  const c = $("#cntInbox"), b = $("#inboxBtn");
+  c.hidden = !unread.length; c.textContent = unread.length > 99 ? "99+" : String(unread.length);
+  const worst = unread.some((x) => x.kind === "error") ? "error" : unread.some((x) => x.kind === "warning") ? "warning" : "";
+  b.className = worst;
+  const lbl = unread.length ? L("Notificaciones: {n} sin leer", { n: unread.length }) : L("Notificaciones");
+  b.title = lbl; b.setAttribute("aria-label", lbl);
+}
+function renderInboxList() {
+  const ol = $("#inboxList"); ol.replaceChildren();
+  if (!inbox.length) { ol.append(el("li", "iempty", L("Nada por aquí. Aquí quedan los avisos de gasto, los errores y las tareas que terminan."))); return; }
+  for (const x of inbox) {
+    const li = el("li", x.kind + (x.read ? "" : " unread"));
+    li.append(oct(TOAST_ICON[x.kind] || "info"), el("div", "itxt", x.text));
+    const meta = el("div", "imeta", ago(x.ts) + (x.n > 1 ? " · ×" + x.n : ""));
+    meta.title = new Date(x.ts).toLocaleString(LANG);
+    const acts = inboxAct(x);
+    if (acts.length) { const w = el("span", "iacts"); w.append(...acts); meta.append(w); }
+    li.append(meta); ol.append(li);
+  }
+}
+function openInbox() {
+  $("#inbox").hidden = false; $("#inboxBtn").setAttribute("aria-expanded", "true");
+  renderInboxList(); // the unread ones stay highlighted while it is open
+  for (const x of inbox) x.read = true;
+  inboxSave(); renderInboxBtn(); $("#inboxClose").focus();
+}
+function closeInbox() {
+  if ($("#inbox").hidden) return;
+  $("#inbox").hidden = true; $("#inboxBtn").setAttribute("aria-expanded", "false"); renderInbox();
+}
+$("#inboxBtn").onclick = () => ($("#inbox").hidden ? openInbox() : closeInbox());
+$("#inboxClose").onclick = () => { closeInbox(); $("#inboxBtn").focus(); };
+$("#inboxClear").onclick = () => { inbox = []; inboxSave(); renderInbox(); };
+document.addEventListener("click", (ev) => { if (!$("#inbox").hidden && !$("#inbox").contains(ev.target) && !$("#inboxBtn").contains(ev.target)) closeInbox(); });
+document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && !$("#inbox").hidden) { closeInbox(); $("#inboxBtn").focus(); } });
+// Another tab of the panel added or read some.
+addEventListener("storage", (ev) => { if (ev.key === "panelInbox") { try { inbox = JSON.parse(ev.newValue || "[]"); } catch {} renderInbox(); } });
+renderInbox();
+
+// Spend watch: every hour, the last 7 days of Claude Code's history (same numbers as Consumo). A connector that costs
+// money just by being connected and is barely used, or whose answers fill the context, becomes a warning here.
+// The same one again only when its cost has doubled, or a week later.
+const SPEND_SEEN_KEY = "panelSpendSeen";
+async function spendWatch() {
+  let d;
+  try { const r = await fetch("/api/spend?days=7"); if (!r.ok) return; d = await r.json(); } catch { return; }
+  if (!d?.mcp || !d.totals) return;
+  const seen = JSON.parse(localStorage.getItem(SPEND_SEEN_KEY) || "{}"), tot = d.totals.cost || 1e-9, now = Date.now();
+  const warn = (key, cost, act, text) => {
+    const s = seen[key];
+    if (s && cost < s.cost * 2 && now - s.ts < 7 * 86400_000) return;
+    seen[key] = { cost, ts: now };
+    inboxAdd({ kind: "warning", text, act, ms: 9000 });
+    if (document.visibilityState !== "visible" && "Notification" in window && Notification.permission === "granted") new Notification(L("Gasto en MCP"), { body: text, tag: key });
+  };
+  for (const m of d.mcp) {
+    if (m.fixedCost >= Math.max(2, tot * 0.003) && m.calls < 10)
+      warn("idle:" + m.name, m.fixedCost, { mcp: m.name, spend: true }, L("{s} te ha costado {x} esta semana solo por estar conectado ({n} llamadas). Si no lo usas, apágalo en todos los proyectos o desinstálalo.", { s: mcpName(m.name), x: usd(m.fixedCost), n: m.calls }));
+    if (m.resCost >= Math.max(2, tot * 0.05))
+      warn("heavy:" + m.name, m.resCost, { spend: true }, L("Las respuestas de {s} han costado {x} esta semana ({p} del total): ocupan mucho contexto.", { s: mcpName(m.name), x: usd(m.resCost), p: pct(m.resCost, tot) }));
+  }
+  const fixed = d.mcp.reduce((a, m) => a + m.fixedCost, 0);
+  if (fixed >= Math.max(5, tot * 0.03)) warn("fixed", fixed, { spend: true }, L("Los conectores MCP te han costado {x} esta semana ({p} del total) solo por estar conectados.", { x: usd(fixed), p: pct(fixed, tot) }));
+  localStorage.setItem(SPEND_SEEN_KEY, JSON.stringify(seen));
+}
+setTimeout(spendWatch, 15_000); setInterval(spendWatch, 3600_000);
 
 // ---------- plan usage (5 h / 7 días) ----------
 function resetText(iso) {
@@ -3317,8 +3517,8 @@ function renderDetails(c) {
     const idle = c.extIdle?.[k];
     if (idle) {
       const box = el("div", "eadv");
-      box.append(el("span", null, L("No se ha usado en las últimas {n} tareas de {p}. ¿Desactivarlo en este proyecto?", { n: idle, p: c.project })));
-      const b = el("button", "btn sm"); b.type = "button"; b.textContent = L("Desactivar");
+      box.append(el("span", null, L("No se ha usado en las últimas {n} tareas de {p}. ¿Apagarlo?", { n: idle, p: c.project })));
+      const b = el("button", "btn sm"); b.type = "button"; b.textContent = L("Solo aquí");
       b.title = L("Deja de cargarse en las tareas de {p}; lo vuelves a activar desde 🔌 del proyecto", { p: c.project });
       b.onclick = async () => {
         b.disabled = true;
@@ -3328,7 +3528,9 @@ function renderDetails(c) {
           box.replaceChildren(el("span", "muted", L("Desactivado: deja de cargarse a partir de tu próximo mensaje.")));
         } catch (e) { b.disabled = false; toast(e.message, 6000, "error"); }
       };
-      box.append(b); li.append(box);
+      // Or for the whole account: every project and claude in the terminal.
+      const row = el("div", "eacts"); row.append(b, ...mcpGlobalButtons(k.slice(4)));
+      box.append(row); li.append(box);
     }
     ul.append(li);
   }
@@ -5734,8 +5936,8 @@ async function refreshGh(fresh) {
   renderGhRepos(cur, project, g.repos || []);
   const has = !!g.repo;
   ghTabState(has ? "ready" : "off", g.error || L("Este proyecto no tiene repo en GitHub"));
+  // Loading GitHub never switches tabs: the GitHub tab only opens when you click it.
   if (!has && !g.error) { if (sbTab === "gh") setSbTab("det", false); return; }
-  if (has && localStorage.getItem("panelSbTab") === "gh" && sbTab !== "gh") setSbTab("gh");
   if (g.error) { const n = el("div", "jnote", g.error); box.replaceChildren(n); n.style.display = "flex"; n.style.alignItems = "center"; n.append(ghRefresh); return; }
   ghLink(g.url, g.repo);
   const alerts = g.security?.alerts || [];
@@ -6509,8 +6711,11 @@ function setJiraStatus(st) {
   $("#jiraBtnLabel").textContent = st.configured ? "Jira" : L("Conectar Jira");
   $("#jiraBtn").title = st.configured ? L("Jira conectado · {s}", { s: st.site }) : L("Conectar Jira");
   $("#sbtJira").hidden = !st.configured;
-  setSbTab(localStorage.getItem("panelSbTab") || "det", false);
+  // First time: the tab you used last (GitHub excepted: it doesn't open by itself). Later: stay where you are.
+  const want = jiraFirst ? localStorage.getItem("panelSbTab") || "det" : sbTab; jiraFirst = false;
+  setSbTab(want === "gh" && sbTab !== "gh" ? "det" : want, false);
 }
+let jiraFirst = true;
 async function loadJiraStatus() { try { setJiraStatus(await api("/api/jira/status")); } catch {} }
 $("#jiraBtn").onclick = () => {
   const on = jiraStatus.configured;
@@ -6547,6 +6752,7 @@ function beep() { try { const c = new AudioContext(), o = c.createOscillator(), 
 // Page in front: a toast only. Page hidden or another window focused: system notification with sound.
 function alertUser(title, body, id) {
   if (id && current?.id !== id) { attention.add(id); renderSide(); }
+  inboxAdd({ kind: "info", text: `${title}${body ? " · " + body : ""}`, act: id ? { chat: id } : null }, false);
   if (document.visibilityState === "visible" && document.hasFocus()) { toast(`${title}${body ? " · " + body : ""}`, 5000, "info"); return; }
   if ("Notification" in window && Notification.permission === "granted") { const n = new Notification(title, { body, tag: id }); n.onclick = () => { window.focus(); openChat(id); }; }
   beep();
