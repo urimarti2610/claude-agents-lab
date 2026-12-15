@@ -1,0 +1,40 @@
+<dialog id="dlg" aria-labelledby="dlgTitle">
+  <form class="dlg" method="dialog" id="dlgForm">
+    <header><h2 id="dlgTitle">{{common.new_task_2}}</h2></header>
+    <nav class="tabnav dlgtabs" role="tablist">
+      <button type="button" role="tab" id="dtNew" aria-selected="true"><span data-oct="plus"></span>{{new_task.start_new}}</button>
+      <button type="button" role="tab" id="dtImport" aria-selected="false"><span data-oct="terminal"></span>{{new_task.bring_terminal}}</button>
+      <button type="button" role="tab" id="dtArch" aria-selected="false"><span data-oct="archive"></span>{{new_task.archived}}</button>
+    </nav>
+    <div class="main" id="archPane" hidden>
+      <p class="muted" style="margin:0">{{new_task.tasks_archived_newest_first_open}}</p>
+      <div id="archWt" class="archwt" hidden></div>
+      <div id="archList" class="importlist"></div>
+    </div>
+    <div class="main" id="importPane" hidden>
+      <p class="muted" style="margin:0" id="importText">Sesiones de Claude Code en ~/dev, de la más reciente a la más antigua. Al traerla verás su historial y seguirás la misma conversación aquí.</p>
+      <div id="importList" class="importlist"></div>
+    </div>
+    <div class="main" id="newPane">
+      <div class="field">
+        <div class="rootrow"><span class="rootlbl">{{common.project}}</span><span data-oct="file-directory"></span><span class="mono" id="newRoot"></span>
+          <button class="linkbtn" type="button" id="newRootBtn" title="{{new_task.pick_folder_computer_where_projects_title}}">{{new_task.change_folder}}</button></div>
+        <input id="projFilter" class="input" placeholder="Buscar en ~/dev…" autocomplete="off" aria-label="{{common.project}}">
+      </div>
+      <div id="projList" role="listbox" aria-label="{{common.projects}}"></div>
+      <label class="field" id="repoField" hidden>Repo <small id="repoHint">{{new_task.where_claude_works_inside_workspace}}</small><select id="newRepo" class="input"></select></label>
+      <label class="wtopt"><input type="checkbox" id="newChrome"><span>Claude in Chrome<small>{{new_task.can_use_chrome_claude_extension}}</small></span></label>
+      <label class="wtopt"><input type="checkbox" id="newWorktree"><span>{{common.separate_copy_git_worktree}}<small id="wtHint">{{new_task.own_folder_own_branch_does}}</small></span></label>
+      <div class="grid2">
+        <label class="field">{{common.branch}} <small>{{new_task.optional_created_if_does_not}}</small><input id="newBranch" class="input mono" placeholder="{{new_task.current_branch}}" autocomplete="off"></label>
+        <label class="field">{{new_task.mode}} <small>{{common.how_much_asks_before_acting}}</small><select id="newMode" class="input"></select></label>
+      </div>
+      <label class="field">{{common.task_name}} <small>{{new_task.optional_otherwise_first_message_used}}</small><input id="newTitle" class="input" placeholder="{{new_task.e_g_fix_checkout_placeholder}}" autocomplete="off"></label>
+      <label class="field">{{new_task.what_do_want_do}}<textarea id="newText" class="input" rows="4" placeholder="{{new_task.explain_would_teammate_placeholder}}"></textarea></label>
+    </div>
+    <footer id="dlgFooter">
+      <button class="btn" value="cancel" formnovalidate>{{common.cancel}}</button>
+      <button id="createBtn" class="btn primary" value="ok">{{new_task.start_task}}</button>
+    </footer>
+  </form>
+</dialog>

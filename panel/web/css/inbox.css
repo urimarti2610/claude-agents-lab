@@ -1,0 +1,46 @@
+  /* Notifications: a round button in the bottom-right corner (like a chat) with the latest ones, kept in this browser. */
+  #inboxBtn { position: fixed; right: 16px; bottom: calc(var(--composer-lift, 0px) + 12px); z-index: 41; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center;
+    border: 1px solid var(--border); background: var(--canvas); color: var(--fg-muted); box-shadow: var(--shadow-overlay); cursor: pointer; padding: 0; }
+  #inboxBtn[hidden] { display: none; }
+  #inboxBtn:hover { color: var(--fg); background: var(--btn-hover); }
+  #inboxBtn[aria-expanded="true"] { color: var(--accent); }
+  #inboxBtn .counter { position: absolute; top: -4px; right: -4px; min-width: 18px; padding: 0 5px; font-size: 11px; line-height: 18px; background: var(--accent); color: #fff; }
+  #inboxBtn.warning .counter { background: var(--attention); }
+  #inboxBtn.error .counter { background: var(--danger); }
+  #inboxBtn.warning, #inboxBtn.error { color: var(--fg); }
+  #inbox { position: fixed; right: 16px; bottom: calc(var(--composer-lift, 0px) + 64px); z-index: 42; width: min(400px, calc(100vw - 32px)); max-height: min(70vh, 560px); display: flex; flex-direction: column;
+    border: 1px solid var(--border); border-radius: 12px; background: var(--canvas); box-shadow: var(--shadow-overlay); overflow: hidden; }
+  #inbox > header { display: flex; align-items: center; gap: 4px; padding: 8px 8px 8px 16px; border-bottom: 1px solid var(--border-muted); }
+  #inbox > header h2 { font-size: 14px; margin: 0 auto 0 0; }
+  #inbox ol { list-style: none; margin: 0; padding: 0; overflow: auto; overscroll-behavior: contain; }
+  #inbox li { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 2px 10px; padding: 10px 16px; border-bottom: 1px solid var(--border-muted); font-size: 13px; line-height: 1.4; }
+  #inbox li:last-child { border-bottom: 0; }
+  #inbox li.unread { background: var(--accent-subtle); }
+  #inbox li.unread.warning { background: var(--attention-subtle); }
+  #inbox li.unread.error { background: var(--danger-subtle); }
+  #inbox li > .oct { margin-top: 2px; color: var(--accent); }
+  #inbox li.warning > .oct { color: var(--attention); }
+  #inbox li.error > .oct { color: var(--danger); }
+  #inbox li.success > .oct { color: var(--success); }
+  #inbox .itxt { overflow-wrap: anywhere; white-space: pre-line; }
+  #inbox .imeta { grid-column: 2; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; color: var(--fg-muted); }
+  #inbox .iacts { margin-left: auto; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+  #inbox .iempty { display: block; padding: 24px 16px; text-align: center; color: var(--fg-muted); }
+  .toast.out { opacity: 0; transform: translateX(16px); }
+  .toast > .oct { color: var(--tc); flex: none; margin-top: 1px; }
+  .toast .tmsg { flex: 1; overflow-wrap: anywhere; white-space: pre-line; }
+  .toast .tx { flex: none; border: 0; background: none; color: var(--fg-muted); cursor: pointer; padding: 0 2px; border-radius: 4px; line-height: 0; }
+  .toast .tx:hover { color: var(--fg); background: var(--row-hover); }
+  .toast.info { --tc: var(--accent); --tb: var(--accent-subtle); }
+  .toast.warning { --tc: var(--attention); --tb: var(--attention-subtle); }
+  .toast.error { --tc: var(--danger); --tb: var(--danger-subtle); }
+  @keyframes toastIn { from { opacity: 0; transform: translateX(24px); } }
+  @media (prefers-reduced-motion: reduce) { .toast { animation: none; transition: none; } }
+
+  @media (max-width: 1080px) { .meter { grid-template-columns: auto 64px auto; } .meter .reset, .plan { display: none; } }
+  @media (max-width: 820px) {
+    .layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+    #side { border-right: 0; border-bottom: 1px solid var(--border); max-height: 38vh; }
+    .pagehead, .tabnav, .content, #composer { padding-left: 16px; padding-right: 16px; }
+    .actions .lbl, .brand .name { display: none; }
+  }

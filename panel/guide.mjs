@@ -2,6 +2,7 @@
 // that project's own facts (its shared document, its team's, Jira, language, role). Claude carries a line about it and
 // reads the rest when asked for something that goes through the panel: "add this to the project's context", "how do I…".
 // Like the team's skills, it is a local plugin that only the panel's own sessions load: nothing goes into ~/.claude.
+import { LANGUAGES } from "./i18n/index.mjs";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -12,7 +13,6 @@ const DESCRIPTION = "Claude Panel, the app this chat runs in. Use it BEFORE addi
 // Titles and names come from documents and folders: one line, so they can't open a section of their own.
 const line = (s) => String(s ?? "").replace(/[\s`]+/g, " ").trim().slice(0, 300);
 const sourceOf = (url) => (/^https:\/\/(www\.)?github\.com\//i.test(url) ? "github" : "confluence");
-const LANG = { es: "Spanish", en: "English" };
 
 function facts(f) {
   return [
@@ -21,7 +21,7 @@ function facts(f) {
     ...(f.doc ? [`- Its local copy, read only: ${line(f.doc.folder)} (INDEX.md is the map)`] : []),
     f.team ? `- Team document: «${line(f.team.title)}» — ${line(f.team.url)}` : "- Team document: none linked",
     `- Jira project: ${f.jira ? line(f.jira.key) + (f.jira.site ? ` on ${line(f.jira.site)}` : "") : "none linked"}`,
-    `- Language of what gets published: ${LANG[f.lang] || "not set; follow the document's own language"}`,
+    `- Language of what gets published: ${LANGUAGES[f.lang]?.english || "not set; follow the document's own language"}`,
     `- The person's role: ${line(f.role).toUpperCase()}`,
   ].join("\n");
 }

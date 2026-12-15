@@ -1,0 +1,142 @@
+<dialog id="prefsDlg" aria-labelledby="prefsTitle">
+  <form class="dlg" method="dialog" id="prefsForm">
+    <header><h2 id="prefsTitle"><span data-oct="gear"></span>{{common.preferences}}</h2></header>
+    <div class="prefsbody">
+      <nav class="prefsnav" role="tablist" aria-orientation="vertical" aria-label="{{preferences.sections_label}}" id="prefsNav">
+        <button type="button" role="tab" id="ptGeneral" aria-controls="ppGeneral" aria-selected="true"><span data-oct="gear"></span><span>{{preferences.general}}</span></button>
+        <button type="button" role="tab" id="ptModel" aria-controls="ppModel" aria-selected="false" tabindex="-1"><span data-oct="cpu"></span><span>{{common.model}}</span></button>
+        <button type="button" role="tab" id="ptTasks" aria-controls="ppTasks" aria-selected="false" tabindex="-1"><span data-oct="tasklist"></span><span>{{common.tasks}}</span></button>
+        <button type="button" role="tab" id="ptProjects" aria-controls="ppProjects" aria-selected="false" tabindex="-1"><span data-oct="repo"></span><span>{{common.projects}}</span></button>
+        <button type="button" role="tab" id="ptTeam" aria-controls="ppTeam" aria-selected="false" tabindex="-1"><span data-oct="person"></span><span>{{common.team}}</span></button>
+        <button type="button" role="tab" id="ptLook" aria-controls="ppLook" aria-selected="false" tabindex="-1"><span data-oct="eye"></span><span>{{preferences.appearance}}</span></button>
+        <button type="button" role="tab" id="ptKeys" aria-controls="ppKeys" aria-selected="false" tabindex="-1"><span data-oct="zap"></span><span>{{preferences.shortcuts}}</span></button>
+      </nav>
+      <div class="prefspanes">
+        <section role="tabpanel" id="ppGeneral" aria-labelledby="ptGeneral">
+          <div class="psec"><h3>{{preferences.general}}</h3><p>{{preferences.language_where_projects_panels_version}}</p></div>
+          <div class="pcard">
+            <div class="prow"><div class="plbl"><label for="pLang">{{preferences.language}}</label></div>
+              <div class="pctl"><select id="pLang" class="input"></select></div></div>
+            <div class="prow full"><div class="plbl"><b>{{common.projects_folder}}</b><small>{{common.every_folder_inside_project}}</small></div>
+              <div class="rootrow"><span data-oct="file-directory"></span><span class="mono" id="pRoot"></span>
+                <button class="linkbtn" type="button" id="pRootBtn">{{preferences.change}}</button></div>
+              <button class="linkbtn" type="button" id="pSetup" style="justify-self:start">{{preferences.go_over_setup_again_folder}}</button></div>
+            <div class="prow full" id="pVerBox"><div class="plbl"><b>{{preferences.version}}</b><small>{{preferences.updates_itself_when_panel_opens}}</small></div>
+              <div class="rootrow"><span data-oct="git-branch"></span><span class="mono" id="pVer"></span></div>
+              <div class="verrow"><button class="btn sm" type="button" id="pUpd"><span data-oct="sync"></span>{{preferences.check_updates}}</button>
+                <span id="pUpdMsg" role="status" aria-live="polite"></span></div></div>
+          </div>
+        </section>
+        <section role="tabpanel" id="ppModel" aria-labelledby="ptModel" hidden>
+          <div class="psec"><h3>{{common.model}}</h3><p>{{preferences.what_every_new_task_starts}}</p></div>
+          <div class="pcard">
+            <div class="prow"><div class="plbl"><label for="pModel">{{common.default_model}}</label><small>{{preferences.new_tasks_each_task_can}}</small></div>
+              <div class="pctl"><select id="pModel" class="input"></select></div></div>
+            <div class="prow"><div class="plbl"><label for="pEffort">{{preferences.default_effort}}</label><small>{{preferences.how_much_thinks_before_answering}}</small></div>
+              <div class="pctl"><select id="pEffort" class="input"></select></div></div>
+            <div class="prow"><div class="plbl"><label for="pMode">{{preferences.default_mode}}</label><small>{{common.how_much_asks_before_acting}}</small></div>
+              <div class="pctl"><select id="pMode" class="input"></select></div></div>
+          </div>
+          <div class="pcard">
+            <div class="prow"><div class="plbl"><label for="pAuto">{{preferences.automatic_model}}</label><small>{{preferences.before_starting_claude_haiku_reads}}</small></div>
+              <div class="pctl"><select id="pAuto" class="input"></select>
+                <select id="pAutoAccept" class="input" aria-label="{{preferences.automatic_model}}">
+                  <option value="ask">{{preferences.ask_me_first_10_s}}</option>
+                  <option value="auto">{{preferences.switch_without_asking}}</option>
+                </select></div></div>
+            <div class="prow"><div class="plbl"><label for="pSuggest">{{preferences.suggested_replies_near_limit}}</label><small>{{preferences.when_finishes_claude_suggests_next}}</small></div>
+              <div class="pctl"><select id="pSuggest" class="input">
+                <option value="off">{{preferences.pause_save}}</option>
+                <option value="on">{{preferences.keep}}</option>
+              </select></div></div>
+          </div>
+        </section>
+        <section role="tabpanel" id="ppTasks" aria-labelledby="ptTasks" hidden>
+          <div class="psec"><h3>{{common.tasks}}</h3><p>{{preferences.how_tasks_created_how_their}}</p></div>
+          <div class="pcard">
+            <div class="prow"><div class="plbl"><label for="pWorktree">{{common.separate_copy_git_worktree}}</label><small>{{preferences.own_folder_branch_agent}}</small></div>
+              <div class="pctl"><select id="pWorktree" class="input">
+                <option value="busy">{{preferences.only_if_project_already_agents}}</option>
+                <option value="always">{{preferences.always}}</option>
+                <option value="never">{{preferences.never}}</option>
+              </select></div></div>
+            <div class="prow"><div class="plbl"><label for="pPlus">{{preferences.each_projects_button}}</label></div>
+              <div class="pctl"><select id="pPlus" class="input">
+                <option value="direct">{{preferences.creates_task_right_away_these}}</option>
+                <option value="dialog">{{preferences.opens_new_task_form}}</option>
+              </select></div></div>
+            <div class="prow"><div class="plbl"><label for="pMerge">{{preferences.default_merge_github}}</label></div>
+              <div class="pctl"><select id="pMerge" class="input">
+                <option value="squash">Squash and merge</option>
+                <option value="merge">Merge commit</option>
+                <option value="rebase">Rebase and merge</option>
+              </select></div></div>
+          </div>
+        </section>
+        <section role="tabpanel" id="ppProjects" aria-labelledby="ptProjects" hidden>
+          <div class="psec"><h3>{{common.projects}}</h3><p>{{preferences.per_project_language_claude_publishes}}</p></div>
+          <div class="pmount"><button class="btn sm" type="button" id="pMount">{{preferences.set_up_project_document}}</button><small>{{preferences.someone_joining_team_looks_repos}}</small></div>
+          <div class="pcard" id="pProjects"></div>
+        </section>
+        <section role="tabpanel" id="ppTeam" aria-labelledby="ptTeam" hidden>
+          <div class="psec"><h3>{{common.team}}</h3><p>{{preferences.how_team_works_document_everyone}}</p></div>
+          <div class="pcard" id="pRoleBox" hidden><div class="pteam"><small id="pRoleDoc"></small></div></div>
+          <div class="pcard" id="pProjTeams" hidden></div>
+          <div class="pcard" id="pTeam"></div>
+          <div class="pcard" id="pBoardBox"><div class="prow"><div class="plbl"><label for="pBoard">{{preferences.team_board}}</label><small>{{preferences.backlog_what_triage_shows_project}}</small></div>
+            <div class="pctl"><select id="pBoard" class="input"><option value="">{{common.none}}</option></select><button class="linkbtn" type="button" id="pBoardOpen" hidden>{{preferences.open_triage}}</button></div></div></div>
+          <details class="pteamtpl"><summary>{{preferences.how_write_team_document}}</summary>
+            <p>{{preferences.one_heading_per_thing_grouped}}</p>
+            <pre id="pTeamTpl" class="mono"></pre>
+            <button class="btn sm" type="button" id="pTeamCopy"><span data-oct="copy"></span>{{preferences.copy_template}}</button>
+          </details>
+        </section>
+        <section role="tabpanel" id="ppLook" aria-labelledby="ptLook" hidden>
+          <div class="psec"><h3>{{preferences.appearance}}</h3><p>{{preferences.how_conversation_top_bar_look}}</p></div>
+          <div class="pcard">
+            <div class="prow full" id="pTextBox"><div class="plbl"><b>{{preferences.chat_text}}</b><small>{{preferences.claudes_replies_messages_changes_show}}</small></div>
+              <div class="ctrow">
+                <span class="jseg" role="group" aria-label="{{preferences.density_label}}" id="pDensity">
+                  <button type="button" class="jscope" data-d="compact" aria-pressed="false">{{preferences.compact}}</button>
+                  <button type="button" class="jscope" data-d="comfy" aria-pressed="false">{{preferences.comfortable}}</button>
+                  <button type="button" class="jscope" data-d="wide" aria-pressed="false">{{preferences.spacious}}</button></span>
+                <label>{{common.font}} <select id="pFont" class="input">
+                  <option value="sans">{{preferences.sans_serif_usual}}</option>
+                  <option value="serif">{{preferences.serif}}</option>
+                  <option value="mono">{{preferences.monospace}}</option>
+                  <option value="custom">{{preferences.other}}</option></select></label>
+                <input id="pFontName" class="input" placeholder="{{preferences.font_name_e_g_inter_placeholder}}" aria-label="{{preferences.font_name_label}}" hidden>
+                <label>{{preferences.size}} <select id="pSize" class="input"></select></label>
+                <label>{{preferences.line_height}} <input type="range" id="pLh" min="1.2" max="2.2" step="0.05"> <output id="pLhOut" class="mono"></output></label>
+                <label><input type="checkbox" id="pMonoMine"> {{preferences.my_messages_monospace}}</label>
+              </div>
+              <div class="ctprev">
+                <div class="prompt" id="pPrevMine"><span data-oct="person"></span><span>{{preferences.add_csv_export_orders_page}}</span></div>
+                <div class="md"><p>{{preferences.done_i_added}} <code>{{preferences.export_csv}}</code> {{preferences.button_above_table_respects_filters}}</p><p>{{preferences.tests_pass_ive_opened_pr}}</p></div>
+              </div>
+              <button class="linkbtn" type="button" id="pTextReset" style="justify-self:start">{{preferences.back_usual_text}}</button></div>
+          </div>
+          <div class="pcard">
+            <div class="prow"><div class="plbl"><label for="pMascot">{{preferences.mascot}}</label><small>{{preferences.little_claude_per_task_top}}</small></div>
+              <div class="pctl"><select id="pMascot" class="input">
+                <option value="on">{{preferences.on}}</option>
+                <option value="off">{{preferences.off}}</option>
+              </select></div></div>
+          </div>
+        </section>
+        <section role="tabpanel" id="ppKeys" aria-labelledby="ptKeys" hidden>
+          <div class="psec"><h3>{{preferences.keyboard_shortcuts}}</h3><p>{{preferences.press_combination_want_removes_shortcut}}</p></div>
+          <div class="pcard">
+            <div class="prow full" id="pKeysBox">
+              <dl class="keys" id="pKeys"></dl></div>
+          </div>
+          <button class="linkbtn" type="button" id="pKeysReset" style="justify-self:start">{{preferences.back_default_shortcuts}}</button>
+        </section>
+      </div>
+    </div>
+    <footer>
+      <button class="btn" value="cancel" formnovalidate style="margin-left:auto">{{common.cancel}}</button>
+      <button class="btn primary" id="pSave" value="ok">{{common.save}}</button>
+    </footer>
+  </form>
+</dialog>

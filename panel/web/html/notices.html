@@ -1,0 +1,10 @@
+<div class="toasts" id="toasts"></div>
+<button id="inboxBtn" type="button" aria-label="{{notifications.notifications}}" title="{{notifications.notifications}}" aria-expanded="false" aria-controls="inbox"><span data-oct="bell"></span><span class="counter num" id="cntInbox" hidden></span></button>
+<section id="inbox" role="dialog" aria-labelledby="inboxTitle" hidden>
+  <header><h2 id="inboxTitle">{{notifications.notifications}}</h2>
+    <button class="btn sm" type="button" id="inboxClear" title="{{notifications.clears_list_title}}">{{notifications.clear}}</button>
+    <button class="iconbtn" type="button" id="inboxClose" aria-label="{{common.close}}"><span data-oct="x"></span></button></header>
+  <ol id="inboxList"></ol>
+</section>
+<div class="updating" id="updating" hidden role="status" aria-live="polite"><div><span id="updatingIcon"></span><b>{{notifications.updating_claude_panel}}</b><span id="updatingMsg"></span></div></div>
+

@@ -1,0 +1,21 @@
+<dialog id="jiraDlg" aria-labelledby="jiraDlgTitle">
+  <form class="dlg" method="dialog" id="jiraForm">
+    <header><h2 id="jiraDlgTitle">Jira</h2></header>
+    <div class="main jconn" id="jiraConnect">
+      <p>{{jira.create_api_token}} <a href="https://id.atlassian.com/manage-profile/security/api-tokens" target="_blank" rel="noopener noreferrer">{{jira.id_atlassian_com_security_api}}</a> {{jira.paste_here_stored_only_computer}}<code>~/.config/claude-panel/jira.json</code>{{jira.permissions_600_never_goes_through}}</p>
+      <label class="field">{{jira.site}}<input id="jSite" class="input mono" placeholder="{{jira.site_atlassian_net_placeholder}}" autocomplete="off" required></label>
+      <label class="field">{{jira.atlassian_account_email}}<input id="jEmail" class="input" type="email" autocomplete="username" required></label>
+      <label class="field">{{jira.api_token}}<input id="jToken" class="input mono" type="password" autocomplete="off" required></label>
+    </div>
+    <div class="main jconn" id="jiraConnected" hidden>
+      <p id="jiraWho"></p>
+      <p>{{jira.each_project_linked_jira_project}}</p>
+    </div>
+    <footer>
+      <button class="btn danger" type="button" id="jDisconnect" hidden>{{common.disconnect}}</button>
+      <span style="flex:1"></span>
+      <button class="btn" value="cancel" formnovalidate>{{common.close}}</button>
+      <button class="btn primary" id="jSave" value="ok">{{common.connect}}</button>
+    </footer>
+  </form>
+</dialog>

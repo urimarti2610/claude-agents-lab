@@ -2,6 +2,7 @@
 // short cache, issue creation, and the project overview (blockers, epics, QA) that the Proyecto tab
 // shows to QA, product and engineering managers. Kept apart from server.mjs so it can be tested with a fake fetch.
 
+import { sourceL } from "./i18n/index.mjs";
 import { AFTER_MERGE, kindOf, matchFlow, mergedState, reviewState, skipped, startState, stateIndex, stateOf, statusIn, statusOrder, testedState } from "./flow.mjs";
 
 export const JIRA_KEY_RE = /^[A-Z][A-Z0-9_]{0,19}$/;
@@ -19,7 +20,7 @@ const MAX_CHILD_PAGES = 20; // epic children: 100 per page
 const short = (s, n) => (s = String(s ?? "").replace(/\s+/g, " ").trim()).length > n ? s.slice(0, n - 1) + "…" : s;
 const day = (d) => (d ? String(d).slice(0, 10) : null);
 
-export function createJira({ L = (s, v) => (v ? s.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? "") : s), configPath = "jira.json", fetchImpl = (...a) => fetch(...a), now = () => Date.now(), teamFlow = () => null } = {}) {
+export function createJira({ L = sourceL, configPath = "jira.json", fetchImpl = (...a) => fetch(...a), now = () => Date.now(), teamFlow = () => null } = {}) {
   const cache = new Map(); // apiPath + body -> { t, data }
 
   async function request(cfg, method, apiPath, body) {
@@ -33,7 +34,7 @@ export function createJira({ L = (s, v) => (v ? s.replace(/\{(\w+)\}/g, (_, k) =
       body: body ? JSON.stringify(body) : undefined,
       signal: AbortSignal.timeout(15_000),
     });
-    if (r.status === 401) throw new Error(L("Jira rechaza el token. Revisa email y token en ") + configPath);
+    if (r.status === 401) throw new Error(L("jira.jira_rejects_token_check_email") + configPath);
     const text = await r.text();
     const j = text ? JSON.parse(text) : {};
     if (!r.ok) throw new Error(`Jira ${r.status}: ` + short([...(j.errorMessages || []), ...Object.values(j.errors || {})].join(" ") || text, 200));
@@ -67,16 +68,16 @@ export function createJira({ L = (s, v) => (v ? s.replace(/\{(\w+)\}/g, (_, k) =
   // Creates an issue assigned to you. Without a type: Task (Tarea), or the project's first standard type.
   // With an epic: it becomes its parent (it must be one of the project's open epics).
   async function create(cfg, key, { summary, description = "", typeId = "", epic = "" }) {
-    if (!JIRA_KEY_RE.test(key)) throw new Error(L("Clave de proyecto Jira no válida"));
+    if (!JIRA_KEY_RE.test(key)) throw new Error(L("jira.invalid_jira_project_key"));
     const types = await cached(cfg, `/rest/api/3/issue/createmeta/${encodeURIComponent(key)}/issuetypes`, 600_000);
     const list = types.issueTypes || types.values || [];
     let type;
     if (typeId) {
       type = list.find((t) => String(t.id) === typeId && !t.subtask && !(t.hierarchyLevel > 0));
-      if (!type) throw new Error(L("Ese tipo de incidencia no se puede crear en {k}", { k: key }));
+      if (!type) throw new Error(L("jira.issue_type_cant_created_k", { k: key }));
     } else type = list.find((t) => !t.subtask && /^(task|tarea)$/i.test(t.name)) || list.find((t) => !t.subtask && t.hierarchyLevel === 0) || list.find((t) => !t.subtask);
-    if (!type) throw new Error(L("No encuentro un tipo de incidencia para crear en ") + key);
-    if (epic && !(await openEpics(cfg, key)).some((e) => e.key === epic)) throw new Error(L("{x} no es una épica abierta de {k}", { x: epic, k: key }));
+    if (!type) throw new Error(L("jira.no_issue_type_create") + key);
+    if (epic && !(await openEpics(cfg, key)).some((e) => e.key === epic)) throw new Error(L("jira.x_not_open_epic_k", { x: epic, k: key }));
     const me = await cached(cfg, "/rest/api/3/myself", 3_600_000);
     const fields = { project: { key }, summary, issuetype: { id: type.id }, assignee: { accountId: me.accountId } };
     if (description) fields.description = { type: "doc", version: 1, content: [{ type: "paragraph", content: [{ type: "text", text: description }] }] };
@@ -151,14 +152,14 @@ export function createJira({ L = (s, v) => (v ? s.replace(/\{(\w+)\}/g, (_, k) =
     if (!target || cur.category === "done" || stateIndex({ states: [target] }, cur.name) === 0) return stay();
     if (flow) {
       const at = stateIndex(flow, cur.name);
-      if (at < 0) return stay(L("{k} sigue en «{s}», que no está en el flujo del equipo", { k: issueKey, s: cur.name }));
+      if (at < 0) return stay(L("jira.k_stays_s_which_not", { k: issueKey, s: cur.name }));
       if (at >= stateIndex(flow, target.name)) return stay();
       if (plan.by !== "panel") return stay();
       const over = skipped(flow, cur.name, target.name);
-      if (over.length) return stay(L("{k} sigue en «{s}»: pasarla a «{t}» se saltaría {x}", { k: issueKey, s: cur.name, t: target.name, x: over.join(", ") }));
+      if (over.length) return stay(L("jira.k_stays_s_moving_t", { k: issueKey, s: cur.name, t: target.name, x: over.join(", ") }));
     } else if (cur.category !== "indeterminate" || !["progress", ""].includes(kindOf(cur.name))) return stay();
     const t = toState(await transitionsOf(cfg, issueKey), target);
-    if (!t) return stay(L("{k} sigue en «{s}»: Jira no deja pasarla a «{t}» desde ahí", { k: issueKey, s: cur.name, t: target.name }));
+    if (!t) return stay(L("jira.k_stays_s_jira_doesnt", { k: issueKey, s: cur.name, t: target.name }));
     return { from: cur.name, status: await go(cfg, issueKey, t), moved: true, plan, note: "" };
   }
 
@@ -173,16 +174,16 @@ export function createJira({ L = (s, v) => (v ? s.replace(/\{(\w+)\}/g, (_, k) =
     if (target) {
       const at = stateIndex(flow, cur.name);
       if (at >= stateIndex(flow, target.name)) return { status: null };
-      if (at < 0) return { status: null, note: L("{k} sigue en «{s}», que no está en el flujo del equipo", { k: issueKey, s: cur.name }) };
+      if (at < 0) return { status: null, note: L("jira.k_stays_s_which_not", { k: issueKey, s: cur.name }) };
       if (target.by !== "panel") return { status: null, note: target.by === "person"
-        ? L("{k} sigue en «{s}»: a «{t}» la mueve {q}", { k: issueKey, s: cur.name, t: target.name, q: target.who })
-        : L("{k} sigue en «{s}»: a «{t}» la mueve Jira", { k: issueKey, s: cur.name, t: target.name }) };
+        ? L("jira.k_stays_s_q_moves", { k: issueKey, s: cur.name, t: target.name, q: target.who })
+        : L("jira.k_stays_s_jira_moves", { k: issueKey, s: cur.name, t: target.name }) };
       const t = toState(await transitionsOf(cfg, issueKey), target);
-      if (!t) return { status: null, note: L("{k} sigue en «{s}»: Jira no deja pasarla a «{t}» desde ahí", { k: issueKey, s: cur.name, t: target.name }) };
+      if (!t) return { status: null, note: L("jira.k_stays_s_jira_doesnt", { k: issueKey, s: cur.name, t: target.name }) };
       return { status: await go(cfg, issueKey, t) };
     }
     const between = all.filter((s) => s.category !== "done" && AFTER_MERGE.has(kindOf(s.name)));
-    if (between.length) return { status: null, note: L("{k} sigue en «{s}»: el proyecto tiene estados después del merge ({x}). Define el flujo en el documento del equipo", { k: issueKey, s: cur.name, x: between.slice(0, 3).map((s) => s.name).join(", ") }) };
+    if (between.length) return { status: null, note: L("jira.k_stays_s_project_statuses", { k: issueKey, s: cur.name, x: between.slice(0, 3).map((s) => s.name).join(", ") }) };
     const t = (await transitionsOf(cfg, issueKey)).find((x) => x.to?.statusCategory?.key === "done");
     return { status: t ? await go(cfg, issueKey, t) : null };
   }
@@ -202,11 +203,11 @@ export function createJira({ L = (s, v) => (v ? s.replace(/\{(\w+)\}/g, (_, k) =
     const stay = (note = "") => ({ from: cur.name, status: cur.name, moved: false, note });
     if (stateIndex({ states: [{ name: to }] }, cur.name) === 0) return stay();
     const over = flow ? skipped(flow, cur.name, to).map((n) => stateOf(flow, n)) : [];
-    if (over.some((s) => s.kind !== "qa")) return stay(L("{k} sigue en «{s}»: pasarla a «{t}» se saltaría {x}", { k: issueKey, s: cur.name, t: to, x: over.map((s) => s.name).join(", ") }));
+    if (over.some((s) => s.kind !== "qa")) return stay(L("jira.k_stays_s_moving_t", { k: issueKey, s: cur.name, t: to, x: over.map((s) => s.name).join(", ") }));
     let at = cur.name;
     for (const s of [...over, { name: to }]) {
       const t = toState(await transitionsOf(cfg, issueKey), s);
-      if (!t) return { ...stay(L("{k} sigue en «{s}»: Jira no deja pasarla a «{t}» desde ahí", { k: issueKey, s: at, t: s.name })), status: at };
+      if (!t) return { ...stay(L("jira.k_stays_s_jira_doesnt", { k: issueKey, s: at, t: s.name })), status: at };
       at = await go(cfg, issueKey, t);
     }
     return { from: cur.name, status: at, moved: true, note: "" };
@@ -346,7 +347,7 @@ export function createJira({ L = (s, v) => (v ? s.replace(/\{(\w+)\}/g, (_, k) =
 
   // Every section on its own: one that fails shows its error and the others still load.
   async function overview(cfg, key, { docEpics = [] } = {}) {
-    if (!JIRA_KEY_RE.test(key)) throw new Error(L("Clave de proyecto Jira no válida"));
+    if (!JIRA_KEY_RE.test(key)) throw new Error(L("jira.invalid_jira_project_key"));
     const ids = await fieldIds(cfg);
     const part = (p) => p.then((data) => ({ data }), (e) => ({ error: short(e.message, 300) }));
     docEpics = [...new Set(docEpics)].filter((k) => JIRA_ISSUE_RE.test(k)).slice(0, 100);

@@ -1,0 +1,28 @@
+<dialog id="undoDlg" aria-labelledby="undoTitle">
+  <form class="dlg" method="dialog">
+    <header><h2 id="undoTitle">{{chat.undo_here}}</h2></header>
+    <div class="main">
+      <p id="undoWhat" style="margin:0"></p>
+      <ul id="undoFiles"></ul>
+      <p class="muted" style="margin:0;font-size:13px">{{chat.conversation_not_erased_claude_still}}</p>
+    </div>
+    <footer>
+      <button class="btn" value="cancel" formnovalidate>{{common.cancel}}</button>
+      <button class="btn danger" id="undoGo" value="ok"><span data-oct="history"></span>{{common.undo}}</button>
+    </footer>
+  </form>
+</dialog>
+<dialog id="draftsDlg" aria-labelledby="draftsTitle">
+  <form class="dlg" method="dialog">
+    <header><h2 id="draftsTitle">{{chat.drafts_new_tasks}}</h2></header>
+    <div class="main">
+      <p id="draftsWhat" style="margin:0"></p>
+      <ul id="draftsList"></ul>
+      <p class="muted" style="margin:0;font-size:13px">{{chat.one_new_task_per_project}}</p>
+    </div>
+    <footer>
+      <button class="btn" value="cancel" formnovalidate>{{common.cancel}}</button>
+      <button class="btn primary" id="draftsGo" value="ok"><span data-oct="plus"></span>{{chat.create_tasks}}</button>
+    </footer>
+  </form>
+</dialog>

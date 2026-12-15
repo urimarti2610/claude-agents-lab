@@ -9,10 +9,10 @@ import {
   QUALITY_MARKER, isReadyText, lastStatusChange, readyComment, ciSummary, parseQualityComment, devChecks, verdict,
   createReadiness, allMerged, readyForQa, compact, findPlaywright, testingTools,
 } from "./readiness.mjs";
+import { LANGUAGES, sourceL, translate } from "./i18n/index.mjs";
 
 const t = (text) => ({ type: "text", text });
 const doc = (text) => ({ type: "doc", version: 1, content: [{ type: "paragraph", content: [t(text)] }] });
-const fmt = (s, v) => (v ? s.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? "") : s);
 
 test("ready comments: the usual phrases, any case and accents, only after the last status change", () => {
   for (const s of ["Listo para QA", "LISTA PARA qa 👍", "listó para Qa", "Ready for QA!", "ya está para probar", "Ready to test.", "¿Listo para probar?", "ok, listo  para\nQA"])
@@ -61,7 +61,7 @@ const ITEMS = [
 const img = (it, f) => (f === "c.png" ? null : `https://github.com/acme/web/blob/abc123/pr-7/${it.dir}/${f}?raw=true`);
 
 test("parses the panel's quality report on a PR: standards, states, screenshots and the commit checked", () => {
-  const body = quality.prReport(ITEMS, { img, sha: "1a2b3c4", prSha: "9f8e7d6c5b4a", dirty: true, when: "14 dic 2026", L: fmt });
+  const body = quality.prReport(ITEMS, { img, sha: "1a2b3c4", prSha: "9f8e7d6c5b4a", dirty: true, when: "14 dic 2026", L: sourceL });
   assert.equal(QUALITY_MARKER, quality.PR_MARKER);
   const r = parseQualityComment(body);
   assert.equal(r.sha, "1a2b3c4");
@@ -84,8 +84,7 @@ test("parses the panel's quality report on a PR: standards, states, screenshots 
 });
 
 test("the report in English, clean and at the PR's head, and links that are not GitHub's are dropped", () => {
-  const EN = { "Comprobado en {sha}": "Checked at {sha}", "Estándares de calidad: {p} de {n} cumplidos": "Quality standards: {p} of {n} met", "Estándar": "Standard", "Resultado": "Result" };
-  const L = (s, v) => fmt(EN[s] ?? s, v);
+  const L = (key, vars) => translate("en", key, vars);
   const body = quality.prReport(ITEMS.slice(0, 1), { img, sha: "1a2b3c4", prSha: "1a2b3c4ffff", dirty: false, when: "Dec 14", L });
   const r = parseQualityComment(body);
   assert.match(r.title, /Quality standards: 1 of 1 met/);
@@ -96,8 +95,8 @@ test("the report in English, clean and at the PR's head, and links that are not 
 });
 
 test("the dev's checks on a PR: the newest report, and whether it was checked at the PR's head", () => {
-  const old = quality.prReport(ITEMS.slice(0, 2), { img, sha: "0000000", prSha: "", dirty: false, when: "", L: fmt });
-  const fresh = quality.prReport(ITEMS.slice(0, 1), { img, sha: "1a2b3c4", prSha: "", dirty: false, when: "", L: fmt });
+  const old = quality.prReport(ITEMS.slice(0, 2), { img, sha: "0000000", prSha: "", dirty: false, when: "", L: sourceL });
+  const fresh = quality.prReport(ITEMS.slice(0, 1), { img, sha: "1a2b3c4", prSha: "", dirty: false, when: "", L: sourceL });
   const comments = [
     { author: { login: "ana" }, body: old, createdAt: "2026-12-01T00:00:00Z", url: "https://github.com/acme/web/pull/7#issuecomment-1" },
     { author: { login: "bo" }, body: "LGTM", createdAt: "2026-12-03T00:00:00Z" },
@@ -130,56 +129,55 @@ test("verdict: green, yellow and grey with their reasons", () => {
   const M = (o) => pr({ state: "MERGED", ...o });
   const grey = verdict({ status: "In Progress", category: "indeterminate", prs: [] });
   assert.equal(grey.level, "grey");
-  assert.equal(grey.label, "Aún no");
-  assert.ok(grey.reasons.some((r) => r.t === "Sin PR enlazado"));
+  assert.equal(grey.label, "readiness.not_yet");
+  assert.ok(grey.reasons.some((r) => r.t === "common.no_linked_pr"));
   assert.equal(verdict({ status: "In Code Review", stage: "review", prs: [] }).level, "grey", "code review without a PR");
 
   const noPr = verdict({ status: "Ready for QA", stage: "ready", prs: [] });
   assert.equal(noPr.level, "green");
-  assert.equal(noPr.label, "Listo para probar");
+  assert.equal(noPr.label, "readiness.ready_test");
   assert.equal(verdict({ status: "Ready for QA", stage: "ready", prs: [M(), pr({ number: 8, state: "CLOSED" })] }).level, "green");
   assert.equal(verdict({ status: "Ready for QA", stage: "ready", prs: [M({ ci: { state: "failure", failed: ["e2e"], fail: 1 } })] }).level, "green", "red CI after the merge is said, not blocking");
   const review = verdict({ status: "In Code Review", stage: "review", prs: [M()] });
   assert.equal(review.level, "green");
-  assert.ok(review.reasons.some((r) => r.t === "Todos sus PR están fusionados: falta pasarla a Ready for QA"));
+  assert.ok(review.reasons.some((r) => r.t === "readiness.all_prs_merged_still_moved"));
 
   const open = verdict({ status: "Ready for QA", stage: "ready", prs: [M({ number: 6 }), pr()] });
   assert.equal(open.level, "yellow");
-  assert.equal(open.label, "Casi");
-  assert.ok(open.reasons.some((r) => r.t === "Para QA hacen falta todos sus PR fusionados"));
+  assert.equal(open.label, "readiness.almost");
+  assert.ok(open.reasons.some((r) => r.t === "readiness.qa_all_prs_must_merged"));
   const red = verdict({ status: "In Code Review", stage: "review", prs: [pr({ ci: { state: "failure", failed: ["e2e"], fail: 1 } })] });
   assert.equal(red.level, "yellow");
-  assert.ok(red.reasons.some((r) => r.t === "{p} abierto, CI en rojo: {f}" && r.v.p === "web#7" && r.v.f === "e2e"));
+  assert.ok(red.reasons.some((r) => r.t === "readiness.p_open_ci_red_f" && r.v.p === "web#7" && r.v.f === "e2e"));
   assert.equal(verdict({ status: "In Progress", prs: [M()] }).level, "yellow", "merged, but not in a status for QA");
   const byComment = verdict({ status: "In Progress", prs: [M()], comment: { author: "Bo", text: "listo para QA" } });
   assert.equal(byComment.level, "yellow", "a comment is said, it doesn't make it green");
-  assert.ok(byComment.reasons.some((r) => r.t === "{a} comentó «{x}»" && r.v.a === "Bo"));
+  assert.ok(byComment.reasons.some((r) => r.t === "readiness.commented_x" && r.v.a === "Bo"));
 
   const inQa = verdict({ status: "In QA", past: true, inQa: true, prs: [M()] });
-  assert.deepEqual([inQa.level, inQa.label], ["grey", "En QA"]);
+  assert.deepEqual([inQa.level, inQa.label], ["grey", "readiness.qa"]);
 
   // The dev's checks: failing ones hold it back; stale ones are said.
   const failing = verdict({ status: "Ready for QA", stage: "ready", prs: [M({ checks: { pass: 1, fail: 1, total: 2, sha: "abc1234", head: "abc1234ff", stale: false } })] });
   assert.equal(failing.level, "yellow");
-  assert.ok(failing.reasons.some((r) => r.t === "Comprobaciones del dev: {f} de {n} fallan"));
+  assert.ok(failing.reasons.some((r) => r.t === "readiness.devs_checks_f_n_fail"));
   const stale = verdict({ status: "Ready for QA", stage: "ready", prs: [M({ checks: { pass: 2, fail: 0, total: 2, sha: "abc1234", head: "fff0000aaa", stale: true } })] });
   assert.equal(stale.level, "green");
-  assert.ok(stale.reasons.some((r) => r.t === "Las comprobaciones son de {a}; la PR va por {b}" && r.v.b === "fff0000"));
-  assert.ok(verdict({ status: "Ready for QA", stage: "ready", prs: [M()] }).reasons.some((r) => r.t === "El dev no ha adjuntado comprobaciones"));
+  assert.ok(stale.reasons.some((r) => r.t === "readiness.checks_pr_b" && r.v.b === "fff0000"));
+  assert.ok(verdict({ status: "Ready for QA", stage: "ready", prs: [M()] }).reasons.some((r) => r.t === "common.dev_hasnt_attached_any_checks"));
 });
 
-test("every verdict text has its English in index.html", () => {
+test("every verdict text has its English in i18n/en/page.json", () => {
   const src = fs.readFileSync(new URL("./readiness.mjs", import.meta.url), "utf8");
-  const html = fs.readFileSync(new URL("./index.html", import.meta.url), "utf8");
-  const texts = [...src.matchAll(/R\("([^"]+)"/g)].map((m) => m[1]).concat(["Listo para probar", "Casi", "Aún no", "En QA", "Ya pasó QA"]);
+  const texts = [...src.matchAll(/R\("([^"]+)"/g)].map((m) => m[1]).concat(["readiness.ready_test", "readiness.almost", "readiness.not_yet", "readiness.qa", "readiness.past_qa"]);
   assert.ok(texts.length > 15);
-  for (const s of texts) assert.ok(html.includes(JSON.stringify(s) + ":"), `EN for ${s}`);
+  for (const s of texts) assert.ok(LANGUAGES.en.page[s], `EN for ${s}`);
 });
 
 // ---------- batched gathering ----------
 function fakes() {
   const calls = { search: [], gh: [], dev: [] };
-  const report = quality.prReport(ITEMS.slice(0, 1), { img, sha: "aaaa111", prSha: "", dirty: false, when: "", L: fmt });
+  const report = quality.prReport(ITEMS.slice(0, 1), { img, sha: "aaaa111", prSha: "", dirty: false, when: "", L: sourceL });
   const issues = {
     "UM-1": { id: "101", key: "UM-1", fields: { status: { name: "Ready for QA", statusCategory: { key: "indeterminate" } }, comment: { comments: [] } }, changelog: { histories: [] } },
     "UM-2": { id: "102", key: "UM-2", fields: { status: { name: "In Progress", statusCategory: { key: "indeterminate" } },

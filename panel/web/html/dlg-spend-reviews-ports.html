@@ -1,0 +1,31 @@
+<dialog id="spendDlg" aria-labelledby="spendTitle">
+  <form class="dlg" method="dialog">
+    <header>
+      <div><h2 id="spendTitle">{{common.where_credits_go}}</h2><p>{{topbar_dialogs.estimate_api_prices_computers_claude}}</p></div>
+      <select id="spendDays" class="input" aria-label="{{topbar_dialogs.period_label}}">
+        <option value="1">{{topbar_dialogs.last_24_hours}}</option>
+        <option value="7">{{topbar_dialogs.last_7_days}}</option>
+        <option value="30" selected>{{topbar_dialogs.last_30_days}}</option>
+        <option value="90">{{topbar_dialogs.last_90_days}}</option>
+      </select>
+    </header>
+    <div class="main" id="spendBody"><div class="jnote">{{common.loading}}</div></div>
+    <footer>
+      <button class="btn primary" value="ok">{{common.done_2}}</button>
+    </footer>
+  </form>
+</dialog>
+<dialog id="revDlg" aria-labelledby="revTitle">
+  <form class="dlg" method="dialog">
+    <header><h2 id="revTitle">{{common.review_requested}}</h2><p>{{topbar_dialogs.open_prs_where_review_requested}}</p></header>
+    <div class="main" id="revList"><div class="jnote">{{common.loading}}</div></div>
+    <footer><button class="btn primary" value="ok">{{common.done_2}}</button></footer>
+  </form>
+</dialog>
+<dialog id="portsDlg" aria-labelledby="portsTitle">
+  <form class="dlg" method="dialog">
+    <header><h2 id="portsTitle">{{common.open_ports}}</h2><button class="iconbtn sm" type="button" id="portsRefresh" title="{{topbar_dialogs.read_ports_again_title}}" aria-label="{{topbar_dialogs.refresh_ports_label}}"><span data-oct="sync"></span></button></header>
+    <div class="main" id="sbPortList"><div class="jnote">{{common.loading}}</div></div>
+    <footer><button class="btn primary" value="ok">{{common.done_2}}</button></footer>
+  </form>
+</dialog>

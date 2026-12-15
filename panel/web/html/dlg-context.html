@@ -1,0 +1,33 @@
+<dialog id="ctxDlg" aria-labelledby="ctxTitle">
+  <form class="dlg" method="dialog">
+    <header>
+      <div><h2 id="ctxTitle">{{context.project_context}}</h2><p id="ctxSub"></p></div>
+      <button class="iconbtn sm" type="button" id="ctxRefresh" title="{{context.check_now_whether_anything_changed_title}}" aria-label="{{context.refresh_context_label}}"><span data-oct="sync"></span></button>
+    </header>
+    <div id="ctxRepos" hidden></div>
+    <div class="main" id="ctxBody">
+      <nav id="ctxList" aria-label="{{context.context_files_label}}"></nav>
+      <article id="ctxView" tabindex="-1"><div class="jnote">{{common.loading}}</div></article>
+    </div>
+    <footer><small id="ctxFoot"></small><button class="btn primary" value="ok">{{common.done_2}}</button></footer>
+  </form>
+</dialog>
+<dialog id="mountDlg" aria-labelledby="mountTitle">
+  <form class="dlg" method="dialog" id="mountForm">
+    <header><h2 id="mountTitle">{{context.set_up_project_document}}</h2><p>{{context.paste_link_projects_document_confluence}}</p></header>
+    <div class="main">
+      <div class="mrow"><label class="field">{{context.document_confluence_github}}<input id="mUrl" class="input" type="url" placeholder="{{common.confluence_page_github_md_file}}" autocomplete="off"></label><button class="btn" type="button" id="mRead">{{context.read}}</button></div>
+      <div id="mPlan" hidden>
+        <p id="mDoc"></p>
+        <div id="mExist" class="mexist" hidden></div>
+        <label class="field">{{context.folder}}<span class="mpath"><span id="mRoot"></span><input id="mName" class="input mono" autocomplete="off" spellcheck="false" aria-label="{{context.folder_name_label}}"></span></label>
+        <fieldset class="mrepos"><legend>Repos</legend><div id="mRepos"></div></fieldset>
+      </div>
+      <p id="mOut" class="mout" role="status" hidden></p>
+    </div>
+    <footer>
+      <button class="btn" value="cancel" formnovalidate>{{common.close}}</button>
+      <button class="btn primary" type="button" id="mGo" disabled>{{context.set_up}}</button>
+    </footer>
+  </form>
+</dialog>

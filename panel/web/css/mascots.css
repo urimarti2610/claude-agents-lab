@@ -1,0 +1,59 @@
+  /* ---- mascots: one little Claude per task, walking on the top bar's bottom edge. Each task keeps its own look
+     (colour and accessory come from its id), drops in when the task is created and hops away when it is archived.
+     It runs while its task works, hops with "!" when it needs you, celebrates when it finishes and sleeps when idle;
+     a click opens its task. Off in Preferences or with reduced motion. ---- */
+  .topbar { position: relative; }
+  .topbar.mascot-on { padding-bottom: 18px; }
+  #mascots { position: absolute; inset: auto 0 0 0; height: 0; pointer-events: none; z-index: 2; }
+  .mascot { position: absolute; left: 0; bottom: 0; width: 22px; height: 20px; pointer-events: auto; cursor: pointer; will-change: transform; --mc: #C96442; }
+  .mascot svg { display: block; width: 22px; height: 20px; overflow: visible; }
+  .mascot .bodyc { fill: var(--mc); } .mascot .eyes { fill: #1f2328; }
+  .mascot .legs path { stroke: var(--mc); stroke-width: 2.2; stroke-linecap: round; fill: none; }
+  .mascot .flip, .mascot .bob, .mascot .eyes, .mascot .legs path, .mascot .bub, .mascot .life { transform-box: fill-box; transform-origin: 50% 0; }
+  .mascot .flip { transform-origin: 50% 50%; } .mascot .life { transform-origin: 50% 100%; }
+  .mascot.left .flip { transform: scaleX(-1); }
+  .mascot .bub text { font: 700 10px/1 var(--sans); text-anchor: middle; }
+  .mascot .acc { display: none; }
+  .mascot[data-acc="1"] .a1, .mascot[data-acc="2"] .a2, .mascot[data-acc="3"] .a3, .mascot[data-acc="4"] .a4 { display: inline; }
+  .mascot .a2 line { stroke: var(--mc); stroke-width: 1.4; stroke-linecap: round; }
+  .mascot .a4 path { stroke: #4E9A51; stroke-width: 1.4; stroke-linecap: round; fill: none; } .mascot .a4 ellipse { fill: #4E9A51; }
+  .mascot.run .legA { animation: mLeg .28s ease-in-out infinite alternate; }
+  .mascot.run .legB { animation: mLeg .28s ease-in-out infinite alternate-reverse; }
+  .mascot.run .bob { animation: mBob .14s ease-in-out infinite alternate; }
+  @keyframes mLeg { from { transform: rotate(-32deg); } to { transform: rotate(32deg); } }
+  @keyframes mBob { to { transform: translateY(-1px); } }
+  .mascot.wait .bob, .mascot.wait .legs { animation: mHop .7s cubic-bezier(.3,0,.3,1) infinite; }
+  .mascot.wait .bub text { fill: var(--attention); }
+  .mascot.wait .bub { animation: mHop .7s cubic-bezier(.3,0,.3,1) infinite; }
+  @keyframes mHop { 0%, 55%, 100% { transform: translateY(0); } 28% { transform: translateY(-6px); } }
+  .mascot.party .flip { animation: mFlip .9s cubic-bezier(.3,0,.3,1) 2; }
+  .mascot.party .bub text { fill: var(--success); }
+  .mascot.party .bub { animation: mRise 1.8s ease-out forwards; }
+  @keyframes mFlip { 0% { transform: translateY(0) rotate(0); } 45% { transform: translateY(-8px) rotate(180deg); } 90%, 100% { transform: translateY(0) rotate(360deg); } }
+  @keyframes mRise { from { transform: translateY(2px); opacity: 0; } 20% { opacity: 1; } to { transform: translateY(-4px); opacity: 1; } }
+  .mascot.sleep .legs { opacity: 0; }
+  .mascot.sleep .bob { transform: translateY(4px); }
+  .mascot.sleep .eyes { transform: translateY(2px) scaleY(.3); }
+  .mascot.sleep .bub text { fill: var(--fg-muted); font-size: 8px; }
+  .mascot.sleep .bub { animation: mZz 2.4s ease-in-out infinite; }
+  @keyframes mZz { 0% { transform: translate(0, 4px); opacity: 0; } 30% { opacity: 1; } 100% { transform: translate(4px, -4px); opacity: 0; } }
+  /* New task: falls in from above and lands with a squash. Archived: a squash, then a spinning hop that fades out. */
+  .mascot.enter .life { animation: mEnter .75s cubic-bezier(.3,0,.3,1) both; }
+  @keyframes mEnter { 0% { transform: translateY(-34px); opacity: 0; } 20% { opacity: 1; } 62% { transform: translateY(0) scale(1.15, .8); } 80% { transform: translateY(-4px) scale(.95, 1.05); } 100% { transform: none; } }
+  .mascot.exit { pointer-events: none; }
+  .mascot.exit .life { animation: mExit .8s cubic-bezier(.4,0,.6,1) forwards; }
+  @keyframes mExit { 0% { transform: none; opacity: 1; } 30% { transform: translateY(2px) scale(1.15, .8); } 100% { transform: translateY(-30px) rotate(360deg) scale(.4); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { #mascots { display: none; } .topbar.mascot-on { padding-bottom: 12px; } }
+  .iconbtn[aria-pressed="true"] { color: var(--fg); }
+  .btn[aria-pressed="true"] { background: var(--accent-subtle); border-color: color-mix(in srgb, var(--accent) 35%, var(--btn-border)); color: var(--accent); }
+  .btn[aria-pressed="true"] .oct { color: var(--accent); }
+  .jdot { width: 8px; height: 8px; border-radius: 50%; background: var(--fg-muted); opacity: .5; }
+  .jdot.on { background: var(--success); opacity: 1; }
+  .menu { position: relative; }
+  .menu > summary { list-style: none; }
+  .menu > summary::-webkit-details-marker { display: none; }
+  .menu .pop { position: absolute; right: 0; top: calc(100% + 4px); z-index: 6; min-width: 220px; padding: 4px; display: grid; background: var(--canvas); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow-overlay); }
+  .menu .pop button { font: inherit; font-size: 13px; display: flex; align-items: center; gap: 8px; padding: 6px 10px; border: 0; border-radius: var(--radius); background: none; color: var(--fg); cursor: pointer; text-align: left; white-space: nowrap; }
+  .menu .pop button .oct { color: var(--fg-muted); }
+  .menu .pop button:hover { background: var(--row-hover); }
+  .menu .pop hr { border: 0; border-top: 1px solid var(--border-muted); margin: 4px 0; }

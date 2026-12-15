@@ -36,7 +36,10 @@
       "start": "node panel/server.mjs",
       "files": [
         "panel/index.html",
-        "panel/server.mjs"
+        "panel/web/**",
+        "panel/i18n/**",
+        "panel/server.mjs",
+        "panel/server/**"
       ],
       "note": "Revisa las capturas: sin errores de JavaScript, sin scroll horizontal y sin violaciones de la CSP (nada de recursos ni peticiones externas). Debe verse bien en tema claro y oscuro."
     },
@@ -46,10 +49,13 @@
       "kind": "manual",
       "files": [
         "panel/index.html",
-        "panel/server.mjs"
+        "panel/web/**",
+        "panel/i18n/**",
+        "panel/server.mjs",
+        "panel/server/**"
       ],
       "blocking": false,
-      "note": "Todo texto nuevo de la interfaz debe tener su traducción en los mapas EN de index.html y server.mjs; la clave es el texto en español. Cambia el idioma en Preferencias y verifica que no queda nada sin traducir."
+      "note": "Todo texto nuevo de la interfaz va en panel/i18n/<idioma>/ con una clave por sección (p. ej. left_panel.title), en español y en inglés; `pnpm --dir panel run i18n` dice qué falta. Cambia el idioma en Preferencias y verifica que no queda nada sin traducir."
     },
     {
       "id": "revision-de-seguridad-local-del-servidor",
@@ -57,6 +63,7 @@
       "kind": "manual",
       "files": [
         "panel/server.mjs",
+        "panel/server/**",
         "panel/quality.mjs",
         "panel/ptybridge.py"
       ],

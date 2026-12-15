@@ -6,6 +6,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { computeSprint, prHealth, epicsNotInDoc, ticketReadiness, actionMessage, createStatus, ESTADO_ACTIONS, ESTADO_ID_RE, WHAT, TAIL } from "./status.mjs";
+import { LANGUAGES } from "./i18n/index.mjs";
 
 const NOW = Date.parse("2026-12-14T10:00:00Z");
 const SPRINT = { id: 42, name: "Sprint 7", goal: "Pagos", startDate: "2026-12-07T09:00:00Z", activatedDate: "2026-12-07T09:30:00Z", endDate: "2026-12-21T09:00:00Z" };
@@ -95,11 +96,10 @@ test("actionMessage: short, names the folder and the draft, says to ask before p
   assert.throws(() => actionMessage("nope", { project: "p", folder }));
 });
 
-test("every action has English in server.mjs, and the page knows its title", () => {
-  const server = fs.readFileSync(new URL("./server.mjs", import.meta.url), "utf8");
-  const page = fs.readFileSync(new URL("./index.html", import.meta.url), "utf8");
-  for (const s of [...Object.values(WHAT), TAIL, ...Object.values(ESTADO_ACTIONS).map((a) => a.title)]) assert.ok(server.includes(JSON.stringify(s) + ":"), s);
-  for (const a of Object.values(ESTADO_ACTIONS)) assert.ok(page.includes(JSON.stringify(a.title) + ":"), a.title);
+test("every action has its English, and the page knows its title", () => {
+  const { server, page } = LANGUAGES.en;
+  for (const s of [...Object.values(WHAT), TAIL, ...Object.values(ESTADO_ACTIONS).map((a) => a.title)]) assert.ok(server[s], s);
+  for (const a of Object.values(ESTADO_ACTIONS)) assert.ok(page[a.title], a.title);
 });
 
 test("write: one folder per action with the data, ESTADO.md and drafts/; folderOf only takes the panel's ids", async () => {

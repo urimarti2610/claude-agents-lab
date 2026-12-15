@@ -161,37 +161,37 @@ export const readyForQa = (stage, prs = []) => stage === "ready" ? !hasLive(prs)
 export function verdict({ status = "", category = "", stage = "", past = false, inQa = false, prs = [], comment = null } = {}) {
   const reasons = [];
   const live = prs.filter((p) => p.state === "OPEN" || p.state === "MERGED");
-  if (category === "done") reasons.push(R("Ya está hecha en Jira ({s})", { s: status }));
-  else if (past) reasons.push(inQa ? R("Estado de Jira «{s}»: QA ya la tiene", { s: status }) : R("Estado de Jira «{s}»: ya ha pasado QA", { s: status }));
-  else if (stage === "ready") reasons.push(R("Estado de Jira «{s}»: lista para QA", { s: status }));
-  else if (stage === "review") reasons.push(R("Estado de Jira «{s}»: en revisión de código; vale para QA si todos sus PR están fusionados", { s: status }));
-  else reasons.push(R("Estado de Jira «{s}»: no es para QA (hace falta Ready for QA o revisión de código)", { s: status }));
+  if (category === "done") reasons.push(R("readiness.already_done_jira_s", { s: status }));
+  else if (past) reasons.push(inQa ? R("readiness.jira_status_s_qa_already", { s: status }) : R("readiness.jira_status_s_already_through", { s: status }));
+  else if (stage === "ready") reasons.push(R("readiness.jira_status_s_ready_qa", { s: status }));
+  else if (stage === "review") reasons.push(R("readiness.jira_status_s_code_review", { s: status }));
+  else reasons.push(R("readiness.jira_status_s_not_qa", { s: status }));
   for (const p of live.slice(0, 3)) {
     const n = prName(p);
-    if (p.state === "MERGED") reasons.push(p.ci?.state === "failure" ? R("{p} fusionado, con el CI en rojo", { p: n }) : R("{p} fusionado", { p: n }));
-    else if (p.draft) reasons.push(R("{p} abierto en borrador", { p: n }));
-    else if (p.ci?.state === "success") reasons.push(R("{p} abierto, CI en verde", { p: n }));
-    else if (p.ci?.state === "failure") reasons.push(R("{p} abierto, CI en rojo: {f}", { p: n, f: p.ci.failed.join(", ") || p.ci.fail }));
-    else if (p.ci?.state === "pending") reasons.push(R("{p} abierto, CI en curso", { p: n }));
-    else reasons.push(R("{p} abierto, sin CI", { p: n }));
+    if (p.state === "MERGED") reasons.push(p.ci?.state === "failure" ? R("readiness.p_merged_ci_red", { p: n }) : R("readiness.p_merged", { p: n }));
+    else if (p.draft) reasons.push(R("readiness.p_open_draft", { p: n }));
+    else if (p.ci?.state === "success") reasons.push(R("readiness.p_open_ci_green", { p: n }));
+    else if (p.ci?.state === "failure") reasons.push(R("readiness.p_open_ci_red_f", { p: n, f: p.ci.failed.join(", ") || p.ci.fail }));
+    else if (p.ci?.state === "pending") reasons.push(R("readiness.p_open_ci_running", { p: n }));
+    else reasons.push(R("readiness.p_open_no_ci", { p: n }));
   }
-  if (!live.length) reasons.push(R(prs.length ? "Sus PR están cerrados sin fusionar" : "Sin PR enlazado"));
-  if (comment) reasons.push(R("{a} comentó «{x}»", { a: comment.author, x: comment.text.slice(0, 80) }));
-  if (live.length && !allMerged(prs)) reasons.push(R("Para QA hacen falta todos sus PR fusionados"));
-  else if (stage === "review" && live.length) reasons.push(R("Todos sus PR están fusionados: falta pasarla a Ready for QA"));
+  if (!live.length) reasons.push(R(prs.length ? "readiness.prs_closed_without_merging" : "common.no_linked_pr"));
+  if (comment) reasons.push(R("readiness.commented_x", { a: comment.author, x: comment.text.slice(0, 80) }));
+  if (live.length && !allMerged(prs)) reasons.push(R("readiness.qa_all_prs_must_merged"));
+  else if (stage === "review" && live.length) reasons.push(R("readiness.all_prs_merged_still_moved"));
   // The dev's checks: of the first merged PR, else the first one.
   const main = live.find((p) => p.state === "MERGED") || live[0];
   const ch = main?.checks;
-  if (main && !ch) reasons.push(R("El dev no ha adjuntado comprobaciones"));
-  else if (ch?.fail) reasons.push(R("Comprobaciones del dev: {f} de {n} fallan", { f: ch.fail, n: ch.total }));
-  else if (ch) reasons.push(R("Comprobaciones del dev: {p} de {n} cumplidas", { p: ch.pass, n: ch.total }));
-  if (ch?.stale) reasons.push(R("Las comprobaciones son de {a}; la PR va por {b}", { a: ch.sha, b: ch.head.slice(0, 7) }));
+  if (main && !ch) reasons.push(R("common.dev_hasnt_attached_any_checks"));
+  else if (ch?.fail) reasons.push(R("readiness.devs_checks_f_n_fail", { f: ch.fail, n: ch.total }));
+  else if (ch) reasons.push(R("readiness.devs_checks_p_n_met", { p: ch.pass, n: ch.total }));
+  if (ch?.stale) reasons.push(R("readiness.checks_pr_b", { a: ch.sha, b: ch.head.slice(0, 7) }));
 
   let level;
   if (past) level = "grey";
   else if (category !== "done" && readyForQa(stage, prs) && !(ch?.fail > 0)) level = "green";
   else level = live.length ? "yellow" : "grey";
-  const label = past ? (inQa ? "En QA" : "Ya pasó QA") : { green: "Listo para probar", yellow: "Casi", grey: "Aún no" }[level];
+  const label = past ? (inQa ? "readiness.qa" : "readiness.past_qa") : { green: "readiness.ready_test", yellow: "readiness.almost", grey: "readiness.not_yet" }[level];
   return { level, label, reasons };
 }
 

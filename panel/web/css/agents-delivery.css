@@ -1,0 +1,67 @@
+  /* subagents: their own colour (violet) under their task in the list, on their Agent row, above the composer and in Detalles */
+  .salist { display: grid; gap: 1px; margin: -2px 12px 8px 27px; padding: 2px 0 2px 10px; border-left: 2px solid var(--agent-border); }
+  .sa { display: grid; grid-template-columns: 14px auto minmax(0, 1fr) auto; gap: 0 6px; align-items: center; font: 12px/18px inherit; color: var(--fg-muted); background: none; border: 0;
+    padding: 3px 6px; border-radius: var(--radius); text-align: left; cursor: pointer; min-width: 0; width: 100%; }
+  .sa:hover { background: var(--agent-subtle); color: var(--fg); }
+  .sa > .oct { color: var(--agent); width: 12px; height: 12px; }
+  .sa.done > .oct { color: var(--success); } .sa.failed > .oct, .sa.stopped > .oct { color: var(--fg-muted); }
+  .sa .sadesc, .sa .salast { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .sa .sadesc { color: var(--fg); grid-column: 3 / -1; }
+  .sa .salast { grid-column: 2 / -2; grid-row: 2; font-size: 11px; line-height: 16px; }
+  .sa time { grid-column: -2; grid-row: 2; white-space: nowrap; }
+  .sa time, #agentDock time { font: 11px var(--mono); color: var(--fg-muted); font-variant-numeric: tabular-nums; }
+  .agtag { font: 600 11px/16px inherit; color: var(--agent); background: var(--agent-subtle); border: 1px solid var(--agent-border); border-radius: 999px; padding: 0 7px; white-space: nowrap; max-width: 14em; overflow: hidden; text-overflow: ellipsis; }
+  .pulse { animation: pulse 1.6s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .35; } }
+  .tool.agent { box-shadow: inset 3px 0 0 var(--agent); background: linear-gradient(90deg, var(--agent-subtle), transparent 70%); }
+  .tool.agent > .head .oct:first-child { color: var(--agent); }
+  .tool.agent.done { box-shadow: inset 3px 0 0 var(--success); } .tool.agent.failed, .tool.agent.stopped { box-shadow: inset 3px 0 0 var(--fg-muted); }
+  .tool.agent.done, .tool.agent.failed, .tool.agent.stopped { background: none; }
+  /* running subagents of this task, stuck to the top of the message box */
+  /* What the task hands over (its PRs, its ticket): first as what will happen at the end, then as what was done */
+  #delivery { border: 1px solid var(--border); border-radius: 10px; background: var(--canvas-subtle); padding: 6px 10px; display: grid; gap: 2px; font-size: 13px; max-height: 168px; overflow-y: auto; }
+  #delivery[hidden] { display: none; }
+  #delivery.done { border-color: var(--success); }
+  #delivery .dvhead { font-size: 12px; font-weight: 600; color: var(--fg-muted); }
+  #delivery .dvrow { display: flex; align-items: center; gap: 6px; min-width: 0; line-height: 22px; }
+  #delivery .dvrow > .oct { width: 14px; height: 14px; flex: none; color: var(--fg-muted); }
+  #delivery .dvrow.ok > .oct { color: var(--success); }
+  #delivery .dvrow.bad > .oct { color: var(--danger); }
+  #delivery .dvrow.merged > .oct { color: var(--done); }
+  #delivery .dvrow a { color: var(--accent); flex: none; }
+  #delivery .dvtext { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #delivery .dvrow.wrap { align-items: flex-start; }
+  #delivery .dvrow.wrap > .oct { margin-top: 4px; }
+  #delivery .dvrow.wrap .dvtext { white-space: normal; overflow-wrap: anywhere; }
+  #delivery .dvacts { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 0 6px; margin-bottom: -6px; position: sticky; bottom: -6px; background: var(--canvas-subtle); } /* in sight with many steps */
+  #delivery .dvacts .btn { max-width: 100%; white-space: normal; text-align: left; }
+  #delivery .dvst { margin-left: auto; flex: none; font-size: 12px; color: var(--fg-muted); }
+  .jdeliv { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 12px; color: var(--fg-muted); }
+  .jdeliv a { color: var(--accent); }
+  #agentDock { border: 1px solid var(--agent-border); border-bottom: 0; border-radius: 10px 10px 0 0; background: var(--agent-subtle); margin-bottom: -12px; padding: 6px 6px 4px; display: grid; gap: 1px; }
+  #agentDock[hidden] { display: none; }
+  #agentDock:not([hidden]) + .editor { border-top-left-radius: 0; border-top-right-radius: 0; border-color: var(--agent-border); }
+  #agentDock .adhead { display: flex; gap: 6px; align-items: center; font-size: 12px; font-weight: 600; color: var(--agent); padding: 0 6px 2px; }
+  #agentDock .adhead .oct { width: 14px; height: 14px; }
+  #agentDock .adrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px; }
+  #agentDock .sa { grid-template-columns: 14px auto minmax(0, max-content) minmax(0, 1fr) auto; font-size: 13px; }
+  #agentDock .sa:hover { background: var(--canvas); }
+  #agentDock .sa .sadesc { grid-column: 3; }
+  #agentDock .sa .salast { grid-column: 4; grid-row: 1; font-size: 12px; line-height: 18px; }
+  #agentDock .sa time { grid-column: 5; grid-row: 1; }
+  #agentDock .iconbtn { width: 26px; height: 26px; color: var(--fg-muted); }
+  #agentDock .iconbtn .oct { width: 14px; height: 14px; }
+  #agentDock .iconbtn:hover { color: var(--danger); }
+  .agbox { padding: 8px 12px 10px 36px; border-top: 1px solid var(--border-muted); display: grid; gap: 8px; font-size: 13px; }
+  .agbox .agmeta { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--fg-muted); font-size: 12px; align-items: center; }
+  .agbox .agstate { font-weight: 600; } .agbox .agstate.running { color: var(--accent); } .agbox .agstate.done { color: var(--success); } .agbox .agstate.failed { color: var(--danger); }
+  .agbox .agsum { font-style: italic; }
+  .agsteps { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }
+  .agsteps li { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; gap: 6px; align-items: start; font: 12px/18px var(--mono); }
+  .agsteps li .oct { width: 12px; height: 12px; margin-top: 3px; color: var(--fg-muted); }
+  .agsteps li.txt { font-family: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .agsteps li time { color: var(--fg-muted); font-size: 11px; }
+  .agbox details summary { cursor: pointer; color: var(--fg-muted); font-size: 12px; }
+  .agbox details pre { white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.45 var(--mono); margin: 6px 0 0; max-height: 240px; overflow: auto; }
+  #sbAgents { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+  @keyframes spin { to { transform: rotate(360deg); } }

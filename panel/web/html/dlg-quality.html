@@ -1,0 +1,22 @@
+<dialog id="qualDlg" aria-labelledby="qualTitle">
+  <form class="dlg" method="dialog">
+    <header><h2 id="qualTitle">{{common.quality_standards}}</h2><label class="qrepo" id="qualRepoBox" hidden>Repo <select id="qualRepo" class="input"></select></label><p class="muted" id="qualSub">{{quality.when_task_changes_files_panel_checks}}</p></header>
+    <div class="main"><div id="qualBody" class="toolsbody"><div class="jnote">{{common.loading}}</div></div></div>
+    <footer id="qualFoot">
+      <button class="btn primary" value="ok">{{common.done_2}}</button>
+    </footer>
+  </form>
+</dialog>
+<dialog id="shotDlg" aria-labelledby="shotTitle">
+  <form class="dlg" method="dialog">
+    <header><h2 id="shotTitle">{{quality.screenshot}}</h2><div class="shotinfo" id="shotInfo"></div></header>
+    <div class="main"><div id="shotBody" class="shotbody"></div></div>
+    <footer>
+      <div class="jseg" id="shotModes" role="group" aria-label="{{quality.how_view_label}}"></div>
+      <span class="muted num" id="shotPos"></span>
+      <button class="btn" type="button" id="shotPrev" aria-label="{{quality.previous_label}}"><span data-oct="chevron-right" class="flip"></span></button>
+      <button class="btn" type="button" id="shotNext" aria-label="{{common.next}}"><span data-oct="chevron-right"></span></button>
+      <button class="btn primary" value="ok">{{common.close}}</button>
+    </footer>
+  </form>
+</dialog>

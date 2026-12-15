@@ -2,6 +2,7 @@
 // sprint, with what each ticket is missing (epic, estimate, acceptance criteria, description, someone on it), the
 // quick changes an EM makes there (priority, epic, sprint, assignee, a comment asking for what is missing), and the
 // files a task gets when Claude is asked to propose the triage (the panel never changes Jira on its own).
+import { sourceL } from "./i18n/index.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
@@ -55,7 +56,7 @@ export const order = (a, b) => b.gaps.length - a.gaps.length || new Date(a.creat
 // A Markdown table cell: backslashes first, so a trailing "\\" can't swallow the "|" escape; one line.
 export const cell = (v) => String(v ?? "").replace(/\\/g, "\\\\").replace(/\|/g, "\\|").replace(/\s*[\r\n]+\s*/g, " ").trim() || "—";
 
-export function createTriage({ jira, dir, L = (s, v) => (v ? s.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? "") : s), now = () => Date.now() }) {
+export function createTriage({ jira, dir, L = sourceL, now = () => Date.now() }) {
   const { request, cached } = jira;
 
   async function boards(cfg, q = "") {
@@ -65,7 +66,7 @@ export function createTriage({ jira, dir, L = (s, v) => (v ? s.replace(/\{(\w+)\
   }
 
   async function load(cfg, boardId, { fresh = false } = {}) {
-    if (!BOARD_ID_RE.test(String(boardId))) throw new Error(L("Tablero no válido"));
+    if (!BOARD_ID_RE.test(String(boardId))) throw new Error(L("common.invalid_board"));
     const ttl = fresh ? 0 : 60_000;
     const [board, conf] = await Promise.all([
       cached(cfg, `/rest/agile/1.0/board/${boardId}`, 600_000),
@@ -99,28 +100,28 @@ export function createTriage({ jira, dir, L = (s, v) => (v ? s.replace(/\{(\w+)\
   // One quick change on one ticket. Every value is checked here; the page only sends ids and keys.
   async function act(cfg, { key, action, value }) {
     key = String(key || "");
-    if (!ISSUE_RE.test(key)) throw new Error(L("Ticket no válido"));
+    if (!ISSUE_RE.test(key)) throw new Error(L("triage.invalid_issue"));
     const v = String(value ?? "");
     if (action === "priority") {
-      if (!/^\d{1,9}$/.test(v)) throw new Error(L("Prioridad no válida"));
+      if (!/^\d{1,9}$/.test(v)) throw new Error(L("triage.invalid_priority"));
       await request(cfg, "PUT", `/rest/api/3/issue/${key}`, { fields: { priority: { id: v } } });
     } else if (action === "epic") {
-      if (v && !ISSUE_RE.test(v)) throw new Error(L("Épica no válida"));
+      if (v && !ISSUE_RE.test(v)) throw new Error(L("common.invalid_epic"));
       await request(cfg, "PUT", `/rest/api/3/issue/${key}`, { fields: { parent: v ? { key: v } : null } });
     } else if (action === "sprint") {
-      if (!/^\d{1,9}$/.test(v)) throw new Error(L("Sprint no válido"));
+      if (!/^\d{1,9}$/.test(v)) throw new Error(L("common.invalid_sprint"));
       await request(cfg, "POST", `/rest/agile/1.0/sprint/${v}/issue`, { issues: [key] });
     } else if (action === "assign") {
       let id = v;
       if (v === "me") id = (await cached(cfg, "/rest/api/3/myself", 3_600_000)).accountId;
-      if (id && !/^[A-Za-z0-9:_-]{1,128}$/.test(id)) throw new Error(L("Persona no válida"));
+      if (id && !/^[A-Za-z0-9:_-]{1,128}$/.test(id)) throw new Error(L("triage.invalid_person"));
       await request(cfg, "PUT", `/rest/api/3/issue/${key}/assignee`, { accountId: id || null });
     } else if (action === "comment") {
       const text = v.trim().slice(0, 5000);
-      if (!text) throw new Error(L("El comentario está vacío"));
+      if (!text) throw new Error(L("triage.comment_empty"));
       const content = text.split(/\n{2,}/).map((p) => ({ type: "paragraph", content: p.split("\n").flatMap((l, i) => [...(i ? [{ type: "hardBreak" }] : []), ...(l ? [{ type: "text", text: l }] : [])]) }));
       await request(cfg, "POST", `/rest/api/3/issue/${key}/comment`, { body: { type: "doc", version: 1, content } });
-    } else throw new Error(L("Acción no válida"));
+    } else throw new Error(L("common.invalid_action"));
     jira.cache.clear();
   }
 
@@ -132,10 +133,10 @@ export function createTriage({ jira, dir, L = (s, v) => (v ? s.replace(/\{(\w+)\
     const folder = path.join(dir, id);
     fs.mkdirSync(folder, { recursive: true });
     fs.writeFileSync(path.join(folder, "backlog.json"), JSON.stringify(data, null, 1));
-    const gapName = { epic: L("sin épica"), estimate: L("sin estimar"), criteria: L("sin criterios de aceptación"), description: L("sin descripción"), assignee: L("sin asignar") };
+    const gapName = { epic: L("triage.no_epic"), estimate: L("triage.not_estimated"), criteria: L("triage.no_acceptance_criteria"), description: L("triage.no_description"), assignee: L("triage.unassigned") };
     const lines = data.issues.map((i) => `| ${i.key} | ${cell(i.type)} | ${cell(i.summary)} | ${cell(i.priority)} | ${i.epic?.key || "—"} | ${i.days} d | ${i.gaps.map((g) => gapName[g]).join(", ") || "—"} |`);
-    fs.writeFileSync(path.join(folder, "BACKLOG.md"), `# ${L("Triaje de {b}", { b: data.board.name })}\n\n${L("{n} tickets en el backlog, sin sprint. Sprints: {s}. Épicas abiertas: {e}.", { n: data.issues.length, s: data.sprints.map((x) => `${x.name} (${x.id})`).join(", ") || "—", e: data.epics.map((x) => x.key).join(", ") || "—" })}\n\n| ${L("Ticket")} | ${L("Tipo")} | ${L("Título")} | ${L("Prioridad")} | ${L("Épica")} | ${L("Edad")} | ${L("Le falta")} |\n|---|---|---|---|---|---|---|\n${lines.join("\n")}\n\n${L("Detalle de cada ticket (descripción incluida): backlog.json.")}\n`);
-    const text = L("Haz el triaje del backlog del tablero {b}: {n} tickets en {f}/BACKLOG.md (detalle en backlog.json). {s}Por ticket, propón prioridad, épica, sprint, estimación y quién lo coge, y qué le falta; si le falta información, redacta el comentario para pedirla. Primero la propuesta en una tabla; no cambies nada en Jira hasta que te diga qué aplicar.", { b: data.board.name, n: data.issues.length, f: folder, s: skill ? L("Sigue la skill {k} del equipo. ", { k: skill }) : "" });
+    fs.writeFileSync(path.join(folder, "BACKLOG.md"), `# ${L("triage.triage_b", { b: data.board.name })}\n\n${L("triage.n_issues_backlog_no_sprint", { n: data.issues.length, s: data.sprints.map((x) => `${x.name} (${x.id})`).join(", ") || "—", e: data.epics.map((x) => x.key).join(", ") || "—" })}\n\n| ${L("triage.issue")} | ${L("common.type")} | ${L("common.title")} | ${L("triage.priority")} | ${L("common.epic")} | ${L("triage.age")} | ${L("triage.missing")} |\n|---|---|---|---|---|---|---|\n${lines.join("\n")}\n\n${L("triage.each_issue_detail_description_included")}\n`);
+    const text = L("triage.triage_backlog_b_board_n", { b: data.board.name, n: data.issues.length, f: folder, s: skill ? L("triage.follow_teams_k_skill", { k: skill }) : "" });
     return { id, folder, text };
   }
   const folderOf = (id) => {

@@ -1,0 +1,32 @@
+<dialog id="dirDlg" aria-labelledby="dirTitle">
+  <form class="dlg" method="dialog" id="dirForm">
+    <header><h2 id="dirTitle">{{common.projects_folder}}</h2><p>{{setup.every_folder_inside_project_pick}}</p></header>
+    <div class="main">
+      <div class="dirpath">
+        <button class="btn sm" type="button" id="dirUp" title="{{setup.up_one_level_title}}">{{setup.up}}</button>
+        <button class="btn sm" type="button" id="dirHome" title="{{setup.home_folder}}" aria-label="{{setup.home_folder}}"><span data-oct="person"></span></button>
+        <input id="dirPath" class="input mono" autocomplete="off" spellcheck="false" aria-label="{{setup.folder_path_label}}">
+        <button class="btn sm" type="button" id="dirGo">{{setup.go}}</button>
+      </div>
+      <div id="dirList" class="importlist dirlist"></div>
+      <p id="dirNote" class="dirnote"></p>
+    </div>
+    <footer>
+      <button class="btn" value="cancel" formnovalidate>{{common.cancel}}</button>
+      <button class="btn primary" id="dirUse" value="ok">{{setup.use_folder}}</button>
+    </footer>
+  </form>
+</dialog>
+<dialog id="setupDlg" aria-labelledby="setupTitle">
+  <form class="dlg" method="dialog" id="setupForm">
+    <header><h2 id="setupTitle">{{setup.lets_set_up_panel}}</h2><p>{{setup.three_quick_checks_can_change}}</p></header>
+    <ol class="steps" id="setupSteps"><li>{{common.projects_folder}}</li><li>GitHub</li><li>Jira</li></ol>
+    <div class="main" id="setupBody"></div>
+    <footer>
+      <button class="btn" type="button" id="setupSkip">{{setup.not_now}}</button>
+      <span style="flex:1"></span>
+      <button class="btn" type="button" id="setupBack">{{setup.back}}</button>
+      <button class="btn primary" type="button" id="setupNext">{{common.next}}</button>
+    </footer>
+  </form>
+</dialog>

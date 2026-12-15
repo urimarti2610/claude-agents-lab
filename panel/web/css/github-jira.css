@@ -1,0 +1,167 @@
+  /* Security: a feature that is off (text, then its button on its own line) and alert rows */
+  .gsoff { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: start; padding: 10px 12px; border: 1px dashed var(--border); border-radius: 6px; font-size: 12px; color: var(--fg-muted); }
+  .gsoff > .oct { margin-top: 1px; }
+  .gsoff p { margin: 0; line-height: 1.45; overflow-wrap: anywhere; }
+  .gsoff > .btn { grid-column: 2; justify-self: start; }
+  .gcard .gsoff { border: 0; padding: 0; }
+  .gcard + .gsalert { border-top: 0; margin-top: 4px; }
+  .gsalert .gside { margin-left: auto; font: 11px var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .gsalert .gfoot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 2px; }
+  .gsalert .gfoot .gmeta { flex: 1; min-width: 0; }
+  .gsalert .gfix { margin-left: auto; }
+  /* While a GitHub action runs (a task being created, a setting turned on) the pane is inert: dim it, keep the busy button readable */
+  #ghPane.busy { cursor: progress; }
+  #ghPane.busy :is(.btn, .linkbtn, .iconbtn, input, select, summary, .gtabs button):not(.working) { opacity: .45; transition: opacity .15s ease-out; }
+  .btn.working:disabled { opacity: 1; color: var(--fg); cursor: progress; }
+  .dbsetup .dbform { flex-basis: 100%; }
+  .dbsetup .oct.ok { color: var(--success); }
+  .dbform { display: grid; gap: 8px; width: 100%; }
+  .dbform input.input { width: 100%; }
+  .dbdeploy { display: flex; gap: 6px; align-items: center; }
+  #jira.unlinked .jseg { display: none; }
+  #jira .jscope[aria-pressed="true"] { color: var(--fg); font-weight: 600; background: var(--canvas-subtle); }
+  #jira .jnote { font-size: 12px; color: var(--fg-muted); }
+  #jira .jnote code { font: 11px var(--mono); background: var(--canvas-subtle); padding: 1px 4px; border-radius: 4px; word-break: break-all; }
+  #jira .jrow { display: flex; gap: 6px; margin-top: 8px; }
+  #jira .jrow .input { flex: 1; min-width: 0; }
+  #jira .jnew { display: grid; gap: 8px; margin-bottom: 12px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--canvas-subtle); }
+  #jira .jnew[hidden] { display: none; }
+  /* One group per status, most active first; its heading says the status, so the tickets don't repeat it. */
+  #jira .jgroup > summary { display: flex; align-items: center; gap: 6px; min-height: 32px; cursor: pointer; list-style: none; font-size: 12px; font-weight: 600; border-radius: var(--radius); }
+  #jira .jgroup > summary::-webkit-details-marker { display: none; }
+  #jira .jgroup > summary > .oct { width: 14px; height: 14px; flex: none; color: var(--fg-muted); transition: transform .15s; }
+  #jira .jgroup:not([open]) > summary > .oct { transform: rotate(-90deg); }
+  #jira .jgroup > summary .counter { margin-left: auto; }
+  #jira .jgroup > summary .jstat { font-size: 12px; font-weight: 600; padding: 0 8px; border-radius: 2em; line-height: 20px; border: 1px solid transparent; overflow-wrap: anywhere; }
+  #jira .jgroup + .jgroup { margin-top: 8px; }
+  #jira .jissue { gap: 4px; padding: 10px 0; position: relative; }
+  #jira .jgroup > .jissue:last-child { border-bottom: 0; }
+  #jira .jsum { font: inherit; font-size: 13px; line-height: 1.45; color: var(--fg); background: none; border: 0; padding: 0; text-align: left; cursor: pointer; overflow-wrap: anywhere; width: 100%; }
+  #jira .jsum:hover { color: var(--accent); }
+  #jira .jissue.open .jsum { -webkit-line-clamp: none; display: block; font-weight: 600; }
+  #jira .jtop { min-height: 24px; color: var(--fg-muted); }
+  #jira .jtop .jmeta { margin: 0; flex: 1; min-width: 0; }
+  #jira .jtop .jquick { flex: none; }
+  /* With a mouse the main action shows on the ticket you point at; on a touch screen it is one tap away, inside. */
+  #jira .jtop .jquick:not(.keep) { position: absolute; right: 0; opacity: 0; pointer-events: none; }
+  @media (hover: hover) { #jira .jissue:hover .jquick, #jira .jissue:focus-within .jquick { opacity: 1; pointer-events: auto; } }
+  #jira .jissue.open .jquick { display: none; }
+  #jira .jmore { display: grid; gap: 10px; padding: 6px 0 4px; }
+  #jira .jmore[hidden] { display: none; }
+  #jira .jmore .jbtns .btn { flex: 1 1 auto; justify-content: center; }
+  #jira .jmore .jbtns .btn.qr-e2e { flex-basis: 100%; }
+  #jira .jmoves { display: grid; gap: 4px; font-size: 12px; color: var(--fg-muted); }
+  #jira .jmoves .jtrans { gap: 8px; }
+  #jira .jmoves .jstat { font-size: 12px; line-height: 22px; padding: 0 10px; white-space: normal; overflow-wrap: anywhere; }
+  /* The select and its button stay together: with a long status they go below it. */
+  #jira .jmoves .jpick { flex: 1 1 180px; display: flex; gap: 8px; align-items: center; min-width: 0; }
+  #jira .jmoves select { flex: 1; min-width: 0; }
+  #jira .jmoves .jpick .btn { flex: none; }
+  #jira .jmoves .jwhat { flex-basis: 100%; }
+  #jira .jfoot { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--border-muted); font-size: 12px; color: var(--fg-muted); }
+  .gtabs .iconbtn { margin: 0 0 2px auto; align-self: center; flex: none; }
+  .ghrepos { display: flex; flex-wrap: wrap; gap: 4px; margin: -2px 0 10px; }
+  .ghrepos button { font: 12px var(--mono); display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border: 1px solid var(--border-muted); border-radius: 999px; background: none; color: var(--fg-muted); cursor: pointer; }
+  .ghrepos button:hover { color: var(--fg); border-color: var(--fg-muted); }
+  .ghrepos button[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); background: var(--accent-subtle); font-weight: 600; }
+  .ghrepos button .here { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .ghrepos .repopick { max-width: 100%; padding: 4px 10px; border-radius: var(--radius); color: var(--fg); border-color: var(--border); }
+  .ghrepos .repopick .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .ghrepos .repopick .here { color: var(--accent); flex: none; }
+  .ghrepos .repopick .count { color: var(--fg-muted); font: 12px var(--sans); white-space: nowrap; }
+  .ghrepos .repopick[aria-expanded="true"] { border-color: var(--accent); }
+  .repopop { width: 280px; }
+  .repopop .glist { max-height: 320px; }
+  .repopop .glist .rb { margin-left: auto; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .repopop .glist .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .repopop .glist small { margin-left: auto; color: var(--fg-muted); font: 11px var(--sans); flex: none; }
+  .repopop .gnone { padding: 8px; color: var(--fg-muted); font-size: 12px; }
+  /* PRs | Issues | Actions | Repo | Security: always one row, every tab in sight, never cut with "…". Each has an icon.
+     Too narrow for every name (ghTabsFit measures it): the tabs you're not on keep icon + count with the name on hover
+     (.compact); narrower still, only icons, and the open one shows by its underline (.icons). */
+  .gtabs { display: flex; flex-wrap: nowrap; gap: 2px; border-bottom: 1px solid var(--border); margin-bottom: 4px; position: sticky; top: var(--sbtabs-h, 0px); background: var(--canvas); z-index: 3; }
+  .gtabs [role="tab"] { font: inherit; font-size: 13px; background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; padding: 6px 8px; color: var(--fg-muted); cursor: pointer; display: inline-flex; gap: 5px; align-items: center; justify-content: center; flex: none; white-space: nowrap; }
+  .gtabs [role="tab"] > .oct { flex: none; }
+  .gtabs.compact [role="tab"] { flex: 1 0 auto; padding: 6px 4px; gap: 4px; }
+  .gtabs.compact [role="tab"][aria-selected="false"] .tablbl, .gtabs.icons .tablbl { display: none; }
+  .gtabs.compact .counter { min-width: 18px; padding: 0 5px; }
+  .gtabs.icons { gap: 0; }
+  .gtabs.icons [role="tab"] { padding: 6px 2px; gap: 3px; }
+  .gtabs [role="tab"]:hover { color: var(--fg); }
+  .gtabs [role="tab"][aria-selected="true"] { color: var(--fg); font-weight: 600; border-bottom-color: var(--accent); }
+  .gpr > .jnote { font-size: 12px; color: var(--attention); }
+  .ghsec .counter.alert, .gtabs .counter.alert { background: var(--danger-subtle, #ffebe9); color: var(--danger-fg, #d1242f); }
+  .gpanel > .gpr:first-child, .gpanel > .gbulk + .gpr, .gpanel > .ghsec + .gpr { border-top: 0; }
+  #ghBody details.gsec { border-bottom: 1px solid var(--border); padding: 4px 0 8px; }
+  #ghBody details.gsec > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; padding: 6px 0; }
+  #ghBody details.gsec > summary::-webkit-details-marker { display: none; }
+  #ghBody details.gsec > summary .octicon:first-child { transition: transform .12s; }
+  #ghBody details.gsec:not([open]) > summary .octicon:first-child { transform: rotate(-90deg); }
+  .gpr.revhidden { opacity: .6; }
+  .gpr .gbtns { gap: 6px; }
+  .gpr { padding: 10px 0; border-top: 1px solid var(--border-muted); display: grid; gap: 5px; }
+  /* PRs: the checkbox in its own column, so number, title, details and buttons share one left edge. */
+  .gpr.pick { position: relative; padding-left: 26px; }
+  .gpr.pick > .gtop input.prsel { position: absolute; left: 2px; top: 12px; }
+  .gpr:first-of-type { border-top: 0; }
+  .gpr .gtop { display: flex; align-items: center; gap: 6px; font-size: 12px; min-width: 0; color: var(--fg-muted); }
+  .gpr .gtop a { color: var(--accent); text-decoration: none; font-family: var(--mono); }
+  .gpr .gtop a:hover { text-decoration: underline; }
+  .gpr .gtitle { font-size: 13px; font-weight: 600; overflow-wrap: anywhere; line-height: 1.35; }
+  .gpr .gtitle.mine::before { content: var(--mine-label, "esta tarea · "); color: var(--accent); font-size: 11px; }
+  .gpr .gmeta { font-size: 12px; color: var(--fg-muted); display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .gpr .gmeta code { font: 11px var(--mono); background: var(--canvas-subtle); padding: 0 4px; border-radius: 4px; overflow-wrap: anywhere; }
+  .gpr .add { color: var(--success); } .gpr .del { color: var(--danger); }
+  .gpr .gtop input.prsel { margin: 0; }
+  .gbulk { position: sticky; top: calc(var(--sbtabs-h, 0px) + var(--gtabs-h, 0px) + 4px); z-index: 2; background: linear-gradient(var(--accent-subtle), var(--accent-subtle)), var(--canvas); border: 1px solid var(--border-muted); border-radius: 6px; padding: 6px 8px; margin: 6px 0; display: grid; gap: 6px; font-size: 12px; }
+  .gbulk .gbtns { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  /* Nothing picked yet: a quiet "select all" line, not a coloured box. */
+  .gbulk.idle { position: static; background: none; border: 0; padding: 4px 0 2px; margin: 6px 0 0; color: var(--fg-muted); }
+  .gbulk.idle b { font-weight: 400; }
+  .gbulk.idle input { margin: 0 8px 0 2px; }
+  .gpr .gbtns { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 3px; }
+  .gpr .gcop { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: 12px; color: var(--fg-muted); min-width: 0; margin-top: 3px; }
+  .gpr .gcop a { color: var(--accent); overflow-wrap: anywhere; }
+  .gpr .gcop .gst { white-space: normal; }
+  .gpr select.input { width: auto; font-size: 12px; padding: 2px 28px 2px 10px; height: 26px; line-height: 20px; }
+  /* Merge method + Merge as one split button, so the pair never breaks across lines. */
+  .gpr .gsplit { display: inline-flex; flex: none; }
+  .gpr .gsplit select.input { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+  .gpr .gsplit .btn { border-top-left-radius: 0; border-bottom-left-radius: 0; margin-left: -1px; }
+  .gpr .gtop .gmore { margin: 0 0 0 auto; flex: none; }
+  .gpr .gtop > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .gpr .gclaude { margin-top: 0; }
+  .gpr .gdetail { font-size: 12px; display: grid; gap: 6px; background: var(--canvas-subtle); border-radius: var(--radius); padding: 8px; }
+  .gpr .gdetail ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; }
+  .gpr .gdetail li { display: flex; gap: 6px; align-items: center; min-width: 0; }
+  .gpr .gdetail li span.p { font-family: var(--mono); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
+  .gpr .gdetail pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; font: 12px var(--mono); max-height: 160px; overflow: auto; }
+  .glabel { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; padding: 0 7px; border: 1px solid var(--border-muted); border-radius: 2em; line-height: 18px; white-space: nowrap; color: var(--fg-muted); }
+  .glabel i { width: 8px; height: 8px; border-radius: 50%; background: var(--fg-muted); }
+  .gthread { border-left: 2px solid var(--border); padding-left: 8px; display: grid; gap: 2px; }
+  .gthread .gq { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .gcommits { margin: 4px 0 0; padding: 0; list-style: none; display: grid; gap: 2px; font-size: 12px; max-height: 220px; overflow: auto; }
+  .gcommits li { display: flex; gap: 6px; min-width: 0; }
+  .gcommits li a { font: 11px var(--mono); color: var(--accent); text-decoration: none; }
+  .gcommits li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .gnew { display: grid; gap: 6px; margin: 6px 0; }
+  .gst { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; white-space: nowrap; }
+  .gst.ok { color: var(--success); } .gst.fail { color: var(--danger); } .gst.pend { color: var(--attention); } .gst.muted { color: var(--fg-muted); }
+  .sev { font-size: 11px; font-weight: 600; padding: 0 7px; border-radius: 2em; line-height: 18px; text-transform: uppercase; white-space: nowrap; }
+  .sev.critical { background: var(--danger); color: #fff; } .sev.high { background: var(--danger-subtle); color: var(--danger); }
+  .sev.medium { background: var(--attention-subtle); color: var(--attention); } .sev.low { background: var(--canvas-subtle); color: var(--fg-muted); }
+  .jissue { padding: 8px 0; border-bottom: 1px solid var(--border-muted); display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; }
+  .jissue .jtop { display: flex; align-items: center; gap: 6px; font-size: 12px; min-width: 0; }
+  .jissue .jkey { font: 12px var(--mono); color: var(--accent); text-decoration: none; }
+  .jissue .jkey:hover { text-decoration: underline; }
+  .jissue .jstat { font-size: 11px; font-weight: 500; padding: 0 7px; border-radius: 2em; line-height: 18px; white-space: nowrap; border: 1px solid transparent; }
+  .jissue button.jstat { font-family: inherit; cursor: pointer; display: inline-flex; align-items: center; gap: 2px; }
+  .jissue button.jstat .oct { width: 12px; height: 12px; opacity: .7; }
+  .jissue button.jstat:hover { filter: brightness(.95); border-color: var(--border); }
+  .jissue .jtrans { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; padding: 4px 0 2px; }
+  .jstat.new { background: var(--canvas-subtle); color: var(--fg-muted); border-color: var(--border); }
+  .jstat.indeterminate { background: var(--accent-subtle); color: var(--accent); }
+  .jstat.done { background: var(--success-subtle); color: var(--success); }
+  .jissue .jmeta { color: var(--fg-muted); margin-left: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .jissue .jsum { font-size: 13px; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .jissue .jbtns, #jira .jnew .jbtns { display: flex; gap: 6px; flex-wrap: wrap; }

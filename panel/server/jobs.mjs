@@ -1,0 +1,58 @@
+// What runs by itself: saving before closing, self-update, syncing documents, watching GitHub and the Claude account.
+// Importing a module never starts anything; server.mjs calls these.
+import { readJSON, short } from "./util.mjs";
+import { flushSaves } from "./chats.mjs";
+import { busyChats, loadVersion, restartSelf, runUpdate, update } from "./update.mjs";
+import { CONTEXT_EVERY, contextSweep, loadMe, refreshProjectTeams } from "./teams.mjs";
+import { ACCOUNT_FILE, account, forgetAccount } from "./usage-plan.mjs";
+import { reviewSweep, securitySweep } from "./sweeps.mjs";
+import { purgeWorktrees } from "./copies.mjs";
+import { purgeUploads } from "./files.mjs";
+
+// Before the server listens.
+export function startJobs() {
+  // A stopped Claude process must never take the panel down with it.
+  process.on("unhandledRejection", (e) => console.error("unhandled:", e?.message || e));
+  for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(sig, () => { flushSaves(); process.exit(0); });
+
+  // The downloaded version starts as soon as nothing is working.
+  setInterval(() => {
+    if (!update.pending || update.restarting || busyChats().length) return;
+    update.restarting = true;
+    console.log("Tareas terminadas: reiniciando con la versión nueva");
+    restartSelf();
+  }, 5000).unref();
+  loadVersion();
+
+  // What the last run left on disk is enough to start with; the account's name follows.
+  setTimeout(() => { try { refreshProjectTeams(); } catch (e) { console.error("equipo", e); } loadMe().catch(() => {}); }, 0);
+  setTimeout(() => contextSweep().catch(() => {}), 15_000).unref();
+  setInterval(() => contextSweep().catch(() => {}), CONTEXT_EVERY).unref();
+
+  if (readJSON(ACCOUNT_FILE, {}).key !== account.key()) forgetAccount(); // switched while the panel was closed
+  setInterval(() => account.check(), 3000).unref();
+
+  setTimeout(() => reviewSweep().catch(() => {}), 45_000);
+  setInterval(() => reviewSweep().catch(() => {}), 5 * 60_000);
+  setTimeout(() => securitySweep().catch(() => {}), 30_000);
+  setInterval(() => securitySweep().catch(() => {}), 30 * 60_000);
+}
+
+// Once the server listens.
+export function afterListening() {
+  // On start (at login, nothing is working yet): bring main up to date before anyone opens the page.
+  setTimeout(async () => {
+    if (update.busy) return;
+    update.busy = true;
+    try { const r = await runUpdate(); if (r.status === "updated" || r.status === "pending") console.log(`Actualización al arrancar (${r.fromVersion} → ${r.toVersion}):`, r.status); }
+    catch (e) { console.log("No se pudo actualizar al arrancar:", short(e.message, 200)); }
+    finally { update.busy = false; }
+  }, 1500);
+  // Files left by tasks archived before archiving deleted them (or while a copy had changes).
+  setTimeout(async () => {
+    try {
+      const r = await purgeWorktrees(), n = purgeUploads();
+      if (r.removed.length || r.kept.length || n) console.log(`Archivadas: ${r.removed.length} copias borradas, ${r.kept.length} se quedan, ${n} adjuntos borrados`);
+    } catch (e) { console.log("No se pudieron borrar los archivos de las archivadas:", short(e.message, 200)); }
+  }, 5000);
+}

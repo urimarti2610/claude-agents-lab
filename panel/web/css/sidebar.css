@@ -1,0 +1,47 @@
+  /* asks tab */
+  .asklist { list-style: none; margin: 16px 0; padding: 0; border: 1px solid var(--border); border-radius: var(--radius); }
+  .asklist li { padding: 12px 16px; border-top: 1px solid var(--border-muted); display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 8px; }
+  .asklist li:first-child { border-top: 0; }
+  .asklist .n { color: var(--fg-muted); font: 12px var(--mono); padding-top: 2px; }
+  .asklist time { display: block; color: var(--fg-muted); font-size: 12px; }
+  .asklist .txt { font: 13px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .asklist li.queued .txt { color: var(--fg-muted); }
+  .asklist .askstate { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin-top: 6px; }
+  .asklist .askstate .linkbtn { margin: 0; display: inline-flex; gap: 4px; align-items: center; }
+
+  /* sidebar */
+  .sidebar { padding: 0 10px 16px 0; font-size: 12px; position: sticky; top: 0; align-self: start; height: var(--sc-h, 70vh); overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+  /* A long button label is cut with "…" instead of widening the column (no sideways scroll). Inline-block, not flex: text-overflow needs it. */
+  .sidebar .btn { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
+  /* The label is usually a bare text node, which :last-child doesn't see: space every icon, and keep a trailing one tight. */
+  .sidebar .btn > .oct { margin-right: 6px; }
+  .sidebar .btn > * + .oct { margin: 0 0 0 6px; }
+  .sb { padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px solid var(--border-muted); }
+  details.sb > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 4px; margin: 0 0 8px; border-radius: var(--radius); }
+  details.sb > summary::-webkit-details-marker { display: none; }
+  details.sb > summary h2 { margin: 0; }
+  #extManage { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; font-size: 12px; }
+  details.sb > summary .oct { color: var(--fg-muted); transition: transform .15s ease-out; }
+  details.sb:not([open]) > summary { margin-bottom: 0; }
+  details.sb:not([open]) > summary .oct { transform: rotate(-90deg); }
+  details.sb > summary:hover h2 { color: var(--fg); }
+  .sbtabs { margin-bottom: 12px; position: sticky; top: 0; background: var(--canvas); z-index: 4; }
+  /* GitHub tab: always there; greyed out while it loads (with a spinner) or when the project has no GitHub repo. */
+  .sbtabs [role="tab"]:disabled { cursor: default; color: var(--fg-muted); opacity: .5; }
+  .sbtabs [role="tab"]:disabled:hover { color: var(--fg-muted); }
+  .sbtabs [role="tab"].loading { opacity: .75; }
+  .sbtabs [role="tab"].loading > .tablbl { animation: pulse 1.4s ease-in-out infinite; }
+  .sbtabs [role="tab"].loading::after { content: ""; width: 10px; height: 10px; box-sizing: border-box; border: 1.5px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin .8s linear infinite; }
+  @media (prefers-reduced-motion: reduce) { .sbtabs [role="tab"].loading > .tablbl, .sbtabs [role="tab"].loading::after { animation: none; } }
+  .sbtabs .iconbtn { margin-left: auto; }
+  .sbtabs .iconbtn + .iconbtn { margin-left: 0; }
+  /* Four tabs fit closer together; if they still don't, the close button stays in view. */
+  .sbtabs [role="tab"] { padding-left: 4px; padding-right: 4px; }
+  .tabbar > .colbtns { position: sticky; right: 0; background: var(--canvas); }
+  .sb:last-child { border-bottom: 0; }
+  .sb h2 { font-size: 12px; font-weight: 600; color: var(--fg-muted); margin: 0 0 8px; }
+  .sb .val { font-size: 14px; display: flex; align-items: center; gap: 6px; }
+  .sb .bar { margin: 6px 0 4px; }
+  .sb dl { margin: 0; display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; }
+  .sb .ext { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  .sb .ext { gap: 10px; }

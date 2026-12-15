@@ -1,0 +1,80 @@
+// Project status: sprint, epics, context health, PRs and QA (see ../status.mjs).
+import { JIRA_ISSUE_RE } from "../jira.mjs";
+import { ESTADO_ACTIONS, createStatus, epicsNotInDoc } from "../status.mjs";
+import { ESTADO_DIR, tilde } from "./config.mjs";
+import { gh } from "./gh.mjs";
+import { projectRepos } from "./github.mjs";
+import { L } from "./i18n.mjs";
+import { jiraApi, jiraCache, jiraConfig, jiraLinks } from "./jira-core.mjs";
+import { projectContext, sharedDoc } from "./project-context.mjs";
+import { qaByPrs } from "./qa-panel.mjs";
+import { docEpics } from "./teams.mjs";
+import { short } from "./util.mjs";
+
+export const statusApi = createStatus({ jira: jiraApi, gh: (args) => gh(args), dir: ESTADO_DIR, L });
+const estadoCache = new Map(); // project (with "dev:" before for the light one) -> { t, data, inflight }
+// Every section on its own: one that fails shows its error and the others still load. Cached a minute per project.
+// `light`: what a DEV sees (sprint, blockers, epics), from Jira alone: the PRs are in their GitHub tab.
+async function gatherStatus(project, light) {
+  const cfg = jiraConfig(), key = cfg ? jiraLinks[project] || null : null;
+  const part = (p) => p.then((data) => ({ data }), (e) => ({ error: short(e.message, 300) }));
+  const ovP = cfg && key ? part(jiraApi.overview(cfg, key, { docEpics: docEpics(project) })) : Promise.resolve({ data: null });
+  const reposP = light ? Promise.resolve([]) : projectRepos(project);
+  const [ov, sp, pr] = await Promise.all([
+    ovP,
+    cfg && key ? part(statusApi.sprint(cfg, key, ovP.then((r) => (r.data?.blocked?.issues || []).map((i) => i.key)))) : Promise.resolve({ data: null }),
+    part(reposP.then((repos) => statusApi.prs(repos))),
+  ]);
+  const qa = light ? null : await qaByPrs(ov.data?.qa || null, await reposP);
+  const url = sharedDoc(project), st = url ? projectContext.status(project) : null;
+  const epics = ov.data?.epics?.items || [];
+  const context = {
+    linked: !!url, url, title: st?.title || "", checkedAt: st?.checkedAt || 0, error: st?.error || "", failing: st?.failing || [],
+    folder: url ? projectContext.folder(project) : "",
+    // Only once there is a local copy and the epics could be read.
+    // With epics of its own, the document says which count: the rest of the open ones are the missing ones.
+    missingEpics: url && st?.checkedAt && !ov.data?.epics?.error ? ov.data?.epics?.fromDoc ? ov.data.epics.outside : epicsNotInDoc(epics, statusApi.contextText(projectContext.folder(project))) : null,
+    epicsChecked: epics.length,
+  };
+  const o = ov.data;
+  return {
+    project, at: Date.now(),
+    jira: { configured: !!cfg, linked: key, site: cfg?.site || "", projectUrl: o?.projectUrl || "", error: ov.error || "" },
+    sprint: sp.error ? { error: sp.error } : sp.data,
+    overview: o ? { linked: o.linked, site: o.site, blocked: o.blocked, epics: o.epics, qa, create: o.create } : null,
+    context, prs: pr.error ? { error: pr.error, flagged: [], all: [], open: 0 } : pr.data,
+  };
+}
+export function projectStatus(project, fresh, light = false) {
+  const id = (light ? "dev:" : "") + project, hit = estadoCache.get(id);
+  if (fresh) { jiraCache.clear(); estadoCache.delete(id); }
+  else if (hit?.inflight) return hit.inflight;
+  else if (hit && Date.now() - hit.t < 60_000) return Promise.resolve(hit.data);
+  const run = gatherStatus(project, light).then((data) => { estadoCache.set(id, { t: Date.now(), data }); return data; })
+    .catch((e) => { estadoCache.delete(id); throw e; });
+  estadoCache.set(id, { ...(hit || {}), inflight: run });
+  return run;
+}
+// What the page shows: the sprint without its full ticket list.
+export const statusForPage = (d) => ({ ...d, sprint: d.sprint?.list ? { ...d.sprint, list: undefined } : d.sprint, context: { ...d.context, folder: d.context.folder ? tilde(d.context.folder) : "" } });
+// A Claude action: writes what was gathered (plus what only that action needs) and returns its first message.
+export async function prepareStatus(project, action) {
+  const a = ESTADO_ACTIONS[action];
+  const d = await projectStatus(project, false);
+  const cfg = jiraConfig(), key = d.jira.linked;
+  const ov = d.overview;
+  const extra = {};
+  if (a.needs?.includes("tickets") && cfg && key) extra.tickets = await statusApi.tickets(cfg, key, d.sprint?.id).catch((e) => ({ error: short(e.message, 300) }));
+  if (a.needs?.includes("merged")) extra.merged = await statusApi.merged(d.prs?.repos || []).catch(() => []);
+  const w = statusApi.write(project, action, {
+    jiraKey: key, sprint: d.sprint, blocked: ov?.blocked?.issues || [], epics: ov?.epics?.items || [], qa: ov?.qa || null,
+    context: d.context, prs: d.prs, ...extra,
+  });
+  return { id: w.id, text: w.text, title: short(`${L(a.title)} · ${project}`, 80) };
+}
+
+// A PR was merged from the panel: its issue goes where the team's workflow says, or stays with a note (jira.mjs, merged).
+export async function jiraMerged(issueKey) {
+  const cfg = jiraConfig();
+  return cfg && JIRA_ISSUE_RE.test(issueKey) ? jiraApi.merged(cfg, issueKey) : {};
+}

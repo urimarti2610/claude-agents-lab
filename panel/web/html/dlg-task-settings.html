@@ -1,0 +1,16 @@
+<dialog id="taskSetDlg" aria-labelledby="tsTitle">
+  <form class="dlg" method="dialog">
+    <header><h2 id="tsTitle">{{task_settings.task_settings}}</h2></header>
+    <div class="main">
+      <label class="field"><span><input type="checkbox" id="tsFast"> {{task_settings.fast_mode_2}}</span> <small id="tsFastNote">{{task_settings.faster_answers_same_model_higher}}</small></label>
+      <label class="field">{{task_settings.response_style}} <small>{{task_settings.how_explains_things_like_output}}</small><select id="tsStyle" class="input"></select></label>
+      <label class="field">{{task_settings.spend_cap_per_session}} <small id="tsBudgetNote">{{task_settings.if_session_spends_more_claude}}</small><input id="tsBudget" class="input" type="number" min="0" max="1000" step="0.5" placeholder="{{task_settings.no_cap_placeholder}}"></label>
+      <label class="field">{{task_settings.backup_model}} <small>{{task_settings.if_chosen_model_overloaded_doesnt}}</small><select id="tsFallback" class="input"></select></label>
+      <p class="muted" style="margin:0;font-size:12px">{{task_settings.cap_backup_model_apply_next}}</p>
+    </div>
+    <footer>
+      <button class="btn" value="cancel" formnovalidate>{{common.cancel}}</button>
+      <button class="btn primary" id="tsSave" value="ok">{{common.save}}</button>
+    </footer>
+  </form>
+</dialog>

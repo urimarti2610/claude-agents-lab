@@ -1,0 +1,7 @@
+// Calls that go up the import graph. A base module calls hooks.x(); the module that knows how sets it when it loads.
+// This keeps the imports without cycles (modules.test.mjs checks it): prefer a plain import whenever one works.
+export const hooks = {
+  retireStale: () => false, // runtime.mjs: close a session that started with another account or other skills
+  refreshProjectTeam: () => {}, // teams.mjs: a project's linked document changed
+  flowOfKey: () => null, // teams.mjs: the Jira workflow of a Jira project
+};
