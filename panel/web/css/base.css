@@ -81,6 +81,9 @@
   .selpop .o[aria-disabled="true"] { color: var(--fg-muted); cursor: default; background: none; }
   .selpop .g { padding: 6px 10px 2px; font-size: 11px; font-weight: 600; color: var(--fg-muted); text-transform: uppercase; letter-spacing: .03em; }
   .selpop .g ~ .o { padding-left: 14px; }
+  .selpop [hidden] { display: none; }
+  .selpop .selfind { position: sticky; top: 0; z-index: 1; display: block; width: 100%; margin-bottom: 4px; padding: 4px 8px; font-size: 13px; box-shadow: 0 0 0 4px var(--canvas); }
+  .selpop .none { padding: 5px 10px; color: var(--fg-muted); }
   .counter { display: inline-block; min-width: 20px; padding: 0 6px; border-radius: 2em; font-size: 12px; font-weight: 500; line-height: 18px;
     text-align: center; background: color-mix(in srgb, var(--fg-muted) 18%, transparent); color: var(--fg); }
   .state { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 2em; font-size: 13px; font-weight: 500; color: #fff; line-height: 16px; }

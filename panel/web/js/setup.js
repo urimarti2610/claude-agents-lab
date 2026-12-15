@@ -156,10 +156,10 @@ refreshState().then(() => {
 (() => {
   const pop = el("div", "selpop"); pop.setAttribute("role", "listbox"); pop.tabIndex = -1;
   const top = "popover" in HTMLElement.prototype; if (top) pop.popover = "manual";
-  let sel = null, items = [], act = -1;
+  let sel = null, items = [], act = -1, find = null, empty = null; // find: the search box long lists get
   const close = (refocus) => {
     if (!sel) return;
-    const s = sel; sel = null; s.classList.remove("selopen");
+    const s = sel; sel = null; find = null; s.classList.remove("selopen");
     if (top && pop.matches(":popover-open")) pop.hidePopover(); pop.classList.remove("open");
     if (refocus) s.focus({ preventScroll: true });
   };
@@ -174,6 +174,18 @@ refreshState().then(() => {
       s.selectedIndex = it.opt.index;
       s.dispatchEvent(new Event("input", { bubbles: true })); s.dispatchEvent(new Event("change", { bubbles: true }));
     }
+  };
+  const shown = (i) => items[i] && !items[i].opt.disabled && !items[i].el.hidden;
+  const filter = () => {
+    const t = find.value.trim().toLowerCase();
+    for (const it of items) it.el.hidden = !!t && !it.el.textContent.toLowerCase().includes(t);
+    for (const g of pop.querySelectorAll(".g")) {
+      let n = g.nextElementSibling, any = false;
+      for (; n?.classList.contains("o"); n = n.nextElementSibling) any ||= !n.hidden;
+      g.hidden = !any;
+    }
+    empty.hidden = items.some((it) => !it.el.hidden);
+    mark(items.findIndex((_, i) => shown(i)), true);
   };
   const open = (s) => {
     close(false); sel = s; items = []; act = -1; pop.replaceChildren();
@@ -191,23 +203,32 @@ refreshState().then(() => {
       pop.append(d);
     }
     if (!items.length) { sel = null; return; }
+    if (items.length > 10) { // long lists (Jira boards, dashboards, sprints…) get a search box on top
+      find = el("input", "input selfind"); find.type = "search"; find.autocomplete = "off";
+      find.placeholder = L("common.search_options"); find.setAttribute("aria-label", L("common.search_options"));
+      find.oninput = filter;
+      empty = el("div", "none", L("common.no_options_match")); empty.hidden = true;
+      pop.prepend(find); pop.append(empty);
+    }
     // Inside a modal dialog the list must live in the dialog, or the dialog makes it unclickable.
     (s.closest("dialog") || document.body).append(pop);
     const r = s.getBoundingClientRect(), vh = innerHeight, below = vh - r.bottom - 8, above = r.top - 8;
     const up = below < 200 && above > below;
     Object.assign(pop.style, { minWidth: `${Math.max(160, r.width)}px`, maxHeight: `${Math.max(120, Math.min(360, up ? above : below))}px`,
-      left: "0px", top: "0px", bottom: "auto" });
+      left: "0px", top: "0px", bottom: "auto", height: "" });
     s.classList.add("selopen");
     if (top) pop.showPopover(); else pop.classList.add("open");
     const w = pop.offsetWidth, h = pop.offsetHeight;
+    if (find) pop.style.height = `${h}px`; // filtering must not make the list jump
     pop.style.left = `${Math.max(8, Math.min(r.left, innerWidth - w - 8))}px`;
     pop.style.top = `${up ? r.top - h - 4 : r.bottom + 4}px`;
     const cur = items.findIndex((it) => it.opt.selected);
     mark(cur >= 0 ? cur : items.findIndex((it) => !it.opt.disabled), true);
+    find?.focus({ preventScroll: true });
   };
   const usable = (t) => t instanceof HTMLSelectElement && !t.disabled && !t.multiple && t.size <= 1;
   document.addEventListener("mousedown", (e) => {
-    if (pop.contains(e.target)) { e.preventDefault(); return; } // keep focus on the select
+    if (pop.contains(e.target)) { if (e.target !== find) e.preventDefault(); return; } // keep focus where it is
     if (usable(e.target) && e.button === 0) {
       e.preventDefault();
       if (sel === e.target) return close(true);
@@ -217,13 +238,14 @@ refreshState().then(() => {
   document.addEventListener("keydown", (e) => {
     if (e.target instanceof HTMLSelectElement) e.target.classList.remove("bymouse"); // keyboard again: show the ring
     if (sel) {
-      const step = (d) => { let i = act; do { i += d; } while (items[i]?.opt.disabled); if (items[i]) mark(i, true); };
+      const step = (d) => { let i = act; do { i += d; } while (items[i] && !shown(i)); if (items[i]) mark(i, true); };
       const k = e.key;
       if (k === "ArrowDown") step(1); else if (k === "ArrowUp") step(-1);
-      else if (k === "Home") { act = -1; step(1); } else if (k === "End") { act = items.length; step(-1); }
-      else if (k === "Enter" || k === " ") pick(act);
+      else if (k === "Enter" || (k === " " && !find)) pick(act);
       else if (k === "Escape") close(true);
-      else if (k === "Tab") { close(false); return; }
+      else if (k === "Tab") { close(!!find); return; } // from the search box, Tab goes on from the select
+      else if (find) return; // everything else types in the search box
+      else if (k === "Home") { act = -1; step(1); } else if (k === "End") { act = items.length; step(-1); }
       else if (k.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
         const n = items.findIndex((it, i) => i > act && !it.opt.disabled && it.el.textContent.toLowerCase().startsWith(k.toLowerCase()));
         const m = n >= 0 ? n : items.findIndex((it) => !it.opt.disabled && it.el.textContent.toLowerCase().startsWith(k.toLowerCase()));
