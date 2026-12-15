@@ -29,7 +29,7 @@ import { createQa, QA_MODES } from "./qa.mjs";
 import { createReadiness, compact as readyCompact, findPlaywright, testingTools } from "./readiness.mjs";
 import { createStatus, epicsNotInDoc, ESTADO_ACTIONS } from "./status.mjs";
 import * as copilot from "./copilot.mjs";
-import { readUuids } from "./queue.mjs";
+import { cutTurn, readUuids } from "./queue.mjs";
 import { isAgentEvent, settledStatus, stillRunning } from "./background.mjs";
 import { addPrs, createsPr, deliveryBriefing, pendingPrs, prsIn, prState } from "./delivery.mjs";
 import { createAccount } from "./account.mjs";
@@ -390,6 +390,11 @@ const EN = {
   "Parado por ti": "Stopped by you",
   "Parado por ti. {n} mensaje(s) en cola sin enviar.": "Stopped by you. {n} queued message(s) not sent.",
   "Mensaje no encontrado": "Message not found",
+  "Cortado por ti para enviar ya {n} mensaje(s) en cola": "Cut short by you to send {n} queued message(s) now",
+  "No hay mensajes en cola: Claude ya los ha leído.": "There are no queued messages: Claude has already read them.",
+  "Claude ya está recibiendo los mensajes en cola.": "Claude is already getting the queued messages.",
+  "La tarea está arrancando: los mensajes salen en cuanto esté lista.": "The task is starting: the messages go out as soon as it is ready.",
+  "No se pudo cortar lo que Claude está haciendo. Los mensajes siguen en cola.": "Couldn't interrupt what Claude is doing. The messages are still queued.",
   "Claude ya lo ha leído. Si no quieres que siga con ello, pulsa Parar.": "Claude has already read it. If you don't want it to go on with it, press Stop.",
   "Modo no válido": "Invalid mode",
   "Archivo no válido": "Invalid file",
@@ -1539,7 +1544,13 @@ function handleMessage(chat, msg) {
     clearTimeout(rtc?.settleTimer);
     settleChat(chat);
     chat.turns = (chat.turns || 0) + 1;
-    if (msg.is_error || msg.subtype !== "success") {
+    // Cut short by "Enviar ya": Claude goes straight on with the queued messages, so the task neither failed nor is ready.
+    const cut = rtc?.cutting && cutTurn(msg);
+    if (rtc) rtc.cutting = false;
+    if (cut) {
+      if (chat.log.some((e) => e.queued)) { chat.awaitingAgents = false; chat.status = "working"; chat.activity = L("Pensando"); chat.activityIcon = "sync"; }
+      touch(chat);
+    } else if (msg.is_error || msg.subtype !== "success") {
       touch(chat, { t: "error", text: L("La tarea se cortó: ") + (msg.subtype || "error") });
     } else {
       touch(chat, { t: "done", text: L("Terminado en {n} s", { n: Math.round((msg.duration_ms || 0) / 1000) }), turnTokens: (msg.usage?.input_tokens || 0) + (msg.usage?.output_tokens || 0) + (msg.usage?.cache_read_input_tokens || 0) + (msg.usage?.cache_creation_input_tokens || 0) });
@@ -5286,6 +5297,7 @@ const server = http.createServer(async (req, res) => {
   if (action === "stop") {
     // Stop means stop: the messages still queued behind the turn are dropped too, instead of running next.
     const rt = runtime.get(chat.id);
+    if (rt) rt.cutting = false;
     const gone = new Set(rt?.input.dropAll());
     for (const [u, id] of held) if (id === chat.id) { held.delete(u); gone.add(u); }
     if (rt) {
@@ -5307,6 +5319,23 @@ const server = http.createServer(async (req, res) => {
     for (const e of chat.log) if (e.queued && gone.has(e.uuid)) { unsent(chat, e); n++; }
     touch(chat, { t: "system", icon: "stop", text: n ? L("Parado por ti. {n} mensaje(s) en cola sin enviar.", { n }) : L("Parado por ti") });
     return sendJSON(res, 200, { ok: true, unsent: n });
+  }
+
+  // "Enviar ya": cuts what Claude is doing so it reads every queued message now, in order.
+  if (action === "sendnow") {
+    const rt = runtime.get(chat.id), waiting = chat.log.filter((e) => e.queued);
+    if (!waiting.length) return sendJSON(res, 409, { error: L("No hay mensajes en cola: Claude ya los ha leído.") });
+    if (!rt || rt.retired || waiting.some((e) => held.has(e.uuid))) return sendJSON(res, 409, { error: L("La tarea está arrancando: los mensajes salen en cuanto esté lista.") });
+    // A second click must not cut the turn that is about to read them.
+    if (rt.cutting || waiting.some((e) => rt.forced?.has(e.uuid))) return sendJSON(res, 409, { error: L("Claude ya está recibiendo los mensajes en cola.") });
+    rt.cutting = true;
+    rt.forced = new Set(waiting.map((e) => e.uuid));
+    try { await rt.q.interrupt(); } catch {
+      rt.cutting = false; rt.forced = null;
+      return sendJSON(res, 502, { error: L("No se pudo cortar lo que Claude está haciendo. Los mensajes siguen en cola.") });
+    }
+    touch(chat, { t: "system", icon: "zap", text: L("Cortado por ti para enviar ya {n} mensaje(s) en cola", { n: waiting.length }) });
+    return sendJSON(res, 200, { ok: true });
   }
 
   // A message sent while Claude works, taken back before Claude reads it. Its text goes back to the message box.

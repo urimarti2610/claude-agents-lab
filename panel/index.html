@@ -1058,6 +1058,7 @@
   #queue { display: grid; gap: 6px; }
   #queue[hidden] { display: none; }
   #queue .qhead { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--fg-muted); }
+  #queue .qhead .linkbtn { margin: 0 0 0 auto; flex: none; display: inline-flex; gap: 4px; align-items: center; }
   #queue .qmsg { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: start; padding: 6px 10px;
     border: 1px dashed var(--border); border-radius: var(--radius); background: var(--canvas-subtle); }
   #queue .qmsg > .oct { color: var(--fg-muted); margin-top: 3px; }
@@ -2490,6 +2491,8 @@ const EN = {
   "Cancelado: Claude no lo leerá.": "Cancelled: Claude will not read it.",
   "Claude no lo leerá. Si cambias de idea, recupera el texto desde la conversación.": "Claude will not read it. If you change your mind, recover the text from the conversation.",
   "{n} en cola: Claude los leerá cuando acabe el paso en curso": "{n} queued: Claude will read them when the current step ends",
+  "Enviar ya": "Send now",
+  "Corta lo que Claude está haciendo y le pasa ya todos los mensajes en cola. Lo que ya ha hecho se queda.": "Interrupts what Claude is doing and gives it all the queued messages now. What it has already done stays.",
   "{n} adjunto(s)": "{n} attachment(s)",
   "En cola · sin enviar": "Queued · not sent yet",
   "Claude no lo leerá. El texto vuelve al cuadro de mensaje para cambiarlo o enviarlo luego.": "Claude won't read it. The text goes back to the message box to change it or send it later.",
@@ -5200,12 +5203,17 @@ function queuedActs(e) {
     msgBtn("pencil", L("Editar"), L("Claude no lo leerá. El texto vuelve al cuadro de mensaje para cambiarlo o enviarlo luego."), (ev) => unsendMsg(e, ev.currentTarget)),
     msgBtn("x", L("Cancelar"), L("Claude no lo leerá. Si cambias de idea, recupera el texto desde la conversación."), (ev) => unsendMsg(e, ev.currentTarget, false))];
 }
+async function sendQueueNow(btn) {
+  btn.disabled = true;
+  try { await api(`/api/chats/${current.id}/sendnow`, {}); } catch (err) { btn.disabled = false; toast(err.message, 6000, "error"); }
+}
 // The messages waiting for Claude, stacked above the message box in the order they will be read.
 function renderQueue() {
   const box = $("#queue"), q = (current?.log || []).filter((e) => e.t === "user" && e.queued);
   box.hidden = !q.length;
   if (!q.length) return box.replaceChildren();
-  const head = el("div", "qhead"); head.append(oct("clock"), el("span", null, L("{n} en cola: Claude los leerá cuando acabe el paso en curso", { n: q.length })));
+  const head = el("div", "qhead"); head.append(oct("clock"), el("span", null, L("{n} en cola: Claude los leerá cuando acabe el paso en curso", { n: q.length })),
+    msgBtn("zap", L("Enviar ya"), L("Corta lo que Claude está haciendo y le pasa ya todos los mensajes en cola. Lo que ya ha hecho se queda."), (ev) => sendQueueNow(ev.currentTarget)));
   box.replaceChildren(head, ...q.map((e) => {
     const r = el("div", "qmsg"), t = el("div", "qtxt", e.text);
     if (e.files?.length) t.append(el("small", null, L("{n} adjunto(s)", { n: e.files.length })));
