@@ -558,5 +558,21 @@
     "panel_folder_branch_b_task": "la carpeta del panel está en la rama {b} y una tarea trabaja en ella",
     "panel_folder_unsaved_changes_task": "hay cambios sin guardar en la carpeta del panel y una tarea trabaja en ella",
     "there_local_commits_m_arent": "hay commits locales en {m} que no están en origin"
+  },
+  "draft": {
+    "cant_create_pages_space": "Tu cuenta no puede crear páginas en ese espacio de Confluence",
+    "connect_jira_first": "Conecta Jira primero: Confluence usa la misma cuenta",
+    "design": "Diseño",
+    "epics": "Épicas",
+    "not_a_link": "Eso no es un enlace",
+    "other_documents": "Otros documentos",
+    "page_title_exists": "Ya hay una página con ese título en el espacio: cambia el nombre del proyecto",
+    "pick_space": "Elige un espacio de Confluence",
+    "product": "Producto",
+    "project_needs_name": "Pon un nombre al proyecto",
+    "qa": "QA",
+    "repos": "Repos",
+    "team": "Equipo",
+    "technical_design": "Diseño técnico"
   }
 }

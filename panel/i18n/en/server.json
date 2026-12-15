@@ -558,5 +558,21 @@
     "panel_folder_branch_b_task": "the panel folder is on branch {b} and a task is working in it",
     "panel_folder_unsaved_changes_task": "the panel folder has unsaved changes and a task is working in it",
     "there_local_commits_m_arent": "there are local commits on {m} that aren't on origin"
+  },
+  "draft": {
+    "cant_create_pages_space": "Your account can't create pages in that Confluence space",
+    "connect_jira_first": "Connect Jira first: Confluence uses the same account",
+    "design": "Design",
+    "epics": "Epics",
+    "not_a_link": "That isn't a link",
+    "other_documents": "Other documents",
+    "page_title_exists": "There is already a page with that title in the space: change the project's name",
+    "pick_space": "Pick a Confluence space",
+    "product": "Product",
+    "project_needs_name": "Give the project a name",
+    "qa": "QA",
+    "repos": "Repos",
+    "team": "Team",
+    "technical_design": "Technical design"
   }
 }
