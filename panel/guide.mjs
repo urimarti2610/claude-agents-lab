@@ -29,7 +29,8 @@ function facts(f) {
 const NO_DOC = `This project has no shared document, so there is nowhere to save it yet. Say so, and offer:
 
 - Link one that exists: Preferencias → Proyectos → Documento compartido, paste the URL of a Confluence page or of a Markdown file on GitHub, Vincular. The person does it; you can't.
-- Write one: ask where it should live, create it there only once they say yes, and give them the link to paste in Preferencias.
+- Create one in the panel: Preferencias → Proyectos → Crear el documento de un proyecto. It asks for the Confluence pages, epics, other files and team document, and creates the page. The person does it.
+- Write one yourself: ask where it should live, create it there only once they say yes, and give them the link to paste in Preferencias.
 
 Don't put it in CLAUDE.md, a README or your own memory instead without asking: the rest of the team would not get it there.`;
 
@@ -71,7 +72,7 @@ If what has to change is a linked page kept somewhere else, ${sourceOf(f.doc.url
 
 Never edit the files in the local copy: the panel overwrites them. It downloads the change by itself within 5 minutes, or at once with Actualizar in Preferencias → Proyectos. Tasks read the new content from then on; a task that was already running keeps its old map of files until its session starts again.
 
-The document is links under free section titles. The panel downloads Confluence pages, Jira issues and GitHub Markdown files it links, one level deep; anything else (Figma, Google Docs, PDF) stays as a link. If it has an "Enlaces" / "Links" heading, links written in the introduction or in "Contexto" are not downloaded: put those under a section.`;
+The document is links under free section titles. The panel downloads Confluence pages, Jira issues and GitHub Markdown files it links, one level deep, and every page inside a Confluence folder it links; anything else (Figma, Google Docs, PDF) stays as a link. If it has an "Enlaces" / "Links" heading, links written in the introduction or in "Contexto" are not downloaded: put those under a section.`;
 
 const teamPart = (f) => `${f.team ? `It is ${line(f.team.url)}` : "No team document is linked: it is set in Preferencias → Equipo (which has a template), or by linking it from the \"Team\" section of the shared document"}. Other projects may share it, so show the change and get a yes before saving. Then save it like any other page${f.team && f.doc && sourceOf(f.team.url) === sourceOf(f.doc.url) ? " (as above)" : f.team ? (sourceOf(f.team.url) === "github" ? ", with a pull request" : ":\n\n" + CONFLUENCE) : ""}.
 
@@ -115,7 +116,7 @@ ${teamPart(f)}
 
 You can't press its buttons. Say where it is:
 
-- **Preferencias → Proyectos**: the shared document, language of what gets published, set up a project from a document.
+- **Preferencias → Proyectos**: the shared document, language of what gets published, set up a project from a document, create a project's document.
 - **Preferencias → Equipo**: team document and board.
 - **Top bar**: role (DEV, QA, EM, PM), spending, Nueva tarea (with its own branch and copy of the code).
 - **Side panel**: Detalles (context, quality), Jira (Dar a Claude, Probar (QA)), GitHub (PRs, Actions, security), Proyecto (sprint, epics, blockers, by role).

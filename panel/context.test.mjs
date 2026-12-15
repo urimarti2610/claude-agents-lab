@@ -43,6 +43,14 @@ function fakeApis() {
     if (u.hostname === SITE && u.pathname === "/wiki/api/v2/pages") {
       return json({ results: u.searchParams.getAll("id").filter((i) => s.pages[i]).map((i) => ({ id: i, title: s.pages[i].title, version: { number: s.pages[i].version } })) });
     }
+    const dir = /^\/wiki\/api\/v2\/folders\/(\d+)(\/descendants)?$/.exec(u.pathname);
+    if (u.hostname === SITE && dir) {
+      const f = s.folders?.[dir[1]];
+      if (!f) return json({}, 404);
+      if (!dir[2]) return json({ id: dir[1], title: f.title });
+      const at = Number(u.searchParams.get("cursor") || 0);
+      return json({ results: f.items.slice(at, at + 2), _links: at + 2 < f.items.length ? { next: `${u.pathname}?limit=250&depth=10&cursor=${at + 2}` } : {} });
+    }
     const pg = /^\/wiki\/api\/v2\/pages\/(\d+)$/.exec(u.pathname)?.[1];
     if (u.hostname === SITE && pg) {
       const x = s.pages[pg];
@@ -150,6 +158,37 @@ test("short links are followed through Confluence's redirects", async () => {
   apis.pages[300] = { title: "Main", version: 1, adf: { type: "doc", content: [h("Enlaces"), p(link(`https://${SITE}/wiki/x/kwEB`))] } };
   await ctx.sync("um", `https://${SITE}/wiki/spaces/UM/pages/300/Main`);
   assert.match(fs.readFileSync(path.join(ctx.folder("um"), "confluence/200.md"), "utf8"), /Spec v3/);
+});
+
+test("a folder brings every page inside it, and follows what is added and removed", async () => {
+  const { apis, ctx, url } = setup(), folder = `https://${SITE}/wiki/spaces/UM/folder/500?atlOrigin=x`;
+  const page = (id) => ({ id, type: "page", status: "current", title: "t" + id });
+  assert.deepEqual(classify(folder, SITE), { kind: "folder", id: "500", space: "UM" });
+  apis.folders = { 500: { title: "Specs 2026", items: [{ id: "501", type: "folder", title: "Sub" }, page("400"), page("401"), { id: "502", type: "whiteboard", title: "Pizarra" }, page("200")] } };
+  for (const i of [400, 401, 402]) apis.pages[i] = { title: "Página " + i, version: 1, adf: { type: "doc", content: [p(t("texto " + i))] } };
+  apis.pages[100].adf = { type: "doc", content: [h("Producto"), p(link(folder)), h("QA"), p(link(`https://${SITE}/wiki/spaces/UM/pages/200/Specs`))] };
+  const files = () => Object.fromEntries(ctx.files("um").files.map((f) => [f.file, f.section]));
+  await ctx.sync("um", url);
+  assert.equal(files()["confluence/400.md"], "Producto › Specs 2026");
+  assert.equal(files()["confluence/401.md"], "Producto › Specs 2026");
+  assert.equal(files()["confluence/200.md"], "QA", "linked on its own too: it stays in that section");
+  assert.deepEqual(ctx.files("um").others.map((o) => [o.title, o.url, o.error]), [["Pizarra", `https://${SITE}/wiki/spaces/UM/whiteboard/502`, ""]]);
+  assert.deepEqual(await ctx.previewFolder(folder), { title: "Specs 2026", pages: 3 });
+
+  // The document is the same; the folder has one page more and one less. Only the new one is downloaded.
+  apis.folders[500].items = [page("400"), page("402")];
+  apis.calls.length = 0;
+  await ctx.sync("um", url);
+  assert.ok(files()["confluence/402.md"] && !("confluence/401.md" in files()));
+  assert.deepEqual(apis.calls.filter((c) => /\/pages\/\d+\?/.test(c)), ["/wiki/api/v2/pages/402?body-format=atlas_doc_format"]);
+
+  // It can't be listed: the error shows and its pages stay, also the next time.
+  delete apis.folders[500];
+  for (let i = 0; i < 2; i++) {
+    await ctx.sync("um", url);
+    assert.equal(ctx.status("um").failing.length, 1);
+    assert.equal(files()["confluence/402.md"], "Producto › Specs 2026");
+  }
 });
 
 test("a source that fails keeps its old copy and the rest still sync", async () => {

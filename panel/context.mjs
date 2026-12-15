@@ -6,7 +6,8 @@
 //
 // The document is a set of links under free section titles (Team, Product, QA, Epics…): each link keeps its section and
 // its text. Three names are special: "Repos" (org/repo lines), "Enlaces"/"Links", and "Contexto" (free text: its links
-// don't count when there is an Enlaces heading). Only one level deep: linked pages' own links are not followed. What
+// don't count when there is an Enlaces heading). Only one level deep: linked pages' own links are not followed. A link to
+// a Confluence folder stands for every page inside it, subfolders included. What
 // can't be downloaded (Figma, Google Docs, PDFs…) stays listed as a link, for Claude to open if it has a connector for it.
 import { sourceL } from "./i18n/index.mjs";
 import fs from "node:fs";
@@ -334,7 +335,7 @@ function ghApiDefault(apiPath) {
 
 // ---------- Which source a link is ----------
 
-// → { kind: "confluence", id } | { kind: "confluence", tiny } | { kind: "jira", key } | { kind: "github", owner, repo, ref, path }
+// → { kind: "confluence", id } | { kind: "confluence", tiny } | { kind: "folder", id, space } | { kind: "jira", key } | { kind: "github", owner, repo, ref, path }
 //   | { kind: "link" } (anything else, Figma included: listed, never downloaded). Confluence and Jira only on the person's own site (none without Jira).
 export function classify(url, site) {
   let u;
@@ -343,6 +344,8 @@ export function classify(url, site) {
   if (site && u.hostname === site) {
     const page = /^\/wiki\/spaces\/[^/]+\/pages\/(?:edit-v2\/)?(\d{1,20})/.exec(u.pathname)?.[1] || (/^\/wiki\/pages\/viewpage\.action$/.test(u.pathname) && /^\d{1,20}$/.test(u.searchParams.get("pageId") || "") ? u.searchParams.get("pageId") : null);
     if (page) return { kind: "confluence", id: page };
+    const dir = /^\/wiki\/spaces\/([^/]+)\/folder\/(\d{1,20})(?:\/|$)/.exec(u.pathname);
+    if (dir) return { kind: "folder", id: dir[2], space: dir[1] };
     // A space's front page: /wiki/spaces/KEY/overview?homepageId=123 (what the browser shows when you open a space).
     const home = u.searchParams.get("homepageId");
     if (/^\/wiki\/spaces\/[^/]+\/overview$/.test(u.pathname) && /^\d{1,20}$/.test(home || "")) return { kind: "confluence", id: home };
@@ -426,6 +429,21 @@ export function createContext({ dir, atlassian, L = sourceL, fetchImpl = (...a) 
     try { adf = JSON.parse(j.body?.atlas_doc_format?.value || "null"); } catch {}
     const web = j._links?.webui ? site(cfg) + "/wiki" + j._links.webui : `${site(cfg)}/wiki/pages/viewpage.action?pageId=${id}`;
     return { id: String(j.id || id), title: j.title || id, version: j.version?.number ?? null, when: j.version?.createdAt || "", adf, url: web };
+  }
+  // A folder: its title and what is inside at any depth (the API goes 10 levels down), with pages to download and the
+  // rest (whiteboards, databases…), which have no text to read, as links.
+  async function folderItems(cfg, { id, space }) {
+    const { title = "" } = await call(site(cfg), `/wiki/api/v2/folders/${id}`, cfg), found = [];
+    let next = `/wiki/api/v2/folders/${id}/descendants?limit=250&depth=10`;
+    for (let i = 0; i < 4 && next; i++) {
+      const j = await call(site(cfg), next, cfg);
+      found.push(...(j.results || []).filter((x) => x.type !== "folder" && /^\d{1,20}$/.test(x.id) && (!x.status || x.status === "current")));
+      next = String(j._links?.next || "");
+      if (!next.startsWith(`/wiki/api/v2/folders/${id}/descendants?`)) next = "";
+    }
+    return { title, items: found.map((x) => x.type === "page"
+      ? { kind: "confluence", id: String(x.id), url: `${site(cfg)}/wiki/pages/viewpage.action?pageId=${x.id}`, title: x.title || "" }
+      : { kind: "link", url: `${site(cfg)}/wiki/spaces/${space}/${/^[a-z]+$/.test(x.type) ? x.type : "embed"}/${x.id}`, title: x.title || "" }) };
   }
   const pageMd = (p) => `# ${p.title}\n\n${L("common.font")}: ${p.url} · ${L("context.version_v", { v: p.version })}${p.when ? " · " + p.when.slice(0, 10) : ""}\n\n${adfToMarkdown(p.adf)}\n`;
 
@@ -570,9 +588,27 @@ export function createContext({ dir, atlassian, L = sourceL, fetchImpl = (...a) 
   // 2. What it links to.
     const wanted = [];
     let omitted = 0;
+    const direct = new Set(doc.links.map((l) => classify(l, cfg?.site)).filter((c) => c?.kind === "confluence" && c.id).map((c) => c.id));
     for (const link of doc.links) {
       const c = classify(link, cfg?.site);
       if (!c) continue;
+      if (c.kind === "folder") {
+        const section = doc.about[link]?.section || "";
+        let inside;
+        try {
+          const f = await folderItems(cfg, c);
+          inside = f.items.map((i) => ({ ...i, folder: link, section: [section, f.title].filter(Boolean).join(" › ") }));
+        } catch (e) {
+          // It can't be listed now: say it, and keep the pages it had.
+          inside = [{ kind: "folder", id: c.id, url: link, error: e.message }, ...(prev?.items || []).filter((i) => i.folder === link)];
+        }
+        // A page the document also links on its own goes where that link is.
+        inside = inside.filter((i) => i.kind !== "confluence" || !direct.has(i.id));
+        const room = Math.max(0, MAX_ITEMS - wanted.length);
+        omitted += Math.max(0, inside.length - room);
+        wanted.push(...inside.slice(0, room));
+        continue;
+      }
       if (wanted.length >= MAX_ITEMS) { omitted++; continue; }
       if (c.kind === "confluence" && c.tiny) {
         const known = old.get(link);
@@ -620,6 +656,7 @@ export function createContext({ dir, atlassian, L = sourceL, fetchImpl = (...a) 
           write(path.join(base, file), ghMd(g));
           return { kind: "github", owner: it.owner, repo: it.repo, ref: it.ref, path: it.path, url: it.url, title: g.title, version: g.version, file };
         }
+        if (it.kind === "folder") throw new Error(it.error);
         return { kind: "link", url: it.url };
       } catch (e) {
         // Keep the copy we had: stale with a warning is better than nothing.
@@ -629,9 +666,10 @@ export function createContext({ dir, atlassian, L = sourceL, fetchImpl = (...a) 
     // A few at a time, in the document's order, each with its section and (when it has no title of its own) its text there.
     const out = [];
     for (let i = 0; i < items.length; i += PARALLEL) {
-      for (const { error, section: _, ...r } of await Promise.all(items.slice(i, i + PARALLEL).map(one))) {
-        const a = doc.about[r.url] || {};
-        out.push({ ...r, title: (r.file && r.title) || a.label || r.url, ...(a.section && { section: a.section }), ...(error && { error }) });
+      const some = items.slice(i, i + PARALLEL), got = await Promise.all(some.map(one));
+      for (const [n, { error, section: _, folder: __, ...r }] of got.entries()) {
+        const it = some[n], a = it.folder ? { section: it.section, label: it.title } : doc.about[r.url] || {};
+        out.push({ ...r, title: (r.file && r.title) || a.label || r.url, ...(a.section && { section: a.section }), ...(it.folder && { folder: it.folder }), ...(error && { error }) });
       }
     }
 
@@ -692,6 +730,14 @@ export function createContext({ dir, atlassian, L = sourceL, fetchImpl = (...a) 
     return { title: d.title, url: d.url, version: String(d.version ?? ""), markdown: d.markdown };
   }
 
+  // What a link to a Confluence folder would bring: its title and how many pages.
+  async function previewFolder(url) {
+    const cfg = atlassian() || null, c = classify(url, cfg?.site);
+    if (c?.kind !== "folder") throw new Error(L("context.doesnt_exist_account_no_access"));
+    const f = await folderItems(cfg, c);
+    return { title: f.title, pages: f.items.filter((i) => i.kind === "confluence").length };
+  }
+
   // Reads a document without storing anything: what setting up its workspace would need (title and repos).
   async function preview(url) {
     const cfg = atlassian() || null;
@@ -704,6 +750,7 @@ export function createContext({ dir, atlassian, L = sourceL, fetchImpl = (...a) 
     folder,
     sync,
     preview,
+    previewFolder,
     readDoc,
     // Before a task starts: a check unless one just happened, waiting at most `wait` ms (then the local copy is used).
     async fresh(project, url, wait = 10_000) {

@@ -1,0 +1,14 @@
+<dialog id="newDocDlg" aria-labelledby="ndTitle">
+  <form class="dlg" method="dialog" id="ndForm">
+    <header><h2 id="ndTitle">{{newdoc.create_project_document}}</h2><p>{{newdoc.few_questions_panel_writes}}</p></header>
+    <ol class="steps" id="ndSteps"><li><span>{{common.project}}</span></li><li><span>{{newdoc.documents}}</span></li><li><span>{{common.epics}}</span></li><li><span>{{newdoc.other_files}}</span></li><li><span>{{common.team}}</span></li><li><span>{{newdoc.create}}</span></li></ol>
+    <div class="main" id="ndBody"></div>
+    <p id="ndOut" class="ndout" role="alert" hidden></p>
+    <footer>
+      <button class="btn" type="button" id="ndCancel">{{common.cancel}}</button>
+      <span style="flex:1"></span>
+      <button class="btn" type="button" id="ndBack">{{setup.back}}</button>
+      <button class="btn primary" type="button" id="ndNext">{{common.next}}</button>
+    </footer>
+  </form>
+</dialog>

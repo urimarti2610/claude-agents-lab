@@ -78,10 +78,10 @@ function proEmpty(project) {
     el("p", null, L("project_tab.confluence_page_projects_links_repos")), steps);
   if (!jiraStatus.configured) step(L("project_tab.connect_jira"), L("project_tab.panel_reads_confluence_jira_same"), btn("plug", L("common.connect_jira"), () => $("#jiraBtn").click()));
   step(L("project_tab.create_page_confluence"), L("project_tab.one_section_per_topic_links"),
-    el("pre", null, proTemplate()), btn("copy", L("project_tab.copy_example"), async () => {
+    btn("pencil", L("newdoc.create_answering_questions"), () => openNewDoc(project), " primary"), el("pre", null, proTemplate()), btn("copy", L("project_tab.copy_example"), async () => {
       try { await navigator.clipboard.writeText(proTemplate()); toast(L("project_tab.example_copied"), 2500, "success"); } catch (e) { toast(e.message, "error"); }
     }));
-  const add = () => btn("plus", L("project_tab.link_document"), (b) => b.replaceWith(docEditor(project, null, (ok) => { if (!ok) box.querySelector(".plink")?.replaceWith(add()); })), " primary");
+  const add = () => btn("plus", L("project_tab.link_document"), (b) => b.replaceWith(docEditor(project, null, (ok) => { if (!ok) box.querySelector(".plink")?.replaceWith(add()); })));
   step(L("project_tab.paste_link_here"), L("project_tab.panel_downloads_keeps_up_date"), add());
   return box;
 }
