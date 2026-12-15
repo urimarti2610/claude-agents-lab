@@ -1017,6 +1017,7 @@
   #suggest .sgbtn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #suggest .sgbtn:hover { color: var(--fg); border-color: var(--accent); }
   #suggest .sgbtn .oct { color: var(--accent); flex: none; }
+  #suggest .sgoff { font-size: 12px; color: var(--fg-muted); min-width: 0; }
   #suggest kbd { font: 11px var(--mono); color: var(--fg-muted); border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; }
   #cmdPop { position: absolute; left: 0; right: 0; bottom: calc(100% + 6px); z-index: 5; list-style: none; margin: 0; padding: 4px; background: var(--canvas);
     border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-overlay); max-height: 320px; overflow: auto; }
@@ -1855,6 +1856,11 @@
                   <option value="ask">Preguntarme antes: 10 s para aceptar el cambio</option>
                   <option value="auto">Cambiar sin preguntar</option>
                 </select></div></div>
+            <div class="prow"><div class="plbl"><label for="pSuggest">Respuestas propuestas cerca del límite</label><small>Al terminar, Claude propone tu siguiente mensaje. Cerca del límite de tu plan Claude Code deja de hacerlo para ahorrar; gastan muy poco. Al llegar al límite se paran siempre.</small></div>
+              <div class="pctl"><select id="pSuggest" class="input">
+                <option value="off">Pausarlas para ahorrar</option>
+                <option value="on">Mantenerlas</option>
+              </select></div></div>
           </div>
         </section>
         <section role="tabpanel" id="ppTasks" aria-labelledby="ptTasks" hidden>
@@ -2724,6 +2730,13 @@ const EN = {
   "{m} en las tareas rutinarias": "{m} for routine tasks",
   "Preguntarme antes: 10 s para aceptar el cambio": "Ask me first: 10 s to accept the switch",
   "Cambiar sin preguntar": "Switch without asking",
+  "Respuestas propuestas cerca del límite": "Suggested replies near the limit",
+  "Al terminar, Claude propone tu siguiente mensaje. Cerca del límite de tu plan Claude Code deja de hacerlo para ahorrar; gastan muy poco. Al llegar al límite se paran siempre.": "When it finishes, Claude suggests your next message. Near your plan's limit Claude Code stops doing it to save; they cost very little. At the limit they always stop.",
+  "Pausarlas para ahorrar": "Pause them to save",
+  "Mantenerlas": "Keep them",
+  "Respuestas propuestas en pausa: estás cerca del límite de tu plan ({r}).": "Suggested replies paused: you are near your plan's limit ({r}).",
+  "Respuestas propuestas en pausa: has llegado al límite de tu plan ({r}).": "Suggested replies paused: you have reached your plan's limit ({r}).",
+  "Abre Preferencias, donde puedes mantenerlas cerca del límite": "Opens Preferences, where you can keep them on near the limit",
   "Parece trabajo rutinario": "Looks like routine work",
   "¿Lo hace {m}? Es más barato y suele bastar. Si no eliges, sigue con {f}.": "Should {m} do it? It is cheaper and usually enough. If you don't choose, it stays on {f}.",
   "Cambiar a {m}": "Switch to {m}",
@@ -4851,9 +4864,21 @@ function renderAsks() {
 
 // ---------- suggested next message and /commands ----------
 function renderSuggest() {
-  const box = $("#suggest"), sg = current?.status === "idle" && current.suggestion;
-  box.hidden = !sg || !!$("#text").value;
+  const box = $("#suggest"), idle = current?.status === "idle", sg = idle && current.suggestion;
+  // No suggestion because the plan is near its limit: say so, or it looks like they are gone.
+  const lim = current?.planLimit, off = idle && !sg && current.turns && current.mode !== "plan" && lim && lim.until > Date.now() && (lim.full || !state.suggestNearLimit);
+  box.hidden = !(sg || off) || !!$("#text").value;
   if (box.hidden) return;
+  if (off) {
+    const t = el("span", "sgoff", L(lim.full ? "Respuestas propuestas en pausa: has llegado al límite de tu plan ({r})." : "Respuestas propuestas en pausa: estás cerca del límite de tu plan ({r}).", { r: resetText(lim.until) }));
+    if (!lim.full) {
+      const b = el("button", "linkbtn", L("Cambiar")); b.type = "button"; b.title = L("Abre Preferencias, donde puedes mantenerlas cerca del límite");
+      b.onclick = () => { $("#prefsBtn").click(); prefsTab($("#ptModel")); $("#pSuggest").focus(); };
+      t.append(" ", b);
+    }
+    box.replaceChildren(t);
+    return;
+  }
   const b = el("button", "sgbtn"); b.type = "button"; b.title = L("Claude cree que esto es lo siguiente que le pedirás. Pulsa para enviarlo ya (o Tab con el cuadro vacío para escribirlo y cambiarlo antes).");
   b.append(oct("sparkle-fill"), el("span", null, sg), el("kbd", null, "Tab"));
   b.onclick = sendSuggestion;
@@ -6404,7 +6429,7 @@ $("#spendBtn").onclick = () => { $("#spendDlg").showModal(); loadSpend(); };
 $("#spendDays").onchange = loadSpend;
 $("#prefsBtn").onclick = () => {
   if (!$("#pMode").options.length) for (const [v, label, help] of MODES) { const o = el("option", null, label); o.value = v; o.title = help; $("#pMode").append(o); }
-  fillModels($("#pModel"), prefs.model); fillEfforts($("#pEffort"), prefs.model, prefs.effort); fillAuto($("#pAuto"), prefs.autoModel); $("#pAutoAccept").value = prefs.autoAccept ? "auto" : "ask";
+  fillModels($("#pModel"), prefs.model); fillEfforts($("#pEffort"), prefs.model, prefs.effort); fillAuto($("#pAuto"), prefs.autoModel); $("#pAutoAccept").value = prefs.autoAccept ? "auto" : "ask"; $("#pSuggest").value = state.suggestNearLimit ? "on" : "off";
   $("#pLang").value = LANG; $("#pMode").value = prefs.mode; $("#pWorktree").value = prefs.worktree; $("#pPlus").value = prefs.plus; $("#pMerge").value = prefs.merge; $("#pMascot").value = prefs.mascot === false ? "off" : "on";
   keysDraft = JSON.parse(JSON.stringify(keys)); recording = null; renderKeys();
   chatTextControls(chatText);
@@ -6669,6 +6694,12 @@ $("#pRole").addEventListener("keydown", (e) => {
   if (j === undefined) return;
   e.preventDefault(); roleDraft = order[(j + 4) % 4]; renderRole(); $(`#pRole [data-role="${roleDraft}"]`).focus();
 });
+async function saveSuggest() {
+  const on = $("#pSuggest").value === "on";
+  if (on === !!state.suggestNearLimit) return;
+  try { await api("/api/suggestions", { nearLimit: on }); state.suggestNearLimit = on; renderSuggest(); }
+  catch (e) { toast(e.message, 6000, "error"); }
+}
 async function saveRole() {
   if (roleDraft === (state.role || "dev")) return;
   try {
@@ -6912,6 +6943,7 @@ $("#pRootBtn").onclick = () => pickRoot();
 $("#pSetup").onclick = () => { $("#prefsDlg").close(); openSetup(); };
 $("#pSave").onclick = async () => {
   await saveRole();
+  await saveSuggest();
   await saveProjLang();
   await saveProjDoc();
   prefs = { model: $("#pModel").value, autoModel: $("#pAuto").value, autoAccept: $("#pAutoAccept").value === "auto", effort: $("#pEffort").value, mode: $("#pMode").value, worktree: $("#pWorktree").value, plus: $("#pPlus").value, merge: $("#pMerge").value, mascot: $("#pMascot").value === "on" };

@@ -496,6 +496,7 @@ const EN = {
   "Ya no lo encuentro en este ordenador": "I can no longer find it on this computer",
   "Índice": "Index",
   "Rol no válido": "Invalid role",
+  "Valor no válido": "Invalid value",
   "Conecta Jira primero": "Connect Jira first",
   "Tablero no válido": "Invalid board",
   "Ticket no válido": "Invalid issue",
@@ -1249,6 +1250,8 @@ function startRuntime(chat) {
       additionalDirectories: [UPLOADS, EVIDENCE, ...(shared ? [projectContext.folder(chat.project)] : []), ...(chat.qaDir && fs.existsSync(chat.qaDir) ? [chat.qaDir] : []), ...(chat.estadoDir && fs.existsSync(chat.estadoDir) ? [chat.estadoDir] : [])],
       // After each turn, a guess of what you'll ask next (rides on the prompt cache, so nearly free).
       promptSuggestions: true,
+      // Claude Code stops them near the plan's limit (from 75 % of the week) unless this is set (Preferences → Modelo).
+      ...(panelConfig.suggestNearLimit === true && { env: { ...process.env, CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION: "true" } }),
       agentProgressSummaries: true,
       model: chat.modelPref || undefined,
       // Task settings (… → Ajustes de la tarea): spend cap and backup model only take effect when a session starts.
@@ -1406,6 +1409,13 @@ function handleMessage(chat, msg) {
       save(chat);
       broadcast({ type: "chat", chat: summary(chat), update: { id: entry.id, output: entry.output, outLines: entry.outLines, isError: entry.isError } });
     }
+    return;
+  }
+  // Near or at the plan's limit: the page says why there are no suggestions (see renderSuggest).
+  if (msg.type === "rate_limit_event") {
+    const r = msg.rate_limit_info || {};
+    const next = r.status && r.status !== "allowed" && r.resetsAt ? { full: r.status === "rejected", until: r.resetsAt * 1000 } : null;
+    if (JSON.stringify(next) !== JSON.stringify(chat.planLimit || null)) { chat.planLimit = next; touch(chat); }
     return;
   }
   if (msg.type === "prompt_suggestion") {
@@ -3881,7 +3891,7 @@ const server = http.createServer(async (req, res) => {
       // Archived tasks opened from the right panel, so its rows can still link to them.
       const archivedLinks = [...chats.values()].filter((c) => c.archived && (c.sources?.length || c.jiraKey))
         .map((c) => ({ id: c.id, title: c.title, project: c.project, repo: c.repo || "", updated: c.updated, archived: true, sources: c.sources || [], jiraKey: c.jiraKey || "", qa: c.qa || "" }));
-      return sendJSON(res, 200, { chats: list, projects: projs, spendToday: spend[today()] || 0, spendTotal: total, chromeDefault: chromeOn({}), archivedCount, archivedLinks, jiraSite: jiraConfig()?.site || "", root: tilde(DEV), rootLocked: ROOT_FROM_ENV, onboarded: !!panelConfig.onboarded, publishLang: panelConfig.publishLang || {}, role: ROLES.has(panelConfig.role) ? panelConfig.role : "dev", team: teamStatus(), teamBoard: teamBoard(), sharedDocs: sharedDocs(), started: BOOT, version, updatePending: update.pending ? { commits: update.pending.commits } : null });
+      return sendJSON(res, 200, { chats: list, projects: projs, spendToday: spend[today()] || 0, spendTotal: total, chromeDefault: chromeOn({}), archivedCount, archivedLinks, jiraSite: jiraConfig()?.site || "", root: tilde(DEV), rootLocked: ROOT_FROM_ENV, onboarded: !!panelConfig.onboarded, publishLang: panelConfig.publishLang || {}, role: ROLES.has(panelConfig.role) ? panelConfig.role : "dev", suggestNearLimit: panelConfig.suggestNearLimit === true, team: teamStatus(), teamBoard: teamBoard(), sharedDocs: sharedDocs(), started: BOOT, version, updatePending: update.pending ? { commits: update.pending.commits } : null });
     }
     if (parts[0] === "api" && parts[1] === "chats" && parts[2] && parts.length === 3) {
       const c = chats.get(parts[2]);
@@ -4515,6 +4525,16 @@ const server = http.createServer(async (req, res) => {
       } else return sendJSON(res, 400, { error: "action" });
     } catch (e) { return sendJSON(res, 400, { error: short(e.message, 300) }); }
     return sendJSON(res, 200, { ok: true, team: teamStatus() });
+  }
+  // Suggested next messages near the plan's limit: on or off (Preferences → Modelo).
+  if (url.pathname === "/api/suggestions") {
+    if (typeof body.nearLimit !== "boolean") return sendJSON(res, 400, { error: L("Valor no válido") });
+    if (body.nearLimit !== (panelConfig.suggestNearLimit === true)) {
+      saveConfig({ suggestNearLimit: body.nearLimit });
+      // It is set when Claude Code starts: idle tasks start again with their next message; busy ones keep theirs until they close.
+      for (const c of chats.values()) { const rt = runtime.get(c.id); if (rt && c.status === "idle" && !rt.bg.length) rt.input.close(); }
+    }
+    return sendJSON(res, 200, { ok: true, nearLimit: body.nearLimit });
   }
   // Who uses this panel (Preferences → General → Yo soy): dev, qa, em or pm. It changes what the page puts first.
   if (url.pathname === "/api/role") {
