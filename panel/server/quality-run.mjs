@@ -8,7 +8,7 @@ import { touch } from "./chats.mjs";
 import { EVIDENCE } from "./config.mjs";
 import { figmaConfig } from "./figma.mjs";
 import { L, langName, uiLang } from "./i18n.mjs";
-import { qualityPr, qualityToPr } from "./quality-pr.mjs";
+import { autoQualityToPr } from "./quality-pr.mjs";
 import { approvedSince, commandLanes, qualityName, qualityRuns, qualityScopes, qualityState } from "./quality-state.mjs";
 import { addSpend } from "./spend.mjs";
 import { CLAUDE } from "./system.mjs";
@@ -98,9 +98,8 @@ export async function runQuality(chat, { force = false, signal } = {}) {
     if (chat.activity?.startsWith(L("quality.checking_quality_x", { x: "" }))) { chat.activity = activity; chat.activityIcon = icon; }
   }
   if (!ac.signal.aborted) clean();
-  // Attached to its PR once: the comment follows each later check (same comment, new images).
-  if (!ac.signal.aborted) for (const name of ["", ...Object.keys(chat.quality.prs || {})]) if (qualityPr(chat, name)?.commentId)
-    qualityToPr(chat, name).catch((e) => touch(chat, { t: "error", text: L("quality.couldnt_update_report_pr") + short(e.message, 300) }));
+  // On its PR: attached once the checks pass, then the comment follows each later check (same comment, new images).
+  if (!ac.signal.aborted) autoQualityToPr(chat);
   pruneEvidence(chat);
   return failed;
 }

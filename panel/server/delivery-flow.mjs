@@ -8,6 +8,7 @@ import { runtime, save, summary, touch } from "./chats.mjs";
 import { broadcast } from "./events.mjs";
 import { ghJSON } from "./gh.mjs";
 import { L } from "./i18n.mjs";
+import { autoQualityToPr } from "./quality-pr.mjs";
 import { jiraApi, jiraCache, jiraConfig } from "./jira-core.mjs";
 import { teamFor } from "./teams.mjs";
 import { resultText } from "./tool-text.mjs";
@@ -33,7 +34,10 @@ export function notePrResults(chat, content) {
     const n = b.type === "tool_result" && calls?.get(b.tool_use_id);
     if (!n) continue;
     calls.delete(b.tool_use_id);
-    if (addPrs((chat.delivery ||= {}), prsIn(resultText(b.content), n))) touch(chat);
+    if (!addPrs((chat.delivery ||= {}), prsIn(resultText(b.content), n))) continue;
+    touch(chat);
+    // A new PR on checks that already passed: its report goes now. With changes since then, it goes after the next check.
+    if (!chat.qualityDirty) autoQualityToPr(chat);
   }
 }
 // What will happen at the end, known from the start: the page shows it above the message box.
