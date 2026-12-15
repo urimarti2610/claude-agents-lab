@@ -22,7 +22,7 @@ import { createUsage } from "./usage.mjs";
 import * as quality from "./quality.mjs";
 import { createContext } from "./context.mjs";
 import { GUIDE_SKILL, guideBriefing, writeGuide } from "./guide.mjs";
-import { pageSkill, parseTeamConfig, parseTeamDoc, roleInTeam, skillsFor, writePlugin } from "./team.mjs";
+import { pageSkill, parseTeamConfig, parseTeamDoc, roleInTeam, skillChanges, skillsFor, writePlugin } from "./team.mjs";
 import { AFTER_MERGE, flowSteps, kindOf, parseFlow, parseQaPlan } from "./flow.mjs";
 import { createTriage, BOARD_ID_RE } from "./triage.mjs";
 import { createJira, JIRA_KEY_RE, JIRA_ISSUE_RE } from "./jira.mjs";
@@ -1274,9 +1274,12 @@ function armIdle(chat) {
 
 // A session keeps the Claude account it started with. After switching accounts, close the ones that are not working:
 // they start again, with the new account, on their next message. Messages sent while it closes wait in rt.retired.
+// The same when the team's skills changed since it started (a document was updated): it starts again with the new ones,
+// but not while something it left in the background is still running.
 function retireStale(chat) {
   const rt = runtime.get(chat.id);
-  if (!rt || rt.retired || rt.account === account.key() || chat.status !== "idle" || chat.log.some((e) => e.queued)) return false;
+  if (!rt || rt.retired || chat.status !== "idle" || chat.log.some((e) => e.queued)) return false;
+  if (rt.account === account.key() && (rt.skills === teamSkillsSig(chat.project) || runningNow(chat).procs)) return false;
   rt.retired = [];
   rt.input.close();
   return true;
@@ -1285,7 +1288,7 @@ function retireStale(chat) {
 function startRuntime(chat) {
   const input = makeInput();
   account.check();
-  const rt = { account: account.key(), input, pending: new Map(), idleTimer: null, q: null, tools: new Map(), live: null, prCalls: new Map() };
+  const rt = { account: account.key(), skills: teamSkillsSig(chat.project), input, pending: new Map(), idleTimer: null, q: null, tools: new Map(), live: null, prCalls: new Map() };
   runtime.set(chat.id, rt);
 
   const canUseTool = (toolName, toolInput, { signal, suggestions }) =>
@@ -1798,8 +1801,8 @@ async function setTool(projectName, kind, name, enabled) {
       fs.writeFileSync(file, JSON.stringify(cur, null, 2) + "\n");
     }
   } else if (kind === "skill") {
+    const all = (await toolCatalog(proj.name)).skills.map((x) => x.name); // before the change: reading it again may rewrite skillsOn
     pref.skillsOff = flip(pref.skillsOff);
-    const all = catalogCache.get(proj.path)?.data.skills.map((x) => x.name) || [];
     pref.skillsOn = all.filter((n) => !pref.skillsOff.includes(n));
   } else throw new Error(L("Tipo no válido"));
   writeJSON(TOOLS_FILE, toolPrefs);
@@ -2248,6 +2251,17 @@ function buildTeams() {
   const role = myRole(), g = globalTeam();
   if (g && (g.builtFor !== role || !fs.existsSync(TEAM_PLUGIN))) { buildTeamPlugin(g, TEAM_PLUGIN, role); fs.mkdirSync(TEAM_DIR, { recursive: true }); writeJSON(TEAM_FILE, g); }
   for (const t of projectTeams.values()) if (t.builtFor !== role || !fs.existsSync(path.join(t.dir, "plugin"))) { fs.mkdirSync(t.dir, { recursive: true }); buildTeamPlugin(t, path.join(t.dir, "plugin"), role); }
+  applyTeamSkills();
+}
+// Skills that came or went: the lists of each project's skills are read again, and open tasks get them with their next message.
+const appliedSkills = new Map(); // project -> teamSkillsSig, the last time its lists were right
+function applyTeamSkills() {
+  const known = new Set([...appliedSkills.keys(), ...Object.keys(panelConfig.sharedDoc || {}), ...[...chats.values()].map((c) => c.project)]);
+  const changed = new Set([...known].filter((p) => appliedSkills.get(p) !== teamSkillsSig(p)));
+  if (!changed.size) return;
+  for (const p of changed) appliedSkills.set(p, teamSkillsSig(p));
+  catalogCache.clear(); commandsCache.clear();
+  for (const id of [...runtime.keys()]) { const c = chats.get(id); if (c && changed.has(c.project)) retireStale(c); }
 }
 function refreshProjectTeams() { for (const p of Object.keys(panelConfig.sharedDoc || {})) refreshProjectTeam(p); }
 function buildTeamPlugin(t, dir, role) {
@@ -2318,7 +2332,14 @@ const configStatus = (t) => t?.config && { board: boardOf(t)?.id || "", lang: t.
 const projectTeamsInfo = () => Object.fromEntries([...projectTeams].map(([p, t]) => [p, { url: t.url, title: t.title, skills: skillsFor(t.skills, myRole()).length, flowSkill: flowSkill(p), config: configStatus(t) }]));
 // The plugin for a session, and its skills' full names (plugin:skill) for a project that only allows some skills.
 const teamPlugins = (project) => { const t = teamFor(project), dir = t?.dir ? path.join(t.dir, "plugin") : TEAM_PLUGIN; return t?.plugin && fs.existsSync(dir) ? [{ type: "local", path: dir }] : undefined; };
-const teamSkillNames = (project) => { const t = teamFor(project); return t?.plugin ? skillsFor(t.skills, myRole()).map((x) => `${t.plugin}:${x.name}`) : []; };
+// Without the ones switched off for this project in "MCP, plugins y skills".
+const teamSkillsOn = (project) => {
+  const t = teamFor(project), off = toolPrefs[project]?.skillsOff || [];
+  return t?.plugin ? skillsFor(t.skills, myRole()).map((x) => ({ ...x, full: `${t.plugin}:${x.name}` })).filter((x) => !off.includes(x.full)) : [];
+};
+const teamSkillNames = (project) => teamSkillsOn(project).map((x) => x.full);
+// Changes only when what Claude would get changes, not with every version of the document.
+const teamSkillsSig = (project) => crypto.createHash("sha1").update(JSON.stringify(teamSkillsOn(project).map((x) => [x.full, x.title, x.description, x.body]))).digest("hex");
 // What every task knows about the panel (guide.mjs), with this project's facts as they are when its session starts.
 const guideOn = (project) => !toolPrefs[project]?.skillsOff?.includes(GUIDE_SKILL);
 function guidePlugin(project) {
@@ -5120,6 +5141,7 @@ const server = http.createServer(async (req, res) => {
     const known = async () => (await projectsNow()).some((p) => p.name === project);
     if (!(await known()) && !(invalidateGit(), await known())) return sendJSON(res, 404, { error: L("Ese proyecto no existe") });
     const map = { ...panelConfig.sharedDoc };
+    const before = teamSkillsOn(project);
     try {
       if (action === "link") {
         const link = String(body.url || "").trim();
@@ -5139,13 +5161,16 @@ const server = http.createServer(async (req, res) => {
       } else if (action === "sync") {
         if (!map[project]) return sendJSON(res, 400, { error: L("Este proyecto no tiene documento compartido") });
         await projectContext.sync(project, map[project]);
+        // Its skills may come, all or some, from the document in Preferences → Equipo.
+        const own = projectTeams.get(project), base = globalTeam();
+        if (panelConfig.teamDoc && (!own || !base || own.url === base.url)) await teamSync().catch(() => {});
       } else if (action === "clear") {
         projectContext.clear(project); refreshProjectTeam(project);
       } else return sendJSON(res, 400, { error: "action" });
     } catch (e) {
       return sendJSON(res, 400, { error: short(e.message, 300) });
     }
-    return sendJSON(res, 200, { ok: true, shared: map[project] ? sharedInfo(project) : null });
+    return sendJSON(res, 200, { ok: true, shared: map[project] ? sharedInfo(project) : null, skills: skillChanges(before, teamSkillsOn(project)) });
   }
   if (url.pathname === "/api/figma/config") {
     const token = String(body.token || "").trim();
