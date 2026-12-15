@@ -33,8 +33,9 @@ flowchart LR
   G --> A["New agent<br/>own branch ABC-12-…"]
 ```
 
-- **Issues** of the linked project, in one group per status: what is in progress first, then to do, then done, each in the
-  order of the team's workflow when its document defines one. Groups show how many issues they have and fold; the panel
+- **Issues** of the linked project, in one group per status, in the order of the board's columns (*To Do*, *Blocked*,
+  *In Progress*…): the team's board when it has this project's statuses, else the project's own. A status the board leaves
+  out goes where the team's workflow puts it, or with the ones of its category. Groups show how many issues they have and fold; the panel
   remembers it. Epics (and anything above them) are containers, not work, so they are left out.
 - **Each issue** is its title and one line with key, type and assignee. Click the title to open it: *Give to Claude*,
   *Test (QA)*, *Start* and the statuses it can move to. With a mouse, the main action (*Give to Claude*, or *Test (QA)*
@@ -50,22 +51,25 @@ flowchart LR
 - **Which agent works on what**: an issue that a panel task works on shows *Claude: <task>*; click it to open that
   task. The task, in turn, shows *This task works on ABC-12*.
 
-## The Proyecto tab (QA, EM, PM)
+## The Proyecto tab
 
-With the role select in the top bar set to **QA**, **EM** or **PM**, the side panel has a fourth tab next to Detalles, Jira
-and GitHub: **Proyecto**, on the project of the open task or folder. A **DEV** doesn't have it, nor the triage. What it
-shows, and in which order, comes from that setting:
+The side panel has a fourth tab next to Detalles, Jira and GitHub: **Proyecto**, on the project of the open task or folder.
+What it shows, and in which order, comes from the role select in the top bar:
 
 | Role | Sections, in order |
 | --- | --- |
+| **DEV** | Sprint, Create a ticket, Blockers, Epics. Read from Jira alone, without PRs or triage |
 | **QA** | For QA, Blockers, Epics, Create a ticket |
 | **EM** | Sprint, Blockers, Ask Claude, PRs, Epics, For QA, Context health, Create a ticket. Plus the **Triaje** button |
 | **PM** | Epics, Sprint, Ask Claude, Context health, Blockers, For QA, PRs, Create a ticket. Plus the **Triaje** button |
 
-The first three start open; what you fold or unfold is remembered in this browser. Changing role in Preferences opens the
-tab with the new view (or closes it for DEV).
+The first ones start open (two for DEV, three for QA, four for EM and PM); what you fold or unfold is remembered in this
+browser. Changing role redraws the tab.
 
-## Project overview (QA, EM, PM)
+A project with no shared document shows none of this, whatever the role: the tab explains what the document is and how to
+add it (connect Jira if it isn't, create the page from an example to copy, paste its link). Once linked, the sections appear.
+
+## Project overview
 
 These sections read the linked Jira project:
 
@@ -80,7 +84,7 @@ Searches are cached for 60 seconds, like the rest of the tab; ↻ reads them aga
 fields have a different id on each site: the panel finds them once a day in `/rest/api/3/field`. Calendars (sprint
 reviews, release dates) are not part of it.
 
-## Project status (EM, PM)
+## Project status (EM, PM; the sprint, DEV too)
 
 For **EM** and **PM**, the Proyecto tab adds the state of the sprint, the PRs and the project's context, with Claude actions
 for the people who manage it. In Detalles, *Calidad* and *MCP y skills* move below and start folded (once; they open again
@@ -116,7 +120,7 @@ map. Archiving the task deletes its folder; one prepared but never started is de
 | **Continue with Claude** | On a ticket whose Claude task is archived (the ticket keeps the link to it): reactivates that task with its conversation, its copy and its branch, ready for you to write what is missing. Nothing is sent. If the branch was deleted after the merge, it is made again from the remote; if Claude Code no longer keeps the conversation (it deletes them after 30 days by default), the panel says so and Claude starts without remembering it. *New task* starts another one instead. |
 | **Test (QA)** | Opens a **new Claude task that tests the issue** (see [Testing an issue](#testing-an-issue-qa)). Inside every open issue; it is the main (green) button with the QA role or when the status name reads like QA or review (*Ready for QA*, *In review*, *Testing*, *Validación*…). It doesn't touch the issue. If an open QA task for it exists, the button says *Open QA* and opens it. |
 | **Start** | Only assigns it to you and moves it to *in progress*, for work you do yourself. |
-| **Move to** | Inside an open issue. Moves the issue to any status its workflow allows from where it is now (Jira decides which). |
+| **Change status** | Inside an open issue: its current status → a menu with the ones its workflow allows from there (Jira decides which), in the board's order, and **Confirm**. Nothing moves until you confirm; before that it shows what the status means for the team and which steps the move would skip. |
 | **New issue (+)** | Creates an issue in the linked project (type *Task*, or the project's first standard type), assigned to you, with an optional description. |
 | **Create and give to Claude** | The same, and right away hands it to a new agent as above. |
 | Open in Jira | Opens the issue in your browser. |
@@ -229,7 +233,7 @@ when you point at it.
   and without skipping statuses.
 - **Merging a PR** moves its ticket to the status after the merge only when the document says the panel moves it. If Jira
   or a person does, the panel leaves it and says so.
-- **Move to**: a move that skips statuses names them and asks for a second click.
+- **Change status**: a move that skips statuses names them before you confirm it.
 - **QA**: the queue is grouped by *ready for QA*, *in QA* and *verification after the deploy*; code review is no longer in
   it. *Listo para probar* counts only the first two; past those, a ticket shows *Ya pasó QA*.
 - **EM and PM**: *Por estado* in the Proyecto tab shows the active sprint along the workflow: tickets per status, blocked

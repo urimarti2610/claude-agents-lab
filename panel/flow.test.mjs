@@ -2,7 +2,7 @@
 // with a ticket when it's started or its PR is merged, against a fake Jira (no real tickets are moved).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseFlow, matchFlow, kindOf, mergedState, startState, skipped, flowSteps } from "./flow.mjs";
+import { parseFlow, matchFlow, kindOf, mergedState, startState, skipped, flowSteps, statusOrder } from "./flow.mjs";
 import { createJira } from "./jira.mjs";
 import { parseTeamDoc, TEMPLATE } from "./team.mjs";
 import { computeSprint } from "./status.mjs";
@@ -148,4 +148,27 @@ test("a ticket past QA is not ready to test", () => {
   const prs = [{ repo: "o/r", number: 1, state: "MERGED", ci: { state: "success" } }];
   assert.equal(verdict({ status: "Ready for deployment", past: true, prs }).label, "Ya pasó QA");
   assert.equal(verdict({ status: "Ready for QA", stage: "ready", prs }).level, "green");
+});
+
+test("statuses in the order of the board's columns, with the ones it leaves out in their place", async () => {
+  const blocked = { id: "9", name: "Blocked", category: "indeterminate" }, all = [...STATUSES].reverse().concat(blocked);
+  const board = ["1", "9", "2", "3", "4", "5", "8"]; // To Do, Blocked, In Progress… without the two deploy statuses
+  const names = ["To Do", "Blocked", "In Progress", "In Code Review", "Ready for QA", "In QA"];
+  assert.deepEqual(statusOrder(all, board, matchFlow(flowOf(PLAIN), all)), [...names, "Ready for Deployment", "Post Deploy Verification", "Done"]);
+  // No board: the workflow's order; neither: to do, in progress, done.
+  assert.deepEqual(statusOrder(all, [], matchFlow(flowOf(PLAIN), all)), [...STATUSES.slice(0, 7).map((s) => s.name), "Blocked", "Done"]);
+  assert.deepEqual(statusOrder([SIMPLE[2], SIMPLE[1], SIMPLE[0]]), ["To Do", "In Progress", "Done"]);
+
+  // The first board with this project's statuses rules; one of another project or that fails is passed over.
+  const asked = [], f = async (url) => {
+    const p = new URL(url).pathname; asked.push(p);
+    const of = (ids) => new Response(JSON.stringify({ columnConfig: { columns: ids.map((id) => ({ name: "c" + id, statuses: [{ id }] })) } }));
+    if (p.endsWith("/UM/statuses")) return new Response(JSON.stringify([{ statuses: all.map((x) => ({ id: x.id, name: x.name, statusCategory: { key: x.category } })) }]));
+    if (p.endsWith("/board/5/configuration")) return new Response("{}", { status: 404 });
+    if (p.endsWith("/board/6/configuration")) return of(["100", "101"]);
+    return of(board);
+  };
+  const o = await createJira({ fetchImpl: f }).order(CFG, "UM", [5, 6, 7, 8]);
+  assert.deepEqual(o.slice(0, 6), names); assert.equal(o.at(-1), "Done");
+  assert.ok(!asked.some((p) => p.includes("/board/8/")));
 });

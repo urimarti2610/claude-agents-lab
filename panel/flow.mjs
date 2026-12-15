@@ -119,6 +119,26 @@ export function skipped(flow, from, to) {
   return a < 0 || b < 0 ? [] : flow.states.slice(a + 1, Math.max(a + 1, b)).filter((s) => s.id).map((s) => s.name);
 }
 
+/**
+ * A project's statuses ([{ id, name, category }]) in the order its board shows them: `columns` are the status ids of the
+ * board's columns, left to right. One the board leaves out goes after the status the team's workflow puts before it, or
+ * else after the ones of its category (to do, in progress, done).
+ */
+export function statusOrder(statuses, columns = [], flow = null) {
+  const out = [], rank = { new: 0, indeterminate: 1, done: 2 }, byId = new Map(statuses.map((s) => [String(s.id), s]));
+  const add = (s, at) => { if (s && !out.includes(s)) out.splice(at, 0, s); };
+  for (const id of columns) add(byId.get(String(id)), out.length);
+  let prev = null;
+  for (const f of flow?.states || []) {
+    const s = byId.get(f.id);
+    if (!s) continue;
+    add(s, prev ? out.indexOf(prev) + 1 : 0);
+    prev = s;
+  }
+  for (const s of statuses) add(s, out.findLastIndex((x) => (rank[x.category] ?? 0) <= (rank[s.category] ?? 0)) + 1);
+  return out.map((s) => s.name);
+}
+
 // What the page shows of each step: besides the document's own words, what the panel does there.
 export function flowSteps(flow) {
   const start = startState(flow), review = reviewState(flow.states), merged = mergedState(flow);

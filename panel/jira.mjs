@@ -2,7 +2,7 @@
 // short cache, issue creation, and the project overview (blockers, epics, QA) that the Proyecto tab
 // shows to QA, product and engineering managers. Kept apart from server.mjs so it can be tested with a fake fetch.
 
-import { AFTER_MERGE, kindOf, matchFlow, mergedState, reviewState, skipped, startState, stateIndex, stateOf } from "./flow.mjs";
+import { AFTER_MERGE, kindOf, matchFlow, mergedState, reviewState, skipped, startState, stateIndex, stateOf, statusOrder } from "./flow.mjs";
 
 export const JIRA_KEY_RE = /^[A-Z][A-Z0-9_]{0,19}$/;
 export const JIRA_ISSUE_RE = /^[A-Z][A-Z0-9_]{0,19}-\d{1,9}$/;
@@ -96,6 +96,19 @@ export function createJira({ L = (s, v) => (v ? s.replace(/\{(\w+)\}/g, (_, k) =
   }
   // The team's workflow if this project follows it, else null.
   const flowFor = async (cfg, key) => (teamFlow(key) ? matchFlow(teamFlow(key), await statuses(cfg, key)) : null);
+
+  // The project's status names as its board shows them, left to right. `boardIds`: the first one that has this project's
+  // statuses gives the order (the team's board may belong to another project); without any, the workflow or the categories do.
+  async function order(cfg, key, boardIds = []) {
+    const all = await statuses(cfg, key);
+    let columns = [];
+    for (const id of boardIds) {
+      const conf = await cached(cfg, `/rest/agile/1.0/board/${encodeURIComponent(id)}/configuration`, 600_000).catch(() => null);
+      columns = (conf?.columnConfig?.columns || []).flatMap((c) => (c.statuses || []).map((s) => String(s.id)));
+      if (all.some((s) => columns.includes(s.id))) break;
+    }
+    return statusOrder(all, columns, await flowFor(cfg, key).catch(() => null));
+  }
 
   const projectOf = (issueKey) => String(issueKey).replace(/-\d+$/, "");
   async function issueStatus(cfg, issueKey) {
@@ -326,5 +339,5 @@ export function createJira({ L = (s, v) => (v ? s.replace(/\{(\w+)\}/g, (_, k) =
     };
   }
 
-  return { request, cached, cache, issueTypes, openEpics, create, overview, statuses, flowFor, start, reviewPlan: async (cfg, key) => (await reviewPlan(cfg, key)).plan, reviewed, issueStatus, merged, transitions };
+  return { request, cached, cache, issueTypes, openEpics, create, overview, statuses, order, flowFor, start, reviewPlan: async (cfg, key) => (await reviewPlan(cfg, key)).plan, reviewed, issueStatus, merged, transitions };
 }

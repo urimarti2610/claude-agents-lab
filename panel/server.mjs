@@ -3107,6 +3107,8 @@ async function jiraForProject(projectName, scope, sprint, fresh, filters = {}) {
   const listed = docEpics(projectName).slice(0, 100);
   const docP = !listed.length ? [] : jiraCached(cfg, "/rest/api/3/search/jql", 300_000, { jql: `key in (${listed.join(", ")})`, maxResults: 100, fields: ["summary"] })
     .then((r) => (r.issues || []).map((i) => ({ key: i.key, summary: i.fields?.summary || "" }))).catch(() => []);
+  // The groups go in the order of the board's columns: the team's board, else the project's.
+  const orderP = jiraApi.order(cfg, away ? filters.epic.replace(/-\d+$/, "") : key, [boardFor(projectName)?.id, board?.id].filter(Boolean)).catch(() => []);
   const found = sprint && !sprintIds.length ? { issues: [] } // no sprint running
     : await jiraCached(cfg, "/rest/api/3/search/jql", 30_000, { jql, maxResults: sprint ? 100 : 50, fields: ["summary", "status", "priority", "issuetype", "assignee"] });
   const base = `https://${cfg.site}/jira/software/projects/${key}`;
@@ -3117,7 +3119,7 @@ async function jiraForProject(projectName, scope, sprint, fresh, filters = {}) {
     // Epics (and anything above them) are containers, not work to pick up: leave them out of the list.
     issues: (found.issues || []).filter((i) => !(i.fields?.issuetype?.hierarchyLevel > 0)).map((i) => issueRow(cfg, i)),
     epics: [...new Map([...(await epicsP), ...(await docP)].map((e) => [e.key, e])).values()], filtered: extra.length > 0, more: !!found.nextPageToken,
-    sprints: active.map((x) => ({ name: x.name, end: x.endDate || null })),
+    sprints: active.map((x) => ({ name: x.name, end: x.endDate || null })), order: await orderP,
   };
 }
 
@@ -3243,7 +3245,7 @@ async function qaSetup(projectName, { wait = 0, cachedOnly = false } = {}) {
 
 // ---------- "Estado del proyecto" (status.mjs): sprint, epics, context health, PRs and QA in one screen ----------
 const statusApi = createStatus({ jira: jiraApi, gh: (args) => gh(args), dir: ESTADO_DIR, L });
-const estadoCache = new Map(); // project -> { t, data, inflight }
+const estadoCache = new Map(); // project (with "dev:" before for the light one) -> { t, data, inflight }
 // GitHub repos of a project: its own, or every repo of a workspace (a worktree of a sibling shares its repo).
 async function projectRepos(projectName) {
   const proj = projects().find((p) => p.name === projectName);
@@ -3259,17 +3261,18 @@ async function qaByPrs(qa, repos) {
   catch (e) { return { ...qa, prsError: short(e.message, 300) }; }
 }
 // Every section on its own: one that fails shows its error and the others still load. Cached a minute per project.
-async function gatherStatus(project) {
+// `light`: what a DEV sees (sprint, blockers, epics), from Jira alone: the PRs are in their GitHub tab.
+async function gatherStatus(project, light) {
   const cfg = jiraConfig(), key = cfg ? jiraLinks[project] || null : null;
   const part = (p) => p.then((data) => ({ data }), (e) => ({ error: short(e.message, 300) }));
   const ovP = cfg && key ? part(jiraApi.overview(cfg, key, { docEpics: docEpics(project) })) : Promise.resolve({ data: null });
-  const reposP = projectRepos(project);
+  const reposP = light ? Promise.resolve([]) : projectRepos(project);
   const [ov, sp, pr] = await Promise.all([
     ovP,
     cfg && key ? part(statusApi.sprint(cfg, key, ovP.then((r) => (r.data?.blocked?.issues || []).map((i) => i.key)))) : Promise.resolve({ data: null }),
     part(reposP.then((repos) => statusApi.prs(repos))),
   ]);
-  const qa = await qaByPrs(ov.data?.qa || null, await reposP);
+  const qa = light ? null : await qaByPrs(ov.data?.qa || null, await reposP);
   const url = sharedDoc(project), st = url ? projectContext.status(project) : null;
   const epics = ov.data?.epics?.items || [];
   const context = {
@@ -3289,14 +3292,14 @@ async function gatherStatus(project) {
     context, prs: pr.error ? { error: pr.error, flagged: [], all: [], open: 0 } : pr.data,
   };
 }
-function projectStatus(project, fresh) {
-  const hit = estadoCache.get(project);
-  if (fresh) { jiraCache.clear(); estadoCache.delete(project); }
+function projectStatus(project, fresh, light = false) {
+  const id = (light ? "dev:" : "") + project, hit = estadoCache.get(id);
+  if (fresh) { jiraCache.clear(); estadoCache.delete(id); }
   else if (hit?.inflight) return hit.inflight;
   else if (hit && Date.now() - hit.t < 60_000) return Promise.resolve(hit.data);
-  const run = gatherStatus(project).then((data) => { estadoCache.set(project, { t: Date.now(), data }); return data; })
-    .catch((e) => { estadoCache.delete(project); throw e; });
-  estadoCache.set(project, { ...(hit || {}), inflight: run });
+  const run = gatherStatus(project, light).then((data) => { estadoCache.set(id, { t: Date.now(), data }); return data; })
+    .catch((e) => { estadoCache.delete(id); throw e; });
+  estadoCache.set(id, { ...(hit || {}), inflight: run });
   return run;
 }
 // What the page shows: the sprint without its full ticket list.
@@ -4315,7 +4318,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === "/api/estado") {
       const project = String(url.searchParams.get("project") || "");
       if (!projects().some((p) => p.name === project)) return sendJSON(res, 400, { error: L("Proyecto desconocido") });
-      try { return sendJSON(res, 200, statusForPage(await projectStatus(project, url.searchParams.has("fresh")))); }
+      try { return sendJSON(res, 200, statusForPage(await projectStatus(project, url.searchParams.has("fresh"), url.searchParams.has("light")))); }
       catch (e) { return sendJSON(res, 502, { error: short(e.message, 300) }); }
     }
     if (url.pathname === "/api/jira/flow") {
