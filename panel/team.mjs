@@ -59,7 +59,8 @@ export function parseTeamConfig(markdown) {
   const out = { board: null, lang: "", people: [], unknown: [] };
   const person = (text, role) => {
     const email = text.match(/[^\s()<>[\]:|,;]+@[^\s()<>[\]:|,;]+\.[a-z]{2,}/i)?.[0].toLowerCase() || "";
-    const name = text.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(email ? new RegExp(email.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "ig") : /$^/, "").replace(/\(\s*\)|<\s*>/g, "").replace(/[*_`@\\]/g, "").replace(/\s+/g, " ").trim();
+    const shown = text.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1"); // a link's text, not its address
+    const name = (email ? shown.replace(new RegExp(email.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "ig"), "") : shown).replace(/\(\s*\)|<\s*>/g, "").replace(/[*_`@\\]/g, "").replace(/\s+/g, " ").trim();
     if ((name || email) && out.people.length < 200) out.people.push({ name: name.slice(0, 100), email, role });
   };
   for (const raw of config) {

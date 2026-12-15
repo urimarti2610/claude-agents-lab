@@ -22,27 +22,31 @@ The panel talks to Jira Cloud's REST API directly with your token; it doesn't ne
 ```mermaid
 flowchart LR
   F["Folder in ~/dev"] -- "linked once" --> P["Jira project ABC"]
-  P --> L["Issue list<br/>mine / all · current sprint"]
+  P --> L["Issue list<br/>by status · sprint / open / done · mine"]
   L --> G["Give to Claude"]
   L --> Q["Test (QA)"]
   Q --> QA["New QA agent<br/>own copy on qa/ABC-12"]
   L --> S["Start"]
-  L --> M["Status menu"]
-  N["+ New issue"] --> P
+  L --> M["Move to a status"]
+  N["New issue (+)"] --> P
   N --> G
   G --> A["New agent<br/>own branch ABC-12-…"]
 ```
 
-- **Issues** of the linked project: key, type, priority, status, assignee and summary. Epics (and anything above them)
-  are containers, not work, so they are left out.
-- **Filters**: *Mine* or *All*, and *Current sprint* (everything in the board's active sprint, closed included) or the
-  whole *Project*. In the sprint, chips filter by status with counts; in the project, *Open* (the default), *To do*,
-  *In progress* or *Done* are asked to Jira, so done issues can be found too. The filters are remembered.
+- **Issues** of the linked project, in one group per status: what is in progress first, then to do, then done, each in the
+  order of the team's workflow when its document defines one. Groups show how many issues they have and fold; the panel
+  remembers it. Epics (and anything above them) are containers, not work, so they are left out.
+- **Each issue** is its title and one line with key, type and assignee. Click the title to open it: *Give to Claude*,
+  *Test (QA)*, *Start* and the statuses it can move to. With a mouse, the main action (*Give to Claude*, or *Test (QA)*
+  with the QA role) also shows on the issue you point at.
+- **What is listed**: *Sprint* (everything in the board's active sprint, done included), *Open* (the default) or *Done*
+  in the whole project. *Mine* keeps the ones assigned to you. Both are remembered.
+- **New issue**: the **+** on top, next to refresh. What you write stays if the list is read again.
 - **Search**: text (summary, description and comments, through JQL `text ~`) or an issue key (`UM-12`), asked to Jira
   as you type; Esc clears it. Characters that are Lucene operators (`- * ( ) " :`…) are treated as spaces.
 - **Epic**: when the project has open epics or its shared document lists some (from other Jira projects too), a menu keeps only one epic's tickets (`parent = …`). Search and epic last
   while the page is open; *Clear filters* resets them when nothing matches.
-- Links to the project's **board** and, on scrum boards, its **backlog**.
+- Links to the project's **board** and, on scrum boards, its **backlog**; *Change*, to link another Jira project, is at the bottom.
 - **Which agent works on what**: an issue that a panel task works on shows *Claude: <task>*; click it to open that
   task. The task, in turn, shows *This task works on ABC-12*.
 
@@ -70,7 +74,7 @@ These sections read the linked Jira project:
 | **Blockers** | Open issues that are flagged (*Impediment*, `flagged is not EMPTY`) or *is blocked by* an issue that is not done yet (from `issuelinks`; one whose blockers are all done drops out). Who has each one, which issues block it, and since when (from the changelog: when the flag was set or the blocking link added), the longest blocked first. | 1 search with the changelog |
 | **Epics** | Open epics with progress: children done / total, counted from one search `parent in (…)` (paged by 100). The due date, or the *Target end* of Plans when there is no due date. *Overdue* when the date has passed; *At risk* when it is 14 days away or less and under half is done. When the project's shared document links epics, those are the ones shown, in its order, from any Jira project and closed ones too, with the progress of the whole project on top; the linked project's other open epics come folded apart. Blockers and For QA then include the tickets of epics from other Jira projects. | 2 searches (or more past 100 children) |
 | **For QA** | Issues in a status whose name looks like QA, testing or review (`QA`, `UAT`, `Test`, `Testing`, `Review`, `En revisión`, `Pruebas`, `Validación`, `Verificar`…; matched in the project's statuses, done ones left out, and asked to Jira by status id), and what was done in the last 14 days. Without such statuses it says so and only lists the done ones. | 1 search |
-| **Create a ticket** | Type (the project's standard types; *Bug* preselected for QA, *Task* otherwise), title, description and an optional open epic as parent. Same path as **+ New issue**: assigned to you. | 1 create |
+| **Create a ticket** | Type (the project's standard types; *Bug* preselected for QA, *Task* otherwise), title, description and an optional open epic as parent. Same path as **New issue (+)**: assigned to you. | 1 create |
 
 Searches are cached for 60 seconds, like the rest of the tab; ↻ reads them again. The *Flagged* and *Target end*
 fields have a different id on each site: the panel finds them once a day in `/rest/api/3/field`. Calendars (sprint
@@ -109,10 +113,10 @@ map. Archiving the task deletes its folder; one prepared but never started is de
 | Action | What it does |
 | --- | --- |
 | **Give to Claude** | Assigns the issue to you, moves it to *in progress* and opens a **new Claude task** in a separate copy on its own branch (`ABC-12-short-summary`). The agent reads the issue, proposes a plan before touching code, and when it is done and tested pushes and opens a PR titled `ABC-12: <summary>` with the issue link. It doesn't merge: you do, from the GitHub tab. |
-| **Test (QA)** | Opens a **new Claude task that tests the issue** (see [Testing an issue](#testing-an-issue-qa)). Shown on every issue, and highlighted (green) when the status name reads like QA or review (*Ready for QA*, *In review*, *Testing*, *Validación*…). It doesn't touch the issue. If an open QA task for it exists, the button says *Open QA* and opens it. |
+| **Test (QA)** | Opens a **new Claude task that tests the issue** (see [Testing an issue](#testing-an-issue-qa)). Inside every open issue; it is the main (green) button with the QA role or when the status name reads like QA or review (*Ready for QA*, *In review*, *Testing*, *Validación*…). It doesn't touch the issue. If an open QA task for it exists, the button says *Open QA* and opens it. |
 | **Start** | Only assigns it to you and moves it to *in progress*, for work you do yourself. |
-| **Status menu** | Moves the issue to any status its workflow allows from where it is now (Jira decides which). |
-| **+ New issue** | Creates an issue in the linked project (type *Task*, or the project's first standard type), assigned to you, with an optional description. |
+| **Move to** | Inside an open issue. Moves the issue to any status its workflow allows from where it is now (Jira decides which). |
+| **New issue (+)** | Creates an issue in the linked project (type *Task*, or the project's first standard type), assigned to you, with an optional description. |
 | **Create and give to Claude** | The same, and right away hands it to a new agent as above. |
 | Open in Jira | Opens the issue in your browser. |
 
@@ -222,7 +226,7 @@ when you point at it.
 - **Start / Give to Claude** move the ticket to the workflow's *in progress* status, never backwards.
 - **Merging a PR** moves its ticket to the status after the merge only when the document says the panel moves it. If Jira
   or a person does, the panel leaves it and says so.
-- **Status menu**: a move that skips statuses names them and asks for a second click.
+- **Move to**: a move that skips statuses names them and asks for a second click.
 - **QA**: the queue is grouped by *ready for QA*, *in QA* and *verification after the deploy*; code review is no longer in
   it. *Listo para probar* counts only the first two; past those, a ticket shows *Ya pasó QA*.
 - **EM and PM**: *Por estado* in the Proyecto tab shows the active sprint along the workflow: tickets per status, blocked

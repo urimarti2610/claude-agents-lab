@@ -2967,7 +2967,7 @@ async function jiraForProject(projectName, scope, sprint, fresh, filters = {}) {
     backlogUrl: board && board.type === "scrum" ? `${base}/boards/${board.id}/backlog` : null,
     // Epics (and anything above them) are containers, not work to pick up: leave them out of the list.
     issues: (found.issues || []).filter((i) => !(i.fields?.issuetype?.hierarchyLevel > 0)).map((i) => issueRow(cfg, i)),
-    epics: [...new Map([...(await epicsP), ...(await docP)].map((e) => [e.key, e])).values()], filtered: extra.length > 0,
+    epics: [...new Map([...(await epicsP), ...(await docP)].map((e) => [e.key, e])).values()], filtered: extra.length > 0, more: !!found.nextPageToken,
     sprints: active.map((x) => ({ name: x.name, end: x.endDate || null })),
   };
 }

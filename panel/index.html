@@ -437,12 +437,14 @@
   .jnote.loading { display: flex; gap: 6px; align-items: center; }
   @media (prefers-reduced-motion: reduce) { .spin, .iconbtn.busy svg { animation: none; } }
   .identicon { width: 20px; height: 20px; border-radius: 4px; display: inline-grid; place-items: center; flex: none; color: #fff; font-size: 11px; font-weight: 700; background: hsl(var(--h) 48% 46%); }
-  #jira .jhead { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
-  #jira .jhead .iconbtn { margin-left: auto; }
-  #jira .jhead h2 { margin: 0 auto 0 0; display: flex; align-items: center; gap: 6px; }
-  #jira .jlinks { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 8px; font-size: 12px; }
-  #jira .jlinks .linkbtn { margin: 0; display: inline-flex; gap: 4px; align-items: center; }
-  #jira .jlinks a { color: var(--accent); text-decoration: none; display: inline-flex; gap: 4px; align-items: center; }
+  /* Controls stay in sight while the list scrolls with the panel. */
+  #jira .jbar { position: sticky; top: var(--sbtabs-h, 0px); z-index: 2; background: var(--canvas); padding: 4px 0 8px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  #jira .jhead { display: flex; align-items: center; gap: 4px; }
+  #jira .jhead .jseg { margin-right: auto; }
+  #jira .jhead #jiraRefresh { margin-left: auto; }
+  #jira .jtools { position: relative; margin-bottom: 4px; }
+  #jira .jlinks { position: absolute; top: 0; right: 0; display: flex; gap: 12px; height: 28px; align-items: center; font-size: 12px; }
+  #jira .jlinks a { color: var(--accent); text-decoration: none; }
   #jira .jlinks a:hover { text-decoration: underline; }
   #jira .jscope, #pDensity .jscope { font: inherit; font-size: 12px; background: none; border: 0; padding: 2px 4px; color: var(--fg-muted); cursor: pointer; border-radius: var(--radius); }
   /* Two segmented controls (what / whose) so the active filter is obvious at a glance. */
@@ -451,11 +453,15 @@
   #jira .jseg .jscope + .jscope, #pDensity .jscope + .jscope { border-left: 1px solid var(--border); }
   #jira .jseg .jscope[aria-pressed="true"], #pDensity .jscope[aria-pressed="true"] { background: var(--accent-subtle); color: var(--accent); }
   #jira .jcats { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
-  #jira .jfilters { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  #jira .jfilters { display: flex; gap: 6px; align-items: stretch; }
+  #jira .jmine { border: 1px solid var(--border); padding: 3px 10px; flex: none; }
+  #jira .jmine[aria-pressed="true"] { background: var(--accent-subtle); color: var(--accent); border-color: var(--accent); }
   #jira .jfilters[hidden] { display: none; }
   #jira .jfilters .input { font-size: 12px; padding: 3px 8px; min-width: 0; }
-  #jira .jfilters input { flex: 1 1 140px; }
-  #jira .jfilters select { flex: 1 1 120px; max-width: 100%; }
+  #jira .jfilters input { flex: 1 1 0; width: 0; min-width: 0; }
+  #jira .jbtns .btn, #jira .jquick { display: inline-flex; align-items: center; gap: 6px; }
+  #jira .jfilters select { flex: 0 1 96px; width: 96px; }
+  #jira .jfilters select.on { color: var(--accent); border-color: var(--accent); }
   /* Right panel: section titles, a bordered card for settings, and empty states that look intended. */
   .ghsec { display: flex; align-items: center; gap: 6px; margin: 14px 0 6px; font-size: 12px; font-weight: 600; color: var(--fg-muted); }
   .gpanel > .ghsec:first-child { margin-top: 10px; }
@@ -498,8 +504,36 @@
   #jira .jnote code { font: 11px var(--mono); background: var(--canvas-subtle); padding: 1px 4px; border-radius: 4px; word-break: break-all; }
   #jira .jrow { display: flex; gap: 6px; margin-top: 8px; }
   #jira .jrow .input { flex: 1; min-width: 0; }
-  #jira .jnew { display: grid; gap: 6px; margin-top: 8px; }
-  #jira .jlist { max-height: 50vh; overflow: auto; }
+  #jira .jnew { display: grid; gap: 8px; margin-bottom: 12px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--canvas-subtle); }
+  #jira .jnew[hidden] { display: none; }
+  /* One group per status, most active first; its heading says the status, so the tickets don't repeat it. */
+  #jira .jgroup > summary { display: flex; align-items: center; gap: 6px; min-height: 32px; cursor: pointer; list-style: none; font-size: 12px; font-weight: 600; border-radius: var(--radius); }
+  #jira .jgroup > summary::-webkit-details-marker { display: none; }
+  #jira .jgroup > summary > .oct { width: 14px; height: 14px; flex: none; color: var(--fg-muted); transition: transform .15s; }
+  #jira .jgroup:not([open]) > summary > .oct { transform: rotate(-90deg); }
+  #jira .jgroup > summary .counter { margin-left: auto; }
+  #jira .jgroup > summary .jstat { font-size: 12px; font-weight: 600; padding: 0 8px; border-radius: 2em; line-height: 20px; border: 1px solid transparent; overflow-wrap: anywhere; }
+  #jira .jgroup + .jgroup { margin-top: 8px; }
+  #jira .jissue { gap: 4px; padding: 10px 0; position: relative; }
+  #jira .jgroup > .jissue:last-child { border-bottom: 0; }
+  #jira .jsum { font: inherit; font-size: 13px; line-height: 1.45; color: var(--fg); background: none; border: 0; padding: 0; text-align: left; cursor: pointer; overflow-wrap: anywhere; width: 100%; }
+  #jira .jsum:hover { color: var(--accent); }
+  #jira .jissue.open .jsum { -webkit-line-clamp: none; display: block; font-weight: 600; }
+  #jira .jtop { min-height: 24px; color: var(--fg-muted); }
+  #jira .jtop .jmeta { margin: 0; flex: 1; min-width: 0; }
+  #jira .jtop .jquick { flex: none; }
+  /* With a mouse the main action shows on the ticket you point at; on a touch screen it is one tap away, inside. */
+  #jira .jtop .jquick:not(.keep) { position: absolute; right: 0; opacity: 0; pointer-events: none; }
+  @media (hover: hover) { #jira .jissue:hover .jquick, #jira .jissue:focus-within .jquick { opacity: 1; pointer-events: auto; } }
+  #jira .jissue.open .jquick { display: none; }
+  #jira .jmore { display: grid; gap: 10px; padding: 6px 0 4px; }
+  #jira .jmore[hidden] { display: none; }
+  #jira .jmore .jbtns .btn { flex: 1 1 auto; justify-content: center; }
+  #jira .jmore .jbtns .btn.qr-e2e { flex-basis: 100%; }
+  #jira .jmoves { display: grid; gap: 4px; font-size: 12px; color: var(--fg-muted); }
+  #jira .jmoves .jtrans { gap: 6px; }
+  #jira .jmoves button.jstat { line-height: 22px; font-size: 12px; padding: 0 10px; }
+  #jira .jfoot { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--border-muted); font-size: 12px; color: var(--fg-muted); }
   .sbext { display: inline-grid; place-items: center; width: 22px; height: 22px; margin-left: -4px; border-radius: var(--radius); color: var(--fg-muted); }
   .sbext:hover { background: var(--btn-hover); color: var(--accent); }
   .sbext .oct { width: 14px; height: 14px; }
@@ -600,7 +634,7 @@
   .jstat.done { background: var(--success-subtle); color: var(--success); }
   .jissue .jmeta { color: var(--fg-muted); margin-left: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .jissue .jsum { font-size: 13px; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-  .jissue .jbtns { display: flex; gap: 6px; flex-wrap: wrap; }
+  .jissue .jbtns, #jira .jnew .jbtns { display: flex; gap: 6px; flex-wrap: wrap; }
   /* QA in the Jira tab: "Listo para probar", the dev's checks (qaDecorateRow / qaRenderDetail) */
   .jissue .qr-line { display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; padding: 0; border: 0; background: none; font: inherit; font-size: 12px; color: var(--fg-muted); text-align: left; cursor: pointer; }
   .jissue .qr-line:hover .qr-why { color: var(--fg); }
@@ -651,7 +685,7 @@
   #jira .qr-tools { margin-bottom: 8px; }
   #jira .qr-tools .qr-enable { margin: 0; display: inline-flex; align-items: center; gap: 4px; }
   #jira .qr-tools .qr-enable .oct { width: 14px; height: 14px; }
-  #jira .qr-chip { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; }
+  #jira .qr-chip { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--border); border-radius: var(--radius); padding: 3px 10px; }
   #jira .qr-chip .oct { width: 12px; height: 12px; }
   .blank { padding: 32px 24px; text-align: center; color: var(--fg-muted); }
   .blank .oct { width: 24px; height: 24px; margin-bottom: 8px; }
@@ -1332,7 +1366,14 @@
   .pteamtpl p { color: var(--fg-muted); font-size: 12px; }
   .pteamtpl pre { background: var(--canvas-subtle); border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; font-size: 12px; max-height: 240px; overflow: auto; white-space: pre-wrap; }
   /* The team's Jira workflow: the steps, who moves each one and what the panel does (Jira tab, context, Preferences) */
-  .flowbox { margin: 0 0 10px; }
+  .flowbox > summary { display: inline-flex; align-items: center; gap: 4px; height: 28px; max-width: calc(100% - 100px); cursor: pointer; list-style: none; font-size: 12px; color: var(--fg-muted); white-space: nowrap; }
+  .flowbox > summary::-webkit-details-marker { display: none; }
+  .flowbox > summary:hover { color: var(--fg); }
+  .flowbox > summary .oct { width: 14px; height: 14px; flex: none; }
+  .flowbox > summary > .oct:first-child { transition: transform .15s; }
+  .flowbox:not([open]) > summary > .oct:first-child { transform: rotate(-90deg); }
+  .flowbox > summary small { margin-left: 2px; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
+  .flowbox > .pvbody { border: 1px solid var(--border); border-radius: var(--radius); padding: 4px 12px; margin-bottom: 8px; }
   .flowsrc { margin: 0; padding: 4px 0 8px; font-size: 12px; color: var(--fg-muted); overflow-wrap: anywhere; }
   .flowsrc a { color: var(--accent); }
   .pvbody > .flowsteps:first-child { padding-top: 8px; }
@@ -1603,17 +1644,19 @@
             <details class="sb" data-k="ext" open><summary><span data-oct="chevron-down"></span><h2>MCP y skills</h2><button class="linkbtn" type="button" id="extManage" title="Activar o apagar MCP, plugins y skills en este proyecto"><span data-oct="plug"></span>Gestionar</button></summary><ul class="ext" id="sbExt"></ul></details>
           </div>
           <div id="jira" hidden>
-            <div class="jhead">
-              <div class="jseg" role="group" aria-label="Qué incidencias">
-                <button type="button" class="jscope" data-sprint="1" aria-pressed="false" title="Solo las del sprint en curso">Sprint actual</button>
-                <button type="button" class="jscope" data-sprint="0" aria-pressed="true" title="Todo el proyecto, sin mirar el sprint">Proyecto</button></div>
-              <div class="jseg" role="group" aria-label="De quién">
-                <button type="button" class="jscope" data-scope="open" aria-pressed="true">De todos</button>
-                <button type="button" class="jscope" data-scope="mine" aria-pressed="false">Mías</button></div>
-              <button type="button" class="iconbtn sm" id="jiraRefresh" title="Volver a leer Jira" aria-label="Refrescar Jira"><span data-oct="sync"></span></button></div>
-            <div class="jfilters" id="jiraFilters" hidden>
-              <input type="search" id="jiraQ" class="input" placeholder="Buscar: texto o clave (UM-12)" aria-label="Buscar en Jira" autocomplete="off" spellcheck="false">
-              <select id="jiraEpic" class="input" aria-label="Filtrar por épica" hidden><option value="">Todas las épicas</option></select></div>
+            <div class="jbar">
+              <div class="jhead">
+                <div class="jseg" role="group" aria-label="Qué incidencias">
+                  <button type="button" class="jscope" data-view="sprint" aria-pressed="false" title="Todo lo del sprint en curso, también lo hecho">Sprint</button>
+                  <button type="button" class="jscope" data-view="open" aria-pressed="true" title="Lo que está abierto en todo el proyecto">Abiertas</button>
+                  <button type="button" class="jscope" data-view="done" aria-pressed="false" title="Lo que ya está hecho en todo el proyecto">Hechas</button></div>
+                <button type="button" class="iconbtn sm" id="jiraRefresh" title="Volver a leer Jira" aria-label="Refrescar Jira"><span data-oct="sync"></span></button>
+                <button type="button" class="iconbtn sm" id="jiraAdd" title="Nueva incidencia" aria-label="Nueva incidencia" aria-expanded="false" hidden><span data-oct="plus"></span></button></div>
+              <div class="jfilters" id="jiraFilters" hidden>
+                <input type="search" id="jiraQ" class="input" placeholder="Texto o clave" aria-label="Buscar en Jira" autocomplete="off" spellcheck="false">
+                <button type="button" class="jscope jmine" id="jiraMine" aria-pressed="false" title="Solo las asignadas a mí">Mías</button>
+                <select id="jiraEpic" class="input" aria-label="Filtrar por épica" hidden><option value="">Épicas</option></select></div>
+            </div>
             <div id="jiraBody"><div class="jnote">Abre una tarea para ver su Jira.</div></div>
           </div>
           <div id="ghPane" hidden>
@@ -2558,7 +2601,6 @@ const EN = {
   "Dependabot ya estaba al día.": "Dependabot was already up to date.",
   "PR de Dependabot abierto.": "Dependabot PR opened.",
   "Activa alertas y parches de seguridad, deja a Actions aprobar PR, crea la etiqueta needs-review y abre un PR con .github/dependabot.yml y el flujo de auto-merge.": "Turns on security alerts and updates, lets Actions approve PRs, creates the needs-review label and opens a PR with .github/dependabot.yml and the auto-merge workflow.",
-  "Sprint actual": "Current sprint",
   "{s} · termina el {d}": "{s} · ends {d}",
   "No hay ningún sprint en curso.": "No sprint is running.",
   "Solo las del sprint en curso": "Only issues in the running sprint",
@@ -2938,7 +2980,6 @@ const EN = {
   "Archivada": "Archived",
   "Empezar": "Start",
   "Solo la marca en curso y te la asigna": "Only marks it in progress and assigns it to you",
-  "+ Nueva incidencia": "+ New issue",
   "Título": "Title",
   "Título de la incidencia": "Issue title",
   "Descripción (opcional)": "Description (optional)",
@@ -3482,10 +3523,21 @@ const EN = {
   "Proyecto {n} montado en {p}.": "Project {n} set up in {p}.",
   "No se pudo clonar {r}: {e}": "Couldn't clone {r}: {e}",
   "El contexto no se pudo descargar: {e}": "The context couldn't be downloaded: {e}",
-  "Buscar: texto o clave (UM-12)": "Search: text or key (UM-12)",
   "Buscar en Jira": "Search Jira",
   "Filtrar por épica": "Filter by epic",
   "Todas las épicas": "All epics",
+  "Todo lo del sprint en curso, también lo hecho": "Everything in the current sprint, done included",
+  "Lo que está abierto en todo el proyecto": "What is open in the whole project",
+  "Lo que ya está hecho en todo el proyecto": "What is already done in the whole project",
+  "Nueva incidencia": "New issue",
+  "Texto o clave": "Text or key",
+  "Solo las asignadas a mí": "Only the ones assigned to me",
+  "Tablero": "Board",
+  "No hay incidencias hechas.": "There are no done issues.",
+  "Hay más de las que caben aquí: busca o filtra para encontrarlas.": "There are more than fit here: search or filter to find them.",
+  "Proyecto de Jira: {k}": "Jira project: {k}",
+  "Abrir en Jira": "Open in Jira",
+  "Mover a": "Move to",
   "Nada coincide con la búsqueda y los filtros.": "Nothing matches the search and filters.",
   "Quitar filtros": "Clear filters",
   "Todo el proyecto, sin mirar el sprint": "The whole project, not only the sprint",
@@ -7392,18 +7444,22 @@ $("#createBtn").onclick = async (e) => {
 };
 
 // ---------- Jira (right sidebar, per project) ----------
+// What it lists: the current sprint (done included), what is open, or what is done. Always grouped by status.
 let jiraScope = localStorage.getItem("panelJiraScope") === "mine" ? "mine" : "open";
 let jiraSprint = localStorage.getItem("panelJiraSprint") === "1";
-let jiraCat = localStorage.getItem("panelJiraCat") || ""; // status filter inside the sprint: "" | new | indeterminate | done
 let jiraFor = null, jiraSeq = 0; // project the box shows
 // Search and filters on top of the list. Text and epic are per panel project and last while the page is open;
-// the status outside the sprint is remembered ("" = everything still open).
-let jiraQ = "", jiraOpenCat = localStorage.getItem("panelJiraOpenCat") || "", jiraQTimer = 0;
+// the view is remembered.
+let jiraQ = "", jiraOpenCat = localStorage.getItem("panelJiraOpenCat") === "done" ? "done" : "", jiraQTimer = 0;
+const jiraView = () => (jiraSprint ? "sprint" : jiraOpenCat || "open");
+const jiraFold = JSON.parse(localStorage.getItem("panelJiraFold") || "{}"); // status -> open, once you fold or unfold it
+let jiraOpenKey = ""; // the ticket whose actions are in sight, kept when the list is read again
+let jiraForm = null; // { project, el }: the new ticket being written, too
 const jiraEpics = new Map(); // panel project -> epic key
-const jiraFiltered = () => !!(jiraQ.trim() || jiraEpics.get(jiraFor) || (!jiraSprint && jiraOpenCat));
+const jiraFiltered = () => !!(jiraQ.trim() || jiraEpics.get(jiraFor) || jiraScope === "mine");
 async function refreshJira(fresh) {
-  document.querySelectorAll("#jira .jscope[data-scope]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.scope === jiraScope)));
-  document.querySelectorAll("#jira .jscope[data-sprint]").forEach((b) => b.setAttribute("aria-pressed", String((b.dataset.sprint === "1") === jiraSprint)));
+  document.querySelectorAll("#jira .jscope[data-view]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.view === jiraView())));
+  $("#jiraMine").setAttribute("aria-pressed", String(jiraScope === "mine"));
   const box = $("#jiraBody");
   const cur = sideChat();
   if (!cur) { box.replaceChildren(el("div", "jnote", L("Abre una tarea para ver su Jira."))); return; }
@@ -7419,13 +7475,13 @@ async function refreshJira(fresh) {
   if (sideChat()?.project !== project || seq !== jiraSeq) return; // switched task meanwhile
   if (!j.configured) { setJiraStatus({ configured: false }); return; }
   $("#jira").classList.toggle("unlinked", !j.linked);
-  $("#jiraFilters").hidden = !j.linked;
+  $("#jiraFilters").hidden = $("#jiraAdd").hidden = !j.linked;
   if (j.linked) {
     const sel = $("#jiraEpic"), epics = j.epics || [];
-    sel.replaceChildren(new Option(L("Todas las épicas"), ""), ...epics.map((e) => new Option(`${e.key} · ${e.summary}`, e.key)));
+    sel.replaceChildren(new Option(L(epic ? "Todas las épicas" : "Épicas"), ""), ...epics.map((e) => new Option(`${e.key} · ${e.summary}`, e.key)));
     // An epic that was closed or moved meanwhile: the filter goes away with it.
     if (epic && !epics.some((e) => e.key === epic)) { jiraEpics.delete(project); return refreshJira(); }
-    sel.value = jiraEpics.get(project) || ""; sel.hidden = !epics.length;
+    sel.value = jiraEpics.get(project) || ""; sel.hidden = !epics.length; sel.classList.toggle("on", !!sel.value);
   }
   $("#cntJira").hidden = !j.linked || !!j.error; $("#cntJira").textContent = String(j.issues?.length ?? 0);
   if (j.error && !j.linked) { box.replaceChildren(el("div", "jnote", j.error)); return; }
@@ -7441,122 +7497,124 @@ async function refreshJira(fresh) {
     box.replaceChildren(el("div", "jnote", L("{p} aún no tiene un proyecto de Jira.", { p: project })), row); return;
   }
   const links = el("div", "jlinks");
-  const link = (href, icon, text) => { const a = el("a"); a.href = href; a.target = "_blank"; a.rel = "noopener noreferrer"; a.append(oct(icon), document.createTextNode(text)); return a; };
-  links.append(link(j.boardUrl, "link-external", L("Tablero {x}", { x: j.linked })));
-  if (j.backlogUrl) links.append(link(j.backlogUrl, "checklist", "Backlog"));
-  const unlink = el("button", "linkbtn", L("Cambiar")); unlink.type = "button"; unlink.style.marginTop = "0";
-  unlink.onclick = async () => { try { await api("/api/jira/link", { project, key: "" }); refreshJira(true); } catch (e) { toast(e.message, "error"); } };
-  links.append(unlink);
+  const link = (href, text, title) => { const a = extLink(href, text); a.title = title; return a; };
+  links.append(link(j.boardUrl, L("Tablero"), L("Tablero {x}", { x: j.linked })));
+  if (j.backlogUrl) links.append(link(j.backlogUrl, "Backlog", "Backlog " + j.linked));
+  const tools = el("div", "jtools"); tools.append(flowSlot(project), links);
 
-  const list = el("div", "jlist");
-  if (jiraSprint && !j.error) list.append(el("div", "jnote", j.sprints?.length
+  const list = el("div", "jlist"), note = (text, ...more) => { const n = el("div", "jnote", text); n.append(...more); return n; };
+  if (jiraSprint && !j.error) list.append(note(j.sprints?.length
     ? j.sprints.map((x) => x.end ? L("{s} · termina el {d}", { s: x.name, d: new Date(x.end).toLocaleDateString(LANG, { day: "numeric", month: "short" }) }) : x.name).join(" · ")
     : L("No hay ningún sprint en curso.")));
-  // Sprint: every status comes back; chips filter by status category, here in the page.
-  let issues = j.issues;
-  if (jiraSprint && !j.error && issues.length) {
-    const count = (k) => issues.filter((i) => !k || i.category === k).length;
-    const cats = [["", "Todas"], ["new", "Por hacer"], ["indeterminate", "En curso"], ["done", "Hechas"]].filter(([k]) => count(k));
-    if (!cats.some(([k]) => k === jiraCat)) jiraCat = "";
-    const bar = el("div", "jcats"); bar.setAttribute("role", "group"); bar.setAttribute("aria-label", L("Filtrar por estado"));
-    for (const [k, label] of cats) {
-      const b = el("button", "jscope"); b.type = "button"; b.setAttribute("aria-pressed", String(k === jiraCat));
-      b.append(document.createTextNode(L(label) + " "), el("span", "counter num", String(count(k))));
-      b.onclick = () => { jiraCat = k; localStorage.setItem("panelJiraCat", k); refreshJira(); };
-      bar.append(b);
-    }
-    list.append(bar);
-    issues = issues.filter((i) => !jiraCat || i.category === jiraCat);
-  }
-  // Outside the sprint: what is open (default), or one status category, done included. Asked to Jira, so no counts.
-  if (!jiraSprint && !j.error) {
-    const bar = el("div", "jcats"); bar.setAttribute("role", "group"); bar.setAttribute("aria-label", L("Filtrar por estado"));
-    for (const [k, label] of [["", "Abiertas"], ["new", "Por hacer"], ["indeterminate", "En curso"], ["done", "Hechas"]]) {
-      const b = el("button", "jscope", L(label)); b.type = "button"; b.setAttribute("aria-pressed", String(k === jiraOpenCat));
-      b.onclick = () => { jiraOpenCat = k; localStorage.setItem("panelJiraOpenCat", k); refreshJira(); };
-      bar.append(b);
-    }
-    list.append(bar);
-  }
-  if (j.error) list.append(el("div", "jnote", j.error));
-  else if (!j.issues.length && jiraFiltered()) {
-    const note = el("div", "jnote", L("Nada coincide con la búsqueda y los filtros."));
-    const clear = el("button", "linkbtn", L("Quitar filtros")); clear.type = "button";
-    clear.onclick = () => { jiraQ = ""; $("#jiraQ").value = ""; jiraEpics.delete(project); jiraOpenCat = ""; localStorage.setItem("panelJiraOpenCat", ""); refreshJira(); };
-    note.append(" ", clear);
-    list.append(note);
-  }
+  if (j.error) list.append(note(j.error));
   else if (!j.issues.length) {
-    const note = el("div", "jnote", L(jiraSprint ? (jiraScope === "mine" ? "No tienes incidencias en el sprint actual." : "No hay incidencias en el sprint actual.") : jiraScope === "mine" ? "No tienes incidencias abiertas aquí." : "No hay incidencias abiertas."));
-    if (jiraScope === "mine") {
-      const all = el("button", "linkbtn", L("Ver las de todos")); all.type = "button";
-      all.onclick = () => { jiraScope = "open"; localStorage.setItem("panelJiraScope", jiraScope); refreshJira(); };
-      note.append(" ", all);
-    }
-    list.append(note);
+    const clear = el("button", "linkbtn", L("Quitar filtros")); clear.type = "button";
+    clear.onclick = () => { jiraQ = ""; $("#jiraQ").value = ""; jiraEpics.delete(project); jiraScope = "open"; localStorage.setItem("panelJiraScope", jiraScope); refreshJira(); };
+    list.append(jiraFiltered() ? note(L("Nada coincide con la búsqueda y los filtros."), " ", clear)
+      : note(L(jiraSprint ? "No hay incidencias en el sprint actual." : jiraOpenCat ? "No hay incidencias hechas." : "No hay incidencias abiertas.")));
   }
-  for (const i of issues) {
-    const row = el("div", "jissue");
-    const top = el("div", "jtop");
-    const key = el("a", "jkey", i.key); key.href = i.url; key.target = "_blank"; key.rel = "noopener noreferrer";
-    const stat = el("button", "jstat " + i.category); stat.type = "button";
-    stat.append(document.createTextNode(i.status), oct("chevron-down"));
-    const step = flowStep(project, i.status); // what this status means for the team
-    stat.title = (step?.meaning ? `${step.meaning}\n` : "") + L("Cambiar el estado en Jira"); stat.setAttribute("aria-haspopup", "menu"); stat.setAttribute("aria-expanded", "false");
-    stat.onclick = () => issueStatusMenu(i, stat, row);
-    top.append(key, stat, el("span", "jmeta", [i.type, i.assignee || L("Sin asignar")].filter(Boolean).join(" · ")));
-    const btns = el("div", "jbtns");
-    const give = el("button", "btn sm"); give.type = "button"; give.append(oct("play"), document.createTextNode(L("Dar a Claude")));
-    give.title = L("La marca en curso, te la asigna y abre una tarea nueva de Claude para ella, en su propia rama");
-    give.onclick = () => giveToClaude(i, give);
-    // Already with a Claude task: say so and open it, instead of offering to start another.
-    // Archived: still linked, and "Dar a Claude" stays to start a new one.
-    const owner = linkedTask(project, (c) => jiraKeyOf(c) === i.key && !c.qa);
-    const own = owner && ownerButton(owner, i.key, i.key);
-    if (owner && !owner.archived) row.classList.add("owned");
-    else if (i.category !== "done") btns.append(give);
-    // QA: for every issue, highlighted when its status reads like QA or review. An open QA task is opened instead.
-    const qaTask = linkedTask(project, (c) => c.qa && !c.qaKind && jiraKeyOf(c) === i.key); // e2e tasks (qaKind) have their own buttons
-    const qa = el("button", "btn sm jqa" + ((step?.kind ? ["ready", "qa"].includes(step.kind) : QA_STATUS_RE.test(i.status)) ? " primary" : "")); qa.type = "button";
-    qa.append(oct("checklist"), document.createTextNode(L(qaTask && !qaTask.archived ? "Abrir QA" : "Probar (QA)")));
-    qa.title = qaTask && !qaTask.archived ? L("Abrir la tarea de QA de {k}", { k: i.key })
-      : L("Abre una tarea en la que Claude prueba la incidencia: casos de prueba, navegador con Claude in Chrome, e2e e informe");
-    qa.onclick = () => (qaTask && !qaTask.archived ? openLinked(qaTask) : qaIssue(i, qa));
-    btns.append(qa);
-    if (i.category === "new") {
-      const start = el("button", "btn sm", L("Empezar")); start.type = "button"; start.title = L("Solo la marca en curso y te la asigna");
-      start.onclick = () => startIssue(i, start).then(() => refreshJira(true));
-      btns.append(start);
+  // One group per status: what is under way first, then what is to do, then what is done; inside, the team's order.
+  const groups = new Map(), steps = flowMem.get(project)?.data?.steps || [];
+  for (const i of j.issues) { if (!groups.has(i.status)) groups.set(i.status, []); groups.get(i.status).push(i); }
+  const rank = (status, i) => [{ indeterminate: 0, new: 1, done: 2 }[i.category] ?? 1, steps.findIndex((s) => flowKey(s.name) === flowKey(status))];
+  for (const [status, issues] of [...groups].sort(([a, [x]], [b, [y]]) => { const p = rank(a, x), q = rank(b, y); return p[0] - q[0] || p[1] - q[1]; })) {
+    const g = el("details", "jgroup"), head = el("summary"), key = flowKey(status);
+    head.append(oct("chevron-down"), el("span", "jstat " + issues[0].category, status), el("span", "counter num", String(issues.length)));
+    head.title = flowStep(project, status)?.meaning || ""; // what this status means for the team
+    g.append(head);
+    g.open = jiraFold[key] ?? !(jiraSprint && issues[0].category === "done");
+    head.addEventListener("click", () => { jiraFold[key] = !g.open; localStorage.setItem("panelJiraFold", JSON.stringify(jiraFold)); });
+    list.append(g);
+    for (const i of issues) {
+      const row = issueRow(i, project);
+      g.append(row);
+      qaDecorateRow(row, i, project); // role QA: "Listo para probar" and the e2e buttons (its own block below)
     }
-    row.append(top, el("div", "jsum", i.summary), ...(own ? [own] : []), ...(btns.childElementCount ? [btns] : []));
-    list.append(row);
-    qaDecorateRow(row, i, project); // role QA: "Listo para probar" and the e2e buttons (its own block below)
   }
+  if (j.more) list.append(note(L("Hay más de las que caben aquí: busca o filtra para encontrarlas.")));
 
-  const add = el("button", "linkbtn", L("+ Nueva incidencia")); add.type = "button";
+  const foot = el("div", "jfoot", L("Proyecto de Jira: {k}", { k: j.linked }) + " · ");
+  const unlink = el("button", "linkbtn", L("Cambiar")); unlink.type = "button"; unlink.style.margin = "0";
+  unlink.onclick = async () => { try { await api("/api/jira/link", { project, key: "" }); refreshJira(true); } catch (e) { toast(e.message, 6000, "error"); } };
+  foot.append(unlink);
+
+  if (jiraForm?.project !== project || jiraForm.key !== j.linked) jiraForm = { project, key: j.linked, el: newIssueForm(project, j.linked) };
+  $("#jiraAdd").setAttribute("aria-expanded", String(!jiraForm.el.hidden));
+  // Reading the list again must not take the cursor out of the ticket being written.
+  const typing = jiraForm.el.contains(document.activeElement) && document.activeElement;
+  box.replaceChildren(jiraForm.el, tools, list, foot);
+  if (typing) typing.focus();
+  qaAfterJira(list, project, fresh);
+}
+// A ticket: its title and one line about it. The main action is at hand; the rest (and moving it) opens with a click.
+function issueRow(i, project) {
+  const row = el("div", "jissue"), step = flowStep(project, i.status);
+  const sum = el("button", "jsum", i.summary); sum.type = "button";
+  const top = el("div", "jtop");
+  const key = el("a", "jkey", i.key); key.href = i.url; key.target = "_blank"; key.rel = "noopener noreferrer"; key.title = L("Abrir en Jira");
+  top.append(key, el("span", "jmeta", [i.type, i.assignee || L("Sin asignar")].filter(Boolean).join(" · ")));
+  const act = (icon, label, title, fn, cls = "") => { const b = el("button", "btn sm" + cls); b.type = "button"; b.append(oct(icon), document.createTextNode(label)); b.title = title; b.onclick = () => fn(b); return b; };
+  const btns = el("div", "jbtns"), main = []; // [the same button twice: on the ticket and inside]
+  // Already with a Claude task: say so and open it, instead of offering to start another.
+  // Archived: still linked, and "Dar a Claude" stays to start a new one.
+  const owner = linkedTask(project, (c) => jiraKeyOf(c) === i.key && !c.qa);
+  const own = owner && ownerButton(owner, i.key, i.key);
+  const give = (cls) => act("play", L("Dar a Claude"), L("La marca en curso, te la asigna y abre una tarea nueva de Claude para ella, en su propia rama"), (b) => giveToClaude(i, b), cls);
+  const canGive = !(owner && !owner.archived) && i.category !== "done";
+  if (owner && !owner.archived) row.classList.add("owned");
+  // QA: for every issue, the main action when its status waits for QA. An open QA task is opened instead.
+  const qaTask = linkedTask(project, (c) => c.qa && !c.qaKind && jiraKeyOf(c) === i.key), qaOpen = qaTask && !qaTask.archived; // e2e tasks (qaKind) have their own buttons
+  const qaNow = step?.kind ? ["ready", "qa"].includes(step.kind) : i.category !== "done" && QA_STATUS_RE.test(i.status);
+  const qa = (cls) => act("checklist", L(qaOpen ? "Abrir QA" : "Probar (QA)"), qaOpen ? L("Abrir la tarea de QA de {k}", { k: i.key })
+    : L("Abre una tarea en la que Claude prueba la incidencia: casos de prueba, navegador con Claude in Chrome, e2e e informe"), (b) => (qaOpen ? openLinked(qaTask) : qaIssue(i, b)), cls);
+  if (qaRole() && i.category !== "done") main.push(qa(" jquick" + (qaNow ? " keep" : "")));
+  else if (!qaRole() && canGive) main.push(give(" jquick"));
+  const qaFirst = qaRole() || qaNow;
+  btns.append(...[canGive && give(qaFirst ? "" : " primary"), qa(qaFirst ? " primary" : "")].filter(Boolean));
+  if (qaFirst && canGive) btns.prepend(btns.lastChild);
+  if (i.category === "new") btns.append(act("person", L("Empezar"), L("Solo la marca en curso y te la asigna"), (b) => startIssue(i, b).then(() => refreshJira(true), () => {})));
+  top.append(...main);
+  const more = el("div", "jmore"), moves = el("div", "jmoves"); more.append(btns, moves);
+  const show = (on) => {
+    more.hidden = !on; row.classList.toggle("open", on); sum.setAttribute("aria-expanded", String(on));
+    if (on) issueMoves(i, moves);
+  };
+  sum.onclick = () => {
+    const on = more.hidden;
+    // One at a time: the list stays short.
+    document.querySelectorAll("#jira .jissue.open .jsum").forEach((x) => { if (x !== sum) x.click(); });
+    jiraOpenKey = on ? i.key : ""; show(on);
+  };
+  row.append(sum, top, ...(own ? [own] : []), more);
+  show(jiraOpenKey === i.key);
+  return row;
+}
+function newIssueForm(project, linked) {
   const form = el("div", "jnew"); form.hidden = true;
   const sum = el("input", "input"); sum.placeholder = L("Título"); sum.setAttribute("aria-label", L("Título de la incidencia"));
   const desc = el("textarea", "input"); desc.rows = 3; desc.placeholder = L("Descripción (opcional)"); desc.setAttribute("aria-label", L("Descripción"));
-  const create = el("button", "btn primary sm", L("Crear en ") + j.linked); create.type = "button";
-  const createGive = el("button", "btn sm", L("Crear y dar a Claude")); createGive.type = "button";
-  const doCreate = async (thenGive) => {
+  const btn = (label, cls, fn) => { const b = el("button", "btn sm" + cls, label); b.type = "button"; b.onclick = fn; return b; };
+  const create = async (thenGive) => {
     if (!sum.value.trim()) return toast(L("Ponle un título"), "warning");
+    const all = form.querySelectorAll("button"); all.forEach((b) => (b.disabled = true));
     try {
       const made = await api("/api/jira/create", { project, summary: sum.value.trim(), description: desc.value.trim() });
       toast(L("{x} creada", { x: made.key }));
+      jiraForm = null;
       if (thenGive) await giveToClaude({ key: made.key, summary: sum.value.trim(), status: "", url: made.url });
       refreshJira(true);
-    } catch (e) { toast(e.message, 6000, "error"); }
+    } catch (e) { toast(e.message, 6000, "error"); all.forEach((b) => (b.disabled = false)); }
   };
-  create.onclick = () => doCreate(false); createGive.onclick = () => doCreate(true);
-  const fb = el("div", "jbtns"); fb.append(create, createGive);
-  form.append(sum, desc, fb);
-  add.onclick = () => { form.hidden = !form.hidden; add.hidden = !form.hidden; if (!form.hidden) sum.focus(); };
-
-  const flow = flowSlot(project);
-  box.replaceChildren(links, flow, list, add, form);
-  qaAfterJira(list, project, fresh);
+  const btns = el("div", "jbtns");
+  btns.append(btn(L("Crear en ") + linked, " primary", () => create(false)), btn(L("Crear y dar a Claude"), "", () => create(true)), btn(L("Cancelar"), "", () => { jiraForm = null; refreshJira(); $("#jiraAdd").focus(); }));
+  form.append(sum, desc, btns);
+  return form;
 }
+$("#jiraAdd").onclick = () => {
+  if (!jiraForm) return;
+  const f = jiraForm.el; f.hidden = !f.hidden; $("#jiraAdd").setAttribute("aria-expanded", String(!f.hidden));
+  if (!f.hidden) f.querySelector("input").focus();
+};
 // ---------- the team's Jira workflow, in sight for every role: Jira tab, project context and Preferences ----------
 // It comes from the "Flujo de Jira" section of the team document; the panel only moves tickets as it says.
 const flowMem = new Map(); // project -> { t, data }
@@ -7607,7 +7665,7 @@ function flowBody(d) {
 }
 // A folded box on top of the issues; it loads on its own and doesn't hold the list.
 function flowSlot(project) {
-  const box = el("details", "pvbox flowbox"), sum = el("summary"), body = el("div", "pvbody", loading(L("Cargando…")));
+  const box = el("details", "flowbox"), sum = el("summary"), body = el("div", "pvbody", loading(L("Cargando…")));
   sum.append(oct("chevron-down"), oct("git-branch"), document.createTextNode(L("Flujo de Jira")));
   box.append(sum, body); box.open = localStorage.getItem("panelFlowOpen") === "1";
   sum.addEventListener("click", () => localStorage.setItem("panelFlowOpen", box.open ? "0" : "1"));
@@ -7619,20 +7677,17 @@ function flowSlot(project) {
   }, (e) => body.replaceChildren(el("div", "jnote", e.message)));
   return box;
 }
-// Status pill -> the statuses Jira allows from here; picking one moves the issue.
-async function issueStatusMenu(i, btn, row) {
-  const open = row.querySelector(".jtrans");
-  if (open) { open.remove(); btn.setAttribute("aria-expanded", "false"); return; }
-  btn.disabled = true;
+// Inside an open ticket: the statuses Jira allows from here; picking one moves the issue.
+async function issueMoves(i, box) {
+  box.replaceChildren(loading(L("Cargando…")));
   let ts;
   try { ts = (await api("/api/jira/transitions", { key: i.key })).transitions; }
-  catch (e) { toast(e.message, 6000, "error"); return; }
-  finally { btn.disabled = false; }
-  const menu = el("div", "jtrans"); menu.setAttribute("role", "menu"); menu.setAttribute("aria-label", L("Mover {x} a", { x: i.key }));
+  catch (e) { box.replaceChildren(el("span", "jnote", e.message)); return; }
+  const menu = el("div", "jtrans"); menu.setAttribute("role", "group"); menu.setAttribute("aria-label", L("Mover {x} a", { x: i.key }));
   const choices = ts.filter((t) => t.to !== i.status);
   if (!choices.length) menu.append(el("span", "jnote", L("No hay otros estados disponibles.")));
   for (const t of choices) {
-    const b = el("button", "jstat " + t.category, t.to); b.type = "button"; b.setAttribute("role", "menuitem");
+    const b = el("button", "jstat " + t.category, t.to); b.type = "button";
     b.title = [t.meaning, ...(t.checks || []), t.name !== t.to && t.name].filter(Boolean).join("\n");
     b.onclick = async () => {
       // Jumping over steps of the team's workflow takes a second click, with what is skipped in sight.
@@ -7647,8 +7702,7 @@ async function issueStatusMenu(i, btn, row) {
     };
     menu.append(b);
   }
-  row.querySelector(".jtop").after(menu); btn.setAttribute("aria-expanded", "true");
-  menu.querySelector("button")?.focus();
+  box.replaceChildren(el("span", null, L("Mover a")), menu);
 }
 async function startIssue(i, btn) {
   if (btn) btn.disabled = true;
@@ -7706,12 +7760,11 @@ async function giveToClaude(i, btn) {
   } catch (e) { toast(e.message, 6000, "error"); }
   refreshJira(true);
 }
-document.querySelectorAll("#jira .jscope[data-sprint]").forEach((b) => b.onclick = () => {
-  jiraSprint = b.dataset.sprint === "1"; localStorage.setItem("panelJiraSprint", jiraSprint ? "1" : "0"); refreshJira();
+document.querySelectorAll("#jira .jscope[data-view]").forEach((b) => b.onclick = () => {
+  jiraSprint = b.dataset.view === "sprint"; jiraOpenCat = b.dataset.view === "done" ? "done" : "";
+  localStorage.setItem("panelJiraSprint", jiraSprint ? "1" : "0"); localStorage.setItem("panelJiraOpenCat", jiraOpenCat); refreshJira();
 });
-document.querySelectorAll("#jira .jscope[data-scope]").forEach((b) => b.onclick = () => {
-  jiraScope = b.dataset.scope; localStorage.setItem("panelJiraScope", jiraScope); refreshJira();
-});
+$("#jiraMine").onclick = () => { jiraScope = jiraScope === "mine" ? "open" : "mine"; localStorage.setItem("panelJiraScope", jiraScope); refreshJira(); };
 $("#jiraRefresh").onclick = () => refreshJira(true);
 // Search as you type (Jira is asked once you stop for a moment); Esc clears it.
 $("#jiraQ").addEventListener("input", (e) => { clearTimeout(jiraQTimer); jiraQTimer = setTimeout(() => { if (jiraQ !== e.target.value) { jiraQ = e.target.value; refreshJira(); } }, 400); });
@@ -7746,7 +7799,7 @@ function qaDecorateRow(row, i, project) {
   line.append(el("span", "qr-badge qr-wait", L("Comprobando…")), el("span", "qr-why"), oct("chevron-down"));
   line.title = L("Ver por qué y las comprobaciones del dev");
   line.onclick = () => qaToggleDetail(row, i, project, line);
-  row.querySelector(".jsum").after(line);
+  row.querySelector(".jtop").after(line);
   const known = qaMemGet(qaReadyMem, `${project}|${i.key}`);
   if (known) qaPaintRow(row, known);
 }
@@ -7790,7 +7843,7 @@ async function qaAfterJira(list, project, fresh) {
   for (const row of rows) qaPaintRow(row, qaMemGet(qaReadyMem, `${project}|${row.dataset.key}`));
   qaApplyFilter(list);
 }
-// "Para probar": a chip next to the status filters. On: green first, then yellow; "Aún no" hidden.
+// "Para probar": a chip on top of the groups. On: green first, then yellow; "Aún no" hidden.
 function qaFilterChip(list) {
   let bar = list.querySelector(".jcats");
   if (!bar) { bar = el("div", "jcats"); list.prepend(bar); }
@@ -7801,10 +7854,15 @@ function qaFilterChip(list) {
   bar.append(b);
 }
 function qaApplyFilter(list) {
-  const rows = [...list.querySelectorAll(".jissue[data-key]")];
+  const rows = [...list.querySelectorAll(".jissue[data-key]")], groups = [...list.querySelectorAll(".jgroup")];
   const rank = (r) => (qaReadyOnly && r.dataset.level ? QR_RANK[r.dataset.level] : 0);
   rows.sort((a, b) => rank(a) - rank(b) || Number(a.dataset.pos) - Number(b.dataset.pos));
-  for (const r of rows) { r.hidden = qaReadyOnly && r.dataset.level === "grey"; list.append(r); }
+  for (const r of rows) { r.hidden = qaReadyOnly && r.dataset.level === "grey"; r.parentNode.append(r); }
+  // Statuses with nothing to test go away with their tickets, and the one with the readiest goes first.
+  const best = (g) => Math.min(...[...g.querySelectorAll(".jissue")].map(rank));
+  groups.forEach((g, n) => { g.dataset.pos ??= String(n); const seen = [...g.querySelectorAll(".jissue")].filter((r) => !r.hidden).length; g.hidden = !seen; g.querySelector(".counter").textContent = String(seen); });
+  const last = groups.at(-1)?.nextSibling || null;
+  groups.sort((a, b) => best(a) - best(b) || Number(a.dataset.pos) - Number(b.dataset.pos)).forEach((g) => list.insertBefore(g, last));
   list.querySelector(".qr-empty")?.remove();
   if (qaReadyOnly && rows.length && rows.every((r) => r.hidden)) list.append(el("div", "jnote qr-empty", L("Ninguna está lista para probar todavía.")));
 }
