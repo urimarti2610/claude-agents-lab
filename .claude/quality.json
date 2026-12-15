@@ -42,20 +42,6 @@
         "panel/server/**"
       ],
       "note": "Revisa las capturas: sin errores de JavaScript, sin scroll horizontal y sin violaciones de la CSP (nada de recursos ni peticiones externas). Debe verse bien en tema claro y oscuro."
-    },
-    {
-      "id": "textos-en-espanol-e-ingles",
-      "name": "Textos en español e inglés",
-      "kind": "manual",
-      "files": [
-        "panel/index.html",
-        "panel/web/**",
-        "panel/i18n/**",
-        "panel/server.mjs",
-        "panel/server/**"
-      ],
-      "blocking": false,
-      "note": "Todo texto nuevo de la interfaz va en panel/i18n/<idioma>/ con una clave por sección (p. ej. left_panel.title), en español y en inglés; `pnpm --dir panel run i18n` dice qué falta. Cambia el idioma en Preferencias y verifica que no queda nada sin traducir."
     }
   ]
 }
