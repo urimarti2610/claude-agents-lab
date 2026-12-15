@@ -57,7 +57,7 @@
   .task .wt { font: 11px var(--mono); color: var(--accent); }
   .wtopt { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; margin: 4px 0 8px; }
   .wtopt small { display: block; color: var(--fg-muted); }
-  .task { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 8px; min-width: 0; padding: 10px 16px; border: 0; border-bottom: 1px solid var(--border-muted);
+  .task { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 8px; min-width: 0; padding: calc(10px * var(--pane-sp, 1)) 16px; border: 0; border-bottom: 1px solid var(--border-muted);
     cursor: pointer; text-align: left; width: 100%; background: none; font: inherit; color: inherit; }
   .task:hover { background: var(--row-hover); }
   .taskrow { position: relative; }
