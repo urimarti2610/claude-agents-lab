@@ -98,9 +98,16 @@ function ghFixTask(project, repo, btn, title, text, sources = []) {
     await refreshState(); openChat(id); location.hash = id;
   });
 }
-// A GitHub setting change (turn on alerts, CodeQL…): same lock, then redraw.
+// A GitHub change (merge, turn on alerts…): same lock, kept until the list is redrawn with the result.
+// Meanwhile ghHold keeps background refreshes from redrawing that list.
+let ghHold = null;
 function ghAction(btn, busyLabel, fn) {
-  return ghLock(btn, busyLabel, async () => { await fn(); refreshGh(true); });
+  return ghLock(btn, busyLabel, async () => {
+    let release;
+    ghHold = { view: ghFor, done: new Promise((r) => { release = r; }) };
+    try { await fn(); } finally { ghHold = null; release(); }
+    await refreshGh(true);
+  });
 }
 // Hard to undo: first click arms (label changes for 5 s), second runs fn. fn returns false to re-arm after a failure.
 function armedButton(label, confirmLabel, fn, cls = "btn sm") {
