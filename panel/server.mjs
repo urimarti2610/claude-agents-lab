@@ -29,6 +29,7 @@ import { createQa, QA_MODES } from "./qa.mjs";
 import { createReadiness, compact as readyCompact, findPlaywright, testingTools } from "./readiness.mjs";
 import { createStatus, epicsNotInDoc, ESTADO_ACTIONS } from "./status.mjs";
 import * as copilot from "./copilot.mjs";
+import { readUuids } from "./queue.mjs";
 
 const PORT = Number(process.env.CLAUDE_PANEL_PORT || 4777);
 // The projects folder: every folder directly inside it is a project. Chosen in the page (setup wizard,
@@ -1267,8 +1268,9 @@ function startRuntime(chat) {
       maxBudgetUsd: chat.budgetUsd > 0 ? chat.budgetUsd : undefined,
       settings: typeof chat.fast === "boolean" || chat.outputStyle ? { ...(typeof chat.fast === "boolean" && { fastMode: chat.fast }), ...(chat.outputStyle && { outputStyle: chat.outputStyle }) } : undefined,
       effort: EFFORTS.has(chat.effort) ? chat.effort : undefined,
+      // --replay-user-messages: Claude Code says when it reads each message, also halfway through a turn (see queue.mjs).
       // Claude in Chrome: SDK sessions only get it with the CLI's --chrome flag.
-      extraArgs: chromeOn(chat) ? { chrome: null } : undefined,
+      extraArgs: { "replay-user-messages": null, ...(chromeOn(chat) && { chrome: null }) },
       // Skills switched off for this project in the panel (panel chats only; the terminal has no per-project switch).
       skills: toolPrefs[chat.project]?.skillsOff?.length && toolPrefs[chat.project].skillsOn ? [...toolPrefs[chat.project].skillsOn, ...teamSkillNames(chat.project)] : undefined,
       // The team's skills (Preferences → Equipo), for everyone and for this person's role.
@@ -1301,9 +1303,10 @@ function startRuntime(chat) {
 }
 
 function handleMessage(chat, msg) {
-  // The first reply to a message carries its uuid: Claude has taken it (and everything queued before it).
-  if (msg.type === "assistant" && msg.user_message_uuid && !msg.parent_tool_use_id) pickedUp(chat, msg.user_message_uuid);
-  if (msg.uuid && !msg.parent_tool_use_id && (msg.type === "assistant" || msg.type === "user")) chat.lastUuid = msg.uuid;
+  // Claude has read these messages (and everything queued before them).
+  for (const uuid of readUuids(msg)) pickedUp(chat, uuid);
+  // A replay is not a new step of the conversation: "Bifurcar desde aquí" can't cut there.
+  if (msg.uuid && !msg.isReplay && !msg.parent_tool_use_id && (msg.type === "assistant" || msg.type === "user")) chat.lastUuid = msg.uuid;
   if (msg.type === "system" && msg.subtype === "init") {
     chat.sdkSessionId = msg.session_id;
     chat.model = msg.model;
