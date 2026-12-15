@@ -162,6 +162,16 @@ export function parseTeamDoc(markdown, title = "") {
 // The skills a person gets: everyone's, plus their role's.
 export const skillsFor = (skills, role) => skills.filter((s) => s.role === "all" || s.role === role);
 
+/** What an update did to the skills, by title: { added, removed, changed }. */
+export function skillChanges(before, after) {
+  const was = new Map(before.map((s) => [s.name, s])), now = new Set(after.map((s) => s.name));
+  return {
+    added: after.filter((s) => !was.has(s.name)).map((s) => s.title),
+    removed: before.filter((s) => !now.has(s.name)).map((s) => s.title),
+    changed: after.filter((s) => was.has(s.name) && was.get(s.name).body !== s.body).map((s) => s.title),
+  };
+}
+
 // Writes the plugin folder (built aside, then swapped in): .claude-plugin/plugin.json and skills/<name>/SKILL.md.
 export function writePlugin(dir, { team, url, skills }) {
   const name = slug(team) || "equipo";

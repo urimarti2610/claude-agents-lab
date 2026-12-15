@@ -95,7 +95,7 @@ plan's usage limits (5-hour session and week).
 - **Git from the branch pill**: status, fetch, pull (fast-forward only), push (never forced), switch or create a
   branch. If there are uncommitted changes when switching, you choose to carry them along or stash them; the panel
   refuses if another task is working in the same folder.
-- **Console** (Ctrl+`): a real shell in the task's folder, next to the chat. What you type there does not go through
+- **Console** (Ctrl+`, ⌘J on a Mac): a real shell in the task's folder, next to the chat. What you type there does not go through
   Claude.
 - **Claude in Chrome per task**: turn the browser tools on or off for one task.
 - **Tools**: the MCP connectors and skills the session can use, with a filter; turn them on or off per project.

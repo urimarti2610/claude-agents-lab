@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { pageSkill, parseTeamConfig, parseTeamDoc, roleInTeam, skillsFor, writePlugin, roleOf, slug, TEMPLATE } from "./team.mjs";
+import { pageSkill, parseTeamConfig, parseTeamDoc, roleInTeam, skillChanges, skillsFor, writePlugin, roleOf, slug, TEMPLATE } from "./team.mjs";
 
 const DOC = `# Carbon Squad
 
@@ -150,4 +150,11 @@ test("a whole page as one skill", () => {
   assert.deepEqual([k.role, k.name, k.description], ["all", "definition-of-done", "Un ticket está hecho cuando está en producción."]);
   assert.ok(k.body.startsWith("## Resumen"));
   assert.equal(pageSkill({ title: "How to test", section: "Team › QA", markdown: "x" }).role, "qa");
+});
+
+test("what an update did to the skills: new, gone and changed ones, by title", () => {
+  const was = parseTeamDoc("## A\nfirst body\n\n## B\nsecond body\n\n## C\nthird body"), now = parseTeamDoc("## B\nsecond body\n\n## C\nanother body\n\n## D\nnew body");
+  assert.deepEqual(skillChanges(was, now), { added: ["D"], removed: ["A"], changed: ["C"] });
+  assert.deepEqual(skillChanges(now, now), { added: [], removed: [], changed: [] });
+  assert.deepEqual(skillChanges(now, []).removed, ["B", "C", "D"]);
 });
