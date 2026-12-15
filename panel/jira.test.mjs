@@ -30,12 +30,18 @@ function fakeJira() {
       { id: "customfield_10023", name: "Target end", clauseNames: ["Target end"], schema: { custom: "com.atlassian.jpo:jpo-custom-field-baseline-end" } },
     ]);
     if (u.pathname === "/rest/api/3/project/UM/statuses") return json([{ statuses: [st("To Do", "new", "10"), st("In Review", "indeterminate", "11"), st("QA", "indeterminate", "12"), st("En pruebas", "indeterminate", "13"), st("Tested", "done", "14"), st("Done", "done", "15")] }]);
+    if (u.pathname === "/rest/api/3/project/PLAY/statuses") return json([{ statuses: [st("UAT", "indeterminate", "77")] }]);
     if (u.pathname === "/rest/api/3/search/jql") {
       const q = body.jql;
       if (/issuetype = Epic/.test(q)) return json({ isLast: true, issues: [
         { key: "UM-1", fields: { summary: "Player", status: st("In Progress", "indeterminate"), duedate: "2026-12-01" } },
         { key: "UM-2", fields: { summary: "Search", status: st("To Do"), customfield_10023: "2026-12-20" } },
         { key: "UM-3", fields: { summary: "Later", status: st("To Do"), duedate: "2027-06-01" } },
+      ] });
+      if (/^key in/.test(q)) return json({ isLast: true, issues: [
+        { key: "PLAY-7", fields: { summary: "Subtitles", status: st("Doing", "indeterminate") } },
+        { key: "UM-1", fields: { summary: "Player", status: st("In Progress", "indeterminate"), duedate: "2026-12-01" } },
+        { key: "UM-9", fields: { summary: "Old work", status: st("Done", "done"), duedate: "2026-01-01" } },
       ] });
       if (/^parent in/.test(q)) {
         // Two pages: the overview must follow nextPageToken.
@@ -127,4 +133,19 @@ test("overview: blockers, epics with progress and warnings, QA", async () => {
 test("QA status names, Spanish and English", () => {
   for (const s of ["QA", "Ready for QA", "In Review", "Code review", "Testing", "En revisión", "Pruebas", "En pruebas", "Validación", "UAT", "Verificar"]) assert.ok(QA_STATUS_RE.test(s), s);
   for (const s of ["To Do", "In Progress", "Done", "Contest", "Latest", "Bloqueada"]) assert.ok(!QA_STATUS_RE.test(s), s);
+});
+
+test("overview: the document's epics rule, from any Jira project and closed ones too", async () => {
+  const f = fakeJira(), J = createJira({ fetchImpl: f.fetch, now: () => NOW });
+  const o = await J.overview(CFG, "UM", { docEpics: ["UM-1", "UM-9", "PLAY-7", "bad key"] });
+  assert.equal(o.epics.fromDoc, true);
+  assert.deepEqual(o.epics.items.map((e) => [e.key, e.category, e.warn]), [["UM-1", "indeterminate", "late"], ["UM-9", "done", ""], ["PLAY-7", "indeterminate", ""]]);
+  assert.deepEqual(o.epics.outside.map((e) => e.key), ["UM-2", "UM-3"]);
+  // New tickets still go under the linked project's open epics.
+  assert.deepEqual(o.create.epics.map((e) => e.key), ["UM-1", "UM-2", "UM-3"]);
+  // Blockers and QA take in the other project's epics, with that project's own statuses.
+  const jql = (re) => f.calls.find((c) => re.test(c.body?.jql || "")).body.jql;
+  assert.match(jql(/flagged/), /^\(project = "UM" OR parent in \(PLAY-7\)\) AND/);
+  assert.match(jql(/statusCategoryChangedDate/), /^\(project = "UM" OR parent in \(PLAY-7\)\) AND \(status in \(11, 12, 13, 77\)/);
+  assert.ok(!f.calls.some((c) => /bad key/.test(c.body?.jql || "")));
 });

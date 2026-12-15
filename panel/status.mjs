@@ -322,7 +322,7 @@ export function createStatus({ jira, gh, dir, L = (s, v) => (v ? s.replace(/\{(\
     const files = [
       ["sprint.json", "el sprint activo: fechas, totales por estado, alcance añadido, parados, por persona y la lista de tickets"],
       ["blockers.json", "tickets bloqueados o con impedimento, con desde cuándo"],
-      ["epics.json", "épicas abiertas con su avance y fecha"],
+      ["epics.json", "épicas con su avance y fecha: las que lista el documento del proyecto (cerradas incluidas) o, si no lista ninguna, las abiertas en Jira"],
       ["qa.json", "cola de QA y lo terminado hace poco"],
       ["context.json", "el documento compartido: si está, errores, enlaces que fallan y épicas que no menciona"],
       ["prs.json", `PRs abiertos de los repos, marcados si tienen ${pr.days ?? PR_DAYS}+ días o no tienen revisión`],
@@ -335,7 +335,7 @@ export function createStatus({ jira, gh, dir, L = (s, v) => (v ? s.replace(/\{(\
       "## Sprint", "", ...sprintLines, "",
       ...(flowLines.length ? ["## Flujo de Jira del equipo (el sprint por estado)", "", ...flowLines, ""] : []),
       "## Resumen", "",
-      `- Épicas abiertas: ${ep.length}${late ? ` (${late} vencidas o en riesgo)` : ""}`,
+      `- Épicas: ${ep.length}, ${ep.filter((e) => e.category === "done").length} cerradas${late ? ` (${late} vencidas o en riesgo)` : ""}`,
       `- Cola de QA: ${data.qa?.issues?.length ?? 0}`,
       `- Documento compartido: ${ctx.linked ? `«${ctx.title || ctx.url}»` + (ctx.failing?.length ? `, ${ctx.failing.length} enlaces fallan` : "") + (ctx.missingEpics?.length ? `, no menciona ${ctx.missingEpics.length} épicas` : "") : "no hay"}`,
       `- PRs abiertos: ${pr.open ?? 0}, ${pr.flagged?.length ?? 0} viejos o sin revisión`, "",

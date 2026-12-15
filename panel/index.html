@@ -1108,6 +1108,10 @@
   #mountDlg #mPlan { display: grid; gap: 12px; }
   #mountDlg #mPlan[hidden] { display: none; }
   #mountDlg #mDoc { margin: 0; }
+  #ctxRepos { padding: 10px 16px; border-bottom: 1px solid var(--border); background: var(--canvas-subtle); display: grid; gap: 6px; font-size: 13px; max-height: 30vh; overflow: auto; }
+  #ctxRepos > div { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+  #ctxRepos > div > span { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
+  #ctxRepos small { color: var(--fg-muted); }
   #mountDlg .mrepos { border: 1px solid var(--border); border-radius: 6px; padding: 8px 12px; margin: 0; min-width: 0; }
   #mountDlg .mrepos legend { font-size: 13px; font-weight: 600; padding: 0 4px; }
   #mountDlg .mrepos label { display: flex; gap: 8px; align-items: baseline; padding: 4px 0; font-size: 13px; overflow-wrap: anywhere; }
@@ -1292,6 +1296,7 @@
   #ctxDlg footer small { margin-right: auto; color: var(--fg-muted); font-size: 12px; overflow-wrap: anywhere; min-width: 0; }
   @media (max-width: 720px) {
     #ctxDlg .main { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); height: 78vh; }
+    #ctxRepos:not([hidden]) + .main { height: 58vh; }
     #ctxList { border-right: 0; border-bottom: 1px solid var(--border); max-height: 30vh; }
   }
   .pproj { display: grid; gap: 6px; padding: 12px 16px; min-width: 0; }
@@ -1383,6 +1388,7 @@
   .pvtag.attention { color: var(--attention); background: var(--attention-subtle); }
   .pvby { font-size: 12px; color: var(--fg-muted); display: flex; flex-wrap: wrap; gap: 4px 8px; }
   .pvby a { font-family: var(--mono); color: var(--accent); text-decoration: none; }
+  .pvall { display: grid; gap: 4px; padding: 0 0 10px; font-size: 13px; }
   .pvprog { display: grid; grid-template-columns: minmax(60px, 1fr) auto; gap: 8px; align-items: center; font-size: 12px; color: var(--fg-muted); }
   .pvprog .bar > i { background: var(--success); }
   .pvform { padding: 12px; display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
@@ -1762,6 +1768,7 @@
       <div><h2 id="ctxTitle">Contexto del proyecto</h2><p id="ctxSub"></p></div>
       <button class="iconbtn sm" type="button" id="ctxRefresh" title="Comprobar ahora si algo ha cambiado" aria-label="Actualizar el contexto"><span data-oct="sync"></span></button>
     </header>
+    <div id="ctxRepos" hidden></div>
     <div class="main" id="ctxBody">
       <nav id="ctxList" aria-label="Ficheros del contexto"></nav>
       <article id="ctxView" tabindex="-1"><div class="jnote">Cargando…</div></article>
@@ -3438,6 +3445,16 @@ const EN = {
   "Descargado ({n})": "Downloaded ({n})",
   "Otros enlaces ({n})": "Other links ({n})",
   "No se descarga: solo se lista": "Not downloaded: only listed",
+  "Falta 1 repo del documento": "1 repo of the document is missing",
+  "Faltan {n} repos del documento": "{n} repos of the document are missing",
+  "Repos del documento que no están en {p}": "Repos of the document that are not in {p}",
+  "Montar una carpeta con todos": "Set up a folder with all of them",
+  "Lo dejaste fuera": "You left it out",
+  "Clonando…": "Cloning…",
+  "{r} añadido a {p}": "{r} added to {p}",
+  "Abrir su contexto": "Open its context",
+  "{p} ya tiene este documento vinculado, pero le falta 1 repo: añádelo desde su contexto.": "{p} already has this document linked, but 1 repo is missing: add it from its context.",
+  "{p} ya tiene este documento vinculado, pero le faltan {n} repos: añádelos desde su contexto.": "{p} already has this document linked, but {n} repos are missing: add them from its context.",
   "El documento tiene demasiados enlaces: {n} se quedan fuera": "The document has too many links: {n} are left out",
   "Abrir original": "Open original",
   "Clonando {n} repos… puede tardar unos minutos.": "Cloning {n} repos… this can take a few minutes.",
@@ -3464,6 +3481,10 @@ const EN = {
   "{n} vencidas o en riesgo": "{n} overdue or at risk",
   "abiertas, con su avance": "open, with their progress",
   "No hay épicas abiertas.": "There are no open epics.",
+  "las del documento, con su avance": "the document's, with their progress",
+  "Todo el proyecto": "The whole project",
+  "Cerradas ({n})": "Closed ({n})",
+  "Abiertas en {k} que el documento no lista ({n})": "Open in {k} but not in the document ({n})",
   "Vencida": "Overdue",
   "En riesgo": "At risk",
   "objetivo: {d}": "target: {d}",
@@ -4491,6 +4512,7 @@ function renderDetails(c) {
       b.append(oct("file"), document.createTextNode(L("Ver el contexto del proyecto")));
       b.onclick = () => openContextView(c.project);
       box.append(el("span", "muted", L("Documento compartido: {t}", { t: doc.title ? `«${doc.title}»` : doc.url })), b);
+      const miss = missingLink(c.project, doc); if (miss) box.append(miss);
     } else {
       const add = el("button", "linkbtn"); add.type = "button";
       add.append(oct("plus"), document.createTextNode(L("Añadir desde un documento externo")));
@@ -6524,6 +6546,14 @@ function docStatus(d) {
     : d.omitted ? L("El documento tiene demasiados enlaces: {n} se quedan fuera", { n: d.omitted }) : "";
   return [ok, bad];
 }
+// "Faltan 2 repos del documento": opens the context view, where each one can be added.
+function missingLink(project, d) {
+  if (!d?.missing?.length) return null;
+  const b = el("button", "linkbtn"); b.type = "button"; b.title = d.missing.join(", ");
+  b.append(oct("repo"), document.createTextNode(L(d.missing.length === 1 ? "Falta 1 repo del documento" : "Faltan {n} repos del documento", { n: d.missing.length })));
+  b.onclick = () => openContextView(project);
+  return b;
+}
 const projDocEdit = new Set();
 function renderPrefProjects() {
   const box = $("#pProjects"), docs = state.sharedDocs || {}, langs = state.publishLang || {};
@@ -6557,6 +6587,7 @@ function renderPrefProjects() {
         lb(L("Actualizar"), act("sync", L("Contexto de {p} comprobado", { p: p.name }))),
         lb(L("Cambiar"), () => { projDocEdit.add(p.name); renderPrefProjects(); }),
         lb(L("Borrar caché"), act("clear", L("Copia local de {p} borrada: se descargará de nuevo en la próxima tarea", { p: p.name }))));
+      const miss = missingLink(p.name, d); if (miss) line.append(miss);
       if (bad) line.append(el("small", "err", bad));
     }
     row.append(head, line);
@@ -6589,7 +6620,8 @@ function docEditor(project, d, done, link = (url) => linkProjDoc(project, url)) 
 // Set up a workspace from its shared document: read it, show the folder and repos, then create and clone.
 let mountPlan = null;
 function mountMsg(text, bad) { const o = $("#mOut"); o.hidden = !text; o.textContent = text || ""; o.classList.toggle("err", !!bad); }
-$("#pMount").onclick = () => { mountPlan = null; $("#mExist").hidden = true; $("#mGo").classList.add("primary"); $("#mUrl").value = ""; $("#mPlan").hidden = true; $("#mGo").disabled = true; mountMsg(""); $("#mountDlg").showModal(); $("#mUrl").focus(); };
+$("#pMount").onclick = () => openMount();
+function openMount(url = "") { mountPlan = null; $("#mExist").hidden = true; $("#mGo").classList.add("primary"); $("#mUrl").value = url; $("#mPlan").hidden = true; $("#mGo").disabled = true; mountMsg(""); $("#mountDlg").showModal(); $("#mUrl").focus(); if (url) mountRead(); }
 async function mountRead() {
   const url = $("#mUrl").value.trim(); if (!url) return;
   const b = $("#mRead"); b.disabled = true; mountMsg(L("Leyendo el documento…"));
@@ -6614,15 +6646,17 @@ async function mountRead() {
     exBox.hidden = !ex;
     $("#mGo").classList.toggle("primary", !ex);
     if (ex) {
-      const go = el("button", "btn primary sm", L("Vincular a {p}", { p: ex.name })); go.type = "button";
-      go.disabled = ex.linked === $("#mUrl").value.trim();
+      const same = ex.linked === $("#mUrl").value.trim();
+      const go = el("button", "btn primary sm", same ? L("Abrir su contexto") : L("Vincular a {p}", { p: ex.name })); go.type = "button";
       go.onclick = async () => {
+        if (same) { $("#mountDlg").close(); openContextView(ex.name); return; }
         go.disabled = true;
         if (await linkProjDoc(ex.name, $("#mUrl").value.trim())) { $("#mountDlg").close(); if ($("#prefsDlg").open) renderPrefProjects(); openContextView(ex.name); }
         else go.disabled = false;
       };
-      exBox.replaceChildren(el("p", null, ex.linked === $("#mUrl").value.trim()
-        ? L("{p} ya tiene este documento vinculado: no hace falta montar nada.", { p: ex.name })
+      exBox.replaceChildren(el("p", null, same && ex.missing
+        ? L(ex.missing === 1 ? "{p} ya tiene este documento vinculado, pero le falta 1 repo: añádelo desde su contexto." : "{p} ya tiene este documento vinculado, pero le faltan {n} repos: añádelos desde su contexto.", { p: ex.name, n: ex.missing })
+        : same ? L("{p} ya tiene este documento vinculado: no hace falta montar nada.", { p: ex.name })
         : L("Ya tienes todos sus repos en {p}. En vez de crear otra carpeta, puedes vincular el documento a ese proyecto.", { p: ex.name })), go);
     }
     $("#mPlan").hidden = false; $("#mGo").disabled = false; mountMsg("");
@@ -6674,7 +6708,7 @@ async function openContextView(project, file) {
   ctxProject = project; ctxFile = file || "proyecto.md";
   $("#ctxTitle").textContent = L("Contexto de {p}", { p: project });
   $("#ctxSub").textContent = ""; $("#ctxFoot").textContent = "";
-  $("#ctxList").replaceChildren(); $("#ctxView").replaceChildren(el("div", "jnote", L("Cargando…")));
+  $("#ctxList").replaceChildren(); $("#ctxRepos").hidden = true; $("#ctxView").replaceChildren(el("div", "jnote", L("Cargando…")));
   if (!$("#ctxDlg").open) $("#ctxDlg").showModal();
   await loadContextView();
 }
@@ -6684,6 +6718,7 @@ async function loadContextView() {
   try { d = await api("/api/context/files", { project }); }
   catch (e) { $("#ctxList").replaceChildren(); $("#ctxView").replaceChildren(el("div", "jnote err", e.message)); return; }
   if (project !== ctxProject) return;
+  loadMissingRepos(project);
   const st = d.status || {};
   $("#ctxSub").replaceChildren();
   const a = el("a", null, `«${d.title}»`); a.href = d.url; a.target = "_blank"; a.rel = "noopener noreferrer";
@@ -6718,6 +6753,41 @@ async function loadContextView() {
   }
   if (st.error) list.prepend(el("div", "cother", el("small", "err", L("No se pudo comprobar: {e}", { e: st.error }))));
   if (ctxFile === ":flow") showContextFlow(); else showContextFile(d.files.find((f) => f.file === ctxFile) || doc);
+}
+// The document's repos this project doesn't have: use the copy you already have, clone it, or leave it out.
+async function loadMissingRepos(project) {
+  const box = $("#ctxRepos");
+  let d;
+  try { d = await api("/api/context/missing", { project }); } catch { d = { repos: [] }; }
+  if (project !== ctxProject) return;
+  box.hidden = !d.repos.length;
+  if (!d.repos.length) { box.replaceChildren(); return; }
+  const btn = (label, cls, fn) => { const b = el("button", "btn sm" + cls, label); b.type = "button"; b.onclick = fn; return b; };
+  const add = (repo, how) => async (ev) => {
+    for (const b of box.querySelectorAll("button")) b.disabled = true;
+    if (how === "clone") ev.currentTarget.textContent = L("Clonando…");
+    try {
+      await api("/api/context/repo", { project, repo, how });
+      if (how !== "skip") toast(L("{r} añadido a {p}", { r: repo, p: project }), 4000, "success");
+    } catch (e) { toast(e.message, 8000, "error"); }
+    await refreshState().catch(() => {});
+    if ($("#prefsDlg").open) renderPrefProjects();
+    if (project === ctxProject) await loadMissingRepos(project);
+  };
+  const rows = d.repos.map((r) => {
+    const row = el("div"), txt = el("span");
+    txt.append(el("span", "mono", r.repo), el("br"), el("small", null, [r.skipped ? L("Lo dejaste fuera") : "", r.elsewhere ? L("Ya lo tienes en {p}", { p: r.elsewhere }) : L("No está en este ordenador")].filter(Boolean).join(" · ")));
+    row.append(txt);
+    if (d.workspace) {
+      if (r.elsewhere) row.append(btn(L("Usar el que ya tengo"), r.skipped ? "" : " primary", add(r.repo, "link")));
+      row.append(btn(r.elsewhere ? L("Clonar otra copia aquí") : L("Clonarlo"), r.elsewhere || r.skipped ? "" : " primary", add(r.repo, "clone")));
+    }
+    if (!r.skipped) row.append(btn(L("No incluirlo"), "", add(r.repo, "skip")));
+    return row;
+  });
+  const head = el("div", null, el("b", null, L("Repos del documento que no están en {p}", { p: project })));
+  if (!d.workspace) head.append(btn(L("Montar una carpeta con todos"), " primary", () => { $("#ctxDlg").close(); openMount(d.url); }));
+  box.replaceChildren(head, ...rows);
 }
 async function showContextFlow() {
   ctxFile = ":flow";
@@ -7910,24 +7980,36 @@ const pvSections = {
   },
   epics(d) {
     const e = d.epics, late = e.items.filter((x) => x.warn).length;
-    const { box, body } = pvBox("tasklist", L("Épicas"), e.error ? null : e.items.length, late ? L("{n} vencidas o en riesgo", { n: late }) : L("abiertas, con su avance"));
+    const closed = e.items.filter((x) => x.category === "done"), open = e.items.filter((x) => x.category !== "done");
+    const { box, body } = pvBox("tasklist", L("Épicas"), e.error ? null : e.items.length, late ? L("{n} vencidas o en riesgo", { n: late }) : e.fromDoc ? L("las del documento, con su avance") : L("abiertas, con su avance"));
     if (e.error) body.append(el("div", "jnote", e.error));
-    else if (!e.items.length) body.append(el("div", "jnote", L("No hay épicas abiertas.")));
-    const rest = [];
-    for (const [n, x] of e.items.entries()) {
-      const tags = x.warn === "late" ? [el("span", "pvtag danger", L("Vencida"))] : x.warn === "risk" ? [el("span", "pvtag attention", L("En riesgo"))] : [];
-      const when = x.due && (x.dueKind === "target" ? L("objetivo: {d}", { d: pvDate(x.due) }) : L("vence el {d}", { d: pvDate(x.due) }));
-      const row = pvIssue(x, tags, [when]);
-      const pct = x.total ? Math.round(100 * x.done / x.total) : 0;
+    else if (!open.length) body.append(el("div", "jnote", L("No hay épicas abiertas.")));
+    const progress = (done, total, label) => {
+      const pct = total ? Math.round(100 * done / total) : 0;
       const prog = el("div", "pvprog"), bar = el("div", "bar"), fill = el("i");
       fill.style.width = pct + "%"; bar.append(fill);
       bar.setAttribute("role", "progressbar"); bar.setAttribute("aria-valuemin", "0"); bar.setAttribute("aria-valuemax", "100"); bar.setAttribute("aria-valuenow", String(pct));
-      bar.setAttribute("aria-label", L("Avance de {x}", { x: x.key }));
-      prog.append(bar, el("span", "num", x.total ? L("{d} de {t} hechas · {p} %", { d: x.done, t: x.total, p: pct }) : L("Sin tickets")));
-      row.append(prog);
-      n < 5 ? body.append(row) : rest.push(row);
+      bar.setAttribute("aria-label", label);
+      prog.append(bar, el("span", "num", total ? L("{d} de {t} hechas · {p} %", { d: done, t: total, p: pct }) : L("Sin tickets")));
+      return prog;
+    };
+    // The document's epics are the whole project: how far it is, closed ones included.
+    if (e.fromDoc && e.items.length > 1) {
+      const all = el("div", "pvall"), sum = (k) => e.items.reduce((n, x) => n + x[k], 0);
+      all.append(el("b", null, L("Todo el proyecto")), progress(sum("done"), sum("total"), L("Avance de {x}", { x: proProject })));
+      body.append(all);
     }
-    if (rest.length) body.append(esMore(L("{n} épicas más", { n: rest.length }), rest));
+    const epicRow = (x) => {
+      const tags = x.warn === "late" ? [el("span", "pvtag danger", L("Vencida"))] : x.warn === "risk" ? [el("span", "pvtag attention", L("En riesgo"))] : [];
+      const when = x.due && (x.dueKind === "target" ? L("objetivo: {d}", { d: pvDate(x.due) }) : L("vence el {d}", { d: pvDate(x.due) }));
+      const row = pvIssue(x, tags, [when]);
+      row.append(progress(x.done, x.total, L("Avance de {x}", { x: x.key })));
+      return row;
+    };
+    body.append(...open.slice(0, 5).map(epicRow));
+    if (open.length > 5) body.append(esMore(L("{n} épicas más", { n: open.length - 5 }), open.slice(5).map(epicRow)));
+    if (closed.length) body.append(esMore(L("Cerradas ({n})", { n: closed.length }), closed.map(epicRow)));
+    if (e.outside?.length) body.append(esMore(L("Abiertas en {k} que el documento no lista ({n})", { k: d.linked, n: e.outside.length }), e.outside.map(epicRow)));
     return box;
   },
   qa(d) {
@@ -8106,7 +8188,7 @@ const esSections = {
     if (!c.failing.length) body.append(el("div", "jnote", L("Todos los enlaces se leen bien.")));
     for (const f of c.failing) { const r = el("div", "jissue"); r.append(el("div", "jsum", f.title), el("div", "pvby", f.error)); body.append(r); }
     const miss = c.missingEpics;
-    if (miss?.length) {
+    if (d.overview?.epics?.fromDoc) { /* the Épicas section says it, next to the ones the document lists */ } else if (miss?.length) {
       // A long list folds: the count is what matters at a glance.
       const more = esMore(L("Épicas que el documento no menciona ({n})", { n: miss.length }), miss.map((e) => pvIssue({ ...e, status: L("Épica"), category: "new" })));
       more.open = miss.length <= 3; body.append(more);

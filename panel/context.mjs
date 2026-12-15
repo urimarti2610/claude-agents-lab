@@ -449,6 +449,8 @@ export function createContext({ dir, atlassian, L = (s, v) => (v ? s.replace(/\{
     }
     return out;
   }
+  // An epic by its level or type name (company-managed sites rename it), or any issue listed under an Epics section.
+  const isEpic = (issue, section = "") => issue.fields?.issuetype?.hierarchyLevel > 0 || /^(epic|épica)$/i.test(issue.fields?.issuetype?.name || "") || /(^|› )(epics?|épicas?|epicas?)\b/iu.test(section);
   const jiraSig = ({ issue, children }) => crypto.createHash("sha1").update(JSON.stringify([issue?.fields?.updated, ...children.map((c) => [c.key, c.fields?.updated])])).digest("hex");
   function jiraMd(cfg, { issue, children }) {
     const f = issue.fields || {};
@@ -598,7 +600,7 @@ export function createContext({ dir, atlassian, L = (s, v) => (v ? s.replace(/\{
           if (!d?.issue) throw new Error(d?.error || L("No existe o tu cuenta no tiene acceso (404)"));
           const file = `jira/${it.key}.md`, sig = jiraSig(d);
           if (was?.file !== file || was.version !== sig || !fs.existsSync(path.join(base, file))) write(path.join(base, file), jiraMd(cfg, d));
-          return { kind: "jira", key: it.key, url: it.url, title: `${it.key} · ${d.issue.fields?.summary || ""}`, version: sig, file, children: d.children.length };
+          return { kind: "jira", key: it.key, url: it.url, title: `${it.key} · ${d.issue.fields?.summary || ""}`, version: sig, file, children: d.children.length, ...(isEpic(d.issue, doc.about[it.url]?.section) && { epic: true }) };
         }
         if (it.kind === "github") {
           const file = ghLocal(it), sha = ghVers.get(ghKey(it));
@@ -730,6 +732,10 @@ export function createContext({ dir, atlassian, L = (s, v) => (v ? s.replace(/\{
         title: idx.doc.title, url: idx.doc.url, repos: idx.doc.repos || [], checkedAt: idx.checkedAt, folder: base, files: list,
         others: idx.items.filter((i) => !i.file).map((i) => ({ url: i.url, title: i.title || "", error: i.error || "", section: i.section || "" })),
       };
+    },
+    // The epics the document links, in its order; one that can't be read is among the failing links instead.
+    epics(project) {
+      return (readIndex(project)?.items || []).filter((i) => i.kind === "jira" && i.epic && i.key && !i.error).map((i) => i.key);
     },
     // One file of the local copy, only one that the index lists (never a path from outside).
     read(project, file) {
