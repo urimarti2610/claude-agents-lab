@@ -109,7 +109,7 @@ function renderQualList() {
     const b = el("button", "btn sm"); b.type = "button"; b.append(oct("shield-check"), document.createTextNode(L("quality.trust_these_commands")));
     b.onclick = async () => {
       b.disabled = true;
-      try { qualData = await qualApi("trust", { hash: d.repo.hash }); toast(L("quality.commands_approved")); renderQualList(); }
+      try { qualData = await qualApi("trust", { hash: d.repo.hash }); toast(L("quality.commands_approved")); renderQualList(); refreshRepos(false); }
       catch (e) { b.disabled = false; toast(e.message, "error"); }
     };
     const r = el("div"); r.append(b); intro.append(r);

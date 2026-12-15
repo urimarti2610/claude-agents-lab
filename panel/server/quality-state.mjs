@@ -163,6 +163,8 @@ export function qualityState(scope) {
     .map((s) => ({ ...s, key: s.key + scope.at, cwd: scope.cwd, trusted, ...(scope.repo && { repo: scope.repo }) }));
   return { repo, all, trusted, hasCommands, applies };
 }
+// Standards left unchecked because their commands weren't approved, and now they are.
+export const approvedSince = (chat, applies) => (chat.quality?.items || []).some((i) => i.state === "untrusted" && applies.some((s) => s.key === i.key && s.trusted));
 export const qualityName = (x) => (x.repo ? `${x.repo}: ${x.name}` : x.name);
 
 export function qualityBriefing(chat) {

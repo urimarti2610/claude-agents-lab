@@ -2,7 +2,6 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import * as quality from "../quality.mjs";
 import { branchPr, parseStatus } from "../repos.mjs";
 import { chats, runtime, touch } from "./chats.mjs";
 import { DEV } from "./config.mjs";
@@ -12,7 +11,7 @@ import { projectRepo } from "./github.mjs";
 import { sendJSON } from "./http.mjs";
 import { L } from "./i18n.mjs";
 import { invalidateGit, locate, projectTarget, projects, projectsNow } from "./projects.mjs";
-import { homeRepo, qualityPrefs, qualityScopes, repoDir } from "./quality-state.mjs";
+import { homeRepo, qualityScopes, qualityState, repoDir } from "./quality-state.mjs";
 import { short } from "./util.mjs";
 
 async function readGitState(cwd) {
@@ -135,7 +134,12 @@ export async function repoBar(project, chat, picked, full) {
     const st = await git(cwd, "status", "--porcelain=v2", "--branch", "--untracked-files=no");
     const out = { name, label: name || proj.name, isRepo: st.ok, working: !proj.workspace || working.includes(name), ...parseStatus(st.ok ? st.out : ""), standards: 0,
       copy: cwd !== (proj.workspace ? proj.repos.find((r) => r.name === name)?.path : proj.path) };
-    try { out.standards = quality.standardsFor(cwd, qualityPrefs.standards).all.length; } catch {}
+    try {
+      const q = qualityState({ cwd, touched: [], mine: [], at: "" });
+      out.standards = q.all.length;
+      // Commands nobody approved yet: the page asks before the task starts, not when it ends.
+      if (!q.trusted) out.untrusted = { hash: q.repo.hash, standards: q.repo.standards.filter((s) => s.kind !== "manual").map((s) => ({ name: s.name, run: s.run || s.start || s.url || "" })) };
+    } catch {}
     if (!full || !st.ok) return out;
     try {
       const r = await projectRepo(project, name);
