@@ -2,6 +2,8 @@
 // short cache, issue creation, and the project overview (blockers, epics, QA) that the Proyecto tab
 // shows to QA, product and engineering managers. Kept apart from server.mjs so it can be tested with a fake fetch.
 
+import { AFTER_MERGE, kindOf, matchFlow, mergedState, skipped, startState, stateIndex, stateOf } from "./flow.mjs";
+
 export const JIRA_KEY_RE = /^[A-Z][A-Z0-9_]{0,19}$/;
 export const JIRA_ISSUE_RE = /^[A-Z][A-Z0-9_]{0,19}-\d{1,9}$/;
 // Status names that look like QA, testing or review, in Spanish and English ("QA", "In Review", "Testing",
@@ -15,7 +17,7 @@ const MAX_CHILD_PAGES = 20; // epic children: 100 per page
 const short = (s, n) => (s = String(s ?? "").replace(/\s+/g, " ").trim()).length > n ? s.slice(0, n - 1) + "…" : s;
 const day = (d) => (d ? String(d).slice(0, 10) : null);
 
-export function createJira({ L = (s, v) => (v ? s.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? "") : s), configPath = "jira.json", fetchImpl = (...a) => fetch(...a), now = () => Date.now() } = {}) {
+export function createJira({ L = (s, v) => (v ? s.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? "") : s), configPath = "jira.json", fetchImpl = (...a) => fetch(...a), now = () => Date.now(), teamFlow = () => null } = {}) {
   const cache = new Map(); // apiPath + body -> { t, data }
 
   async function request(cfg, method, apiPath, body) {
@@ -80,6 +82,78 @@ export function createJira({ L = (s, v) => (v ? s.replace(/\{(\w+)\}/g, (_, k) =
     const made = await request(cfg, "POST", "/rest/api/3/issue", { fields });
     cache.clear();
     return { key: made.key, url: `https://${cfg.site}/browse/${made.key}` };
+  }
+
+  // ---------- the team's workflow (flow.mjs) over a project's own statuses ----------
+
+  async function statuses(cfg, key) {
+    const st = await cached(cfg, `/rest/api/3/project/${encodeURIComponent(key)}/statuses`, 600_000);
+    const out = new Map();
+    for (const t of Array.isArray(st) ? st : []) for (const s of t.statuses || []) out.set(String(s.id), { id: String(s.id), name: s.name || "", category: s.statusCategory?.key || "new" });
+    return [...out.values()];
+  }
+  // The team's workflow if this project follows it, else null.
+  const flowFor = async (cfg, key) => (teamFlow() ? matchFlow(teamFlow(), await statuses(cfg, key)) : null);
+
+  const projectOf = (issueKey) => String(issueKey).replace(/-\d+$/, "");
+  async function issueStatus(cfg, issueKey) {
+    const i = await request(cfg, "GET", `/rest/api/3/issue/${issueKey}?fields=status`);
+    return { name: i.fields?.status?.name || "", category: i.fields?.status?.statusCategory?.key || "new" };
+  }
+  const transitionsOf = async (cfg, issueKey) => (await request(cfg, "GET", `/rest/api/3/issue/${issueKey}/transitions`)).transitions || [];
+  async function go(cfg, issueKey, t) {
+    await request(cfg, "POST", `/rest/api/3/issue/${issueKey}/transitions`, { transition: { id: t.id } });
+    cache.clear();
+    return t.to?.name || t.name;
+  }
+  const toState = (list, s) => list.find((t) => (s.id && String(t.to?.id) === s.id) || stateIndex({ states: [s] }, t.to?.name) === 0);
+
+  // Someone starts an issue: to the workflow's "in progress", never backwards. Without a workflow, only from "to do",
+  // and not to a later status that Jira also counts as in progress (review, QA…) when there is a plainer one.
+  async function start(cfg, issueKey) {
+    const [cur, flow, list] = await Promise.all([issueStatus(cfg, issueKey), flowFor(cfg, projectOf(issueKey)).catch(() => null), transitionsOf(cfg, issueKey)]);
+    const target = flow && startState(flow), at = flow ? stateIndex(flow, cur.name) : -1;
+    let t = null;
+    if (target && at >= 0) t = at < stateIndex(flow, target.name) ? toState(list, target) : null;
+    else if (cur.category === "new") {
+      const open = list.filter((x) => x.to?.statusCategory?.key === "indeterminate");
+      t = open.find((x) => kindOf(x.to?.name) === "progress") || open.find((x) => !kindOf(x.to?.name)) || open[0];
+    }
+    return { status: t ? await go(cfg, issueKey, t) : null };
+  }
+
+  // Its PR was merged. With the team's workflow: the status that follows the merge, moved by the panel only when the
+  // document says the panel moves it (Jira's automations usually do). Without one: "done", unless the project has statuses
+  // between the merge and the end (QA, deploy…), where finishing it would skip them. `note` says why it stayed.
+  async function merged(cfg, issueKey) {
+    const key = projectOf(issueKey);
+    const [cur, all] = await Promise.all([issueStatus(cfg, issueKey), statuses(cfg, key)]);
+    if (cur.category === "done") return { status: null };
+    const flow = teamFlow() ? matchFlow(teamFlow(), all) : null, target = flow && mergedState(flow);
+    if (target) {
+      const at = stateIndex(flow, cur.name);
+      if (at >= stateIndex(flow, target.name)) return { status: null };
+      if (at < 0) return { status: null, note: L("{k} sigue en «{s}», que no está en el flujo del equipo", { k: issueKey, s: cur.name }) };
+      if (target.by !== "panel") return { status: null, note: target.by === "person"
+        ? L("{k} sigue en «{s}»: a «{t}» la mueve {q}", { k: issueKey, s: cur.name, t: target.name, q: target.who })
+        : L("{k} sigue en «{s}»: a «{t}» la mueve Jira", { k: issueKey, s: cur.name, t: target.name }) };
+      const t = toState(await transitionsOf(cfg, issueKey), target);
+      if (!t) return { status: null, note: L("{k} sigue en «{s}»: Jira no deja pasarla a «{t}» desde ahí", { k: issueKey, s: cur.name, t: target.name }) };
+      return { status: await go(cfg, issueKey, t) };
+    }
+    const between = all.filter((s) => s.category !== "done" && AFTER_MERGE.has(kindOf(s.name)));
+    if (between.length) return { status: null, note: L("{k} sigue en «{s}»: el proyecto tiene estados después del merge ({x}). Define el flujo en el documento del equipo", { k: issueKey, s: cur.name, x: between.slice(0, 3).map((s) => s.name).join(", ") }) };
+    const t = (await transitionsOf(cfg, issueKey)).find((x) => x.to?.statusCategory?.key === "done");
+    return { status: t ? await go(cfg, issueKey, t) : null };
+  }
+
+  // Where an issue can go from here, with what the team's workflow says of each status and what the move would skip.
+  async function transitions(cfg, issueKey) {
+    const list = (await transitionsOf(cfg, issueKey)).map((t) => ({ id: String(t.id), name: t.name, to: t.to?.name || t.name, category: t.to?.statusCategory?.key || "new" }));
+    const flow = await flowFor(cfg, projectOf(issueKey)).catch(() => null);
+    if (!flow) return list;
+    const cur = await issueStatus(cfg, issueKey);
+    return list.map((t) => { const s = stateOf(flow, t.to); return { ...t, meaning: s?.meaning || "", checks: s?.checks || [], skips: skipped(flow, cur.name, t.to) }; });
   }
 
   // ---------- project overview: blockers, epics with progress, QA ----------
@@ -167,19 +241,22 @@ export function createJira({ L = (s, v) => (v ? s.replace(/\{(\w+)\}/g, (_, k) =
 
   // QA: issues in a status that looks like QA / testing / review, and what was done lately. One search.
   async function qa(cfg, key) {
-    const st = await cached(cfg, `/rest/api/3/project/${encodeURIComponent(key)}/statuses`, 600_000);
+    const st = await statuses(cfg, key), flow = teamFlow() ? matchFlow(teamFlow(), st) : null;
+    // With the team's workflow: what waits for QA, what QA has and what is to be verified once deployed. Not code review.
+    const mine = flow?.states.filter((s) => s.id && s.category !== "done" && ["ready", "qa", "verify"].includes(s.kind));
     const seen = new Map();
-    for (const t of Array.isArray(st) ? st : []) for (const s of t.statuses || []) {
-      if (/^\d{1,12}$/.test(String(s.id)) && s.statusCategory?.key !== "done" && QA_STATUS_RE.test(s.name || "")) seen.set(String(s.id), s.name);
-    }
+    for (const s of mine || st) if (/^\d{1,12}$/.test(s.id) && (mine || (s.category !== "done" && QA_STATUS_RE.test(s.name)))) seen.set(s.id, s.name);
     const ids = [...seen.keys()];
     const recent = `(statusCategory = Done AND statusCategoryChangedDate >= -${RECENT_DAYS}d)`;
     const jql = `project = "${key}" AND ` + (ids.length ? `(status in (${ids.join(", ")}) OR ${recent})` : recent) + " ORDER BY updated DESC";
-    const r = await search(cfg, { jql, maxResults: 100, fields: ["summary", "status", "issuetype", "assignee", "updated", "statuscategorychangedate"] });
+    const r = await search(cfg, { jql, maxResults: 100, fields: ["summary", "status", "issuetype", "assignee", "updated", "statuscategorychangedate"], ...(mine && { expand: "changelog" }) });
     const all = (r.issues || []).filter((i) => !(i.fields?.issuetype?.hierarchyLevel > 0));
-    const pick = (i) => ({ ...row(cfg, i), since: i.fields?.statuscategorychangedate || i.fields?.updated || null });
+    // Several statuses share Jira's "in progress" category: with the workflow, since when it is in this very one.
+    const moved = (i) => (i.changelog?.histories || []).filter((h) => (h.items || []).some((it) => it.field === "status")).map((h) => h.created).sort((a, b) => Date.parse(a) - Date.parse(b)).pop();
+    const pick = (i) => ({ ...row(cfg, i), since: (mine && moved(i)) || i.fields?.statuscategorychangedate || i.fields?.updated || null });
     return {
       statuses: [...new Set(seen.values())],
+      ...(mine && { groups: mine.map((s) => ({ status: s.name, kind: s.kind, meaning: s.meaning })) }),
       issues: all.filter((i) => i.fields?.status?.statusCategory?.key !== "done").map(pick),
       done: all.filter((i) => i.fields?.status?.statusCategory?.key === "done").map(pick)
         .sort((a, b) => String(b.since).localeCompare(String(a.since))).slice(0, 20),
@@ -202,5 +279,5 @@ export function createJira({ L = (s, v) => (v ? s.replace(/\{(\w+)\}/g, (_, k) =
     };
   }
 
-  return { request, cached, cache, issueTypes, openEpics, create, overview };
+  return { request, cached, cache, issueTypes, openEpics, create, overview, statuses, flowFor, start, merged, transitions };
 }

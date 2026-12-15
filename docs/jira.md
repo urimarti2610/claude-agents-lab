@@ -108,7 +108,7 @@ map. Archiving the task deletes its folder; one prepared but never started is de
 
 | Action | What it does |
 | --- | --- |
-| **Give to Claude** | Assigns the issue to you, moves it to the workflow's first *in progress* status and opens a **new Claude task** in a separate copy on its own branch (`ABC-12-short-summary`). The agent reads the issue, proposes a plan before touching code, and when it is done and tested pushes and opens a PR titled `ABC-12: <summary>` with the issue link. It doesn't merge: you do, from the GitHub tab. |
+| **Give to Claude** | Assigns the issue to you, moves it to *in progress* and opens a **new Claude task** in a separate copy on its own branch (`ABC-12-short-summary`). The agent reads the issue, proposes a plan before touching code, and when it is done and tested pushes and opens a PR titled `ABC-12: <summary>` with the issue link. It doesn't merge: you do, from the GitHub tab. |
 | **Test (QA)** | Opens a **new Claude task that tests the issue** (see [Testing an issue](#testing-an-issue-qa)). Shown on every issue, and highlighted (green) when the status name reads like QA or review (*Ready for QA*, *In review*, *Testing*, *Validación*…). It doesn't touch the issue. If an open QA task for it exists, the button says *Open QA* and opens it. |
 | **Start** | Only assigns it to you and moves it to *in progress*, for work you do yourself. |
 | **Status menu** | Moves the issue to any status its workflow allows from where it is now (Jira decides which). |
@@ -189,19 +189,59 @@ Only the tickets on screen are asked, in one request after the list shows (one J
 
 Both start a task whose first message is a few lines: the folder and the steps, never the content. `INDEX.md` says where the Playwright config is. Skills whose name or description mention Playwright, e2e, testing or QA are named in the message of these tasks and of *Test (QA)*; if some (or such plugins) are switched off in this project, a line above the list turns them on with one click (the same switch as *MCP y skills*). An open e2e task shows *Open the e2e test* / *Open the e2e run* instead.
 
+## The team's Jira workflow
+
+Every team has its own statuses. Write them once, in order, under a **Flujo de Jira** heading (*Jira workflow* also works)
+in the [team document](panel.md), in the *Para todos* section. The template in Preferences → Equipo has this one:
+
+| Estado | Qué significa | Lo mueve | Qué comprobar |
+| --- | --- | --- | --- |
+| To Do | Está por hacer | EM | Tiene criterios de aceptación |
+| In Progress | Se ha empezado | Panel | Tiene persona asignada |
+| In Code Review | PR abierto | Jira | CI en verde y PR enlazado |
+| Ready for QA | PR mergeado y entorno creado | Jira | El enlace al entorno está en el ticket |
+| In QA | QA lo está mirando | QA | |
+| Ready for Deployment | QA lo ha comprobado y funciona | QA | |
+| Post Deploy Verification | Desplegado, falta comprobarlo en producción | Jira | |
+| Done | Verificado en producción | QA | Cumple la Definition of Done |
+
+Plain lines work too: `To Do > In Progress > … > Done`, then `Ready for QA: PR merged (lo mueve Jira)` for each one. The
+status names must be Jira's (case and spaces don't matter). **Lo mueve** (who moves it): *Panel*, *Jira* (its
+automations) or a person; empty counts as Jira.
+
+It applies to the linked Jira projects that have at least 60 % of those statuses; a side project with three columns keeps
+working as before.
+
+**Where you see it** (every role): the folded **Flujo de Jira** box on top of the Jira tab, with what each status means,
+who moves it, what the panel does there and a link to the document it comes from; *Ver el flujo de Jira* in Detalles →
+Contexto; *Flujo de Jira* in the project's context viewer; and Preferences → Equipo. A ticket's status says what it means
+when you point at it.
+
+**What it changes:**
+
+- **Start / Give to Claude** move the ticket to the workflow's *in progress* status, never backwards.
+- **Merging a PR** moves its ticket to the status after the merge only when the document says the panel moves it. If Jira
+  or a person does, the panel leaves it and says so.
+- **Status menu**: a move that skips statuses names them and asks for a second click.
+- **QA**: the queue is grouped by *ready for QA*, *in QA* and *verification after the deploy*; code review is no longer in
+  it. *Listo para probar* counts only the first two; past those, a ticket shows *Ya pasó QA*.
+- **EM and PM**: *Por estado* in the Proyecto tab shows the active sprint along the workflow: tickets per status, blocked
+  ones and how many days the oldest has been there. Claude's reports get the same data.
+- **Claude**: the section is a skill, described so that Claude reads it before moving a ticket, with the rules (one status
+  at a time, only when it's already true, never on its own). *Give to Claude* also says it in the first message.
+
+The panel can't check conditions outside Jira and GitHub, such as whether the PR environment exists: they are shown, not
+enforced.
+
 ## Closing the loop
 
-When you merge a PR from the [GitHub tab](github.md) and its title or branch names a Jira issue (`ABC-12`), the panel
-moves that issue to the first *done* status of its workflow and tells you so. If Jira refuses (a required field, a
-workflow rule) the merge still happens and the panel shows Jira's message.
+When you merge a PR from the [GitHub tab](github.md) and its title or branch names a Jira issue (`ABC-12`), the panel moves
+that issue on:
 
-```mermaid
-stateDiagram-v2
-  [*] --> ToDo: + New issue
-  ToDo --> InProgress: Give to Claude / Start
-  InProgress --> InProgress: agent works, PR open
-  InProgress --> Done: PR merged from the panel
-  Done --> [*]
-```
+- With the team's workflow: as above.
+- Without one, to the first *done* status, unless the project has statuses that look like they come after the merge (QA,
+  deploy, verification): then it stays where it is and the panel says why.
+
+If Jira refuses (a required field, a workflow rule) the merge still happens and the panel shows Jira's message.
 
 See [block 1, agents](agents.md), for how each agent gets its own folder and branch.

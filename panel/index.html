@@ -1321,6 +1321,24 @@
   .pteamtpl summary { cursor: pointer; color: var(--accent); }
   .pteamtpl p { color: var(--fg-muted); font-size: 12px; }
   .pteamtpl pre { background: var(--canvas-subtle); border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; font-size: 12px; max-height: 240px; overflow: auto; white-space: pre-wrap; }
+  /* The team's Jira workflow: the steps, who moves each one and what the panel does (Jira tab, context, Preferences) */
+  .flowbox { margin: 0 0 10px; }
+  .flowsrc { margin: 0; padding: 4px 0 8px; font-size: 12px; color: var(--fg-muted); overflow-wrap: anywhere; }
+  .flowsrc a { color: var(--accent); }
+  .pvbody > .flowsteps:first-child { padding-top: 8px; }
+  .flowsteps { list-style: none; margin: 0; padding: 0; counter-reset: st; font-size: 12px; }
+  .flowsteps > li { counter-increment: st; position: relative; padding: 0 0 12px 28px; display: grid; gap: 2px; overflow-wrap: anywhere; }
+  .flowsteps > li::before { content: counter(st); position: absolute; left: 0; top: 0; width: 18px; height: 18px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 50%; background: var(--canvas-subtle); box-shadow: 0 0 0 1px var(--border); }
+  .flowsteps > li:not(:last-child)::after { content: ""; position: absolute; left: 8.5px; top: 20px; bottom: 2px; width: 1px; background: var(--border); }
+  .flowsteps > li:last-child { padding-bottom: 4px; }
+  .flowsteps .fname { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 13px; font-weight: 600; }
+  .flowsteps .fname small { font-size: 12px; font-weight: 400; color: var(--fg-muted); }
+  .flowsteps .fname .counter { margin-left: auto; }
+  .flowsteps .fpanel { color: var(--accent); }
+  .flowsteps ul { margin: 0; padding-left: 16px; color: var(--fg-muted); }
+  .flowsteps .esmore { margin-top: 2px; border-top: 0; }
+  .flowsteps .esmore > summary { padding: 2px 0; }
+  .jtrans .jskip { flex-basis: 100%; font-size: 12px; color: var(--attention); }
   .sbdoc .plink { margin-top: 4px; }
   .sbdoc { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--border); font-size: 12px; display: grid; gap: 2px; }
   .sbdoc .linkbtn { justify-self: start; }
@@ -2049,6 +2067,41 @@ const LANG = localStorage.getItem("panelLang") || (/^es\b/i.test(navigator.langu
 if (LANG === "en") document.documentElement.style.setProperty("--mine-label", '"this task · "');
 document.documentElement.lang = LANG;
 const EN = {
+  "Flujo de Jira": "Jira workflow",
+  "la mueve {q}": "moved by {q}",
+  "el panel": "the panel",
+  "No está en este Jira": "Not in this Jira",
+  "Panel: «Dar a Claude» y «Empezar» la pasan aquí.": "Panel: \"Give to Claude\" and \"Start\" move it here.",
+  "Panel: al fusionar el PR desde aquí, la pasa a este estado.": "Panel: merging its PR from here moves it to this status.",
+  "Panel: al fusionar el PR no la mueve; lo hace {q}.": "Panel: merging its PR doesn't move it; {q} does.",
+  "Panel: al fusionar el PR no la mueve; lo hace Jira.": "Panel: merging its PR doesn't move it; Jira does.",
+  "Definirlo en Preferencias → Equipo": "Define it in Preferences → Team",
+  "Sale de «{s}», en ": "From \"{s}\", in ",
+  "Se cambia en ese documento.": "Change it in that document.",
+  "En este Jira hay estados que el documento no explica: {x}.": "This Jira has statuses the document doesn't explain: {x}.",
+  "{k} no sigue el flujo del equipo: sus estados son otros.": "{k} doesn't follow the team's workflow: its statuses are different.",
+  "Tu equipo aún no ha definido qué significa cada estado ni quién lo mueve.": "Your team hasn't defined what each status means or who moves it yet.",
+  "Mientras tanto, al fusionar un PR el panel no mueve el ticket: {k} tiene estados después del merge ({x}).": "Meanwhile, merging a PR doesn't move its ticket: {k} has statuses after the merge ({x}).",
+  "Mientras tanto, «Empezar» pasa el ticket a en curso y al fusionar su PR el panel lo da por hecho.": "Meanwhile, \"Start\" moves the ticket to in progress, and merging its PR marks it as done.",
+  "qué significa cada estado y quién lo mueve": "what each status means and who moves it",
+  "este proyecto va por libre": "this project works another way",
+  "sin definir": "not defined",
+  "Ver el flujo de Jira": "See the Jira workflow",
+  "del documento del equipo": "from the team document",
+  "Del equipo": "From the team",
+  "Sale de «{s}». El panel mueve los tickets solo como dice aquí, y Claude lo lee antes de tocar Jira.": "From \"{s}\". The panel moves tickets only as it says here, and Claude reads it before touching Jira.",
+  "El documento no tiene un apartado «Flujo de Jira» con los estados en orden. En la plantilla de abajo hay uno para copiar.": "The document has no \"Flujo de Jira\" (Jira workflow) section with the statuses in order. The template below has one to copy.",
+  "«{t}» se salta: {s}. Púlsalo otra vez para moverla igualmente.": "\"{t}\" skips: {s}. Click it again to move it anyway.",
+  "Por estado": "By status",
+  "el sprint en el flujo del equipo": "the sprint along the team's workflow",
+  "{n} bloqueados": "{n} blocked",
+  "Ver tickets": "See tickets",
+  "lleva {n} días aquí": "here for {n} days",
+  "{n} tickets están en estados que el documento del equipo no explica.": "{n} tickets are in statuses the team document doesn't explain.",
+  "4. No muevas el ticket en Jira: el equipo tiene su flujo (skill {k}).": "4. Don't move the ticket in Jira: the team has its workflow (skill {k}).",
+  "4. No muevas el ticket en Jira: cada estado lo mueve quien dice el flujo del equipo.": "4. Don't move the ticket in Jira: each status is moved by whoever the team's workflow says.",
+  "Estado de Jira «{s}»: ya ha pasado QA": "Jira status \"{s}\": already through QA",
+  "Ya pasó QA": "Past QA",
   "Pedir revisión a Copilot": "Ask Copilot for a review",
   "Pedir otra revisión a Copilot": "Ask Copilot for another review",
   "Pide a GitHub Copilot que revise este PR. Hace falta Copilot con revisión de código en tu cuenta o en la organización.": "Asks GitHub Copilot to review this PR. It needs Copilot with code review on your account or organization.",
@@ -4418,6 +4471,11 @@ function renderDetails(c) {
       add.onclick = () => box.replaceChildren(el("span", "muted", L("Enlace al documento del proyecto")), docEditor(c.project, null, (ok) => { renderDetails(c); if (ok) openContextView(c.project); }));
       box.append(el("span", "muted", L("Este proyecto aún no tiene contexto compartido.")), add);
     }
+    if (jiraStatus.configured) {
+      const f = el("button", "linkbtn"); f.type = "button"; f.append(oct("git-branch"), document.createTextNode(L("Ver el flujo de Jira")));
+      f.onclick = () => { localStorage.setItem("panelFlowOpen", "1"); setSbTab("jira"); };
+      box.append(f);
+    }
     ctx.append(box);
   }
   const dl = $("#sbTokens"); dl.replaceChildren();
@@ -6564,6 +6622,10 @@ async function loadContextView() {
   const [idx, doc, ...rest] = d.files;
   list.append(fileBtn(doc), fileBtn(idx));
   if (rest.length) list.append(el("h3", null, L("Descargado ({n})", { n: rest.length })), ...rest.map(fileBtn));
+  // The team's workflow is part of what a project's people (and Claude) need to know, though it lives in the team document.
+  const fb = el("button"); fb.type = "button"; fb.dataset.file = ":flow"; fb.setAttribute("aria-current", String(ctxFile === ":flow"));
+  fb.append(el("span", null, L("Flujo de Jira")), el("small", null, L("del documento del equipo"))); fb.onclick = () => showContextFlow();
+  list.append(el("h3", null, L("Del equipo")), fb);
   if (d.others.length) {
     list.append(el("h3", null, L("Otros enlaces ({n})", { n: d.others.length })));
     for (const o of d.others) {
@@ -6573,7 +6635,17 @@ async function loadContextView() {
     }
   }
   if (st.error) list.prepend(el("div", "cother", el("small", "err", L("No se pudo comprobar: {e}", { e: st.error }))));
-  showContextFile(d.files.find((f) => f.file === ctxFile) || doc);
+  if (ctxFile === ":flow") showContextFlow(); else showContextFile(d.files.find((f) => f.file === ctxFile) || doc);
+}
+async function showContextFlow() {
+  ctxFile = ":flow";
+  for (const b of document.querySelectorAll("#ctxList button")) b.setAttribute("aria-current", String(b.dataset.file === ":flow"));
+  const view = $("#ctxView"), project = ctxProject;
+  let d;
+  try { d = await loadFlow(project, true); } catch (e) { view.replaceChildren(el("div", "jnote err", e.message)); return; }
+  if (ctxFile !== ":flow" || project !== ctxProject) return;
+  view.replaceChildren(el("h2", null, L("Flujo de Jira")), ...(d.linked ? flowBody(d) : [el("p", "flowsrc", L("{p} aún no tiene un proyecto de Jira.", { p: project }))]));
+  view.scrollTop = 0;
 }
 async function showContextFile(f) {
   ctxFile = f.file;
@@ -6681,6 +6753,9 @@ function renderTeam() {
     }
     return ul;
   };
+  row.append(el("h4", null, L("Flujo de Jira")));
+  if (t.flow) row.append(el("small", null, L("Sale de «{s}». El panel mueve los tickets solo como dice aquí, y Claude lo lee antes de tocar Jira.", { s: t.flow.title })), flowList(t.flow.states));
+  else row.append(el("small", null, L("El documento no tiene un apartado «Flujo de Jira» con los estados en orden. En la plantilla de abajo hay uno para copiar.")));
   row.append(el("h4", null, L(mine.length === 1 ? "Tu skill como {r} (1)" : "Tus skills como {r} ({n})", { r: L(TEAM_ROLE_LABEL[role]), n: mine.length })));
   row.append(mine.length ? list(mine) : el("small", null, L("El documento no tiene nada para todos ni para tu rol.")));
   if (others.length) row.append(el("h4", null, L("De otros roles ({n}): Claude no las usa en tus tareas", { n: others.length })), list(others, "others"));
@@ -6699,6 +6774,20 @@ Qué tipo usar, cómo se escribe el título, qué lleva la descripción, criteri
 
 ### Definition of Done
 Lo que tiene que cumplir algo para darlo por terminado: revisado, probado, documentado, desplegado…
+
+### Flujo de Jira
+Los estados, en orden. «Lo mueve» dice quién pasa el ticket a ese estado: Jira (automático), Panel o una persona.
+
+| Estado | Qué significa | Lo mueve | Qué comprobar |
+| --- | --- | --- | --- |
+| To Do | Está por hacer | EM | Tiene criterios de aceptación |
+| In Progress | Se ha empezado | Panel | Tiene persona asignada |
+| In Code Review | PR abierto | Jira | CI en verde y PR enlazado |
+| Ready for QA | PR mergeado y entorno creado | Jira | El enlace al entorno está en el ticket |
+| In QA | QA lo está mirando | QA | |
+| Ready for Deployment | QA lo ha comprobado y funciona | QA | |
+| Post Deploy Verification | Desplegado, falta comprobarlo en producción | Jira | |
+| Done | Verificado en producción | QA | Cumple la Definition of Done |
 
 ### Cómo hacemos el triaje
 Qué miramos en un ticket nuevo, quién decide la prioridad, qué pasa si le falta información.
@@ -7169,7 +7258,8 @@ async function refreshJira(fresh) {
     const key = el("a", "jkey", i.key); key.href = i.url; key.target = "_blank"; key.rel = "noopener noreferrer";
     const stat = el("button", "jstat " + i.category); stat.type = "button";
     stat.append(document.createTextNode(i.status), oct("chevron-down"));
-    stat.title = L("Cambiar el estado en Jira"); stat.setAttribute("aria-haspopup", "menu"); stat.setAttribute("aria-expanded", "false");
+    const step = flowStep(project, i.status); // what this status means for the team
+    stat.title = (step?.meaning ? `${step.meaning}\n` : "") + L("Cambiar el estado en Jira"); stat.setAttribute("aria-haspopup", "menu"); stat.setAttribute("aria-expanded", "false");
     stat.onclick = () => issueStatusMenu(i, stat, row);
     top.append(key, stat, el("span", "jmeta", [i.type, i.assignee || L("Sin asignar")].filter(Boolean).join(" · ")));
     const btns = el("div", "jbtns");
@@ -7184,7 +7274,7 @@ async function refreshJira(fresh) {
     else if (i.category !== "done") btns.append(give);
     // QA: for every issue, highlighted when its status reads like QA or review. An open QA task is opened instead.
     const qaTask = linkedTask(project, (c) => c.qa && !c.qaKind && jiraKeyOf(c) === i.key); // e2e tasks (qaKind) have their own buttons
-    const qa = el("button", "btn sm jqa" + (QA_STATUS_RE.test(i.status) ? " primary" : "")); qa.type = "button";
+    const qa = el("button", "btn sm jqa" + ((step?.kind ? ["ready", "qa"].includes(step.kind) : QA_STATUS_RE.test(i.status)) ? " primary" : "")); qa.type = "button";
     qa.append(oct("checklist"), document.createTextNode(L(qaTask && !qaTask.archived ? "Abrir QA" : "Probar (QA)")));
     qa.title = qaTask && !qaTask.archived ? L("Abrir la tarea de QA de {k}", { k: i.key })
       : L("Abre una tarea en la que Claude prueba la incidencia: casos de prueba, navegador con Claude in Chrome, e2e e informe");
@@ -7220,8 +7310,71 @@ async function refreshJira(fresh) {
   form.append(sum, desc, fb);
   add.onclick = () => { form.hidden = !form.hidden; add.hidden = !form.hidden; if (!form.hidden) sum.focus(); };
 
-  box.replaceChildren(links, list, add, form);
+  const flow = flowSlot(project);
+  box.replaceChildren(links, flow, list, add, form);
   qaAfterJira(list, project, fresh);
+}
+// ---------- the team's Jira workflow, in sight for every role: Jira tab, project context and Preferences ----------
+// It comes from the "Flujo de Jira" section of the team document; the panel only moves tickets as it says.
+const flowMem = new Map(); // project -> { t, data }
+async function loadFlow(project, fresh) {
+  const hit = flowMem.get(project);
+  if (!fresh && hit && Date.now() - hit.t < 60_000) return hit.data;
+  const data = await api("/api/jira/flow?project=" + encodeURIComponent(project));
+  flowMem.set(project, { t: Date.now(), data });
+  return data;
+}
+const flowKey = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+const flowStep = (project, status) => flowMem.get(project)?.data?.steps?.find((s) => flowKey(s.name) === flowKey(status));
+function flowList(steps) {
+  const ol = el("ol", "flowsteps");
+  for (const s of steps) {
+    const li = el("li"), name = el("div", "fname", el("span", null, s.name));
+    if (s.by) name.append(el("small", null, L("la mueve {q}", { q: s.by === "panel" ? L("el panel") : s.who })));
+    if (s.inJira === false) name.append(el("span", "pvtag attention", L("No está en este Jira")));
+    li.append(name);
+    if (s.meaning) li.append(el("div", null, s.meaning));
+    if (s.checks?.length) { const ul = el("ul"); s.checks.forEach((c) => ul.append(el("li", null, c))); li.append(ul); }
+    const does = { start: L("Panel: «Dar a Claude» y «Empezar» la pasan aquí."), merge: L("Panel: al fusionar el PR desde aquí, la pasa a este estado."),
+      "merge-jira": s.by === "person" ? L("Panel: al fusionar el PR no la mueve; lo hace {q}.", { q: s.who }) : L("Panel: al fusionar el PR no la mueve; lo hace Jira.") }[s.panel];
+    if (does) li.append(el("div", "fpanel", does));
+    ol.append(li);
+  }
+  return ol;
+}
+function flowBody(d) {
+  const out = [], src = el("p", "flowsrc");
+  const prefs = () => { const b = el("button", "linkbtn", L("Definirlo en Preferencias → Equipo")); b.type = "button"; b.onclick = () => { document.querySelectorAll("dialog[open]").forEach((x) => x.close()); $("#prefsBtn").click(); $("#ptTeam").click(); }; return b; };
+  if (d.steps || d.defined) {
+    src.append(document.createTextNode(L("Sale de «{s}», en ", { s: d.doc.section })), extLink(d.doc.url, d.doc.title || d.doc.url),
+      document.createTextNode((d.doc.checkedAt ? " · " + L("comprobado {t}", { t: ago(d.doc.checkedAt) }) : "") + ". " + L("Se cambia en ese documento.")));
+    out.push(src);
+  }
+  if (d.steps) {
+    out.push(flowList(d.steps));
+    if (d.extra?.length) out.push(el("p", "flowsrc", L("En este Jira hay estados que el documento no explica: {x}.", { x: d.extra.join(", ") })));
+    return out;
+  }
+  out.push(el("p", "flowsrc", d.defined ? L("{k} no sigue el flujo del equipo: sus estados son otros.", { k: d.linked }) : L("Tu equipo aún no ha definido qué significa cada estado ni quién lo mueve.")));
+  out.push(el("p", "flowsrc", d.after?.length
+    ? L("Mientras tanto, al fusionar un PR el panel no mueve el ticket: {k} tiene estados después del merge ({x}).", { k: d.linked, x: d.after.join(", ") })
+    : L("Mientras tanto, «Empezar» pasa el ticket a en curso y al fusionar su PR el panel lo da por hecho.")));
+  if (!d.defined) out.push(prefs());
+  return out;
+}
+// A folded box on top of the issues; it loads on its own and doesn't hold the list.
+function flowSlot(project) {
+  const box = el("details", "pvbox flowbox"), sum = el("summary"), body = el("div", "pvbody", loading(L("Cargando…")));
+  sum.append(oct("chevron-down"), oct("git-branch"), document.createTextNode(L("Flujo de Jira")));
+  box.append(sum, body); box.open = localStorage.getItem("panelFlowOpen") === "1";
+  sum.addEventListener("click", () => localStorage.setItem("panelFlowOpen", box.open ? "0" : "1"));
+  const had = flowMem.has(project);
+  loadFlow(project).then((d) => {
+    const why = d.steps ? L("qué significa cada estado y quién lo mueve") : d.defined ? L("este proyecto va por libre") : L("sin definir");
+    sum.append(el("small", null, why)); body.replaceChildren(...flowBody(d));
+    if (!had && d.steps && box.isConnected) refreshJira(); // the statuses' tooltips
+  }, (e) => body.replaceChildren(el("div", "jnote", e.message)));
+  return box;
 }
 // Status pill -> the statuses Jira allows from here; picking one moves the issue.
 async function issueStatusMenu(i, btn, row) {
@@ -7237,8 +7390,14 @@ async function issueStatusMenu(i, btn, row) {
   if (!choices.length) menu.append(el("span", "jnote", L("No hay otros estados disponibles.")));
   for (const t of choices) {
     const b = el("button", "jstat " + t.category, t.to); b.type = "button"; b.setAttribute("role", "menuitem");
-    if (t.name !== t.to) b.title = t.name;
+    b.title = [t.meaning, ...(t.checks || []), t.name !== t.to && t.name].filter(Boolean).join("\n");
     b.onclick = async () => {
+      // Jumping over steps of the team's workflow takes a second click, with what is skipped in sight.
+      if (t.skips?.length && menu.dataset.ok !== t.id) {
+        menu.dataset.ok = t.id; menu.querySelector(".jskip")?.remove();
+        const w = el("span", "jskip", L("«{t}» se salta: {s}. Púlsalo otra vez para moverla igualmente.", { t: t.to, s: t.skips.join(", ") }));
+        w.setAttribute("role", "alert"); menu.append(w); return;
+      }
       menu.querySelectorAll("button").forEach((x) => (x.disabled = true));
       try { const r = await api("/api/jira/transition", { key: i.key, id: t.id }); toast(`${i.key} → ${r.status}`); refreshJira(true); }
       catch (e) { toast(e.message, 6000, "error"); menu.querySelectorAll("button").forEach((x) => (x.disabled = false)); }
@@ -7295,7 +7454,8 @@ async function giveToClaude(i, btn) {
     "1. Lee la incidencia en Jira, resume qué pide y propón un plan antes de tocar código.\n" +
     "2. Cuando esté hecho y probado: commit, push de esta rama y abre un PR con `gh pr create` " +
     "con el título \"{key}: {sum}\" y en la descripción el enlace a la incidencia y cómo lo has probado.\n" +
-    "3. No hagas merge: lo hago yo desde el panel.", { key: i.key, sum: i.summary, url: i.url || "" });
+    "3. No hagas merge: lo hago yo desde el panel.", { key: i.key, sum: i.summary, url: i.url || "" })
+    + (flowStep(project, i.status) ? "\n" + (state.team?.flow?.skill ? L("4. No muevas el ticket en Jira: el equipo tiene su flujo (skill {k}).", { k: state.team.flow.skill }) : L("4. No muevas el ticket en Jira: cada estado lo mueve quien dice el flujo del equipo.")) : "");
   try {
     const { id } = await api("/api/chats", { project, repo, title: `${i.key} · ${i.summary}`.slice(0, 80), jiraKey: i.key, text, mode: prefs.mode, ...newModel(), worktree: isRepo, branch: isRepo ? issueBranch(i) : "" });
     toast(isRepo ? L("{x}: agente nuevo en su rama {b}", { x: i.key, b: issueBranch(i) }) : L("{x}: agente nuevo", { x: i.key }));
@@ -7554,8 +7714,8 @@ new MutationObserver(() => { if (jiraFor) refreshJira(); }).observe(document.bod
 // What it shows, and in which order, comes from Preferences → General → Yo soy. A DEV has no such tab.
 const PRO_ORDER = {
   qa: ["qa", "blocked", "epics", "create"],
-  em: ["sprint", "blocked", "actions", "prs", "epics", "qa", "context", "create"],
-  pm: ["epics", "sprint", "actions", "context", "blocked", "qa", "prs", "create"],
+  em: ["sprint", "flow", "blocked", "actions", "prs", "epics", "qa", "context", "create"],
+  pm: ["epics", "sprint", "flow", "actions", "context", "blocked", "qa", "prs", "create"],
 };
 const proRole = () => (PRO_ORDER[state?.role] ? state.role : null);
 let proProject = null, proData = null, proKey = "", proSeq = 0;
@@ -7606,7 +7766,7 @@ function renderProject() {
   const boxes = PRO_ORDER[role].map((k, i) => {
     const b = esSections[k] ? esSections[k](d) : d.overview ? pvSections[k](d.overview) : null;
     if (!b) return null;
-    b.open = proFold[k] ?? i < 3; // what matters most to each role starts open
+    b.open = proFold[k] ?? i < (role === "qa" ? 3 : 4); // what matters most to each role starts open
     b.firstElementChild.addEventListener("click", () => { proFold[k] = !b.open; localStorage.setItem("panelProFold", JSON.stringify(proFold)); });
     return b;
   }).filter(Boolean);
@@ -7686,7 +7846,12 @@ const pvSections = {
     if (q.error) { body.append(el("div", "jnote", q.error)); return box; }
     if (!q.statuses.length) body.append(el("div", "jnote", L("El flujo de {k} no tiene estados de QA, pruebas o revisión.", { k: d.linked })));
     else if (!q.issues.length) body.append(el("div", "jnote", L("Nada esperando QA.")));
-    for (const i of q.issues) body.append(pvIssue(i, [], [i.type, i.assignee || L("Sin asignar"), i.since && L("desde el {d} ({a})", { d: pvDate(i.since), a: pvAgo(i.since) })]));
+    // With the team's workflow, one group per status: what waits, what QA has, what is to be verified in production.
+    const row = (i) => pvIssue(i, [], [i.type, i.assignee || L("Sin asignar"), i.since && L("desde el {d} ({a})", { d: pvDate(i.since), a: pvAgo(i.since) })]);
+    if (q.groups) for (const g of q.groups) {
+      const of = q.issues.filter((i) => flowKey(i.status) === flowKey(g.status));
+      body.append(el("h4", null, `${g.status} (${of.length})`), ...(g.meaning ? [el("div", "muted", g.meaning)] : []), ...of.map(row));
+    } else body.append(...q.issues.map(row));
     const done = L("Hechas en los últimos {n} días", { n: q.recentDays || 14 }) + ` (${q.done.length})`;
     if (q.done.length) body.append(esMore(done, q.done.map((i) => pvIssue(i, [], [i.type, i.assignee || L("Sin asignar"), i.since && pvDate(i.since)]))));
     else body.append(el("h4", null, done), el("div", "jnote", L("Nada terminado estos días.")));
@@ -7795,6 +7960,26 @@ const esSections = {
     if (s.stale.length) body.append(esMore(L("Parado ({n})", { n: s.stale.length }),
       s.stale.map((x) => pvIssue({ ...x, category: "indeterminate" }, x.blocked ? [el("span", "pvtag danger", L("Bloqueada"))] : [], [x.assignee || L("Sin asignar"), L("sin cambios desde hace {n} días", { n: x.idleDays })]))));
     if (s.others?.length) body.append(el("div", "jnote", L("También en curso: {s}", { s: s.others.join(", ") })));
+    return box;
+  },
+  // The sprint along the team's workflow: where tickets pile up, and how long the oldest has been there.
+  flow(d) {
+    const f = d.sprint?.flow;
+    if (!f) return null; // no workflow defined for this project: the Jira tab says so
+    const { box, body } = pvBox("git-branch", L("Por estado"), null, L("el sprint en el flujo del equipo"));
+    const ol = el("ol", "flowsteps"), slow = d.sprint.staleDays;
+    for (const s of f.steps) {
+      const li = el("li"), name = el("div", "fname", el("span", null, s.status));
+      if (s.blocked) name.append(el("span", "pvtag danger", L("{n} bloqueados", { n: s.blocked })));
+      if (s.oldest >= slow && s.category !== "new") name.append(el("span", "pvtag attention", L("{n} días", { n: s.oldest })));
+      name.append(el("span", "counter num", String(s.count)));
+      li.append(name);
+      if (s.meaning) li.append(el("div", "muted", s.meaning));
+      if (s.tickets.length) li.append(esMore(L("Ver tickets"), s.tickets.map((x) => pvIssue(x, x.blocked ? [el("span", "pvtag danger", L("Bloqueada"))] : [], [x.assignee || L("Sin asignar"), x.days != null && L("lleva {n} días aquí", { n: x.days })]))));
+      ol.append(li);
+    }
+    body.append(ol);
+    if (f.outside) body.append(el("div", "jnote", L("{n} tickets están en estados que el documento del equipo no explica.", { n: f.outside })));
     return box;
   },
   actions(d) {
@@ -8128,7 +8313,7 @@ async function bulkDirect(action, sel) {
         if (p.draft) throw new Error(L("es borrador"));
         if (!MERGEABLE.has(p.state)) throw new Error(STATE_NOTE[p.state] || L("GitHub no deja mergearlo ahora"));
         const r = await api("/api/gh/merge", { ...body, method, deleteBranch: true, jiraKey: p.jiraKey || "" });
-        ok.push(`#${p.number}${r.jiraStatus ? ` (${r.jiraKey} → ${r.jiraStatus})` : ""}`);
+        ok.push(`#${p.number}${r.jiraStatus ? ` (${r.jiraKey} → ${r.jiraStatus})` : r.jiraNote ? ` (${r.jiraNote})` : ""}`);
       } else {
         await api(`/api/gh/${action}`, body);
         ok.push("#" + p.number);
@@ -8354,7 +8539,7 @@ async function refreshGh(fresh) {
         clearTimeout(armT); merge.disabled = true; sel.disabled = true; merge.lastChild.textContent = L("Haciendo merge…");
         try {
           const r = await api("/api/gh/merge", { project, repo, number: p.number, method: sel.value, deleteBranch: true, admin: bypass, jiraKey: p.jiraKey || "" });
-          toast(L("#{n} mergeado", { n: p.number }) + (r.jiraStatus ? ` · ${r.jiraKey} → ${r.jiraStatus}` : r.jiraError ? ` · Jira: ${r.jiraError}` : ""), r.jiraError ? 8000 : 5000, r.jiraError ? "warning" : "success");
+          toast(L("#{n} mergeado", { n: p.number }) + (r.jiraStatus ? ` · ${r.jiraKey} → ${r.jiraStatus}` : r.jiraError ? ` · Jira: ${r.jiraError}` : r.jiraNote ? ` · ${r.jiraNote}` : ""), r.jiraError || r.jiraNote ? 8000 : 5000, r.jiraError ? "warning" : "success");
           refreshGh(true); refreshJira(true);
         } catch (e) { toast(e.message, 8000, "error"); merge.disabled = false; sel.disabled = false; merge.lastChild.textContent = label; armed = false; merge.classList.replace("danger", "primary"); }
       };

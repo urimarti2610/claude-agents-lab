@@ -7,6 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { adfToMarkdown } from "./context.mjs";
 import { QA_STATUS_RE } from "./jira.mjs";
+import { stateOf as flowState } from "./flow.mjs";
 
 export const JIRA_ISSUE_RE = /^[A-Z][A-Z0-9_]{0,19}-\d{1,9}$/;
 const REPO_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
@@ -146,9 +147,10 @@ const prName = (p) => `${String(p.repo).split("/").pop()}#${p.number}`;
  * yellow "Casi": a PR, but checks failing or running, no QA status yet, or the dev's checks fail.
  * grey "Aún no": no open or merged PR.
  */
-export function verdict({ status = "", category = "", qa = false, prs = [], comment = null } = {}) {
+export function verdict({ status = "", category = "", qa = false, past = false, prs = [], comment = null } = {}) {
   const reasons = [];
   if (category === "done") reasons.push(R("Ya está hecha en Jira ({s})", { s: status }));
+  else if (past) reasons.push(R("Estado de Jira «{s}»: ya ha pasado QA", { s: status }));
   else if (qa) reasons.push(R("Estado de Jira «{s}»: es de QA", { s: status }));
   else reasons.push(R("Estado de Jira «{s}»: aún no es de QA", { s: status }));
   const live = prs.filter((p) => p.state === "OPEN" || p.state === "MERGED");
@@ -173,10 +175,10 @@ export function verdict({ status = "", category = "", qa = false, prs = [], comm
   if (ch?.stale) reasons.push(R("Las comprobaciones son de {a}; la PR va por {b}", { a: ch.sha, b: ch.head.slice(0, 7) }));
 
   let level;
-  if (!live.length) level = "grey";
+  if (past || !live.length) level = "grey";
   else if (live.some(good) && (qa || comment) && !(ch?.fail > 0)) level = "green";
   else level = "yellow";
-  const label = { green: "Listo para probar", yellow: "Casi", grey: "Aún no" }[level];
+  const label = past ? "Ya pasó QA" : { green: "Listo para probar", yellow: "Casi", grey: "Aún no" }[level];
   return { level, label, reasons };
 }
 
@@ -192,9 +194,10 @@ async function limited(items, n, fn) {
 /**
  * search(body) → Jira's /rest/api/3/search/jql answer (the server's cached search).
  * devPrs(issueId) → { prs } from Jira's development panel (qa.mjs, the same lookup as "Probar (QA)").
+ * flowFor(projectKey) → the team's workflow when that Jira project follows it (flow.mjs), else null.
  * gh(args) → stdout of the `gh` CLI, run with execFile (no shell).
  */
-export function createReadiness({ search, devPrs = async () => ({ prs: [] }), gh, now = () => Date.now(), ttl = TTL }) {
+export function createReadiness({ search, devPrs = async () => ({ prs: [] }), flowFor = async () => null, gh, now = () => Date.now(), ttl = TTL }) {
   const cache = new Map(); // "key" -> { t, data }, "list:repo" / "view:url" -> { t, data }
   async function cached(k, fn) {
     const hit = cache.get(k);
@@ -214,6 +217,7 @@ export function createReadiness({ search, devPrs = async () => ({ prs: [] }), gh
     const issues = new Map((r.issues || []).map((i) => [i.key, i]));
     const lists = await Promise.all(repos.map((repo) => repoPrs(repo).then((l) => l.map((p) => ({ ...p, repo })), () => [])));
     const all = lists.flat();
+    const flows = new Map(await Promise.all([...new Set(keys.map((k) => k.replace(/-\d+$/, "")))].map(async (k) => [k, await flowFor(k).catch(() => null)])));
     const out = new Map();
     await limited(keys, 4, async (key) => {
       const i = issues.get(key);
@@ -238,9 +242,11 @@ export function createReadiness({ search, devPrs = async () => ({ prs: [] }), gh
           p.checks = devChecks(v?.comments, p.head);
         } catch (e) { p.error = String(e.message || e).slice(0, 200); }
       }));
+      // With the team's workflow, its own statuses say whether it's QA's turn ("In code review" isn't); else the name does.
+      const kind = flowState(flows.get(key.replace(/-\d+$/, "")), status)?.kind;
       const since = lastStatusChange(i.changelog?.histories);
       out.set(key, {
-        key, status, category, qa: category !== "done" && QA_STATUS_RE.test(status), statusSince: since,
+        key, status, category, qa: category !== "done" && (kind ? ["ready", "qa"].includes(kind) : QA_STATUS_RE.test(status)), past: category !== "done" && ["deploy", "verify"].includes(kind), statusSince: since,
         comment: readyComment(f.comment?.comments, since),
         prs: prs.map(({ repo, number, title, state, url, branch, draft, head, mergedAt, ci, checks, error }) => ({ repo, number, title, state, url, branch, draft, head, mergedAt, ci, checks: checks || null, error })),
       });

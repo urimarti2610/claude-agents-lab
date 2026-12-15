@@ -22,6 +22,7 @@ import { createUsage } from "./usage.mjs";
 import * as quality from "./quality.mjs";
 import { createContext } from "./context.mjs";
 import { parseTeamDoc, skillsFor, writePlugin } from "./team.mjs";
+import { AFTER_MERGE, flowSteps, kindOf, parseFlow } from "./flow.mjs";
 import { createTriage, BOARD_ID_RE } from "./triage.mjs";
 import { createJira, JIRA_KEY_RE, JIRA_ISSUE_RE } from "./jira.mjs";
 import { createQa, QA_MODES } from "./qa.mjs";
@@ -83,6 +84,11 @@ const MODE_LABEL = { default: "Preguntar", acceptEdits: "Aceptar ediciones", pla
 const LANGS = new Set(["es", "en"]);
 let uiLang = "es";
 const EN = {
+  "{k} sigue en «{s}», que no está en el flujo del equipo": "{k} stays in \"{s}\", which is not in the team's workflow",
+  "{k} sigue en «{s}»: a «{t}» la mueve {q}": "{k} stays in \"{s}\": {q} moves it to \"{t}\"",
+  "{k} sigue en «{s}»: a «{t}» la mueve Jira": "{k} stays in \"{s}\": Jira moves it to \"{t}\"",
+  "{k} sigue en «{s}»: Jira no deja pasarla a «{t}» desde ahí": "{k} stays in \"{s}\": Jira doesn't allow moving it to \"{t}\" from there",
+  "{k} sigue en «{s}»: el proyecto tiene estados después del merge ({x}). Define el flujo en el documento del equipo": "{k} stays in \"{s}\": the project has statuses after the merge ({x}). Define the workflow in the team document",
   "Arregla lo que tenga razón. Con lo que no estés de acuerdo, no lo cambies: dime en una línea por qué. Prueba, haz commit y push a {b}. No contestes ni resuelvas los hilos en GitHub. No hagas merge.": "Fix what it is right about. Where you disagree, don't change it: tell me why in one line. Test, commit and push to {b}. Don't reply to or resolve the threads on GitHub. Don't merge.",
   "Copilot ha revisado el PR #{n} ({b}) de {repo} y no ha dejado comentarios en el código.": "Copilot reviewed PR #{n} ({b}) of {repo} and left no comments on the code.",
   "Copilot ha revisado el PR #{n} ({b}) de {repo} y ha dejado {count} comentario(s):": "Copilot reviewed PR #{n} ({b}) of {repo} and left {count} comment(s):",
@@ -1979,7 +1985,22 @@ const myRole = () => (ROLES.has(panelConfig.role) ? panelConfig.role : "dev");
 function buildTeamPlugin() {
   const mine = team?.skills ? skillsFor(team.skills, myRole()) : [];
   if (!mine.length) { fs.rmSync(TEAM_PLUGIN, { recursive: true, force: true }); if (team) team.plugin = ""; return; }
-  team.plugin = writePlugin(TEAM_PLUGIN, { team: team.title, url: team.url, skills: mine });
+  // The workflow is the one skill a mistake is costly without: say when to read it, and the rules that go with it.
+  const flow = parseFlow(team.skills);
+  team.plugin = writePlugin(TEAM_PLUGIN, { team: team.title, url: team.url, skills: mine.map((s) => (s.name !== flow?.skill ? s : {
+    ...s, description: `The team's Jira statuses in order: ${flow.states.map((x) => x.name).join(" > ")}. Read it before moving a Jira ticket or calling one done.`, body: s.body + "\n\n" + FLOW_RULES })) });
+}
+const FLOW_RULES = `## Rules for Claude
+
+- Don't move a ticket unless you were asked to, and never when this says Jira or someone else moves it.
+- Move it one status at a time, only when what that status means is already true. Never skip a status.
+- A merged PR is not a finished ticket: it is done only when the last status says so.`;
+// The team's Jira workflow (a "Flujo de Jira" heading in its document), parsed once per version of the document.
+let flowMemo = { team: null, flow: null };
+function teamFlow() {
+  if (!panelConfig.teamDoc || team?.url !== panelConfig.teamDoc) return null;
+  if (flowMemo.team !== team) flowMemo = { team, flow: parseFlow(team.skills || []) };
+  return flowMemo.flow;
 }
 function teamSync(force = false) {
   const url = panelConfig.teamDoc;
@@ -2005,6 +2026,7 @@ function teamStatus() {
   const role = myRole(), same = team?.url === panelConfig.teamDoc;
   return {
     url: panelConfig.teamDoc, title: same ? team.title : "", checkedAt: same ? team.checkedAt : 0, error: teamError, syncing: !!teamInflight,
+    flow: teamFlow() && { title: teamFlow().title, states: teamFlow().states, skill: team.plugin && skillsFor(team.skills, role).some((x) => x.name === teamFlow().skill) ? `${team.plugin}:${teamFlow().skill}` : "" },
     skills: same ? team.skills.map(({ role: r, title, name, description }) => ({ role: r, title, name, description, mine: r === "all" || r === role })) : [],
   };
 }
@@ -2729,7 +2751,7 @@ const JIRA_CONFIG = path.join(os.homedir(), ".config/claude-panel/jira.json");
 const JIRA_LINKS_FILE = path.join(DATA, "jira-links.json"); // panel project name -> Jira project key
 const jiraLinks = readJSON(JIRA_LINKS_FILE, {});
 // Requests, their short cache, creation and the project overview live in jira.mjs (tested with a fake fetch).
-const jiraApi = createJira({ L, configPath: JIRA_CONFIG });
+const jiraApi = createJira({ L, configPath: JIRA_CONFIG, teamFlow: () => teamFlow() });
 const jiraCache = jiraApi.cache; // url -> { t, data }
 const jira = jiraApi.request, jiraCached = jiraApi.cached;
 
@@ -2828,6 +2850,18 @@ async function jiraCreate(projectName, summary, description, { typeId = "", epic
   return jiraApi.create(cfg, key, { summary, description, typeId, epic });
 }
 
+// The workflow the panel follows for a project, for everyone to see: its steps, where it comes from and, when there is
+// none for this project, what the panel does instead.
+async function jiraFlow(projectName) {
+  const cfg = jiraConfig(), key = cfg ? jiraLinks[projectName] || null : null, flow = teamFlow();
+  const doc = panelConfig.teamDoc ? { url: panelConfig.teamDoc, title: team?.url === panelConfig.teamDoc ? team.title : "", checkedAt: team?.url === panelConfig.teamDoc ? team.checkedAt : 0, section: flow?.title || "" } : null;
+  if (!key) return { linked: null, doc };
+  const on = flow ? await jiraApi.flowFor(cfg, key) : null;
+  if (on) return { linked: key, doc, steps: flowSteps(on), missing: on.missing, extra: on.extra };
+  const after = (await jiraApi.statuses(cfg, key)).filter((s) => s.category !== "done" && AFTER_MERGE.has(kindOf(s.name))).map((s) => s.name);
+  return { linked: key, doc, defined: !!flow, after };
+}
+
 // Proyecto tab: blockers, epics with progress and QA of the linked Jira project, for QA, product and EMs.
 async function jiraOverview(projectName, fresh) {
   const cfg = jiraConfig();
@@ -2838,25 +2872,22 @@ async function jiraOverview(projectName, fresh) {
   return { configured: true, ...(await jiraApi.overview(cfg, key)) };
 }
 
-// Assign to me and move to the first "in progress" status the workflow offers.
+// Assign to me and move to "in progress" (the team's workflow decides which; never backwards).
 async function jiraStart(issueKey) {
   const cfg = jiraConfig();
   if (!cfg) throw new Error(L("Jira no está configurado"));
   const me = await jiraCached(cfg, "/rest/api/3/myself", 3_600_000);
   await jira(cfg, "PUT", `/rest/api/3/issue/${issueKey}/assignee`, { accountId: me.accountId });
-  const { transitions = [] } = await jira(cfg, "GET", `/rest/api/3/issue/${issueKey}/transitions`);
-  const t = transitions.find((x) => x.to?.statusCategory?.key === "indeterminate");
-  if (t) await jira(cfg, "POST", `/rest/api/3/issue/${issueKey}/transitions`, { transition: { id: t.id } });
+  const r = await jiraApi.start(cfg, issueKey);
   jiraCache.clear();
-  return { status: t?.to?.name || null };
+  return r;
 }
 
 // The statuses an issue can move to from where it is now (Jira workflows decide which).
 async function jiraTransitions(issueKey) {
   const cfg = jiraConfig();
   if (!cfg) throw new Error(L("Jira no está configurado"));
-  const { transitions = [] } = await jira(cfg, "GET", `/rest/api/3/issue/${issueKey}/transitions`);
-  return transitions.map((t) => ({ id: String(t.id), name: t.name, to: t.to?.name || t.name, category: t.to?.statusCategory?.key || "new" }));
+  return jiraApi.transitions(cfg, issueKey);
 }
 async function jiraTransition(issueKey, id) {
   const cfg = jiraConfig();
@@ -2895,6 +2926,7 @@ async function jiraQa(projectName, repo, key, mode = "qa") {
 const readiness = createReadiness({
   search: (body) => { const cfg = jiraConfig(); if (!cfg) throw new Error(L("Jira no está configurado")); return jiraCached(cfg, "/rest/api/3/search/jql", 60_000, body); },
   devPrs: (id) => qaTools().linkedPrs(id),
+  flowFor: async (key) => { const cfg = jiraConfig(); return cfg ? jiraApi.flowFor(cfg, key) : null; },
   gh: (args) => gh(args),
 });
 async function jiraReady(projectName, keys, fresh) {
@@ -2982,16 +3014,10 @@ async function prepareStatus(project, action) {
   return { id: w.id, text: w.text, title: short(`${L(a.title)} · ${project}`, 80) };
 }
 
-// Moves an issue to the first "done" status, if Jira is connected. Used when its PR is merged from the panel.
-async function jiraDone(issueKey) {
+// A PR was merged from the panel: its issue goes where the team's workflow says, or stays with a note (jira.mjs, merged).
+async function jiraMerged(issueKey) {
   const cfg = jiraConfig();
-  if (!cfg || !JIRA_ISSUE_RE.test(issueKey)) return null;
-  const { transitions = [] } = await jira(cfg, "GET", `/rest/api/3/issue/${issueKey}/transitions`);
-  const t = transitions.find((x) => x.to?.statusCategory?.key === "done");
-  if (!t) return null;
-  await jira(cfg, "POST", `/rest/api/3/issue/${issueKey}/transitions`, { transition: { id: t.id } });
-  jiraCache.clear();
-  return t.to?.name || "Hecho";
+  return cfg && JIRA_ISSUE_RE.test(issueKey) ? jiraApi.merged(cfg, issueKey) : {};
 }
 
 // ---------- GitHub (through the `gh` CLI and the person's own login) ----------
@@ -3988,6 +4014,12 @@ const server = http.createServer(async (req, res) => {
       try { return sendJSON(res, 200, statusForPage(await projectStatus(project, url.searchParams.has("fresh")))); }
       catch (e) { return sendJSON(res, 502, { error: short(e.message, 300) }); }
     }
+    if (url.pathname === "/api/jira/flow") {
+      const project = String(url.searchParams.get("project") || "");
+      if (!projects().some((p) => p.name === project)) return sendJSON(res, 400, { error: L("Proyecto desconocido") });
+      try { return sendJSON(res, 200, await jiraFlow(project)); }
+      catch (e) { return sendJSON(res, 502, { error: short(e.message, 300) }); }
+    }
     if (url.pathname === "/api/jira/overview") {
       const project = String(url.searchParams.get("project") || "");
       if (!projects().some((p) => p.name === project)) return sendJSON(res, 400, { error: L("Proyecto desconocido") });
@@ -4326,13 +4358,13 @@ const server = http.createServer(async (req, res) => {
         if (body.admin) args.push("--admin");
         await gh(args, { timeout: 60_000 });
         ghCache.clear();
-        // Close the loop: the Jira issue named in the PR goes to done.
-        let jiraStatus = null, jiraError = null;
+        // Close the loop: the Jira issue named in the PR moves on, as far as the team's workflow says.
+        let jiraStatus = null, jiraNote = null, jiraError = null;
         const key = String(body.jiraKey || "");
         if (key && JIRA_ISSUE_RE.test(key)) {
-          try { jiraStatus = await jiraDone(key); } catch (e) { jiraError = short(e.message, 200); }
+          try { const m = await jiraMerged(key); jiraStatus = m.status || null; jiraNote = m.note || null; } catch (e) { jiraError = short(e.message, 200); }
         }
-        return sendJSON(res, 200, { ok: true, jiraKey: key || null, jiraStatus, jiraError });
+        return sendJSON(res, 200, { ok: true, jiraKey: key || null, jiraStatus, jiraNote, jiraError });
       }
       if (parts[2] === "ready") {
         if (!okNumber) return sendJSON(res, 400, { error: L("PR no válido") });

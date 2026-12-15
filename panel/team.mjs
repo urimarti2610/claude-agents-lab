@@ -111,6 +111,20 @@ Qué tipo usar, cómo se escribe el título, qué lleva la descripción, criteri
 ### Definition of Done
 Lo que tiene que cumplir algo para darlo por terminado: revisado, probado, documentado, desplegado…
 
+### Flujo de Jira
+Los estados, en orden. «Lo mueve» dice quién pasa el ticket a ese estado: Jira (automático), Panel o una persona.
+
+| Estado | Qué significa | Lo mueve | Qué comprobar |
+| --- | --- | --- | --- |
+| To Do | Está por hacer | EM | Tiene criterios de aceptación |
+| In Progress | Se ha empezado | Panel | Tiene persona asignada |
+| In Code Review | PR abierto | Jira | CI en verde y PR enlazado |
+| Ready for QA | PR mergeado y entorno creado | Jira | El enlace al entorno está en el ticket |
+| In QA | QA lo está mirando | QA | |
+| Ready for Deployment | QA lo ha comprobado y funciona | QA | |
+| Post Deploy Verification | Desplegado, falta comprobarlo en producción | Jira | |
+| Done | Verificado en producción | QA | Cumple la Definition of Done |
+
 ### Cómo hacemos el triaje
 Qué miramos en un ticket nuevo, quién decide la prioridad, qué pasa si le falta información.
 
