@@ -4021,6 +4021,10 @@ const server = http.createServer(async (req, res) => {
         return sendJSON(res, 200, { configured: true, linked: jiraLinks[project] || null, error: short(e.message, 300), issues: [] });
       }
     }
+    if (url.pathname === "/api/mcp/use") {
+      try { return sendJSON(res, 200, await history.mcpUse(String(url.searchParams.get("project") || ""))); }
+      catch (e) { return sendJSON(res, 500, { error: short(e.message, 300) }); }
+    }
     if (url.pathname === "/api/mcp/global") {
       try { return sendJSON(res, 200, { mcp: await mcpAll(url.searchParams.has("fresh")) }); }
       catch (e) { return sendJSON(res, 500, { error: short(e.message, 300) }); }
