@@ -21,6 +21,7 @@ import { query, listSessions, getSessionMessages, forkSession } from "@anthropic
 import { createUsage } from "./usage.mjs";
 import * as quality from "./quality.mjs";
 import { createContext } from "./context.mjs";
+import { GUIDE_SKILL, guideBriefing, writeGuide } from "./guide.mjs";
 import { pageSkill, parseTeamConfig, parseTeamDoc, roleInTeam, skillsFor, writePlugin } from "./team.mjs";
 import { AFTER_MERGE, flowSteps, kindOf, parseFlow, parseQaPlan } from "./flow.mjs";
 import { createTriage, BOARD_ID_RE } from "./triage.mjs";
@@ -1318,7 +1319,7 @@ function startRuntime(chat) {
     });
 
   const shared = sharedDoc(chat.project) ? projectContext.briefing(chat.project, briefSkip(chat.project)) : "";
-  const brief = [qualityBriefing(chat), langBriefing(chat), deliveryBriefing(chat.delivery), shared].filter(Boolean).join("\n\n");
+  const brief = [qualityBriefing(chat), langBriefing(chat), deliveryBriefing(chat.delivery), guideOn(chat.project) && guideBriefing(), shared].filter(Boolean).join("\n\n");
   const q = query({
     prompt: input.iter(),
     options: {
@@ -1354,9 +1355,9 @@ function startRuntime(chat) {
       // Claude in Chrome: SDK sessions only get it with the CLI's --chrome flag.
       extraArgs: { "replay-user-messages": null, ...(chromeOn(chat) && { chrome: null }) },
       // Skills switched off for this project in the panel (panel chats only; the terminal has no per-project switch).
-      skills: toolPrefs[chat.project]?.skillsOff?.length && toolPrefs[chat.project].skillsOn ? [...toolPrefs[chat.project].skillsOn, ...teamSkillNames(chat.project)] : undefined,
-      // The team's skills (Preferences → Equipo), for everyone and for this person's role.
-      plugins: teamPlugins(chat.project),
+      skills: toolPrefs[chat.project]?.skillsOff?.length && toolPrefs[chat.project].skillsOn ? [...toolPrefs[chat.project].skillsOn, ...teamSkillNames(chat.project), ...(guideOn(chat.project) ? [GUIDE_SKILL] : [])] : undefined,
+      // The panel's own guide, and the team's skills (Preferences → Equipo), for everyone and for this person's role.
+      plugins: sessionPlugins(chat.project),
     },
   });
   rt.q = q;
@@ -1679,7 +1680,7 @@ async function withProbe(cwd, fn) {
   const ac = new AbortController();
   let wake;
   const never = { async *[Symbol.asyncIterator]() { await new Promise((r) => (wake = r)); } };
-  const q = query({ prompt: never, options: { cwd, settingSources: ["user", "project", "local"], plugins: teamPlugins(locate(cwd).project), pathToClaudeCodeExecutable: CLAUDE, abortController: ac, persistSession: false } });
+  const q = query({ prompt: never, options: { cwd, settingSources: ["user", "project", "local"], plugins: sessionPlugins(locate(cwd).project), pathToClaudeCodeExecutable: CLAUDE, abortController: ac, persistSession: false } });
   try {
     await q.initializationResult();
     return await fn(q);
@@ -2318,6 +2319,21 @@ const projectTeamsInfo = () => Object.fromEntries([...projectTeams].map(([p, t])
 // The plugin for a session, and its skills' full names (plugin:skill) for a project that only allows some skills.
 const teamPlugins = (project) => { const t = teamFor(project), dir = t?.dir ? path.join(t.dir, "plugin") : TEAM_PLUGIN; return t?.plugin && fs.existsSync(dir) ? [{ type: "local", path: dir }] : undefined; };
 const teamSkillNames = (project) => { const t = teamFor(project); return t?.plugin ? skillsFor(t.skills, myRole()).map((x) => `${t.plugin}:${x.name}`) : []; };
+// What every task knows about the panel (guide.mjs), with this project's facts as they are when its session starts.
+const guideOn = (project) => !toolPrefs[project]?.skillsOff?.includes(GUIDE_SKILL);
+function guidePlugin(project) {
+  const url = sharedDoc(project), t = teamFor(project), key = jiraLinks[project];
+  try {
+    return [{ type: "local", path: writeGuide(path.join(DATA, "guide", crypto.createHash("sha1").update(String(project)).digest("hex").slice(0, 12)), {
+      project, role: myRole(), lang: publishLang(project),
+      doc: url ? { url, title: projectContext.status(project).title, folder: projectContext.folder(project) } : null,
+      // A project's Team pages without a team document among them have no document of their own to name.
+      team: t && t.url !== url ? { url: t.url, title: t.title } : null,
+      jira: key ? { key, site: jiraConfig()?.site || "" } : null,
+    }) }];
+  } catch (e) { console.error("guide:", e.message); return []; } // a full disk must not stop the task
+}
+const sessionPlugins = (project) => [...guidePlugin(project), ...(teamPlugins(project) || [])];
 
 const CONTEXT_EVERY = 5 * 60_000;
 async function contextSweep() {
