@@ -92,6 +92,20 @@ test("merged: never to done over QA and the deploy", async () => {
   assert.deepEqual((await run("merged", SIMPLE, "In Progress", panelMoves)).moves, ["Done"]);
 });
 
+test("reviewed: to the review status when the PR is opened, only if the panel moves it and without jumping", async () => {
+  const byPanel = flowOf(PLAIN), rev = byPanel.states.find((s) => s.kind === "review");
+  const free = await run("reviewed", STATUSES, "In Progress");
+  assert.equal(free.moved, true); assert.equal(free.from, "In Progress"); assert.equal(free.status, "In Code Review"); assert.equal(free.moves.length, 1);
+  for (const at of ["To Do", "In Code Review", "In QA", "Done"]) { const r = await run("reviewed", STATUSES, at); assert.deepEqual([r.moved, r.status, r.moves.length], [false, at, 0], at); }
+  const jira = await run("reviewed", STATUSES, "In Progress", { ...byPanel, states: byPanel.states.map((s) => (s === rev ? { ...s, by: "jira" } : s)) });
+  assert.deepEqual([jira.moved, jira.plan.by, jira.plan.to, jira.moves.length], [false, "jira", rev.name, 0]);
+  const mine = { ...byPanel, states: byPanel.states.map((s) => (s === rev ? { ...s, by: "panel" } : s)) };
+  assert.equal((await run("reviewed", STATUSES, "In Progress", mine)).moved, true);
+  const jump = await run("reviewed", STATUSES, "To Do", mine);
+  assert.equal(jump.moved, false); assert.match(jump.note, /In Progress/i);
+  const three = await run("reviewed", STATUSES.filter((s) => /^(To Do|In Progress|Done)$/i.test(s.name)), "In Progress");
+  assert.deepEqual([three.moved, three.plan.to], [false, null]);
+});
 test("start: to in progress, not to the first status Jira offers, and never backwards", async () => {
   for (const f of [null, panelMoves]) {
     assert.deepEqual((await run("start", STATUSES, "To Do", f)).moves, ["In Progress"]);

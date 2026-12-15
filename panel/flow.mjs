@@ -108,6 +108,11 @@ export function mergedState(flow) {
   const after = flow.states.slice(from + 1);
   return after.find((s) => /\bmerge|fusion/.test(fold(s.meaning))) || after[0] || null;
 }
+// Where a ticket waits while its PR is reviewed ("In code review" before any other review, such as a design one).
+export function reviewState(states) {
+  const list = states.filter((s) => s.kind === "review");
+  return list.find((s) => /\b(code|codigo|pr|pull request)\b/.test(fold(s.name))) || list[0] || null;
+}
 // The statuses a move forward would jump over.
 export function skipped(flow, from, to) {
   const a = stateIndex(flow, from), b = stateIndex(flow, to);
@@ -116,9 +121,9 @@ export function skipped(flow, from, to) {
 
 // What the page shows of each step: besides the document's own words, what the panel does there.
 export function flowSteps(flow) {
-  const start = startState(flow), merged = mergedState(flow);
+  const start = startState(flow), review = reviewState(flow.states), merged = mergedState(flow);
   return flow.states.map((s) => ({
     name: s.name, kind: s.kind, meaning: s.meaning, who: s.who, by: s.by, checks: s.checks, category: s.category || "", inJira: !!s.id,
-    panel: s === start ? "start" : s === merged ? (s.by === "panel" ? "merge" : "merge-jira") : "",
+    panel: s === start ? "start" : s === merged ? (s.by === "panel" ? "merge" : "merge-jira") : s === review && s.by === "panel" ? "review" : "",
   }));
 }

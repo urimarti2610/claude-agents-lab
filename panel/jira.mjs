@@ -2,7 +2,7 @@
 // short cache, issue creation, and the project overview (blockers, epics, QA) that the Proyecto tab
 // shows to QA, product and engineering managers. Kept apart from server.mjs so it can be tested with a fake fetch.
 
-import { AFTER_MERGE, kindOf, matchFlow, mergedState, skipped, startState, stateIndex, stateOf } from "./flow.mjs";
+import { AFTER_MERGE, kindOf, matchFlow, mergedState, reviewState, skipped, startState, stateIndex, stateOf } from "./flow.mjs";
 
 export const JIRA_KEY_RE = /^[A-Z][A-Z0-9_]{0,19}$/;
 export const JIRA_ISSUE_RE = /^[A-Z][A-Z0-9_]{0,19}-\d{1,9}$/;
@@ -122,6 +122,31 @@ export function createJira({ L = (s, v) => (v ? s.replace(/\{(\w+)\}/g, (_, k) =
       t = open.find((x) => kindOf(x.to?.name) === "progress") || open.find((x) => !kindOf(x.to?.name)) || open[0];
     }
     return { status: t ? await go(cfg, issueKey, t) : null };
+  }
+
+  // Where a ticket goes when Claude opens its PR, and who takes it there: the team's workflow says it. Without one, the
+  // project's own review status, moved by the panel. `to` is null when there is no such status: it stays until the merge.
+  async function reviewPlan(cfg, key) {
+    const all = await statuses(cfg, key), flow = teamFlow(key) ? matchFlow(teamFlow(key), all) : null;
+    const target = reviewState(flow ? flow.states.filter((s) => s.id) : all.filter((s) => s.category === "indeterminate").map((s) => ({ ...s, kind: kindOf(s.name) })));
+    return { flow, target, plan: target ? { to: target.name, by: flow ? target.by || "jira" : "panel", who: target.who || "" } : { to: null, by: "", who: "" } };
+  }
+  // Its PR was opened: moves the ticket as planned, never backwards nor over a status. Says where it was and where it is.
+  async function reviewed(cfg, issueKey) {
+    const [cur, { flow, target, plan }] = await Promise.all([issueStatus(cfg, issueKey), reviewPlan(cfg, projectOf(issueKey))]);
+    const stay = (note = "") => ({ from: cur.name, status: cur.name, moved: false, plan, note });
+    if (!target || cur.category === "done" || stateIndex({ states: [target] }, cur.name) === 0) return stay();
+    if (flow) {
+      const at = stateIndex(flow, cur.name);
+      if (at < 0) return stay(L("{k} sigue en «{s}», que no está en el flujo del equipo", { k: issueKey, s: cur.name }));
+      if (at >= stateIndex(flow, target.name)) return stay();
+      if (plan.by !== "panel") return stay();
+      const over = skipped(flow, cur.name, target.name);
+      if (over.length) return stay(L("{k} sigue en «{s}»: pasarla a «{t}» se saltaría {x}", { k: issueKey, s: cur.name, t: target.name, x: over.join(", ") }));
+    } else if (cur.category !== "indeterminate" || !["progress", ""].includes(kindOf(cur.name))) return stay();
+    const t = toState(await transitionsOf(cfg, issueKey), target);
+    if (!t) return stay(L("{k} sigue en «{s}»: Jira no deja pasarla a «{t}» desde ahí", { k: issueKey, s: cur.name, t: target.name }));
+    return { from: cur.name, status: await go(cfg, issueKey, t), moved: true, plan, note: "" };
   }
 
   // Its PR was merged. With the team's workflow: the status that follows the merge, moved by the panel only when the
@@ -301,5 +326,5 @@ export function createJira({ L = (s, v) => (v ? s.replace(/\{(\w+)\}/g, (_, k) =
     };
   }
 
-  return { request, cached, cache, issueTypes, openEpics, create, overview, statuses, flowFor, start, merged, transitions };
+  return { request, cached, cache, issueTypes, openEpics, create, overview, statuses, flowFor, start, reviewPlan: async (cfg, key) => (await reviewPlan(cfg, key)).plan, reviewed, issueStatus, merged, transitions };
 }

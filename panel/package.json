@@ -4,8 +4,8 @@
   "description": "Local web panel to run and talk to Claude Code tasks per project",
   "main": "index.js",
   "scripts": {
-    "test": "pnpm run check && node --test context.test.mjs team.test.mjs triage.test.mjs flow.test.mjs jira.test.mjs qa.test.mjs copilot.test.mjs status.test.mjs readiness.test.mjs usage.test.mjs queue.test.mjs account.test.mjs",
-    "check": "node --check server.mjs && node --check quality.mjs && node --check usage.mjs && node --check context.mjs && node --check team.mjs && node --check triage.mjs && node --check flow.mjs && node --check jira.mjs && node --check qa.mjs && node --check copilot.mjs && node --check status.mjs && node --check readiness.mjs && node --check queue.mjs && node --check account.mjs && node -e \"const s = require('fs').readFileSync('index.html', 'utf8'); new (require('vm').Script)(s.match(/<script>([\\s\\S]*?)<\\/script>/g).pop().slice(8, -9))\""
+    "test": "pnpm run check && node --test context.test.mjs team.test.mjs triage.test.mjs flow.test.mjs jira.test.mjs qa.test.mjs copilot.test.mjs status.test.mjs readiness.test.mjs usage.test.mjs queue.test.mjs delivery.test.mjs account.test.mjs",
+    "check": "node --check server.mjs && node --check quality.mjs && node --check usage.mjs && node --check context.mjs && node --check team.mjs && node --check triage.mjs && node --check flow.mjs && node --check jira.mjs && node --check qa.mjs && node --check copilot.mjs && node --check status.mjs && node --check readiness.mjs && node --check queue.mjs && node --check delivery.mjs && node --check account.mjs && node -e \"const s = require('fs').readFileSync('index.html', 'utf8'); new (require('vm').Script)(s.match(/<script>([\\s\\S]*?)<\\/script>/g).pop().slice(8, -9))\""
   },
   "keywords": [],
   "license": "MIT",

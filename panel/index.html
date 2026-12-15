@@ -435,6 +435,24 @@
   .tool.agent.done { box-shadow: inset 3px 0 0 var(--success); } .tool.agent.failed, .tool.agent.stopped { box-shadow: inset 3px 0 0 var(--fg-muted); }
   .tool.agent.done, .tool.agent.failed, .tool.agent.stopped { background: none; }
   /* running subagents of this task, stuck to the top of the message box */
+  /* What the task hands over (its PRs, its ticket): first as what will happen at the end, then as what was done */
+  #delivery { border: 1px solid var(--border); border-radius: 10px; background: var(--canvas-subtle); padding: 6px 10px; display: grid; gap: 2px; font-size: 13px; max-height: 168px; overflow-y: auto; }
+  #delivery[hidden] { display: none; }
+  #delivery.done { border-color: var(--success); }
+  #delivery .dvhead { font-size: 12px; font-weight: 600; color: var(--fg-muted); }
+  #delivery .dvrow { display: flex; align-items: center; gap: 6px; min-width: 0; line-height: 22px; }
+  #delivery .dvrow > .oct { width: 14px; height: 14px; flex: none; color: var(--fg-muted); }
+  #delivery .dvrow.ok > .oct { color: var(--success); }
+  #delivery .dvrow.bad > .oct { color: var(--danger); }
+  #delivery .dvrow.merged > .oct { color: var(--done); }
+  #delivery .dvrow a { color: var(--accent); flex: none; }
+  #delivery .dvtext { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #delivery .dvrow.wrap { align-items: flex-start; }
+  #delivery .dvrow.wrap > .oct { margin-top: 4px; }
+  #delivery .dvrow.wrap .dvtext { white-space: normal; overflow-wrap: anywhere; }
+  #delivery .dvst { margin-left: auto; flex: none; font-size: 12px; color: var(--fg-muted); }
+  .jdeliv { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 12px; color: var(--fg-muted); }
+  .jdeliv a { color: var(--accent); }
   #agentDock { border: 1px solid var(--agent-border); border-bottom: 0; border-radius: 10px 10px 0 0; background: var(--agent-subtle); margin-bottom: -12px; padding: 6px 6px 4px; display: grid; gap: 1px; }
   #agentDock[hidden] { display: none; }
   #agentDock:not([hidden]) + .editor { border-top-left-radius: 0; border-top-right-radius: 0; border-color: var(--agent-border); }
@@ -664,7 +682,7 @@
   .sev { font-size: 11px; font-weight: 600; padding: 0 7px; border-radius: 2em; line-height: 18px; text-transform: uppercase; white-space: nowrap; }
   .sev.critical { background: var(--danger); color: #fff; } .sev.high { background: var(--danger-subtle); color: var(--danger); }
   .sev.medium { background: var(--attention-subtle); color: var(--attention); } .sev.low { background: var(--canvas-subtle); color: var(--fg-muted); }
-  .jissue { padding: 8px 0; border-bottom: 1px solid var(--border-muted); display: grid; gap: 3px; }
+  .jissue { padding: 8px 0; border-bottom: 1px solid var(--border-muted); display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; }
   .jissue .jtop { display: flex; align-items: center; gap: 6px; font-size: 12px; min-width: 0; }
   .jissue .jkey { font: 12px var(--mono); color: var(--accent); text-decoration: none; }
   .jissue .jkey:hover { text-decoration: underline; }
@@ -779,7 +797,7 @@
   .jowner:hover { filter: brightness(.97); }
   .jowner b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
   .jowner .st { margin-left: auto; color: var(--fg-muted); white-space: nowrap; }
-  .jowner.arch { border-color: var(--border); background: var(--canvas-subtle); color: var(--fg-muted); }
+  .jowner.arch { border-style: dashed; border-left-style: solid; background: var(--canvas-subtle); }
   .branch { display: inline-flex; align-items: center; gap: 4px; font: 12px var(--mono); color: var(--accent); background: var(--accent-subtle); padding: 2px 6px; border-radius: var(--radius); }
   #activity { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; display: inline-flex; gap: 6px; align-items: center; font: 12px var(--mono); }
   .tabnav { display: flex; gap: 8px; padding: 0 24px; border-bottom: 1px solid var(--border); }
@@ -1738,6 +1756,7 @@
         <div class="composer-inner">
           <div id="pending"></div>
           <div id="suggest" hidden></div>
+          <div id="delivery" role="status" hidden></div>
           <div id="agentDock" hidden></div>
           <div id="queue" hidden aria-live="polite"></div>
           <div id="archBar" role="status" hidden><span data-oct="archive"></span><span><b>Tarea archivada: desactivada.</b> Puedes leerla, pero no escribirle. Al reactivarla se desarchiva y vuelve a la lista con todo su historial.</span>
@@ -2645,6 +2664,26 @@ const EN = {
   "Reactivar": "Reactivate",
   "Ver": "View",
   "Tarea reactivada": "Task reactivated",
+  "Al terminar": "When done",
+  "Abrir un PR": "Open a PR",
+  "Ha creado 1 PR": "Created 1 PR",
+  "Ha creado {n} PR": "Created {n} PRs",
+  "Cerrado": "Closed",
+  "lo mueve el panel": "the panel moves it",
+  "lo mueve {q}": "{q} moves it",
+  "lo mueve Jira": "Jira moves it",
+  "a «{t}»": "to “{t}”",
+  "Está en «{s}»": "It is in “{s}”",
+  "No se pudo mover: {e}": "Could not move it: {e}",
+  "sigue en curso hasta fusionar el PR": "stays in progress until the PR is merged",
+  "Seguir con Claude": "Continue with Claude",
+  "Reactiva la tarea archivada de {k}, con su conversación y su rama, para seguir donde estaba": "Reactivates the archived task for {k}, with its conversation and branch, to carry on where it was",
+  "Tarea reactivada: dile qué falta": "Task reactivated: tell it what is missing",
+  "Tarea reactivada, pero Claude ya no recuerda la conversación": "Task reactivated, but Claude no longer remembers the conversation",
+  "Panel: cuando Claude abre el PR, la pasa a este estado.": "Panel: when Claude opens the PR, it moves it to this status.",
+  "4. No muevas el ticket en Jira.": "4. Don't move the ticket in Jira.",
+  "Cuando termines, el panel lo pasa a «{t}» al ver tu PR.": "When you finish, the panel moves it to “{t}” once it sees your PR.",
+  "5. Al terminar, dime qué PR has creado, con su enlace, y qué queda pendiente.": "5. When you finish, tell me which PRs you created, with their links, and what is left to do.",
   "Archivada · {ago}": "Archived · {ago}",
   "Abrir la tarea archivada de Claude que trabajó en {k}": "Open the archived Claude task that worked on {k}",
   "Cambiar el estado en Jira": "Change the status in Jira",
@@ -3886,7 +3925,7 @@ const ktok = (n) => n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1000 ? (n / 100
 const STATUS = { working: L("Trabajando"), waiting: L("Te necesita"), idle: L("Lista") };
 const STATUS_ICON = { working: "sync", waiting: "alert-fill", idle: "check-circle-fill" };
 const TOOL_ICON = { pencil: "pencil", file: "file", terminal: "terminal", search: "search", globe: "globe", agent: "person", checklist: "checklist",
-  question: "question", cpu: "cpu", plug: "plug", gear: "gear", lock: "lock", check: "check", x: "x", stop: "stop", comment: "comment", sync: "sync", history: "history", "git-branch": "git-branch", zap: "zap" };
+  question: "question", cpu: "cpu", plug: "plug", gear: "gear", lock: "lock", check: "check", x: "x", stop: "stop", comment: "comment", sync: "sync", history: "history", "git-branch": "git-branch", zap: "zap", issue: "issue-opened" };
 
 let state = { chats: [], projects: [] };
 let folderModelPicked = false; // the model was chosen by hand in a folder's empty task: the automatic model doesn't apply
@@ -4484,6 +4523,7 @@ function openProject(p) {
   sideSwitching({ id: "project:" + p, project: p });
   $("#sbDetails").setAttribute("aria-busy", "false");
   current = null; projView = p; location.hash = "";
+  $("#composer").classList.remove("archived"); $("#archBar").hidden = true; // left by a task just archived
   closeGitMenu(); renderAgentsSide(); // the dock and the "Subagentes" list belonged to the task left behind
   if (termUI.open) { $("#termPane").hidden = true; $("#mainWrap").classList.remove("withTerm"); }
   $("#welcome").hidden = true; $("#main").hidden = false; $("#main").classList.add("projmode");
@@ -4828,8 +4868,41 @@ async function showAgent(chatId, agentId) {
   const row = document.querySelector(`#log [data-tid="${CSS.escape(agentId)}"]`);
   if (row) { follow = false; row.scrollIntoView({ block: "center", behavior: "smooth" }); row.classList.add("flash"); setTimeout(() => row.classList.remove("flash"), 1500); }
 }
+// ---------- what the task hands over: its PRs and its ticket ----------
+const PR_STATE = { open: "Abierto", draft: "Borrador", merged: "Fusionado", closed: "Cerrado" };
+const mover = (plan) => (plan.by === "panel" ? L("lo mueve el panel") : plan.by === "person" ? L("lo mueve {q}", { q: plan.who }) : L("lo mueve Jira"));
+function renderDelivery() {
+  const box = $("#delivery"), d = current?.delivery, t = d?.ticket, prs = d?.prs || [];
+  // A task archived without PRs has nothing left to announce.
+  box.hidden = !prs.length && (!t?.plan || !!current?.archived);
+  if (box.hidden) return box.replaceChildren();
+  const row = (cls, icon, ...kids) => { const r = el("div", "dvrow " + cls); r.append(oct(icon), ...kids); return r; };
+  const text = (s) => { const x = el("span", "dvtext", s); x.title = s; return x; };
+  const key = () => (state.jiraSite ? extLink(`https://${state.jiraSite}/browse/${t.key}`, t.key) : el("b", null, t.key));
+  const rows = prs.map((p) => row(p.state === "merged" ? "merged" : p.state === "open" ? "ok" : "", p.state === "merged" ? "git-merge" : "git-pull-request",
+    extLink(p.url, `#${p.number}`), text(p.title || p.repo), el("span", "dvst", L(PR_STATE[p.state] || PR_STATE.open))));
+  if (!prs.length) rows.push(row("", "git-pull-request", text(L("Abrir un PR"))));
+  if (t) {
+    const to = t.plan?.to, acted = !!t.acted?.length;
+    if (t.error) rows.push(row("bad wrap", "alert", key(), text(L("No se pudo mover: {e}", { e: t.error }))));
+    else if (t.moved && (!t.status || t.status === t.moved)) rows.push(row("ok", "check-circle-fill", key(), text(`${t.from} → ${t.moved}`)));
+    else if (t.note) rows.push(row("wrap", "info", key(), text(t.note)));
+    else if (acted || t.status) rows.push(row("", "issue-opened", key(), text(L("Está en «{s}»", { s: t.status }) + (to && to !== t.status && t.plan.by !== "panel" ? ` · ${L("a «{t}»", { t: to })} ${mover(t.plan)}` : ""))));
+    else if (t.plan) rows.push(row("", "issue-opened", key(), text(to ? `→ ${to} · ${mover(t.plan)}` : L("sigue en curso hasta fusionar el PR"))));
+  }
+  box.classList.toggle("done", !!prs.length);
+  box.replaceChildren(el("div", "dvhead", prs.length ? L(prs.length === 1 ? "Ha creado 1 PR" : "Ha creado {n} PR", { n: prs.length }) : L("Al terminar")), ...rows);
+}
+// The same on its ticket in the Jira tab, in one line.
+function deliveryLine(t) {
+  const prs = t.delivery?.prs || [];
+  if (!prs.length) return null;
+  const line = el("div", "jdeliv");
+  for (const p of prs) { const s = el("span"); const a = extLink(p.url, `PR #${p.number}`); a.title = p.title || p.repo; s.append(a, document.createTextNode(" " + L(PR_STATE[p.state] || PR_STATE.open).toLowerCase())); line.append(s); }
+  return line;
+}
 function renderAgentsSide() {
-  renderAgentDock();
+  renderAgentDock(); renderDelivery();
   const list = Object.values(current?.agents || {}).reverse();
   $("#sbAgentsBox").hidden = !list.length;
   $("#sbAgents").replaceChildren(...list.map((a) => {
@@ -5385,6 +5458,7 @@ async function archiveChat(id) {
     else toast(L("Tarea archivada"));
     // Archiving the open task: its folder stays open, to look at its PRs, Actions and Jira calmly.
     if (was && current?.id === id) openProject(was);
+    else refreshJira(); // its ticket keeps the link, now as archived
   } catch (e) { toast(e.message, 5000, "error"); }
 }
 $("#archBtn").onclick = () => current && archiveChat(current.id);
@@ -7680,19 +7754,22 @@ function issueRow(i, project) {
   // Archived: still linked, and "Dar a Claude" stays to start a new one.
   const owner = linkedTask(project, (c) => jiraKeyOf(c) === i.key && !c.qa);
   const own = owner && ownerButton(owner, i.key, i.key);
-  const give = (cls) => act("play", L("Dar a Claude"), L("La marca en curso, te la asigna y abre una tarea nueva de Claude para ella, en su propia rama"), (b) => giveToClaude(i, b), cls);
+  const give = (cls) => act("play", L(owner?.archived ? "Tarea nueva" : "Dar a Claude"), L("La marca en curso, te la asigna y abre una tarea nueva de Claude para ella, en su propia rama"), (b) => giveToClaude(i, b), cls);
   const canGive = !(owner && !owner.archived) && i.category !== "done";
-  if (owner && !owner.archived) row.classList.add("owned");
+  // Archived: its own conversation is picked up again; a new task stays as the second choice.
+  const again = owner?.archived && ((cls) => act("history", L("Seguir con Claude"), L("Reactiva la tarea archivada de {k}, con su conversación y su rama, para seguir donde estaba", { k: i.key }), (b) => reopenTask(owner, b), cls));
+  if (owner) row.classList.add("owned");
   // QA: for every issue, the main action when its status waits for QA. An open QA task is opened instead.
   const qaTask = linkedTask(project, (c) => c.qa && !c.qaKind && jiraKeyOf(c) === i.key), qaOpen = qaTask && !qaTask.archived; // e2e tasks (qaKind) have their own buttons
   const qaNow = step?.kind ? ["ready", "qa"].includes(step.kind) : i.category !== "done" && QA_STATUS_RE.test(i.status);
   const qa = (cls) => act("checklist", L(qaOpen ? "Abrir QA" : "Probar (QA)"), qaOpen ? L("Abrir la tarea de QA de {k}", { k: i.key })
     : L("Abre una tarea en la que Claude prueba la incidencia: casos de prueba, navegador con Claude in Chrome, e2e e informe"), (b) => (qaOpen ? openLinked(qaTask) : qaIssue(i, b)), cls);
   if (qaRole() && i.category !== "done") main.push(qa(" jquick" + (qaNow ? " keep" : "")));
+  else if (again) main.push(again(" jquick"));
   else if (!qaRole() && canGive) main.push(give(" jquick"));
   const qaFirst = qaRole() || qaNow;
-  btns.append(...[canGive && give(qaFirst ? "" : " primary"), qa(qaFirst ? " primary" : "")].filter(Boolean));
-  if (qaFirst && canGive) btns.prepend(btns.lastChild);
+  btns.append(...[again && again(qaFirst ? "" : " primary"), canGive && give(qaFirst || again ? "" : " primary"), qa(qaFirst ? " primary" : "")].filter(Boolean));
+  if (qaFirst && btns.children.length > 1) btns.prepend(btns.lastChild);
   if (i.category === "new") btns.append(act("person", L("Empezar"), L("Solo la marca en curso y te la asigna"), (b) => startIssue(i, b).then(() => refreshJira(true), () => {})));
   top.append(...main);
   const more = el("div", "jmore"), moves = el("div", "jmoves"); more.append(btns, moves);
@@ -7706,7 +7783,7 @@ function issueRow(i, project) {
     document.querySelectorAll("#jira .jissue.open .jsum").forEach((x) => { if (x !== sum) x.click(); });
     jiraOpenKey = on ? i.key : ""; show(on);
   };
-  row.append(sum, top, ...(own ? [own] : []), more);
+  row.append(sum, top, ...[own, owner && deliveryLine(owner)].filter(Boolean), more);
   show(jiraOpenKey === i.key);
   return row;
 }
@@ -7757,7 +7834,7 @@ function flowList(steps) {
     li.append(name);
     if (s.meaning) li.append(el("div", null, s.meaning));
     if (s.checks?.length) { const ul = el("ul"); s.checks.forEach((c) => ul.append(el("li", null, c))); li.append(ul); }
-    const does = { start: L("Panel: «Dar a Claude» y «Empezar» la pasan aquí."), merge: L("Panel: al fusionar el PR desde aquí, la pasa a este estado."),
+    const does = { start: L("Panel: «Dar a Claude» y «Empezar» la pasan aquí."), review: L("Panel: cuando Claude abre el PR, la pasa a este estado."), merge: L("Panel: al fusionar el PR desde aquí, la pasa a este estado."),
       "merge-jira": s.by === "person" ? L("Panel: al fusionar el PR no la mueve; lo hace {q}.", { q: s.who }) : L("Panel: al fusionar el PR no la mueve; lo hace Jira.") }[s.panel];
     if (does) li.append(el("div", "fpanel", does));
     ol.append(li);
@@ -7862,7 +7939,8 @@ async function qaIssue(i, btn) {
 async function giveToClaude(i, btn) {
   const cur = sideChat();
   if (!cur) return;
-  try { await startIssue(i, btn); } catch { return; }
+  let review;
+  try { ({ review } = await startIssue(i, btn)); } catch { return; }
   const project = cur.project;
   const ws = state.projects.find((x) => x.name === project)?.workspace;
   // From an open folder with no task: in a workspace, the repo the GitHub tab shows.
@@ -7873,7 +7951,9 @@ async function giveToClaude(i, btn) {
     "2. Cuando esté hecho y probado: commit, push de esta rama y abre un PR con `gh pr create` " +
     "con el título \"{key}: {sum}\" y en la descripción el enlace a la incidencia y cómo lo has probado.\n" +
     "3. No hagas merge: lo hago yo desde el panel.", { key: i.key, sum: i.summary, url: i.url || "" })
-    + (flowStep(project, i.status) ? "\n" + (teamFlowSkill(project) ? L("4. No muevas el ticket en Jira: el equipo tiene su flujo (skill {k}).", { k: teamFlowSkill(project) }) : L("4. No muevas el ticket en Jira: cada estado lo mueve quien dice el flujo del equipo.")) : "");
+    + (flowStep(project, i.status) ? "\n" + (teamFlowSkill(project) ? L("4. No muevas el ticket en Jira: el equipo tiene su flujo (skill {k}).", { k: teamFlowSkill(project) }) : L("4. No muevas el ticket en Jira: cada estado lo mueve quien dice el flujo del equipo.")) : "\n" + L("4. No muevas el ticket en Jira."))
+    + (review?.to && review.by === "panel" ? " " + L("Cuando termines, el panel lo pasa a «{t}» al ver tu PR.", { t: review.to }) : "")
+    + "\n" + L("5. Al terminar, dime qué PR has creado, con su enlace, y qué queda pendiente.");
   try {
     const { id } = await api("/api/chats", { project, repo, title: `${i.key} · ${i.summary}`.slice(0, 80), jiraKey: i.key, text, mode: prefs.mode, ...newModel(), worktree: isRepo, branch: isRepo ? issueBranch(i) : "" });
     toast(isRepo ? L("{x}: agente nuevo en su rama {b}", { x: i.key, b: issueBranch(i) }) : L("{x}: agente nuevo", { x: i.key }));
@@ -8543,6 +8623,15 @@ const bySource = (key) => (c) => (c.sources || []).includes(key);
 function linkedTask(project, match) {
   return [...state.chats, ...(state.archivedLinks || [])].filter((c) => c.project === project && match(c))
     .sort((a, b) => !!a.archived - !!b.archived || (b.updated || 0) - (a.updated || 0))[0] || null;
+}
+// Back to work on an archived task: unarchived with its copy and branch, ready to be written to. Nothing is sent.
+async function reopenTask(t, btn) {
+  btn.disabled = true;
+  try {
+    const r = await api(`/api/chats/${t.id}/unarchive`, {});
+    await refreshState(); await openChat(t.id);
+    toast(r.gone ? L("Tarea reactivada, pero Claude ya no recuerda la conversación") : L("Tarea reactivada: dile qué falta"), r.gone ? 8000 : 4000, r.gone ? "warning" : "success");
+  } catch (e) { toast(e.message, 8000, "error"); btn.disabled = false; }
 }
 function openLinked(t) { openChat(t.id); location.hash = t.id; }
 function ownerButton(t, fallback, what) {
@@ -9841,6 +9930,7 @@ function alertUser(title, body, id, cat) {
 }
 async function refreshState() { state = await api("/api/state"); state.ready = true; applyRoot(); applyRole(); renderSide(); }
 
+const handed = (c) => JSON.stringify([c?.delivery?.prs?.map((p) => p.url + p.state), c?.delivery?.ticket?.status]);
 const es = new EventSource("/api/events");
 es.onmessage = (ev) => {
   const msg = JSON.parse(ev.data);
@@ -9878,6 +9968,8 @@ es.onmessage = (ev) => {
   }
   const { chat, entry, update } = msg;
   const i = state.chats.findIndex((c) => c.id === chat.id);
+  // The task opened a PR or its ticket moved: the Jira and GitHub tabs show it at once.
+  if (i >= 0 && !chat.archived && sideChat()?.project === chat.project && handed(state.chats[i]) !== handed(chat)) { setTimeout(() => { refreshJira(true); refreshGh(true); }); }
   if (chat.archived) { if (i >= 0) state.chats.splice(i, 1); }
   else if (i >= 0) state.chats[i] = { ...state.chats[i], ...chat }; else state.chats.push(chat);
   const prev = lastStatus[chat.id]; lastStatus[chat.id] = chat.status;
