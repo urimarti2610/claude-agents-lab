@@ -463,6 +463,9 @@ test("the map and INDEX.md go by section, external links keep their name, and a 
   assert.match(b, /otros enlaces que no se descargan \(1;/);
   assert.ok(b.length < 3000, `briefing has ${b.length} characters`);
   assert.equal(ctx.files("um").files.find((f) => f.file === "confluence/201.md").section, "Team");
+  // The Team pages, for the team's skills; what Claude gets that way is left out of the map.
+  assert.deepEqual(ctx.teamPages("um").map((p) => [p.file, p.title, p.section, p.version]), [["confluence/201.md", "DoD", "Team", "1"]]);
+  assert.doesNotMatch(ctx.briefing("um", ["confluence/201.md"]), /DoD|Team:/);
   assert.deepEqual(ctx.files("um").others, [{ url: "https://docs.google.com/document/d/abc", title: "General UAT", error: "", section: "QA" }]);
 });
 
@@ -475,4 +478,17 @@ test("links past the limit are counted, and a copy made by an older panel reads 
   delete idx.doc.format; delete idx.doc.about; idx.doc.links = [];
   fs.writeFileSync(file, JSON.stringify(idx));
   assert.equal((await ctx.sync("um", url)).items.length, 200);
+});
+
+test("the document's epics: by type, by section, never one that can't be read", async () => {
+  const { ctx, url, apis } = setup();
+  assert.deepEqual(ctx.epics("um"), []);
+  const browse = (k) => li(link(`https://${SITE}/browse/${k}`));
+  // UM-12 is an epic by its type; UM-13 is a plain ticket, so it counts only under Epics.
+  apis.pages[100].adf = { type: "doc", content: [heading(2, "QA"), ul(browse("UM-13"), browse("UM-12"), browse("NOPE-1"))] };
+  await ctx.sync("um", url);
+  assert.deepEqual(ctx.epics("um"), ["UM-12"]);
+  apis.pages[100] = { ...apis.pages[100], version: 2, adf: { type: "doc", content: [heading(2, "Épicas"), ul(browse("UM-13"), browse("UM-12"))] } };
+  await ctx.sync("um", url);
+  assert.deepEqual(ctx.epics("um"), ["UM-13", "UM-12"]);
 });

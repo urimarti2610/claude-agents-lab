@@ -93,7 +93,7 @@ export function createJira({ L = (s, v) => (v ? s.replace(/\{(\w+)\}/g, (_, k) =
     return [...out.values()];
   }
   // The team's workflow if this project follows it, else null.
-  const flowFor = async (cfg, key) => (teamFlow() ? matchFlow(teamFlow(), await statuses(cfg, key)) : null);
+  const flowFor = async (cfg, key) => (teamFlow(key) ? matchFlow(teamFlow(key), await statuses(cfg, key)) : null);
 
   const projectOf = (issueKey) => String(issueKey).replace(/-\d+$/, "");
   async function issueStatus(cfg, issueKey) {
@@ -129,7 +129,7 @@ export function createJira({ L = (s, v) => (v ? s.replace(/\{(\w+)\}/g, (_, k) =
     const key = projectOf(issueKey);
     const [cur, all] = await Promise.all([issueStatus(cfg, issueKey), statuses(cfg, key)]);
     if (cur.category === "done") return { status: null };
-    const flow = teamFlow() ? matchFlow(teamFlow(), all) : null, target = flow && mergedState(flow);
+    const flow = teamFlow(key) ? matchFlow(teamFlow(key), all) : null, target = flow && mergedState(flow);
     if (target) {
       const at = stateIndex(flow, cur.name);
       if (at >= stateIndex(flow, target.name)) return { status: null };
@@ -178,10 +178,10 @@ export function createJira({ L = (s, v) => (v ? s.replace(/\{(\w+)\}/g, (_, k) =
   }
 
   // Flagged (Impediment) or "is blocked by" an unresolved issue. One search, with the changelog for "since when".
-  async function blockers(cfg, key, ids) {
+  async function blockers(cfg, scope, ids) {
     const fields = ["summary", "status", "issuetype", "assignee", "issuelinks", "created", ...(ids.flag ? [ids.flag] : [])];
     const q = (jql) => search(cfg, { jql, maxResults: 50, fields, expand: "changelog" });
-    const base = `project = "${key}" AND statusCategory != Done`;
+    const base = `${scope} AND statusCategory != Done`;
     // A site without the "Blocks" link type rejects issueLinkType: then only flags count.
     const r = await q(`${base} AND (flagged is not EMPTY OR issueLinkType = "is blocked by") ORDER BY updated DESC`)
       .catch(() => q(`${base} AND flagged is not EMPTY ORDER BY updated DESC`));
@@ -207,11 +207,18 @@ export function createJira({ L = (s, v) => (v ? s.replace(/\{(\w+)\}/g, (_, k) =
     return out;
   }
 
-  // Open epics with progress: their children in one search (paged), counted here.
-  async function epics(cfg, key, ids) {
+  // Epics with progress: their children in one search (paged), counted here. `docEpics`: the ones the project's shared
+  // document lists, which rule when there are any (from any Jira project, closed ones too, in the document's order);
+  // the Jira project's other open epics come marked as `outside`. Without them, the Jira project's open epics.
+  async function epics(cfg, key, ids, docEpics = []) {
     const fields = ["summary", "status", "duedate", ...(ids.target ? [ids.target] : [])];
     const r = await search(cfg, { jql: `project = "${key}" AND issuetype = Epic AND statusCategory != Done ORDER BY rank ASC`, maxResults: 50, fields });
-    const list = (r.issues || []).filter((i) => JIRA_ISSUE_RE.test(i.key));
+    let list = (r.issues || []).filter((i) => JIRA_ISSUE_RE.test(i.key));
+    if (docEpics.length) {
+      const d = await search(cfg, { jql: `key in (${docEpics.join(", ")})`, maxResults: 100, fields });
+      const by = new Map((d.issues || []).map((i) => [i.key, i]));
+      list = [...docEpics.map((k) => by.get(k)).filter(Boolean), ...list.filter((i) => !docEpics.includes(i.key)).map((i) => ({ ...i, outside: true }))];
+    }
     const count = Object.fromEntries(list.map((i) => [i.key, { done: 0, total: 0 }]));
     if (list.length) {
       let token;
@@ -234,21 +241,28 @@ export function createJira({ L = (s, v) => (v ? s.replace(/\{(\w+)\}/g, (_, k) =
       const days = due ? Math.round((new Date(due + "T00:00:00") - today) / 86_400_000) : null;
       const pct = total ? done / total : 0;
       // late: due date gone and not finished; risk: due soon with less than half done.
-      const warn = days == null ? "" : days < 0 ? "late" : days <= SOON_DAYS && pct < 0.5 ? "risk" : "";
-      return { ...row(cfg, i), done, total, due, dueKind: f.duedate ? "due" : due ? "target" : "", days, warn };
+      const warn = days == null || f.status?.statusCategory?.key === "done" ? "" : days < 0 ? "late" : days <= SOON_DAYS && pct < 0.5 ? "risk" : "";
+      return { ...row(cfg, i), ...(i.outside && { outside: true }), done, total, due, dueKind: f.duedate ? "due" : due ? "target" : "", days, warn };
     });
   }
 
   // QA: issues in a status that looks like QA / testing / review, and what was done lately. One search.
-  async function qa(cfg, key) {
-    const st = await statuses(cfg, key), flow = teamFlow() ? matchFlow(teamFlow(), st) : null;
-    // With the team's workflow: what waits for QA, what QA has and what is to be verified once deployed. Not code review.
-    const mine = flow?.states.filter((s) => s.id && s.category !== "done" && ["ready", "qa", "verify"].includes(s.kind));
+  // `keys`: the linked Jira project and any other the document's epics belong to, each with its own statuses.
+  async function qa(cfg, keys, scope) {
     const seen = new Map();
-    for (const s of mine || st) if (/^\d{1,12}$/.test(s.id) && (mine || (s.category !== "done" && QA_STATUS_RE.test(s.name)))) seen.set(s.id, s.name);
+    let mine = null;
+    for (const [n, key] of keys.entries()) {
+      let st;
+      try { st = await statuses(cfg, key); } catch (e) { if (!n) throw e; continue; }
+      const flow = teamFlow(key) ? matchFlow(teamFlow(key), st) : null;
+      // With the team's workflow: what waits for QA, what QA has and what is to be verified once deployed. Not code review.
+      const of = flow?.states.filter((s) => s.id && s.category !== "done" && ["ready", "qa", "verify"].includes(s.kind));
+      if (!n) mine = of || null;
+      for (const s of of || st) if (/^\d{1,12}$/.test(s.id) && (of || (s.category !== "done" && QA_STATUS_RE.test(s.name)))) seen.set(s.id, s.name);
+    }
     const ids = [...seen.keys()];
     const recent = `(statusCategory = Done AND statusCategoryChangedDate >= -${RECENT_DAYS}d)`;
-    const jql = `project = "${key}" AND ` + (ids.length ? `(status in (${ids.join(", ")}) OR ${recent})` : recent) + " ORDER BY updated DESC";
+    const jql = `${scope} AND ` + (ids.length ? `(status in (${ids.join(", ")}) OR ${recent})` : recent) + " ORDER BY updated DESC";
     const r = await search(cfg, { jql, maxResults: 100, fields: ["summary", "status", "issuetype", "assignee", "updated", "statuscategorychangedate"], ...(mine && { expand: "changelog" }) });
     const all = (r.issues || []).filter((i) => !(i.fields?.issuetype?.hierarchyLevel > 0));
     // Several statuses share Jira's "in progress" category: with the workflow, since when it is in this very one.
@@ -265,17 +279,22 @@ export function createJira({ L = (s, v) => (v ? s.replace(/\{(\w+)\}/g, (_, k) =
   }
 
   // Every section on its own: one that fails shows its error and the others still load.
-  async function overview(cfg, key) {
+  async function overview(cfg, key, { docEpics = [] } = {}) {
     if (!JIRA_KEY_RE.test(key)) throw new Error(L("Clave de proyecto Jira no válida"));
     const ids = await fieldIds(cfg);
     const part = (p) => p.then((data) => ({ data }), (e) => ({ error: short(e.message, 300) }));
-    const [b, e, q, t] = await Promise.all([part(blockers(cfg, key, ids)), part(epics(cfg, key, ids)), part(qa(cfg, key)), part(issueTypes(cfg, key))]);
+    docEpics = [...new Set(docEpics)].filter((k) => JIRA_ISSUE_RE.test(k)).slice(0, 100);
+    // Epics of other Jira projects bring their tickets along, for the blockers and QA.
+    const away = docEpics.filter((k) => projectOf(k) !== key);
+    const scope = away.length ? `(project = "${key}" OR parent in (${away.join(", ")}))` : `project = "${key}"`;
+    const [b, e, q, t] = await Promise.all([part(blockers(cfg, scope, ids)), part(epics(cfg, key, ids, docEpics)), part(qa(cfg, [key, ...new Set(away.map(projectOf))], scope)), part(issueTypes(cfg, key))]);
+    const outside = (e.data || []).filter((x) => x.outside), listed = (e.data || []).filter((x) => !x.outside);
     return {
       linked: key, site: cfg.site, projectUrl: `https://${cfg.site}/browse/${key}`,
       blocked: b.error ? { error: b.error, issues: [] } : { issues: b.data },
-      epics: e.error ? { error: e.error, items: [] } : { items: e.data },
+      epics: e.error ? { error: e.error, items: [] } : { items: listed, ...(docEpics.length && { fromDoc: true, outside }) },
       qa: q.error ? { error: q.error, statuses: [], issues: [], done: [] } : q.data,
-      create: { types: t.data || [], epics: (e.data || []).map((x) => ({ key: x.key, summary: x.summary })), error: t.error || null },
+      create: { types: t.data || [], epics: (e.data || []).filter((x) => projectOf(x.key) === key && x.category !== "done").map((x) => ({ key: x.key, summary: x.summary })), error: t.error || null },
     };
   }
 

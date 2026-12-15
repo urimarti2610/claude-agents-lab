@@ -1388,6 +1388,7 @@
   .pvtag.attention { color: var(--attention); background: var(--attention-subtle); }
   .pvby { font-size: 12px; color: var(--fg-muted); display: flex; flex-wrap: wrap; gap: 4px 8px; }
   .pvby a { font-family: var(--mono); color: var(--accent); text-decoration: none; }
+  .pvall { display: grid; gap: 4px; padding: 0 0 10px; font-size: 13px; }
   .pvprog { display: grid; grid-template-columns: minmax(60px, 1fr) auto; gap: 8px; align-items: center; font-size: 12px; color: var(--fg-muted); }
   .pvprog .bar > i { background: var(--success); }
   .pvform { padding: 12px; display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
@@ -1847,7 +1848,7 @@
                 <option value="es">Español</option>
                 <option value="en">English</option>
               </select></div></div>
-            <div class="prow"><div class="plbl"><b id="pRoleLbl">Yo soy</b><small id="pRoleHelp"></small></div>
+            <div class="prow"><div class="plbl"><b id="pRoleLbl">Yo soy</b><small id="pRoleHelp"></small><small id="pRoleDoc" hidden></small></div>
               <div class="pctl"><div class="pvroles prole" role="radiogroup" aria-labelledby="pRoleLbl" id="pRole">
                 <button type="button" class="jscope" role="radio" data-role="dev" aria-checked="true">DEV</button>
                 <button type="button" class="jscope" role="radio" data-role="qa" aria-checked="false">QA</button>
@@ -1916,8 +1917,9 @@
         </section>
         <section role="tabpanel" id="ppTeam" aria-labelledby="ptTeam" hidden>
           <div class="psec"><h3>Equipo</h3><p>Cómo trabaja tu equipo, en un documento que todos editan (Confluence o un fichero Markdown en GitHub): cómo se crean los tickets, qué procesos hay, cuándo algo está hecho… Cada apartado se convierte en una skill de Claude. Tienes las de «Para todos» y las de tu rol (Yo soy, en General). Claude solo ve el nombre y una línea de cada una, y lee el resto cuando le hace falta. Lo de un proyecto concreto va en su documento compartido, en Proyectos.</p></div>
+          <div class="pcard" id="pProjTeams" hidden></div>
           <div class="pcard" id="pTeam"></div>
-          <div class="pcard" id="pBoardBox"><div class="prow"><div class="plbl"><label for="pBoard">Tablero del equipo</label><small>Su backlog es lo que sale en Triaje (pestaña Proyecto).</small></div>
+          <div class="pcard" id="pBoardBox"><div class="prow"><div class="plbl"><label for="pBoard">Tablero del equipo</label><small>Su backlog es lo que sale en Triaje (pestaña Proyecto). Si el documento del equipo dice un tablero, se usa ese.</small></div>
             <div class="pctl"><select id="pBoard" class="input"><option value="">Ninguno</option></select><button class="linkbtn" type="button" id="pBoardOpen" hidden>Abrir el triaje</button></div></div></div>
           <details class="pteamtpl"><summary>Cómo escribir el documento del equipo</summary>
             <p>Un título por cada cosa, agrupados en «Para todos», «DEV», «QA», «EM» y «PM». Cada título de dentro es una skill; su primera frase dice a Claude cuándo usarla. Puedes copiar esta plantilla en una página de Confluence.</p>
@@ -3315,7 +3317,7 @@ const EN = {
   "Sin documento compartido.": "No shared document.",
   "Yo soy": "I am",
   "Tablero del equipo": "Team board",
-  "Su backlog es lo que sale en Triaje (pestaña Proyecto).": "Its backlog is what Triage shows (Project tab).",
+  "Su backlog es lo que sale en Triaje (pestaña Proyecto). Si el documento del equipo dice un tablero, se usa ese.": "Its backlog is what Triage shows (Project tab). If the team's document names a board, that one is used.",
   "Abrir el triaje": "Open triage",
   "Triaje": "Triage",
   "Que Claude haga el triaje": "Let Claude triage",
@@ -3444,6 +3446,25 @@ const EN = {
   "Descargado ({n})": "Downloaded ({n})",
   "Otros enlaces ({n})": "Other links ({n})",
   "No se descarga: solo se lista": "Not downloaded: only listed",
+  "Publica en el idioma del equipo ({l})": "Publishes in the team's language ({l})",
+  "Lo dice el documento de {t}.": "From {t}'s document.",
+  "El documento de {t} dice que eres {r}.": "{t}'s document says you are {r}.",
+  "Usar lo que diga el documento": "Use what the document says",
+  "Configuración": "Settings",
+  "tablero {b}": "board {b}",
+  "sin tablero": "no board",
+  "publica en {l}": "publishes in {l}",
+  "sin idioma": "no language",
+  "tu rol: {r}": "your role: {r}",
+  "no estás en la lista de roles ({n} personas)": "you are not in the list of roles ({n} people)",
+  "sin lista de roles": "no list of roles",
+  "No se entiende: {x}": "Not understood: {x}",
+  "Equipo de {p}": "{p}'s team",
+  "Sale del apartado «Team» de su documento compartido y se actualiza con él. En esos proyectos manda sobre lo demás de esta pestaña.": "It comes from the “Team” section of the shared document and is updated with it. In those projects it takes precedence over the rest of this tab.",
+  "Ninguna página del apartado «Team» tiene «Configuración» (tablero, idioma y roles). En la plantilla de abajo hay una para copiar.": "No page in the “Team” section has a “Configuración” (Settings) heading with the board, language and roles. The template below has one to copy.",
+  "1 skill para ti": "1 skill for you",
+  "{n} skills para ti": "{n} skills for you",
+  "Solo hace falta para los proyectos cuyo documento no enlaza un equipo.": "Only needed for projects whose document doesn't link a team.",
   "Falta 1 repo del documento": "1 repo of the document is missing",
   "Faltan {n} repos del documento": "{n} repos of the document are missing",
   "Repos del documento que no están en {p}": "Repos of the document that are not in {p}",
@@ -3480,6 +3501,10 @@ const EN = {
   "{n} vencidas o en riesgo": "{n} overdue or at risk",
   "abiertas, con su avance": "open, with their progress",
   "No hay épicas abiertas.": "There are no open epics.",
+  "las del documento, con su avance": "the document's, with their progress",
+  "Todo el proyecto": "The whole project",
+  "Cerradas ({n})": "Closed ({n})",
+  "Abiertas en {k} que el documento no lista ({n})": "Open in {k} but not in the document ({n})",
   "Vencida": "Overdue",
   "En riesgo": "At risk",
   "objetivo: {d}": "target: {d}",
@@ -6558,7 +6583,8 @@ function renderPrefProjects() {
     const d = docs[p.name], row = el("div", "pproj"), head = el("div", "pjhead");
     const sel = el("select", "input"); sel.dataset.lang = p.name;
     sel.setAttribute("aria-label", L("Idioma de PR y comentarios en {p}", { p: p.name }));
-    for (const [v, t] of [["", L("Publica en el idioma de la app ({l})", { l: appName })], ["es", L("Publica en español")], ["en", L("Publica en inglés")]]) { const o = el("option", null, t); o.value = v; sel.append(o); }
+    const tl = state.projectTeams?.[p.name]?.config?.lang;
+    for (const [v, t] of [["", tl ? L("Publica en el idioma del equipo ({l})", { l: tl === "en" ? "English" : "Español" }) : L("Publica en el idioma de la app ({l})", { l: appName })], ["es", L("Publica en español")], ["en", L("Publica en inglés")]]) { const o = el("option", null, t); o.value = v; sel.append(o); }
     sel.value = langs[p.name] || "";
     head.append(el("b", null, p.name), sel);
     const line = el("div", "pdocline");
@@ -6828,6 +6854,20 @@ let roleDraft = "dev";
 function renderRole() {
   document.querySelectorAll("#pRole [data-role]").forEach((b) => { const on = b.dataset.role === roleDraft; b.setAttribute("aria-checked", String(on)); b.setAttribute("aria-pressed", String(on)); b.tabIndex = on ? 0 : -1; });
   $("#pRoleHelp").textContent = L(ROLE_HELP[roleDraft]);
+  // What the team's document says of you: followed until you pick another one, and one click to go back to it.
+  const d = state.docRole, from = $("#pRoleDoc");
+  from.hidden = !d;
+  if (!d) return;
+  const follows = !state.roleSet && roleDraft === d.role;
+  from.replaceChildren(document.createTextNode(follows ? L("Lo dice el documento de {t}.", { t: d.team }) : L("El documento de {t} dice que eres {r}.", { t: d.team, r: L(TEAM_ROLE_LABEL[d.role]) })));
+  if (follows) return;
+  const b = el("button", "linkbtn", L("Usar lo que diga el documento")); b.type = "button";
+  b.onclick = async () => {
+    b.disabled = true;
+    try { const r = await api("/api/role", { role: "" }); roleDraft = r.role; await refreshState().catch(() => {}); applyRole(); renderRole(); renderTeam(); }
+    catch (e) { toast(e.message, 6000, "error"); b.disabled = false; }
+  };
+  from.append(" ", b);
 }
 document.querySelectorAll("#pRole [data-role]").forEach((b) => { b.onclick = () => { roleDraft = b.dataset.role; renderRole(); }; });
 $("#pRole").addEventListener("keydown", (e) => {
@@ -6861,7 +6901,59 @@ let proFirst = true;
 // ---------- Preferences → Equipo: the team's document and the skills it gives this person ----------
 const TEAM_ROLE_LABEL = { all: "Para todos", dev: "DEV", qa: "QA", em: "EM", pm: "PM" };
 let teamEdit = false;
+// One line with what a team's "Configuración" gives: board, language, your role and what could not be read.
+function teamConfigLine(c) {
+  const bits = [
+    c.board ? L("tablero {b}", { b: c.board }) : L("sin tablero"),
+    c.lang ? L("publica en {l}", { l: c.lang === "en" ? "English" : "Español" }) : L("sin idioma"),
+    c.me ? L("tu rol: {r}", { r: L(TEAM_ROLE_LABEL[c.me]) }) : c.people ? L("no estás en la lista de roles ({n} personas)", { n: c.people }) : L("sin lista de roles"),
+  ];
+  const line = el("small", null, L("Configuración") + ": " + bits.join(" · "));
+  if (!c.unknown?.length) return [line];
+  return [line, el("small", "err", L("No se entiende: {x}", { x: c.unknown.join(" · ") }))];
+}
+// The teams that come with the projects: each project whose shared document links its team.
+function renderProjectTeams() {
+  const box = $("#pProjTeams"), all = Object.entries(state.projectTeams || {});
+  box.hidden = !all.length;
+  const byDoc = new Map();
+  for (const [p, t] of all) byDoc.set(t.url + t.skills, { t, projects: [...(byDoc.get(t.url + t.skills)?.projects || []), p] });
+  box.replaceChildren(...[...byDoc.values()].map(({ t, projects }) => {
+    const row = el("div", "pteam"), hd = el("div", "pteamhd"), a = el("a", null, t.title || t.url); a.href = t.url; a.target = "_blank"; a.rel = "noopener noreferrer";
+    hd.append(el("b", null, L("Equipo de {p}", { p: projects.join(", ") })), a);
+    row.append(hd, el("small", null, L("Sale del apartado «Team» de su documento compartido y se actualiza con él. En esos proyectos manda sobre lo demás de esta pestaña.")));
+    if (t.config) row.append(...teamConfigLine(t.config));
+    else row.append(el("small", null, L("Ninguna página del apartado «Team» tiene «Configuración» (tablero, idioma y roles). En la plantilla de abajo hay una para copiar.")));
+    const det = el("details"), list = el("div");
+    det.append(el("summary", null, L(t.skills === 1 ? "1 skill para ti" : "{n} skills para ti", { n: t.skills })), list);
+    det.ontoggle = async () => {
+      if (!det.open || det.dataset.loaded) return;
+      det.dataset.loaded = "1"; list.replaceChildren(el("div", "jnote", L("Cargando…")));
+      try { const r = await api("/api/team", { action: "project", project: projects[0] }); list.replaceChildren(teamSkillList(r.skills.filter((x) => x.mine), "", projects[0])); }
+      catch (e) { delete det.dataset.loaded; list.replaceChildren(el("div", "err", e.message)); }
+    };
+    row.append(det);
+    return row;
+  }));
+}
+function teamSkillList(items, cls, project = "") {
+  const ul = el("ul", "tskills" + (cls ? " " + cls : ""));
+  for (const sk of items) {
+    const li = el("li"), det = el("details"), sum = el("summary");
+    sum.append(el("span", "tname", sk.title), el("small", null, `${L(TEAM_ROLE_LABEL[sk.role])} · ${sk.description || sk.name}`));
+    const body = el("div", "tbody", el("div", "jnote", L("Cargando…")));
+    det.append(sum, body);
+    det.ontoggle = async () => {
+      if (!det.open || det.dataset.loaded) return;
+      try { const r = await api("/api/team", { action: "skill", name: sk.name, project }); body.replaceChildren(renderMarkdown(r.body)); det.dataset.loaded = "1"; }
+      catch (e) { body.replaceChildren(el("div", "err", e.message)); }
+    };
+    li.append(det); ul.append(li);
+  }
+  return ul;
+}
 function renderTeam() {
+  renderProjectTeams();
   const box = $("#pTeam"), t = state.team;
   const row = el("div", "pteam");
   if (!t || teamEdit) {
@@ -6879,7 +6971,7 @@ function renderTeam() {
     inp.setAttribute("aria-label", L("Documento del equipo")); inp.placeholder = L("Página de Confluence del equipo (o fichero .md de GitHub)"); delete inp.dataset.doc;
     if (!t) ed.querySelector(".btn:not(.primary)").hidden = true;
     row.append(ed);
-    if (!t) row.append(el("small", null, L("Aún no tienes documento del equipo. Abajo tienes una plantilla para empezarlo.")));
+    if (!t) row.append(el("small", null, Object.keys(state.projectTeams || {}).length ? L("Solo hace falta para los proyectos cuyo documento no enlaza un equipo.") : L("Aún no tienes documento del equipo. Abajo tienes una plantilla para empezarlo.")));
     box.replaceChildren(row); return;
   }
   const hd = el("div", "pteamhd"), a = el("a", null, t.title || t.url); a.href = t.url; a.target = "_blank"; a.rel = "noopener noreferrer";
@@ -6889,29 +6981,14 @@ function renderTeam() {
     lb(L("Cambiar"), () => { teamEdit = true; renderTeam(); }));
   row.append(hd);
   if (t.error) row.append(el("div", "err", L("No se pudo comprobar: {e}", { e: t.error })));
+  if (t.config) row.append(...teamConfigLine(t.config));
   const role = state.role || "dev", mine = t.skills.filter((x) => x.mine), others = t.skills.filter((x) => !x.mine);
-  const list = (items, cls) => {
-    const ul = el("ul", "tskills" + (cls ? " " + cls : ""));
-    for (const sk of items) {
-      const li = el("li"), det = el("details"), sum = el("summary");
-      sum.append(el("span", "tname", sk.title), el("small", null, `${L(TEAM_ROLE_LABEL[sk.role])} · ${sk.description || sk.name}`));
-      const body = el("div", "tbody", el("div", "jnote", L("Cargando…")));
-      det.append(sum, body);
-      det.ontoggle = async () => {
-        if (!det.open || det.dataset.loaded) return;
-        try { const r = await api("/api/team", { action: "skill", name: sk.name }); body.replaceChildren(renderMarkdown(r.body)); det.dataset.loaded = "1"; }
-        catch (e) { body.replaceChildren(el("div", "err", e.message)); }
-      };
-      li.append(det); ul.append(li);
-    }
-    return ul;
-  };
   row.append(el("h4", null, L("Flujo de Jira")));
   if (t.flow) row.append(el("small", null, L("Sale de «{s}». El panel mueve los tickets solo como dice aquí, y Claude lo lee antes de tocar Jira.", { s: t.flow.title })), flowList(t.flow.states));
   else row.append(el("small", null, L("El documento no tiene un apartado «Flujo de Jira» con los estados en orden. En la plantilla de abajo hay uno para copiar.")));
   row.append(el("h4", null, L(mine.length === 1 ? "Tu skill como {r} (1)" : "Tus skills como {r} ({n})", { r: L(TEAM_ROLE_LABEL[role]), n: mine.length })));
-  row.append(mine.length ? list(mine) : el("small", null, L("El documento no tiene nada para todos ni para tu rol.")));
-  if (others.length) row.append(el("h4", null, L("De otros roles ({n}): Claude no las usa en tus tareas", { n: others.length })), list(others, "others"));
+  row.append(mine.length ? teamSkillList(mine) : el("small", null, L("El documento no tiene nada para todos ni para tu rol.")));
+  if (others.length) row.append(el("h4", null, L("De otros roles ({n}): Claude no las usa en tus tareas", { n: others.length })), teamSkillList(others, "others"));
   box.replaceChildren(row);
 }
 $("#pTeamCopy").onclick = async () => {
@@ -6919,6 +6996,18 @@ $("#pTeamCopy").onclick = async () => {
   catch { toast(L("No se pudo copiar: selecciona el texto y cópialo"), 5000, "warning"); }
 };
 $("#pTeamTpl").textContent = `# Nombre del equipo
+
+## Configuración
+- Tablero de Jira: https://tu-equipo.atlassian.net/jira/software/projects/ABC/boards/1
+- Idioma de comunicaciones: inglés
+
+### Roles
+Con el nombre o el email de su cuenta de Atlassian.
+
+| Persona | Rol |
+| --- | --- |
+| Nombre Apellido | DEV |
+| otra.persona@empresa.com | QA |
 
 ## Para todos
 
@@ -6999,7 +7088,7 @@ async function loadTriage(fresh) {
   const seq = ++triSeq;
   $("#triRefresh").disabled = true;
   let d;
-  try { d = await fetch("/api/triage" + (fresh ? "?fresh" : "")).then((r) => r.json()); }
+  try { d = await fetch(`/api/triage?project=${encodeURIComponent(triProject)}${fresh ? "&fresh=1" : ""}`).then((r) => r.json()); }
   catch (e) { d = { error: e.message }; }
   $("#triRefresh").disabled = false;
   if (seq !== triSeq) return;
@@ -7081,7 +7170,7 @@ $("#triClaude").onclick = async () => {
   if (!project) return toast(L("Abre un proyecto primero"), 4000, "warning");
   b.disabled = true;
   try {
-    const g = await api("/api/triage/claude", {});
+    const g = await api("/api/triage/claude", { project });
     const { id } = await api("/api/chats", { project, title: L("Triaje · {b}", { b: g.board }).slice(0, 80), triage: g.id, text: g.text, mode: prefs.mode, ...newModel(), worktree: false });
     toast(L("Triaje de {n} tickets: Claude prepara la propuesta", { n: g.count }));
     $("#triDlg").close();
@@ -7609,7 +7698,7 @@ async function giveToClaude(i, btn) {
     "2. Cuando esté hecho y probado: commit, push de esta rama y abre un PR con `gh pr create` " +
     "con el título \"{key}: {sum}\" y en la descripción el enlace a la incidencia y cómo lo has probado.\n" +
     "3. No hagas merge: lo hago yo desde el panel.", { key: i.key, sum: i.summary, url: i.url || "" })
-    + (flowStep(project, i.status) ? "\n" + (state.team?.flow?.skill ? L("4. No muevas el ticket en Jira: el equipo tiene su flujo (skill {k}).", { k: state.team.flow.skill }) : L("4. No muevas el ticket en Jira: cada estado lo mueve quien dice el flujo del equipo.")) : "");
+    + (flowStep(project, i.status) ? "\n" + (teamFlowSkill(project) ? L("4. No muevas el ticket en Jira: el equipo tiene su flujo (skill {k}).", { k: teamFlowSkill(project) }) : L("4. No muevas el ticket en Jira: cada estado lo mueve quien dice el flujo del equipo.")) : "");
   try {
     const { id } = await api("/api/chats", { project, repo, title: `${i.key} · ${i.summary}`.slice(0, 80), jiraKey: i.key, text, mode: prefs.mode, ...newModel(), worktree: isRepo, branch: isRepo ? issueBranch(i) : "" });
     toast(isRepo ? L("{x}: agente nuevo en su rama {b}", { x: i.key, b: issueBranch(i) }) : L("{x}: agente nuevo", { x: i.key }));
@@ -7636,6 +7725,8 @@ $("#jiraEpic").onchange = (e) => { if (e.target.value) jiraEpics.set(jiraFor, e.
 // Its own block: refreshJira only calls qaDecorateRow for each ticket and qaAfterJira once the list is on screen.
 // Readiness is asked lazily for the tickets on screen, in one request (the server caches it 60 s, and so does the page).
 const qaRole = () => state.role === "qa";
+// The skill with the workflow: the project's own team's, else the one in Preferences.
+const teamFlowSkill = (project) => (state.projectTeams?.[project] ? state.projectTeams[project].flowSkill : state.team?.flow?.skill || "");
 let qaReadyOnly = localStorage.getItem("panelQaReady") === "1"; // "Para probar": only green and yellow, green first
 const qaReadyMem = new Map(); // "project|KEY" -> { t, data } (list view: counts only)
 const qaTicketMem = new Map(); // "project|KEY" -> { t, data } (detail: with the dev's standards and screenshots)
@@ -7975,24 +8066,36 @@ const pvSections = {
   },
   epics(d) {
     const e = d.epics, late = e.items.filter((x) => x.warn).length;
-    const { box, body } = pvBox("tasklist", L("Épicas"), e.error ? null : e.items.length, late ? L("{n} vencidas o en riesgo", { n: late }) : L("abiertas, con su avance"));
+    const closed = e.items.filter((x) => x.category === "done"), open = e.items.filter((x) => x.category !== "done");
+    const { box, body } = pvBox("tasklist", L("Épicas"), e.error ? null : e.items.length, late ? L("{n} vencidas o en riesgo", { n: late }) : e.fromDoc ? L("las del documento, con su avance") : L("abiertas, con su avance"));
     if (e.error) body.append(el("div", "jnote", e.error));
-    else if (!e.items.length) body.append(el("div", "jnote", L("No hay épicas abiertas.")));
-    const rest = [];
-    for (const [n, x] of e.items.entries()) {
-      const tags = x.warn === "late" ? [el("span", "pvtag danger", L("Vencida"))] : x.warn === "risk" ? [el("span", "pvtag attention", L("En riesgo"))] : [];
-      const when = x.due && (x.dueKind === "target" ? L("objetivo: {d}", { d: pvDate(x.due) }) : L("vence el {d}", { d: pvDate(x.due) }));
-      const row = pvIssue(x, tags, [when]);
-      const pct = x.total ? Math.round(100 * x.done / x.total) : 0;
+    else if (!open.length) body.append(el("div", "jnote", L("No hay épicas abiertas.")));
+    const progress = (done, total, label) => {
+      const pct = total ? Math.round(100 * done / total) : 0;
       const prog = el("div", "pvprog"), bar = el("div", "bar"), fill = el("i");
       fill.style.width = pct + "%"; bar.append(fill);
       bar.setAttribute("role", "progressbar"); bar.setAttribute("aria-valuemin", "0"); bar.setAttribute("aria-valuemax", "100"); bar.setAttribute("aria-valuenow", String(pct));
-      bar.setAttribute("aria-label", L("Avance de {x}", { x: x.key }));
-      prog.append(bar, el("span", "num", x.total ? L("{d} de {t} hechas · {p} %", { d: x.done, t: x.total, p: pct }) : L("Sin tickets")));
-      row.append(prog);
-      n < 5 ? body.append(row) : rest.push(row);
+      bar.setAttribute("aria-label", label);
+      prog.append(bar, el("span", "num", total ? L("{d} de {t} hechas · {p} %", { d: done, t: total, p: pct }) : L("Sin tickets")));
+      return prog;
+    };
+    // The document's epics are the whole project: how far it is, closed ones included.
+    if (e.fromDoc && e.items.length > 1) {
+      const all = el("div", "pvall"), sum = (k) => e.items.reduce((n, x) => n + x[k], 0);
+      all.append(el("b", null, L("Todo el proyecto")), progress(sum("done"), sum("total"), L("Avance de {x}", { x: proProject })));
+      body.append(all);
     }
-    if (rest.length) body.append(esMore(L("{n} épicas más", { n: rest.length }), rest));
+    const epicRow = (x) => {
+      const tags = x.warn === "late" ? [el("span", "pvtag danger", L("Vencida"))] : x.warn === "risk" ? [el("span", "pvtag attention", L("En riesgo"))] : [];
+      const when = x.due && (x.dueKind === "target" ? L("objetivo: {d}", { d: pvDate(x.due) }) : L("vence el {d}", { d: pvDate(x.due) }));
+      const row = pvIssue(x, tags, [when]);
+      row.append(progress(x.done, x.total, L("Avance de {x}", { x: x.key })));
+      return row;
+    };
+    body.append(...open.slice(0, 5).map(epicRow));
+    if (open.length > 5) body.append(esMore(L("{n} épicas más", { n: open.length - 5 }), open.slice(5).map(epicRow)));
+    if (closed.length) body.append(esMore(L("Cerradas ({n})", { n: closed.length }), closed.map(epicRow)));
+    if (e.outside?.length) body.append(esMore(L("Abiertas en {k} que el documento no lista ({n})", { k: d.linked, n: e.outside.length }), e.outside.map(epicRow)));
     return box;
   },
   qa(d) {
@@ -8171,7 +8274,7 @@ const esSections = {
     if (!c.failing.length) body.append(el("div", "jnote", L("Todos los enlaces se leen bien.")));
     for (const f of c.failing) { const r = el("div", "jissue"); r.append(el("div", "jsum", f.title), el("div", "pvby", f.error)); body.append(r); }
     const miss = c.missingEpics;
-    if (miss?.length) {
+    if (d.overview?.epics?.fromDoc) { /* the Épicas section says it, next to the ones the document lists */ } else if (miss?.length) {
       // A long list folds: the count is what matters at a glance.
       const more = esMore(L("Épicas que el documento no menciona ({n})", { n: miss.length }), miss.map((e) => pvIssue({ ...e, status: L("Épica"), category: "new" })));
       more.open = miss.length <= 3; body.append(more);
