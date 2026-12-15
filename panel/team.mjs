@@ -48,6 +48,11 @@ function splitConfig(markdown) {
   return { config, rest };
 }
 const personRole = (text) => String(text).split(/[,/+&]|\by\b|\band\b/).map((x) => roleOf(x)).find((r) => r && r !== "all") || "";
+// Links become their text, plus the address when it is an email: the ":" in "mailto:" or in a URL must not split "Name: role".
+const unlink = (text) => text.replace(/<mailto:([^\s<>?]+)[^\s<>]*>/gi, "<$1>").replace(/\[([^[\]]*)\]\(([^()\s]*)[^()]*\)/g, (_, t, href) => {
+  const email = href.match(/^mailto:([^?]+)/i)?.[1];
+  return email && !t.toLowerCase().includes(email.toLowerCase()) ? `${t} <${email}>` : t;
+});
 /**
  * What the "Configuración" section says: { board: { id, host }, lang, people: [{ name, email, role }], unknown: [line…] },
  * or null without one. Lines are "Key: value" (a list, loose lines or table rows): the Jira board (its link), the language
@@ -59,8 +64,7 @@ export function parseTeamConfig(markdown) {
   const out = { board: null, lang: "", people: [], unknown: [] };
   const person = (text, role) => {
     const email = text.match(/[^\s()<>[\]:|,;]+@[^\s()<>[\]:|,;]+\.[a-z]{2,}/i)?.[0].toLowerCase() || "";
-    const shown = text.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1"); // a link's text, not its address
-    const name = (email ? shown.replace(new RegExp(email.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "ig"), "") : shown).replace(/\(\s*\)|<\s*>/g, "").replace(/[*_`@\\]/g, "").replace(/\s+/g, " ").trim();
+    const name = (email ? text.replace(new RegExp(email.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "ig"), "") : text).replace(/\(\s*\)|<\s*>/g, "").replace(/[*_`@\\]/g, "").replace(/\s+/g, " ").trim();
     if ((name || email) && out.people.length < 200) out.people.push({ name: name.slice(0, 100), email, role });
   };
   for (const raw of config) {
@@ -68,7 +72,7 @@ export function parseTeamConfig(markdown) {
     const row = /^\s*\|/.test(raw), line = raw.replace(/^\s*(?:[-*+]|\d+[.)])\s+(?:\[[ x]\]\s+)?/, "").trim();
     const board = line.match(/https:\/\/([a-z0-9.-]+)\/[^\s)>\]|]*\/boards\/(\d{1,12})/i);
     if (board) { out.board ||= { id: board[2], host: board[1].toLowerCase() }; continue; }
-    const plain = line.replace(/\*\*|__|`/g, "");
+    const plain = unlink(line.replace(/\*\*|__|`/g, ""));
     const cells = row ? plain.replace(/^\||\|$/g, "").split(/(?<!\\)\|/).map((c) => c.trim()) : null;
     const at = plain.search(/:(?!\/\/)|\s[—–-]\s/);
     const [key, value] = cells ? [cells[0], cells.slice(1).join(" ")] : at < 0 ? [plain, ""] : [plain.slice(0, at), plain.slice(at).replace(/^\s*[:—–-]\s*/, "")];
