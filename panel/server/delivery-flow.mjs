@@ -9,6 +9,7 @@ import { broadcast } from "./events.mjs";
 import { ghJSON } from "./gh.mjs";
 import { L } from "./i18n.mjs";
 import { jiraApi, jiraCache, jiraConfig } from "./jira-core.mjs";
+import { isAccepted, openStandards } from "./quality-state.mjs";
 import { teamFor } from "./teams.mjs";
 import { resultText } from "./tool-text.mjs";
 import { short } from "./util.mjs";
@@ -22,7 +23,7 @@ export function sessionKept(id) {
 // chat.delivery = { prs: [{ url, repo, number, title, state }], ticket: { key, plan, from, status, moved, note, error, acted }, t }.
 // The PRs are read from Claude's own `gh pr create` calls. When the turn ends, the panel (not Claude) moves the ticket,
 // as far as the team's workflow lets it.
-const ticketTask = (chat) => !!chat.jiraKey && !chat.qa && !chat.triage;
+export const ticketTask = (chat) => !!chat.jiraKey && !chat.qa && !chat.triage;
 export function notePrCall(chat, b) {
   const n = createsPr(b.name, b.input);
   if (n) runtime.get(chat.id)?.prCalls.set(b.id, n);
@@ -95,7 +96,13 @@ export async function handOver(chat, { move = false } = {}) {
     if (cfg) {
       const t = (d.ticket ||= { key: chat.jiraKey });
       try {
-        if (move && todo.length) {
+        if (!todo.length) delete t.held;
+        const open = move && todo.length ? openStandards(chat) : [];
+        if (open.length && !isAccepted(chat, open) && (t.plan ||= (await jiraApi.reviewPlan(cfg, chat.jiraKey.replace(/-\d+$/, ""))).plan).by === "panel") {
+          // Not done yet: the ticket goes on when they are met, or when the person says so (POST …/quality/accept).
+          t.held = open.map(({ name, state }) => ({ name, state }));
+        } else if (move && todo.length) {
+          delete t.held;
           const r = await jiraApi.reviewed(cfg, chat.jiraKey);
           Object.assign(t, { plan: r.plan, status: r.status, note: r.note, error: "", acted: [...(t.acted || []), ...todo.map((p) => p.url)] });
           if (r.moved) { t.from = r.from; t.moved = r.status; moved = L("delivery.k_b_pr_opened", { k: chat.jiraKey, a: r.from, b: r.status }); }
@@ -110,4 +117,14 @@ export async function handOver(chat, { move = false } = {}) {
   if (moved) return touch(chat, { t: "system", icon: "issue", text: moved });
   save(chat);
   if (JSON.stringify({ ...d, t: 0 }) !== before) broadcast({ type: "chat", chat: summary(chat) });
+}
+// Its standards may be met now, or accepted by the person: the ticket that waited for them goes on. Nothing is asked to
+// GitHub or Jira while they aren't.
+export async function releaseTicket(chat) {
+  const t = chat.delivery?.ticket;
+  if (!t?.held || chat.status !== "idle" || chat.archived) return;
+  const open = openStandards(chat);
+  if (!open.length || isAccepted(chat, open)) return handOver(chat, { move: true });
+  const held = open.map(({ name, state }) => ({ name, state }));
+  if (JSON.stringify(held) !== JSON.stringify(t.held)) { t.held = held; touch(chat); }
 }

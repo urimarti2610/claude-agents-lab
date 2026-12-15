@@ -17,8 +17,10 @@ import { L } from "./i18n.mjs";
 import { langBriefing } from "./lang.mjs";
 import { applyMcpOff } from "./mcp-global.mjs";
 import { EFFORTS, MODES } from "./options.mjs";
+import { lookAtChecks } from "./pr-checks.mjs";
 import { projectContext, sharedDoc } from "./project-context.mjs";
 import { noteTouched, qualityBriefing, repoBriefing } from "./quality-state.mjs";
+import { qualityGate } from "./quality-gate.mjs";
 import { qualityStop } from "./quality-stop.mjs";
 import { addSpend } from "./spend.mjs";
 import { CLAUDE } from "./system.mjs";
@@ -71,7 +73,7 @@ function makeInput() {
 }
 
 export function armIdle(chat) {
-  if (chat.status === "idle") { handOver(chat, { move: true }); planQa(chat); }
+  if (chat.status === "idle") { handOver(chat, { move: true }).then(() => lookAtChecks(chat)).catch((e) => console.log("Checks:", short(e.message, 200))); planQa(chat); }
   const rt = runtime.get(chat.id);
   if (!rt) return;
   clearTimeout(rt.idleTimer);
@@ -141,7 +143,10 @@ export function startRuntime(chat) {
       settingSources: ["user", "project", "local"],
       systemPrompt: { type: "preset", preset: "claude_code", ...(brief && { append: brief }) },
       // Quality standards: when Claude ends a turn that changed files, the panel checks them and may send it back to work.
-      hooks: { Stop: [{ timeout: 3600, hooks: [(input, _id, { signal }) => qualityStop(chat, input, signal)] }] },
+      // The same before what finishes the task (its PR, its merge, its ticket). What isn't met is the person's decision, and
+      // they may be away: a hook that times out lets the call through, so it waits for days.
+      hooks: { PreToolUse: [{ matcher: "Bash|mcp__.*", timeout: 7 * 86_400, hooks: [(input, _id, { signal }) => qualityGate(chat, input, (questions) => canUseTool("AskUserQuestion", { questions }, { signal }), signal)] }],
+        Stop: [{ timeout: 3600, hooks: [(input, _id, { signal }) => qualityStop(chat, input, signal)] }] },
       pathToClaudeCodeExecutable: CLAUDE,
       permissionMode: MODES.has(chat.mode) ? chat.mode : undefined,
       // Subagents: their text too (not only their tool calls), and a one-line summary of what each is doing every ~30 s.

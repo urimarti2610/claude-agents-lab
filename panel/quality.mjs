@@ -14,6 +14,8 @@
 // - design: like screens, but each frame (page × width × light/dark) is compared with its design: a Figma frame
 //   (exported through the Figma API with the person's token) or a PNG in the repo. Fails when more than maxDiff % of
 //   the pixels differ, and optionally when an AI reviewer, looking at both images, finds a clear difference.
+// - checks: every check of the task's PR on GitHub passes. It can only be known once the PR is open, so it doesn't stop
+//   the PR from being opened: the ticket waits for it (see server/pr-checks.mjs).
 // - manual: a person ticks it ("QA lo ha aprobado"). Never blocks Claude, who can't do it.
 // - files: globs; the standard applies only when the task changed a matching file. Empty = any change.
 // - blocking (default true): a failing command sends Claude back to work (Stop hook), up to MAX_ATTEMPTS times.
@@ -49,7 +51,7 @@ export function splitCommand(line) {
 export function clean(x, L) {
   const name = String(x?.name || "").trim().slice(0, 80);
   if (!name) throw new Error(L("quality_report.give_name"));
-  const kind = ["manual", "screens", "design"].includes(x.kind) ? x.kind : "command";
+  const kind = ["manual", "screens", "design", "checks"].includes(x.kind) ? x.kind : "command";
   const id = ID_RE.test(x.id || "") ? x.id : slug(name);
   const std = { id, name, kind };
   if (kind === "command") {
@@ -489,14 +491,15 @@ export function reviewImage(file) {
 export function briefing(all, others = [], short = false) {
   if (!all.length && !others.length) return "";
   const line = (s) => `- ${s.name}${s.kind === "command" ? ` (the panel runs \`${s.run}\`)` : s.kind === "screens" ? ` (the panel screenshots ${s.url}${s.pages.join(", ")} at ${s.viewports.join("/")} px${s.dark ? ", light and dark" : ""}; fails on JS errors${s.overflow === false ? "" : " and horizontal scroll"}; you get the image paths to look at)`
-    : s.kind === "design" ? ` (the panel screenshots ${s.frames.map((f) => `${s.url}${f.page} at ${f.vp} px${f.scheme === "dark" ? " dark" : ""}`).join(", ") || "frames still to add"} and compares each with its design${s.frames.some((f) => parseFigma(f.ref)) ? " in Figma" : ""}: fails above ${s.maxDiff} % different pixels${s.review === false ? "" : " or when a reviewer sees clear differences"}; you get the design, screenshot and diff image paths. Match spacing, sizes, colors and type exactly)` : " (a person confirms it)"}` +
+    : s.kind === "design" ? ` (the panel screenshots ${s.frames.map((f) => `${s.url}${f.page} at ${f.vp} px${f.scheme === "dark" ? " dark" : ""}`).join(", ") || "frames still to add"} and compares each with its design${s.frames.some((f) => parseFigma(f.ref)) ? " in Figma" : ""}: fails above ${s.maxDiff} % different pixels${s.review === false ? "" : " or when a reviewer sees clear differences"}; you get the design, screenshot and diff image paths. Match spacing, sizes, colors and type exactly)` : s.kind === "checks" ? " (every check of the pull request on GitHub passes; the panel follows them once you open it, you don't need to wait)" : " (a person confirms it)"}` +
     (s.files?.length ? `, only when you change ${s.files.join(", ")}` : "") + (s.note ? `. ${s.note}` : "");
   const lines = all.map(line);
   if (others.length && short) lines.push(`${all.length ? "\n" : ""}If you also change these other repos of the workspace, the standards in their .claude/quality.json apply there: ${others.map((r) => r.name).join(", ")}.`);
   else for (const r of others) lines.push(`\nWhen you change files in ${r.name}/ (file patterns are relative to it):`, ...r.standards.map(line));
   return "\n\n# Quality standards of this project\n" +
     "When you finish a task that changed files, the panel checks these. Failing a blocking one sends you back to fix it, so check them yourself before you finish:\n" +
-    lines.join("\n");
+    lines.join("\n") +
+    "\n\nThe panel also checks them when you open or merge a pull request or move a Jira issue: that call waits for the result. If something isn't met you are told why, and what can't be met is the person's decision: never look for another way to do it.";
 }
 
 // The message that sends Claude back to work.
@@ -537,6 +540,7 @@ export function prReport(items, { img, sha, prSha, dirty, when, L }) {
       : it.state === "stopped" ? L("quality_report.not_checked_x_failed_first", { x: it.stoppedBy || "?" })
       : it.state === "untrusted" ? L("quality_report.repo_commands_not_approved")
       : it.state === "setup" ? L("quality_report.needs_setting_up")
+      : it.kind === "checks" ? L(it.state === "pass" ? "quality.checks_pass" : it.state === "fail" ? "quality.checks_fail" : "quality.checks_waiting")
       : it.kind === "manual" ? (it.state === "pass" ? L("quality_report.confirmed_person") : L("quality_report.waiting_person_confirm"))
       : it.kind === "design" ? [pcts.length && L("quality_report.up_p_off_max_m", { p: Math.max(...pcts), m: it.maxDiff }), it.ms != null && secs(it.ms)].filter(Boolean).join(" · ")
       : it.kind === "screens" ? [L("common.n_screenshots", { n: (it.shots || []).length }), it.ms != null && secs(it.ms)].filter(Boolean).join(" · ")

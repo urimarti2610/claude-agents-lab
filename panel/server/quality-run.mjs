@@ -6,10 +6,11 @@ import { query } from "@anthropic-ai/claude-agent-sdk";
 import * as quality from "../quality.mjs";
 import { touch } from "./chats.mjs";
 import { EVIDENCE } from "./config.mjs";
+import { releaseTicket } from "./delivery-flow.mjs";
 import { figmaConfig } from "./figma.mjs";
 import { L, langName, uiLang } from "./i18n.mjs";
 import { qualityPr, qualityToPr } from "./quality-pr.mjs";
-import { approvedSince, commandLanes, qualityName, qualityRuns, qualityScopes, qualityState } from "./quality-state.mjs";
+import { approvedSince, commandLanes, qualityName, qualityRuns, qualityScopes, qualityState, workSig } from "./quality-state.mjs";
 import { addSpend } from "./spend.mjs";
 import { CLAUDE } from "./system.mjs";
 import { short } from "./util.mjs";
@@ -26,7 +27,7 @@ export async function runQuality(chat, { force = false, signal } = {}) {
   // Changed since the last check, repo by repo: the others keep their result.
   const dirty = chat.dirtyRepos && new Set(chat.dirtyRepos);
   const freshIn = (s) => !!chat.qualityDirty && (!dirty || dirty.has(s.repo || ""));
-  const settled = (s) => !force && !freshIn(s) && !off.has(s.key) && /^(pass|fail|todo|setup)$/.test(prev.get(s.key)?.state || "");
+  const settled = (s) => !force && !freshIn(s) && !off.has(s.key) && /^(pass|fail|todo|setup|waiting)$/.test(prev.get(s.key)?.state || "");
   const clean = () => { chat.qualityDirty = false; chat.dirtyRepos = []; };
   if (!applies.length) {
     clean();
@@ -42,6 +43,7 @@ export async function runQuality(chat, { force = false, signal } = {}) {
     ...(s.kind === "design" && { maxDiff: s.maxDiff }),
     state: off.has(s.key) ? "skip"
       : s.kind === "manual" ? (!freshIn(s) && prev.get(s.key)?.state === "pass" ? "pass" : "todo")
+      : s.kind === "checks" ? "waiting" // for the PR's checks on GitHub: see pr-checks.mjs
       : s.scope === "repo" && !s.trusted ? "untrusted" : "queued",
     ...(s.kind === "manual" && !freshIn(s) && prev.get(s.key)?.by && { by: prev.get(s.key).by }),
   }));
@@ -97,7 +99,7 @@ export async function runQuality(chat, { force = false, signal } = {}) {
     chat.quality.running = false;
     if (chat.activity?.startsWith(L("quality.checking_quality_x", { x: "" }))) { chat.activity = activity; chat.activityIcon = icon; }
   }
-  if (!ac.signal.aborted) clean();
+  if (!ac.signal.aborted) { clean(); chat.quality.sig = workSig(chat); releaseTicket(chat); }
   // Attached to its PR once: the comment follows each later check (same comment, new images).
   if (!ac.signal.aborted) for (const name of ["", ...Object.keys(chat.quality.prs || {})]) if (qualityPr(chat, name)?.commentId)
     qualityToPr(chat, name).catch((e) => touch(chat, { t: "error", text: L("quality.couldnt_update_report_pr") + short(e.message, 300) }));

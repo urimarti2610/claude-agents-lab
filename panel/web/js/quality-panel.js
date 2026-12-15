@@ -55,14 +55,14 @@ function qualityItems(c, items, repo) {
       const pcts = (it.shots || []).map((x) => x.pct).filter((x) => x != null);
       if (pcts.length) meta.append(el("span", "num", L("quality.up_p_off", { p: Math.max(...pcts) })));
       else meta.append(el("span", null, L("quality.compare_design_2")));
-    } else meta.append(el("span", null, L("quality.person_confirms")));
+    } else meta.append(el("span", null, L(it.kind === "checks" ? "quality.pr_checks" : "quality.person_confirms")));
     if (it.ms != null && it.state !== "running") meta.append(el("span", "num", fmtSecs(it.ms)));
     if (it.state === "fail" && !it.blocking) meta.append(el("span", null, L("common.only_warns")));
     if (it.state === "stopped" && it.stoppedBy) meta.append(el("span", null, L("quality.stopped_when_x_failed", { x: it.stoppedBy })));
     meta.append(el("span", null, it.scope === "repo" ? L("quality.repo_2") : L("common.yours")));
     li.append(meta);
     if ((it.kind === "screens" || it.kind === "design") && it.shots?.length && it.state !== "running") li.append(shotStrip(c, it));
-    if (it.out && it.state === "setup") li.append(el("div", "qnote", it.out));
+    if (it.out && (it.state === "setup" || it.state === "waiting")) li.append(el("div", "qnote", it.out));
     if (it.out && (it.state === "fail" || it.state === "pass")) {
       // A failing standard's output follows Plegado; what you open or close yourself stays so across re-renders.
       const det = el("details"), ok = `${c.id}:${it.key}:${it.state}`;
@@ -126,7 +126,7 @@ function standardsList(d) {
   const ul = el("ul", "qlist");
   for (const s of list) {
     const li = el("li", "qi");
-    li.append(oct(s.kind === "manual" ? "person" : s.kind === "screens" || s.kind === "design" ? "eye" : "terminal"), el("span", "qn", s.name));
+    li.append(oct(s.kind === "manual" ? "person" : s.kind === "checks" ? "git-pull-request" : s.kind === "screens" || s.kind === "design" ? "eye" : "terminal"), el("span", "qn", s.name));
     const meta = el("span", "qm");
     if (s.run || s.url) meta.append(el("span", "mono", s.run || s.url));
     meta.append(el("span", null, s.scope === "repo" ? L("quality.repo_2") : L("common.yours")));

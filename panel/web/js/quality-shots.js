@@ -1,10 +1,10 @@
 // ---------- quality standards (Detalles → Calidad, header chip, dialog) ----------
-const Q_ICON = { pass: "check-circle-fill", fail: "x-circle-fill", todo: "circle", running: "sync", queued: "circle", skip: "skip", untrusted: "lock", setup: "gear", stopped: "stop" };
-const Q_STATE = { pass: L("quality.met"), fail: L("quality.failing"), todo: L("quality.yours_confirm"), running: L("common.checking"), queued: L("quality.not_checked"), skip: L("quality.skipped_task"), untrusted: L("quality.repo_command_not_approved"), setup: L("quality.needs_setting_up"), stopped: L("quality.not_checked") };
+const Q_ICON = { pass: "check-circle-fill", fail: "x-circle-fill", todo: "circle", running: "sync", queued: "circle", skip: "skip", untrusted: "lock", setup: "gear", stopped: "stop", waiting: "clock" };
+const Q_STATE = { pass: L("quality.met"), fail: L("quality.failing"), todo: L("quality.yours_confirm"), running: L("common.checking"), queued: L("quality.not_checked"), skip: L("quality.skipped_task"), untrusted: L("quality.repo_command_not_approved"), setup: L("quality.needs_setting_up"), stopped: L("quality.not_checked"), waiting: L("quality.waiting_pr_checks") };
 function qualityTally(q) {
   const items = (q?.items || []).filter((i) => i.state !== "skip");
   const n = (s) => items.filter((i) => i.state === s).length;
-  return { total: items.length, pass: n("pass"), fail: n("fail"), todo: n("todo") + n("untrusted") + n("setup"), running: n("running") + n("queued") };
+  return { total: items.length, pass: n("pass"), fail: n("fail"), todo: n("todo") + n("untrusted") + n("setup"), running: n("running") + n("queued") + n("waiting") };
 }
 const qualPost = (what, body = {}) => api(`/api/chats/${current.id}/quality/${what}`, body);
 // Screenshots of a "screens" standard: thumbnails in Detalles, a viewer to look at them big and against the previous check.

@@ -3,15 +3,17 @@ import path from "node:path";
 import * as quality from "../quality.mjs";
 import { touch } from "./chats.mjs";
 import { EVIDENCE } from "./config.mjs";
+import { releaseTicket } from "./delivery-flow.mjs";
 import { figmaConfig } from "./figma.mjs";
 import { L } from "./i18n.mjs";
 import { send } from "./messages.mjs";
+import { lookAtChecks } from "./pr-checks.mjs";
 import { projectTarget } from "./projects.mjs";
 import { qualityToPr, setQualityPr } from "./quality-pr.mjs";
 import { qualityPropose, qualitySuggestions } from "./quality-propose.mjs";
 import { published, qualityPublish, rootOf } from "./quality-publish.mjs";
 import { checkApproved, runQuality } from "./quality-run.mjs";
-import { qualityChanged, qualityName, qualityPrefs, qualityRuns, qualityScope, qualityState, saveQualityPrefs } from "./quality-state.mjs";
+import { acceptOpen, openStandards, qualityChanged, qualityName, qualityPrefs, qualityRuns, qualityScope, qualityState, saveQualityPrefs } from "./quality-state.mjs";
 import { short } from "./util.mjs";
 
 export function qualityPayload(chat, name = "") {
@@ -68,7 +70,7 @@ export async function qualityAction(chat, what, body) {
   } else if (what === "check") {
     if (chat.status !== "idle") throw new Error(L("quality.working_checked_when_finishes"));
     if (qualityRuns.has(chat.id)) throw new Error(L("common.already_checking"));
-    runQuality(chat, { force: true }).then(() => touch(chat)).catch((e) => touch(chat, { t: "error", text: L("quality.couldnt_check_quality") + short(e.message, 300) }));
+    runQuality(chat, { force: true }).then(() => { touch(chat); return lookAtChecks(chat); }).catch((e) => touch(chat, { t: "error", text: L("quality.couldnt_check_quality") + short(e.message, 300) }));
   } else if (what === "stop") {
     qualityRuns.get(chat.id)?.abort();
   } else if (what === "pr") {
@@ -82,12 +84,20 @@ export async function qualityAction(chat, what, body) {
       const off = new Set(chat.qualityOff || []);
       body.action === "skip" ? off.add(key) : off.delete(key);
       chat.qualityOff = [...off];
-      if (it) it.state = body.action === "skip" ? "skip" : it.kind === "manual" ? "todo" : "queued";
+      if (it) it.state = body.action === "skip" ? "skip" : it.kind === "manual" ? "todo" : it.kind === "checks" ? "waiting" : "queued";
     } else if ((body.action === "done" || body.action === "undo") && it?.kind === "manual") {
       it.state = body.action === "done" ? "pass" : "todo";
       it.by = body.action === "done" ? Date.now() : undefined;
     } else throw new Error(L("common.invalid_type"));
     touch(chat);
+    releaseTicket(chat);
+  } else if (what === "accept") {
+    // Not everything is met and the person moves the ticket anyway.
+    if (chat.status !== "idle") throw new Error(L("quality.working_checked_when_finishes"));
+    const open = openStandards(chat);
+    acceptOpen(chat, open);
+    if (open.length) touch(chat, { t: "system", icon: "alert", text: L("quality.accepted_x", { x: open.map((s) => s.name).join(", ") }) });
+    await releaseTicket(chat);
   } else if (what === "fix") {
     const failed = (chat.quality?.items || []).filter((i) => i.state === "fail");
     if (!failed.length) throw new Error(L("quality.nothing_fix"));
@@ -97,6 +107,7 @@ export async function qualityAction(chat, what, body) {
         ? `✗ ${qualityName(i)} (${L("common.compared_design")}):\n\`\`\`\n${i.out || ""}\n\`\`\`` + (i.shots?.length ? "\n" + L("common.images_look_read_differences_one") + "\n" + i.shots.filter((x) => x.file && x.ref).map((x) => `- ${x.page} ${x.vp} px: ` + L("common.design_d_page_p_differences", { d: path.join(dir(i), x.ref), p: path.join(dir(i), x.file), x: path.join(dir(i), x.diff) })).join("\n") : "")
         : i.kind === "screens"
         ? `✗ ${qualityName(i)} (${L("common.screenshots_u", { u: i.run })}):\n\`\`\`\n${i.out || ""}\n\`\`\`` + (i.shots?.length ? "\n" + L("common.screenshots_look_read") + " " + i.shots.filter((x) => x.file).map((x) => path.join(dir(i), x.file)).join(", ") : "")
+        : i.kind === "checks" ? `✗ ${qualityName(i)}:\n${i.out || ""}\n${L("quality.checks_fix")}`
         : `✗ ${qualityName(i)} (\`${i.run}\`, ${L("common.exit_code_c", { c: i.code ?? "?" })}):\n\`\`\`\n${i.out || ""}\n\`\`\``) + (i.note ? `\n${L("common.note")} ${i.note}` : "")).join("\n\n"));
     for (const i of failed) qualityChanged(chat, i.repo || "");
   } else throw new Error("not found");

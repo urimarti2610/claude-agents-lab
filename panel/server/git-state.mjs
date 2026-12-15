@@ -11,7 +11,7 @@ import { projectRepo } from "./github.mjs";
 import { sendJSON } from "./http.mjs";
 import { L } from "./i18n.mjs";
 import { invalidateGit, locate, projectTarget, projects, projectsNow } from "./projects.mjs";
-import { homeRepo, qualityScopes, qualityState, repoDir } from "./quality-state.mjs";
+import { NO_RUN, homeRepo, qualityScopes, qualityState, repoDir } from "./quality-state.mjs";
 import { short } from "./util.mjs";
 
 async function readGitState(cwd) {
@@ -138,7 +138,7 @@ export async function repoBar(project, chat, picked, full) {
       const q = qualityState({ cwd, touched: [], mine: [], at: "" });
       out.standards = q.all.length;
       // Commands nobody approved yet: the page asks before the task starts, not when it ends.
-      if (!q.trusted) out.untrusted = { hash: q.repo.hash, standards: q.repo.standards.filter((s) => s.kind !== "manual").map((s) => ({ name: s.name, run: s.run || s.start || s.url || "" })) };
+      if (!q.trusted) out.untrusted = { hash: q.repo.hash, standards: q.repo.standards.filter((s) => !NO_RUN.has(s.kind)).map((s) => ({ name: s.name, run: s.run || s.start || s.url || "" })) };
     } catch {}
     if (!full || !st.ok) return out;
     try {

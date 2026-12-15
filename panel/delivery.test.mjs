@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addPrs, createsPr, deliveryBriefing, pendingPrs, prsIn, prState } from "./delivery.mjs";
+import { addPrs, createsPr, deliveryBriefing, finishes, pendingPrs, prsIn, prState } from "./delivery.mjs";
 
 const bash = (command) => createsPr("Bash", { command });
 test("createsPr: only when gh pr create is run", () => {
@@ -11,6 +11,18 @@ test("createsPr: only when gh pr create is run", () => {
   assert.equal(bash("gh pr view 3"), 0);
   assert.equal(createsPr("mcp__github__create_pull_request", {}), 1);
   assert.equal(createsPr("Read", { command: "gh pr create" }), 0);
+});
+test("finishes: opening or merging a PR and moving a ticket, not reading them", () => {
+  const of = (command) => finishes("Bash", { command });
+  assert.deepEqual(["gh pr create --fill", "git push && gh pr ready 3", "gh pr merge 3 --squash", "acli jira workitem transition --key A-1"].map(of), ["pr", "pr", "merge", "jira"]);
+  assert.deepEqual(["gh pr view 3", "gh pr ready 3 --undo", "grep -rn 'gh pr merge' docs", "gh pr checks 3", "git push"].map(of), ["", "", "", "", ""]);
+  assert.equal(finishes("mcp__github__create_pull_request", {}), "pr");
+  assert.equal(finishes("mcp__github__merge_pull_request", {}), "merge");
+  assert.equal(finishes("mcp__claude_ai_Atlassian_MCP__transitionJiraIssue", {}), "jira");
+  assert.equal(finishes("mcp__claude_ai_Atlassian_MCP__executeWrite", { name: "transitionJiraIssue" }), "jira");
+  assert.equal(finishes("mcp__x__MULTI_EXECUTE_TOOL", { tools: [{ tool_slug: "GITHUB_CREATE_A_PULL_REQUEST" }] }), "pr");
+  assert.equal(finishes("mcp__claude_ai_Atlassian_MCP__getJiraIssue", {}), "");
+  assert.equal(finishes("Read", { command: "gh pr create" }), "");
 });
 test("prsIn: the link gh prints, not the push hint or other links", () => {
   const out = "remote: https://github.com/a/b/pull/new/x\nSee https://github.com/a/b/pull/1 too\nhttps://github.com/a/b/pull/12\n";

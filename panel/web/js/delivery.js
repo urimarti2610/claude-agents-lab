@@ -22,6 +22,7 @@ function renderDelivery() {
   if (t && !t.plan?.qa) {
     const to = t.plan?.to, acted = !!t.acted?.length;
     if (t.error) rows.push(row("bad wrap", "alert", key(), text(L("delivery.could_not_move_e", { e: t.error }))));
+    else if (t.held?.length) rows.push(...heldRows(t, row, text, key));
     else if (t.moved && (!t.status || t.status === t.moved)) rows.push(row("ok", "check-circle-fill", key(), text(`${t.from} → ${t.moved}`)));
     else if (t.note) rows.push(row("wrap", "info", key(), text(t.note)));
     else if (acted || t.status) rows.push(row("", "issue-opened", key(), text(L("delivery.s", { s: t.status }) + (to && to !== t.status && t.plan.by !== "panel" ? ` · ${L("delivery.t", { t: to })} ${mover(t.plan)}` : ""))));
@@ -29,6 +30,19 @@ function renderDelivery() {
   }
   box.classList.toggle("done", !!prs.length);
   box.replaceChildren(el("div", "dvhead", prs.length ? L(prs.length === 1 ? "delivery.created_1_pr" : "delivery.created_n_prs", { n: prs.length }) : L("delivery.when_done")), ...rows);
+}
+// The PR is open but a standard isn't met: the ticket waits, and the person can fix it or move it anyway.
+function heldRows(t, row, text, key) {
+  const id = current.id, acts = el("div", "dvacts"), fails = t.held.some((s) => s.state === "fail");
+  const button = (cls, label, what) => {
+    const b = el("button", "btn sm" + cls, label); b.type = "button"; b.disabled = current.status !== "idle";
+    b.onclick = async () => { b.disabled = true; try { await api(`/api/chats/${id}/quality/${what}`, {}); } catch (e) { b.disabled = false; toast(e.message, "error"); } };
+    acts.append(b);
+  };
+  if (fails) button(" primary", L("quality.ask_claude_fix"), "fix");
+  button("", L("delivery.move_anyway_t", { t: t.plan.to }), "accept");
+  const list = t.held.map((s) => `${s.name} (${(Q_STATE[s.state] || s.state).toLowerCase()})`).join(", ");
+  return [row("wrap" + (fails ? " bad" : ""), fails ? "alert" : "clock", key(), text(L("delivery.held_t_x", { t: t.plan.to, x: list }))), acts];
 }
 // A QA task: the team's steps, and one button per result that moves the ticket (the person decides, not Claude).
 function qaRows(qa, t, done, row, text, key) {

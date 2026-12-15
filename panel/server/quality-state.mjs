@@ -1,4 +1,5 @@
 // Quality standards of a task: what it touched, in which repos, and how each standard is (see ../quality.mjs).
+import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -155,9 +156,10 @@ export function qualityScope(chat, name = "") {
   return qualityScopes(chat).find((s) => s.repo === name) || { repo: name, at: "@" + name, cwd: repoDir(chat, name), touched: [], mine: [] };
 }
 
+export const NO_RUN = new Set(["manual", "checks"]); // nothing of the repo's runs on this computer
 export function qualityState(scope) {
   const { repo, all } = quality.standardsFor(scope.cwd, qualityPrefs.standards);
-  const hasCommands = repo.standards.some((s) => s.kind !== "manual"); // commands, and screenshots (they start the app)
+  const hasCommands = repo.standards.some((s) => !NO_RUN.has(s.kind)); // commands, and screenshots (they start the app)
   const trusted = !hasCommands || qualityPrefs.trusted.includes(repo.hash);
   const applies = all.filter((s) => quality.matches(s, s.scope === "me" ? scope.mine : scope.touched))
     .map((s) => ({ ...s, key: s.key + scope.at, cwd: scope.cwd, trusted, ...(scope.repo && { repo: scope.repo }) }));
@@ -165,6 +167,45 @@ export function qualityState(scope) {
 }
 // Standards left unchecked because their commands weren't approved, and now they are.
 export const approvedSince = (chat, applies) => (chat.quality?.items || []).some((i) => i.state === "untrusted" && applies.some((s) => s.key === i.key && s.trusted));
+// What the checked files hold (and the standards they are held to): the same before and after a commit, so opening the PR
+// doesn't make the panel check again, nor forget what the person confirmed or accepted.
+export function workSig(chat) {
+  const h = crypto.createHash("sha256");
+  for (const s of qualityScopes(chat)) {
+    h.update(JSON.stringify([s.cwd, quality.readRepo(s.cwd).hash, qualityPrefs.standards]));
+    for (const f of [...s.touched].sort()) { h.update("\0" + f + "\0"); try { h.update(fs.readFileSync(path.join(s.cwd, f))); } catch { h.update("-"); } }
+  }
+  return h.digest("hex");
+}
+// Nothing new since the last check, and nothing left to check again: it stands.
+export function keepCheck(chat) {
+  const q = chat.quality;
+  if (!chat.qualityDirty || !q?.sig) return;
+  const sig = workSig(chat), open = (q.items || []).some((i) => i.blocking && /^(fail|queued|stopped)$/.test(i.state));
+  if (q.sig !== sig || (open && q.accepted?.sig !== sig)) return;
+  chat.qualityDirty = false; chat.dirtyRepos = [];
+}
+// What still stands between the task and done: standards that count and aren't met, whatever the reason.
+// Those that only warn are left out. `checks: false`: the PR isn't open yet, so its checks can't be asked for.
+export function openStandards(chat, { checks = true } = {}) {
+  const off = new Set(chat.qualityOff || []), items = new Map((chat.quality?.items || []).map((i) => [i.key, i]));
+  return qualityScopes(chat).flatMap((s) => qualityState(s).applies)
+    .filter((s) => !off.has(s.key) && (s.kind === "manual" || s.blocking !== false) && (checks || s.kind !== "checks"))
+    .map((s) => {
+      const was = items.get(s.key)?.state, fresh = s.kind === "manual" ? "todo" : s.kind === "checks" ? "waiting" : "queued";
+      const dirty = chat.qualityDirty && (!chat.dirtyRepos || chat.dirtyRepos.includes(s.repo || ""));
+      return { key: s.key, kind: s.kind, name: qualityName(s), state: !was || (dirty && was !== "fail") ? fresh : was };
+    }).filter((s) => s.state !== "pass" && s.state !== "skip");
+}
+// The person decided to go on without these: it holds for this exact work, and not for what fails later.
+export function acceptOpen(chat, open) {
+  const q = (chat.quality ||= { items: [], at: Date.now() }), sig = workSig(chat);
+  q.accepted = { sig, keys: [...new Set([...(q.accepted?.sig === sig ? q.accepted.keys : []), ...open.map((s) => s.key + " " + s.state)])] };
+}
+export function isAccepted(chat, open) {
+  const a = chat.quality?.accepted;
+  return !!a && open.every((s) => a.keys.includes(s.key + " " + s.state)) && a.sig === workSig(chat);
+}
 export const qualityName = (x) => (x.repo ? `${x.repo}: ${x.name}` : x.name);
 
 export function qualityBriefing(chat) {

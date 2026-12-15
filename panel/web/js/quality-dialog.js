@@ -32,7 +32,7 @@ async function saveQual(scope, list) {
   refreshRepos(false);
   toast(scope !== "repo" ? L("quality.saved_applies_all_projects") : qualData.publish?.state === "running" ? L("quality.saved_f_opening_pr_github", { f: qualData.repo.file }) : L("quality.saved_f", { f: qualData.repo.file }));
 }
-const kindLabel = (k) => (k === "manual" ? L("quality.person_confirms") : k === "screens" ? L("quality.screenshots") : k === "design" ? L("quality.design") : L("common.command"));
+const kindLabel = (k) => (k === "manual" ? L("quality.person_confirms") : k === "checks" ? L("quality.pr_checks") : k === "screens" ? L("quality.screenshots") : k === "design" ? L("quality.design") : L("common.command"));
 // Figma: a personal token, kept only on this computer (never sent to the page nor to Claude).
 function figmaBox(onChange) {
   const d = qualData, box = el("div", "qfigma");
@@ -225,7 +225,7 @@ function renderQualForm(scope, index) {
   f.append(field(L("quality.name"), null, name));
   const seg = el("div", "seg"); seg.setAttribute("role", "radiogroup"); seg.setAttribute("aria-label", L("quality.how_checked"));
   const radio = (v, label) => { const l = el("label"); const r = el("input"); r.type = "radio"; r.name = "qkind"; r.value = v; r.checked = (cur.kind || "command") === v; r.onchange = () => setKind(v); l.append(r, document.createTextNode(label)); return l; };
-  seg.append(radio("command", L("quality.command_checks")), radio("screens", L("quality.screenshots_2")), radio("design", L("quality.compare_design")), radio("manual", L("quality.person_confirms_2")));
+  seg.append(radio("command", L("quality.command_checks")), radio("screens", L("quality.screenshots_2")), radio("design", L("quality.compare_design")), radio("checks", L("quality.pr_checks_option")), radio("manual", L("quality.person_confirms_2")));
   f.append(field(L("quality.how_checked"), null, seg));
   const run = input(cur.run, "pnpm test");
   const runF = field(L("quality.command"), L("quality.runs_tasks_folder_exit_code"), run);

@@ -10,6 +10,20 @@ export const MAX_PRS = 20;
 /** How many PRs this tool call tries to open (0: it isn't one). */
 export const createsPr = (name, input) => (name === "Bash" ? (String(input?.command || "").match(CREATE_RE) || []).length : MCP_CREATE_RE.test(name || "") ? 1 : 0);
 
+// What finishes a task: opening its PR (or taking it out of draft), merging it, or moving its Jira ticket. "" = none.
+const step = (words) => new RegExp(`(?:^|[;&|(\\n\`])\\s*(?:\\w+=\\S*\\s+)*${words}`, "m");
+const READY_RE = step("gh\\s+pr\\s+ready\\b(?![^;&|\\n]*--undo)"), MERGE_RE = step("gh\\s+pr\\s+merge\\b"), MOVE_RE = step("acli\\s+jira\\s+work-?item\\s+transition\\b");
+export function finishes(name, input) {
+  if (name === "Bash") {
+    const c = String(input?.command || "");
+    return MERGE_RE.test(c) ? "merge" : createsPr(name, input) || READY_RE.test(c) ? "pr" : MOVE_RE.test(c) ? "jira" : "";
+  }
+  if (!/^mcp__/.test(name || "")) return "";
+  // A connector that runs other tools by name says which one in its input.
+  const said = /execute/i.test(name) ? JSON.stringify(input || {}) : name.replace(/^mcp__.*?__/, "");
+  return /merge_?(a_?)?pull_?request/i.test(said) ? "merge" : /create_?(a_?)?pull_?request/i.test(said) ? "pr" : /transition_?(jira_?|an_?)?issue/i.test(said) ? "jira" : "";
+}
+
 /** The PRs in the output of such a call: gh prints each one's link alone on its line, also when it already existed. */
 export function prsIn(output, max = 1) {
   const text = String(output || ""), out = new Map();

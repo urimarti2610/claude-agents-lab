@@ -48,6 +48,7 @@ export function qualitySuggestions(cwd) {
   }
   if (ui) add(L("quality.visual_check_browser"), "", L("quality.ui_someone_looks_change_screen"),
     { note: L("quality.if_change_ui_say_which") });
+  if (has(".github/workflows")) add(L("quality.pr_checks_pass"), "", L("quality.repo_has_workflows"), { kind: "checks" });
   if (has(".github/CODEOWNERS") || has("CODEOWNERS")) add(L("quality.approved_code_owner"), "", L("quality.repo_codeowners_areas_owners"));
   return out.slice(0, 12);
 }
@@ -81,6 +82,7 @@ Propón entre 3 y 8 estándares de calidad para las tareas que Claude Code hace 
 - "command": lo comprueba un comando que ya existe en el repo (un script, un objetivo de make, lo que corre en CI). Sin tuberías, redirecciones ni &&. Código de salida 0 = cumple. No inventes scripts que no existen.
 - "screens": el panel abre la app en Chrome y guarda capturas como prueba (para personas y para Claude); falla si una página no carga, con errores de JavaScript o con scroll horizontal. Campos: "url" (dirección local donde se sirve, p. ej. http://localhost:5173), "pages" (rutas, p. ej. ["/", "/checkout"]), "viewports" (anchos en px, p. ej. [375, 1440]), "dark" (true para capturar también en modo oscuro), "start" (comando que sirve la app si no está arrancada, p. ej. "pnpm run dev"). Proponlo solo si el repo tiene interfaz web.
 - "design": como "screens", pero compara cada frame con su diseño (un frame de Figma o un PNG del repo) y falla si difiere más de "maxDiff" % de píxeles o si un revisor con IA ve diferencias claras. Campos: "url", "start", "frames" ([] si aún no se conocen los enlaces: la persona los añadirá), "maxDiff" (p. ej. 3). Proponlo si la persona habla de Figma, diseño o "pixel perfect".
+- "checks": pasan todos los checks de la PR en GitHub; el panel los sigue al abrirla y no mueve el ticket hasta que pasan. Proponlo si el repo tiene workflows.
 - "manual": lo confirma una persona (revisión visual, QA, aprobación de alguien concreto…).
 - "files": patrones glob cuando solo aplica a una parte (p. ej. ["src/ui/**"]); vacío = cualquier cambio.
 - "blocking": false para lo lento o lo que solo debe avisar.
