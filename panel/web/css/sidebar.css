@@ -16,7 +16,7 @@
   /* The label is usually a bare text node, which :last-child doesn't see: space every icon, and keep a trailing one tight. */
   .sidebar .btn > .oct { margin-right: 6px; }
   .sidebar .btn > * + .oct { margin: 0 0 0 6px; }
-  .sb { padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px solid var(--border-muted); }
+  .sb { padding-bottom: calc(12px * var(--pane-sp, 1)); margin-bottom: calc(12px * var(--pane-sp, 1)); border-bottom: 1px solid var(--border-muted); }
   details.sb > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 4px; margin: 0 0 8px; border-radius: var(--radius); }
   details.sb > summary::-webkit-details-marker { display: none; }
   details.sb > summary h2 { margin: 0; }

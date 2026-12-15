@@ -34,7 +34,7 @@
   #jira .jgroup > summary .counter { margin-left: auto; }
   #jira .jgroup > summary .jstat { font-size: 12px; font-weight: 600; padding: 0 8px; border-radius: 2em; line-height: 20px; border: 1px solid transparent; overflow-wrap: anywhere; }
   #jira .jgroup + .jgroup { margin-top: 8px; }
-  #jira .jissue { gap: 4px; padding: 10px 0; position: relative; }
+  #jira .jissue { gap: calc(6px * var(--pane-sp, 1)); padding: calc(14px * var(--pane-sp, 1)) 0; position: relative; }
   #jira .jgroup > .jissue:last-child { border-bottom: 0; }
   #jira .jsum { font: inherit; font-size: 13px; line-height: 1.45; color: var(--fg); background: none; border: 0; padding: 0; text-align: left; cursor: pointer; overflow-wrap: anywhere; width: 100%; }
   #jira .jsum:hover { color: var(--accent); }
@@ -99,10 +99,10 @@
   #ghBody details.gsec:not([open]) > summary .octicon:first-child { transform: rotate(-90deg); }
   .gpr.revhidden { opacity: .6; }
   .gpr .gbtns { gap: 6px; }
-  .gpr { padding: 14px 0; border-top: 1px solid var(--border-muted); display: grid; gap: 6px; }
+  .gpr { padding: calc(14px * var(--pane-sp, 1)) 0; border-top: 1px solid var(--border-muted); display: grid; gap: calc(6px * var(--pane-sp, 1)); }
   /* PRs: the checkbox in its own column, so number, title, details and buttons share one left edge. */
   .gpr.pick { position: relative; padding-left: 26px; }
-  .gpr.pick > .gtop input.prsel { position: absolute; left: 2px; top: 16px; }
+  .gpr.pick > .gtop input.prsel { position: absolute; left: 2px; top: calc(14px * var(--pane-sp, 1) + 2px); }
   .gpr:first-of-type { border-top: 0; }
   .gpr .gtop { display: flex; align-items: center; gap: 6px; font-size: 12px; min-width: 0; color: var(--fg-muted); }
   .gpr .gtop a { color: var(--accent); text-decoration: none; font-family: var(--mono); }
@@ -127,8 +127,16 @@
   /* Nothing picked yet: a quiet "select all" line, not a coloured box. */
   .gbulk.idle { position: static; background: none; border: 0; padding: 4px 0 2px; margin: 6px 0 0; color: var(--fg-muted); }
   .gbulk.idle b { font-weight: 400; }
+  .gbulk .gstop { margin-left: auto; }
+  .gbulk.idle > .btn { justify-self: start; }
   .gbulk.idle input { margin: 0 8px 0 2px; }
-  .gpr .gbtns { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 3px; }
+  /* A PR's buttons in one line: when it's narrow (ghTabsFit) the secondary ones keep only their icon; narrower still, the merge method shrinks. */
+  .gpr .gbtns { display: flex; gap: 6px; flex-wrap: nowrap; align-items: center; margin-top: 3px; min-width: 0; }
+  .gpr .gbtns > * { flex: none; }
+  .gpr .gbtns.compact > .btn:not(.primary):has(> .oct) { font-size: 0; line-height: 0; gap: 0; padding: 4px 8px; }
+  .gpr .gbtns.icons > .gsplit { flex: 0 1 auto; min-width: 0; }
+  .gpr .gbtns.icons > .gsplit select.input { flex: 0 1 auto; min-width: 0; }
+  .gpr .gbtns.icons > .gsplit .btn { flex: none; }
   .gpr .gcop { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: 12px; color: var(--fg-muted); min-width: 0; margin-top: 3px; }
   .gpr .gcop a { color: var(--accent); overflow-wrap: anywhere; }
   .gpr .gcop .gst { white-space: normal; }
@@ -139,7 +147,6 @@
   .gpr .gsplit .btn { border-top-left-radius: 0; border-bottom-left-radius: 0; margin-left: -1px; }
   .gpr .gtop .gmore { margin: 0 0 0 auto; flex: none; }
   .gpr .gtop > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-  .gpr .gclaude { margin-top: 0; }
   .gpr .gdetail { font-size: 12px; display: grid; gap: 6px; background: var(--canvas-subtle); border-radius: var(--radius); padding: 8px; }
   .gpr .gdetail ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; }
   .gpr .gdetail li { display: flex; gap: 6px; align-items: center; min-width: 0; }
@@ -174,7 +181,7 @@
   .sev { font-size: 11px; font-weight: 600; padding: 0 7px; border-radius: 2em; line-height: 18px; text-transform: uppercase; white-space: nowrap; }
   .sev.critical { background: var(--danger); color: #fff; } .sev.high { background: var(--danger-subtle); color: var(--danger); }
   .sev.medium { background: var(--attention-subtle); color: var(--attention); } .sev.low { background: var(--canvas-subtle); color: var(--fg-muted); }
-  .jissue { padding: 8px 0; border-bottom: 1px solid var(--border-muted); display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; }
+  .jissue { padding: calc(8px * var(--pane-sp, 1)) 0; border-bottom: 1px solid var(--border-muted); display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(3px * var(--pane-sp, 1)); }
   .jissue .jtop { display: flex; align-items: center; gap: 6px; font-size: 12px; min-width: 0; }
   .jissue .jkey { font: 12px var(--mono); color: var(--accent); text-decoration: none; }
   .jissue .jkey:hover { text-decoration: underline; }
