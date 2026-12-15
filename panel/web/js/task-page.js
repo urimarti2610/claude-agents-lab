@@ -1,13 +1,15 @@
 // ---------- task page ----------
-// Each task keeps its own unsent text.
+// Each task keeps its own unsent text, and so does an open folder's empty task (until its first message creates it).
 const draftKey = (id) => "panelDraft:" + id;
+const draftId = () => current?.id || (projView ? "project:" + projView : null);
 function saveDraft() {
-  if (!current) return;
+  const id = draftId(); if (!id) return;
   const v = $("#text").value;
-  if (v.trim()) localStorage.setItem(draftKey(current.id), v); else localStorage.removeItem(draftKey(current.id));
+  if (v.trim()) localStorage.setItem(draftKey(id), v); else localStorage.removeItem(draftKey(id));
 }
 function loadDraft() {
-  let v = current ? localStorage.getItem(draftKey(current.id)) : null;
+  const id = draftId();
+  let v = id ? localStorage.getItem(draftKey(id)) : null;
   // A draft left by a link (importDrafts) lives on the task: copy it here once, then this window's own draft rules.
   if (v == null && current?.draft && !localStorage.getItem("panelDraftUsed:" + current.id)) {
     v = current.draft; localStorage.setItem(draftKey(current.id), v); localStorage.setItem("panelDraftUsed:" + current.id, "1");
@@ -80,7 +82,7 @@ function sideSwitching(next) {
 let projView = null;
 function sideChat() { return current || (projView ? { id: "project:" + projView, project: projView, repo: "", pseudo: true } : null); }
 function openProject(p) {
-  if (current) saveDraft();
+  saveDraft();
   sideSwitching({ id: "project:" + p, project: p });
   $("#sbDetails").setAttribute("aria-busy", "false");
   current = null; projView = p; location.hash = "";
@@ -90,7 +92,7 @@ function openProject(p) {
   $("#welcome").hidden = true; $("#main").hidden = false; $("#main").classList.add("projmode");
   identicon($("#heroAvatar"), p); $("#heroProject").textContent = p;
   // An empty task: just the box to write in. The task is created with the first message.
-  $("#text").value = ""; autosize(); histReset(); $("#pending").replaceChildren(); $("#toBottom").hidden = true; $("#suggest").hidden = true; hideCmdPop();
+  loadDraft(); $("#pending").replaceChildren(); $("#toBottom").hidden = true; $("#suggest").hidden = true; hideCmdPop();
   $("#mode").value = prefs.mode; $("#mode").className = "m-" + prefs.mode;
   fillModels($("#model"), prefs.model); fillEfforts($("#effort"), prefs.model, prefs.effort); folderModelPicked = false;
   $("#sbAgentsBox").hidden = true; renderDetails({ project: p }); renderProjectQuality(p);
