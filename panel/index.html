@@ -636,7 +636,14 @@
   .gpr .gcop { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: 12px; color: var(--fg-muted); min-width: 0; }
   .gpr .gcop a { color: var(--accent); overflow-wrap: anywhere; }
   .gpr .gcop .gst { white-space: normal; }
-  .gpr select.input { width: auto; font-size: 12px; padding: 2px 28px 2px 10px; height: 28px; line-height: 22px; }
+  .gpr select.input { width: auto; font-size: 12px; padding: 2px 28px 2px 10px; height: 26px; line-height: 20px; }
+  /* Merge method + Merge as one split button, so the pair never breaks across lines. */
+  .gpr .gsplit { display: inline-flex; flex: none; }
+  .gpr .gsplit select.input { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+  .gpr .gsplit .btn { border-top-left-radius: 0; border-bottom-left-radius: 0; margin-left: -1px; }
+  .gpr .gtop .gmore { margin: 0 0 0 auto; flex: none; }
+  .gpr .gtop > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .gpr .gclaude { margin-top: 0; }
   .gpr .gdetail { font-size: 12px; display: grid; gap: 6px; background: var(--canvas-subtle); border-radius: var(--radius); padding: 8px; }
   .gpr .gdetail ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; }
   .gpr .gdetail li { display: flex; gap: 6px; align-items: center; min-width: 0; }
@@ -909,7 +916,9 @@
   .sidebar { padding: 0 10px 16px 0; font-size: 12px; position: sticky; top: 0; align-self: start; height: var(--sc-h, 70vh); overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
   /* A long button label is cut with "…" instead of widening the column (no sideways scroll). Inline-block, not flex: text-overflow needs it. */
   .sidebar .btn { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
-  .sidebar .btn > .oct:not(:last-child) { margin-right: 6px; }
+  /* The label is usually a bare text node, which :last-child doesn't see: space every icon, and keep a trailing one tight. */
+  .sidebar .btn > .oct { margin-right: 6px; }
+  .sidebar .btn > * + .oct { margin: 0 0 0 6px; }
   .sb { padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px solid var(--border-muted); }
   details.sb > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 4px; margin: 0 0 8px; border-radius: var(--radius); }
   details.sb > summary::-webkit-details-marker { display: none; }
@@ -3135,7 +3144,7 @@ const EN = {
   "Que lo mire Claude": "Let Claude look at it",
   "1 comentario sin resolver": "1 unresolved comment",
   "{n} comentarios sin resolver": "{n} unresolved comments",
-  "Que Claude atienda los comentarios": "Let Claude address the comments",
+  "Atender comentarios": "Address comments",
   "Le pasa los comentarios de revisión sin resolver a la tarea de esa rama (o a una nueva) para que los arregle y haga push": "Sends the unresolved review comments to the task on that branch (or a new one) to fix and push",
   "Ya no quedan comentarios sin resolver": "No unresolved comments left",
   "Comentarios del PR #{n}: {t}": "PR #{n} comments: {t}",
@@ -8871,7 +8880,9 @@ async function refreshGh(fresh) {
     if (p.unresolved) meta.append(gst("pend", "comment", L(p.unresolved === 1 ? "1 comentario sin resolver" : "{n} comentarios sin resolver", { n: p.unresolved })));
     const note = STATE_NOTE[p.state] && p.state !== "DRAFT" ? el("div", "jnote", STATE_NOTE[p.state]) : null;
 
-    const btns = el("div", "gbtns");
+    // Two fixed rows, so the buttons don't land wherever the width lets them: what GitHub does now
+    // (merge, update branch; "Ver cambios" always at its right end), then what a Claude task does.
+    const btns = el("div", "gbtns"), claude = el("div", "gbtns gclaude");
     // Blocked by branch protection, but an admin can merge anyway (gh pr merge --admin).
     const bypass = p.state === "BLOCKED" && g.canBypass;
     const label = bypass ? L("Merge (bypass)") : "Merge";
@@ -8911,7 +8922,8 @@ async function refreshGh(fresh) {
           refreshGh(true); refreshJira(true);
         } catch (e) { toast(e.message, 8000, "error"); merge.disabled = false; sel.disabled = false; merge.lastChild.textContent = label; armed = false; merge.classList.replace("danger", "primary"); }
       };
-      btns.append(sel, merge);
+      const split = el("span", "gsplit"); split.append(sel, merge); // the method and its button read as one control
+      btns.append(split);
     }
     // Behind but not BEHIND (the repo doesn't require up-to-date branches, or it's a draft or blocked): also offer it, like GitHub.
     if (p.canUpdate && p.state !== "BEHIND") btns.append(updateBtn());
@@ -8920,7 +8932,7 @@ async function refreshGh(fresh) {
     const prKey = ghKey(g, "#" + p.number), prTask = linkedTask(project, bySource(prKey));
     const prOwn = prTask && ownerButton(prTask, "#" + p.number, "#" + p.number);
     if ((c.fail || p.state === "DIRTY" || p.state === "BEHIND" || p.review === "CHANGES_REQUESTED")) {
-      const fix = el("button", "btn sm"); fix.type = "button"; fix.append(oct("sparkle-fill"), document.createTextNode(L("Que lo arregle Claude")));
+      const fix = el("button", "btn sm"); fix.type = "button"; fix.append(oct("sparkle-fill"), document.createTextNode(L("Arreglar")));
       fix.title = L("Abre una tarea nueva, en una copia aparte, que lo arregla en la rama del PR");
       const why = [c.fail && L("fallan los checks {x} (mira `gh pr checks {n}` y `gh run view --log-failed`)", { x: c.failed.join(", "), n: p.number }),
         p.state === "DIRTY" && L("tiene conflictos con {b}", { b: p.base }), p.state === "BEHIND" && L("va por detrás de {b}", { b: p.base }),
@@ -8928,10 +8940,10 @@ async function refreshGh(fresh) {
       fix.onclick = () => ghFixTask(project, repo, fix, L("Arreglar PR #{n}: {t}", { n: p.number, t: p.title }),
         L("El PR #{n} ({b}) de {repo} no se puede mergear: {why}.\n" +
           "Esta carpeta es una copia aparte: ponte en la rama del PR con `gh pr checkout {n}` (si dice que ya está en otra carpeta, parte de `origin/{b}` y sube con `git push origin HEAD:{b}`), arréglalo, pruébalo y haz push. No hagas merge.", { n: p.number, b: p.branch, repo: g.repo, why }), [prKey]);
-      btns.append(fix);
+      claude.append(fix);
     }
     if (p.unresolved) {
-      const ans = el("button", "btn sm"); ans.type = "button"; ans.append(oct("comment"), document.createTextNode(L("Que Claude atienda los comentarios")));
+      const ans = el("button", "btn sm"); ans.type = "button"; ans.append(oct("sparkle-fill"), document.createTextNode(L("Atender comentarios")));
       ans.title = L("Le pasa los comentarios de revisión sin resolver a la tarea de esa rama (o a una nueva) para que los arregle y haga push");
       ans.onclick = async () => {
         ans.disabled = true;
@@ -8946,10 +8958,10 @@ async function refreshGh(fresh) {
         else ghFixTask(project, repo, ans, L("Comentarios del PR #{n}: {t}", { n: p.number, t: p.title }),
           msg + "\n\n" + L("Esta carpeta es una copia aparte: ponte en la rama del PR con `gh pr checkout {n}` (si dice que ya está en otra carpeta, parte de `origin/{b}` y sube con `git push origin HEAD:{b}`).", { n: p.number, b: p.branch }), [prKey]);
       };
-      btns.append(ans);
+      claude.append(ans);
     }
-    const more = el("button", "linkbtn", L(ghOpen.has(p.number) ? "Ocultar" : "Ver cambios")); more.type = "button"; more.style.marginTop = "0";
-    btns.append(more);
+    const more = el("button", "linkbtn gmore", L(ghOpen.has(p.number) ? "Ocultar" : "Ver cambios")); more.type = "button";
+    top.append(more);
     const detail = el("div", "gdetail"); detail.hidden = !ghOpen.has(p.number);
     const loadDetail = async () => {
       detail.replaceChildren(loading(L("Cargando…")));
@@ -8992,7 +9004,7 @@ async function refreshGh(fresh) {
     // Copilot review: only on this task's PR, where its comments have a task to go to.
     const copTask = p.branch === myBranch && chatForBranch(p.branch);
     const cop = copTask ? copilotBlock(project, repo, g, p, copTask) : null;
-    row.append(top, title, meta, ...(note ? [note] : []), ...(prOwn ? [prOwn] : []), ...(cop ? [cop] : []), btns, detail);
+    row.append(top, title, meta, ...(note ? [note] : []), ...(prOwn ? [prOwn] : []), ...(cop ? [cop] : []), btns, ...(claude.childElementCount ? [claude] : []), detail);
     prBox.push(row);
   }
   // A branch with work but no PR yet: one click asks its agent to open it.
