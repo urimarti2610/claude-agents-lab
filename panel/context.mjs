@@ -1,21 +1,25 @@
 // Shared project context: a document the whole team reads and edits, linked to a project of the panel (usually a
 // workspace). The document comes from a provider chosen by its URL: a Confluence page, or a Markdown file in a GitHub
-// repo. The panel downloads it and everything it links to (Confluence pages, Jira epics/issues, GitHub Markdown files,
-// Figma files) through their REST APIs and the `gh` CLI — never through an MCP, so no AI tokens — into local Markdown
+// repo. The panel downloads it and everything it links to (Confluence pages, Jira epics/issues, GitHub Markdown files)
+// through their REST APIs and the `gh` CLI — never through an MCP, so no AI tokens — into local Markdown
 // files, keeps them up to date by comparing versions, and hands Claude a short map of them.
 //
-// The document has three optional headings: "Repos", "Enlaces" (Links) and "Contexto" (Context). Links are taken from
-// "Enlaces" when it exists, otherwise from the whole document. Only one level deep: linked pages' own links are not followed.
+// The document is a set of links under free section titles (Team, Product, QA, Epics…): each link keeps its section and
+// its text. Three names are special: "Repos" (org/repo lines), "Enlaces"/"Links", and "Contexto" (free text: its links
+// don't count when there is an Enlaces heading). Only one level deep: linked pages' own links are not followed. What
+// can't be downloaded (Figma, Google Docs, PDFs…) stays listed as a link, for Claude to open if it has a connector for it.
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { execFile } from "node:child_process";
 
-const MAX_ITEMS = 40; // linked sources downloaded per project
+const MAX_ITEMS = 200; // linked sources downloaded per project
 const MAX_FILE = 300_000; // characters per Markdown file
 // Claude gets a short map (paths and titles), never the content: a linked project must not make every request heavier.
 // INDEX.md, on disk, adds each file's headings so Claude finds the right section by reading one small file.
-const BRIEF_FILES = 30; // files listed in the map
+const BRIEF_FILES = 30; // files listed in the map, shared out among the sections
+const PARALLEL = 6; // downloads at a time
+const DOC_FORMAT = 2; // what is kept about the document: a copy made by an older panel is read again
 const OUTLINE = 12; // headings per file in INDEX.md
 const FRESH_MS = 20_000; // a check younger than this counts as "just checked"
 const JIRA_KEY_RE = /^[A-Z][A-Z0-9_]{0,19}-\d{1,9}$/;
@@ -92,37 +96,101 @@ export function adfToMarkdown(adf) {
   return block(adf).replace(/\n{3,}/g, "\n\n").trim();
 }
 
-// Every URL in a piece of ADF: link marks, smart links and bare URLs in text.
+// Every link in a piece of ADF, with its text: link marks, smart links and bare URLs in text.
 function adfLinks(nodes, out = []) {
+  let prev = null; // a link whose text changes style half way is several text nodes
   for (const n of nodes || []) {
+    let cur = null;
     if (n.type === "text") {
       const href = n.marks?.find((m) => m.type === "link")?.attrs?.href;
-      if (href) out.push(href);
-      else for (const m of String(n.text || "").matchAll(/https?:\/\/[^\s<>()"']+/g)) out.push(m[0].replace(/[.,;:]+$/, ""));
-    } else if (n.attrs?.url) out.push(n.attrs.url);
+      if (href && prev?.url === href) { prev.label += n.text || ""; continue; }
+      if (href) out.push(cur = { url: href, label: n.text || "" });
+      else for (const m of String(n.text || "").matchAll(/https?:\/\/[^\s<>()"']+/g)) out.push({ url: m[0].replace(/[.,;:]+$/, ""), label: "" });
+    } else if (n.attrs?.url) out.push({ url: n.attrs.url, label: "" });
+    prev = cur;
     if (n.content) adfLinks(n.content, out);
   }
   return out;
 }
 const plain = (nodes) => inline(nodes).replace(/[*`~]/g, "").trim();
 
-// Splits the document by its headings: repos, links and the free text.
-export function parseDoc(adf) {
-  const top = adf?.content || [];
-  const sections = []; // { name, nodes }
-  let cur = { name: "", nodes: [] };
-  for (const n of top) {
-    if (n.type === "heading") { sections.push(cur); cur = { name: plain(n.content).toLowerCase(), nodes: [] }; }
-    else cur.nodes.push(n);
+// ---------- The document's sections ----------
+
+// Both kinds of document become the same list of events: { level, name } opens a section (and closes those at its
+// level or deeper), { close } only closes, and { links, text } is content of the open one. Real headings are levels
+// 1-6; a short line right before a list, or all in bold, works as one too (level 7), and so does a list item that
+// only names the list inside it (level 8 and up): teams write "Team" and "QA" in any of those ways.
+const PSEUDO = 7, NESTED = 8, MAX_TITLE = 60;
+const SPECIAL = [["links", /^(enlaces|links|fuentes|sources)\b/i], ["repos", /^(repos|repositorios|repositories)\b/i], ["context", /^(contexto|context)$/i]];
+const special = (name) => SPECIAL.find(([, re]) => re.test(name))?.[0] || "";
+const sectionName = (s) => String(s).replace(/\s+/g, " ").replace(/^[^\p{L}\p{N}]+/u, "").replace(/[\s:：]+$/, "").slice(0, 100);
+function assemble(events) {
+  const heads = events.filter((e) => e.name && e.level < PSEUDO);
+  // The document's own title (its only first-level heading, at the start) is not a section.
+  const title = heads[0]?.level === 1 && heads.length > 1 && heads.filter((h) => h.level === 1).length === 1 && !special(heads[0].name) ? heads[0] : null;
+  const hasLinks = events.some((e) => e.name && special(e.name) === "links");
+  let open = [];
+  const about = {}, repoText = [];
+  for (const e of events) {
+    if (e.name || e.close) {
+      open = open.filter((o) => o.level < (e.level ?? e.close));
+      if (e.name && e !== title) open.push(e);
+      continue;
+    }
+    // The innermost special name says what this content is.
+    const kind = open.map((o) => special(o.name)).filter(Boolean).pop() || "";
+    if (kind === "repos") { repoText.push(e.text, ...e.links.map((l) => l.url)); continue; }
+    // With an Enlaces heading, the introduction and the free text are only text.
+    if (hasLinks && (kind === "context" || !open.length)) continue;
+    const section = open.filter((o) => !special(o.name)).map((o) => o.name).join(" › ");
+    for (const l of e.links) {
+      const label = l.label.replace(/\s+/g, " ").trim().slice(0, 200);
+      if (!Object.hasOwn(about, l.url)) about[l.url] = { section, label: /^https?:\/\//.test(label) ? "" : label };
+    }
   }
-  sections.push(cur);
-  const find = (re) => sections.filter((s) => re.test(s.name));
-  const linkSecs = find(SEC_LINKS);
-  const links = [...new Set(adfLinks(linkSecs.length ? linkSecs.flatMap((s) => s.nodes) : top))];
-  const repos = reposIn(find(SEC_REPOS).map((s) => [block({ type: "doc", content: s.nodes }), ...adfLinks(s.nodes)].join("\n")).join("\n"));
-  return { links, repos };
+  return { links: Object.keys(about), repos: reposIn(repoText.join("\n")), about };
 }
-const SEC_LINKS = /^(enlaces|links|fuentes|sources)\b/, SEC_REPOS = /^(repos|repositorios|repositories)\b/;
+
+const ADF_LIST = /^(bulletList|orderedList|taskList)$/, ADF_WRAP = /^(layoutSection|layoutColumn|bodiedExtension|panel|blockquote)$/;
+function adfEvents(nodes, out = [], depth = 0) {
+  (nodes || []).forEach((n, i) => {
+    if (n.type === "heading") {
+      const name = sectionName(plain(n.content));
+      if (name) out.push({ level: n.attrs?.level || 2, name });
+      const links = adfLinks(n.content);
+      if (links.length) out.push({ links, text: "" });
+    } else if (ADF_WRAP.test(n.type)) adfEvents(n.content, out, depth);
+    else if (n.type === "expand" || n.type === "nestedExpand") {
+      const name = sectionName(n.attrs?.title || "");
+      if (name) out.push({ level: PSEUDO, name });
+      adfEvents(n.content, out, depth);
+      if (name) out.push({ close: PSEUDO });
+    } else if (ADF_LIST.test(n.type)) {
+      for (const item of n.content || []) {
+        if (item.type !== "listItem") { out.push({ links: adfLinks([item]), text: block(item) }); continue; }
+        const own = (item.content || []).filter((c) => !ADF_LIST.test(c.type)), inner = (item.content || []).filter((c) => ADF_LIST.test(c.type));
+        const links = adfLinks(own), name = inner.length && !links.length ? sectionName(plain(own[0]?.content)) : "";
+        out.push({ links, text: own.map((c) => block(c)).join("\n") });
+        if (name) out.push({ level: NESTED + depth, name });
+        adfEvents(inner, out, depth + 1);
+        if (name) out.push({ close: NESTED + depth });
+      }
+    } else {
+      const links = adfLinks([n]);
+      if (n.type === "paragraph" && !links.length) {
+        const texts = (n.content || []).filter((c) => c.type !== "text" || c.text.trim());
+        const bold = texts.length > 0 && texts.every((c) => c.type === "text" && c.marks?.some((m) => m.type === "strong"));
+        const last = plain(n.content).split("\n").filter((l) => l.trim()).pop() || "", name = sectionName(last);
+        if (name && last.length <= MAX_TITLE && (bold || ADF_LIST.test(nodes[i + 1]?.type))) { out.push({ level: PSEUDO, name }); return; }
+      }
+      out.push({ links, text: block(n) });
+    }
+  });
+  return out;
+}
+// A Confluence page → { links, repos, about: { url: { section, label } } }.
+export const parseDoc = (adf) => assemble(adfEvents(adf?.content));
+
 // "org/repo" lines and github.com URLs in the text of a "Repos" section.
 function reposIn(text) {
   const repos = [];
@@ -157,24 +225,24 @@ export function markdownTitle(md, fallback = "") {
   }
   return fallback;
 }
-// Every URL in Markdown text: [text](url), <url>, [ref]: url and bare URLs; images are left out. Relative links are
+// Every link in Markdown text, with its text: [text](url), <url>, [ref]: url and bare URLs; images are left out. Relative links are
 // resolved against `base` (the file's own GitHub URL), so "other.md" becomes that repo's blob URL.
 function markdownLinks(lines, base) {
   const out = [];
-  const add = (raw) => {
+  const add = (raw, label = "") => {
     const href = String(raw).trim().replace(/^<|>$/g, "");
     if (!href || href.startsWith("#") || /^(mailto|tel|data|javascript):/i.test(href)) return;
     let u;
     try { u = base ? new URL(href, base) : new URL(href); } catch { return; }
-    if (u.protocol === "https:" || u.protocol === "http:") out.push(u.href);
+    if (u.protocol === "https:" || u.protocol === "http:") out.push({ url: u.href, label: mdPlain(label) });
   };
   for (const line of lines) {
     const text = line.replace(/`[^`]*`/g, "");
     const def = /^ {0,3}\[[^\]]+\]:\s*(\S+)/.exec(text);
     if (def) { add(def[1]); continue; }
     let rest = text;
-    for (const m of text.matchAll(/(!?)\[[^\]]*\]\(\s*(<[^>]*>|[^\s)]+)(?:\s+"[^"]*")?\s*\)/g)) {
-      if (!m[1]) add(m[2]);
+    for (const m of text.matchAll(/(!?)\[([^\]]*)\]\(\s*(<[^>]*>|[^\s)]+)(?:\s+"[^"]*")?\s*\)/g)) {
+      if (!m[1]) add(m[3], m[2]);
       rest = rest.replace(m[0], " ");
     }
     for (const m of rest.matchAll(/<(https?:\/\/[^>\s]+)>/g)) { add(m[1]); rest = rest.replace(m[0], " "); }
@@ -182,23 +250,33 @@ function markdownLinks(lines, base) {
   }
   return out;
 }
-// Same as parseDoc, for a Markdown document: its repos and links, by the same headings.
+// Same as parseDoc, for a Markdown document.
+const MD_ITEM_RE = /^(\s*)(?:[-*+]|\d+[.)])\s+(.*)$/;
+const mdIndent = (s) => s.replace(/\t/g, "    ").length;
 export function parseMarkdown(md, base) {
-  const lines = proseLines(md);
-  const sections = [];
-  let cur = { name: "", lines: [] };
-  for (const line of lines) {
-    const m = HEADING_RE.exec(line);
-    if (m) { sections.push(cur); cur = { name: mdPlain(m[2]).toLowerCase(), lines: [] }; }
-    else cur.lines.push(line);
-  }
-  sections.push(cur);
-  const find = (re) => sections.filter((s) => re.test(s.name));
-  const linkSecs = find(SEC_LINKS);
-  const links = [...new Set(markdownLinks(linkSecs.length ? linkSecs.flatMap((s) => s.lines) : lines, base))];
-  const repoSecs = find(SEC_REPOS);
-  const repos = reposIn(repoSecs.map((s) => [...s.lines, ...markdownLinks(s.lines, base)].join("\n")).join("\n"));
-  return { links, repos };
+  const lines = proseLines(md), events = [];
+  lines.forEach((line, i) => {
+    if (!line.trim()) return;
+    const links = markdownLinks([line], base), content = { links, text: line };
+    const h = HEADING_RE.exec(line);
+    if (h) {
+      const name = sectionName(mdPlain(h[2]));
+      if (name) events.push({ level: h[1].length, name });
+      if (links.length) events.push({ links, text: "" });
+      return;
+    }
+    const next = MD_ITEM_RE.exec(lines.slice(i + 1).find((l) => l.trim()) || ""), item = MD_ITEM_RE.exec(line);
+    if (item) {
+      const level = NESTED + mdIndent(item[1]), name = sectionName(mdPlain(item[2]));
+      events.push({ close: level }, content);
+      if (name && !links.length && next && mdIndent(next[1]) > mdIndent(item[1])) events.push({ level, name });
+      return;
+    }
+    const text = line.trim(), name = sectionName(mdPlain(text));
+    const title = name && !links.length && text.length <= MAX_TITLE && !/^[|>]/.test(text) && (next || /^(\*\*|__)[^*_]+\1:?$/.test(text));
+    events.push(title ? { level: PSEUDO, name } : content);
+  });
+  return assemble(events);
 }
 
 // ---------- GitHub files ----------
@@ -246,7 +324,7 @@ function ghApiDefault(apiPath) {
 // ---------- Which source a link is ----------
 
 // → { kind: "confluence", id } | { kind: "confluence", tiny } | { kind: "jira", key } | { kind: "github", owner, repo, ref, path }
-//   | { kind: "figma", key } | { kind: "link" }. Confluence and Jira only on the person's own site (none without Jira).
+//   | { kind: "link" } (anything else, Figma included: listed, never downloaded). Confluence and Jira only on the person's own site (none without Jira).
 export function classify(url, site) {
   let u;
   try { u = new URL(url); } catch { return null; }
@@ -264,16 +342,12 @@ export function classify(url, site) {
   }
   const gh = githubFile(u.href);
   if (gh && MD_FILE_RE.test(gh.path)) return { kind: "github", ...gh };
-  if (/^(www\.)?figma\.com$/.test(u.hostname)) {
-    const key = /^\/(?:design|file|proto|board)\/([A-Za-z0-9]{10,64})/.exec(u.pathname)?.[1];
-    if (key) return { kind: "figma", key };
-  }
   return { kind: "link" };
 }
 
 // ---------- The store: one folder per project ----------
 
-export function createContext({ dir, atlassian, figmaToken, L = (s, v) => (v ? s.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? "") : s), fetchImpl = (...a) => fetch(...a), figmaApi = () => process.env.CLAUDE_PANEL_FIGMA_API || "https://api.figma.com", ghApi = ghApiDefault }) {
+export function createContext({ dir, atlassian, L = (s, v) => (v ? s.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? "") : s), fetchImpl = (...a) => fetch(...a), ghApi = ghApiDefault }) {
   const state = new Map(); // project -> { inflight, checkedAt, error }
   const folder = (project) => path.join(dir, String(project).replace(/[^\w.-]/g, "_") + "-" + crypto.createHash("sha1").update(String(project)).digest("hex").slice(0, 6));
   const readIndex = (project) => { try { return JSON.parse(fs.readFileSync(path.join(folder(project), "index.json"), "utf8")); } catch { return null; } };
@@ -291,7 +365,6 @@ export function createContext({ dir, atlassian, figmaToken, L = (s, v) => (v ? s
       headers: {
         Accept: "application/json",
         ...(cfg.token && cfg.email ? { Authorization: "Basic " + Buffer.from(`${cfg.email}:${cfg.token}`).toString("base64") } : {}),
-        ...(cfg.figma ? { "X-Figma-Token": cfg.figma } : {}),
         ...(opts.body ? { "Content-Type": "application/json" } : {}),
       },
       body: opts.body ? JSON.stringify(opts.body) : undefined,
@@ -302,7 +375,7 @@ export function createContext({ dir, atlassian, figmaToken, L = (s, v) => (v ? s
       // Jira accepted this same account when it was connected: a 401 here means no Confluence on the site, or no access to it.
       ? L("Confluence no acepta tu cuenta (401): puede que este sitio no tenga Confluence o que tu usuario no tenga acceso")
       : L("Atlassian rechaza el token: revisa la conexión de Jira (sirve también para Confluence)"));
-    if (r.status === 403) throw new Error(cfg.figma ? L("Figma no acepta el token (403)") : L("Tu cuenta no tiene permiso para leerlo (403)"));
+    if (r.status === 403) throw new Error(L("Tu cuenta no tiene permiso para leerlo (403)"));
     if (r.status === 404) throw new Error(L("No existe o tu cuenta no tiene acceso (404)"));
     if (r.status === 429) throw new Error(L("Demasiadas peticiones (429): se reintentará en la próxima comprobación"));
     if (!r.ok) throw new Error(L("Respondió {s}", { s: r.status }));
@@ -349,7 +422,7 @@ export function createContext({ dir, atlassian, figmaToken, L = (s, v) => (v ? s
   async function search(cfg, list) {
     const issues = [];
     let token;
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 20; i++) { // 100 per page
       const j = await call(site(cfg), "/rest/api/3/search/jql", cfg, { body: { jql: `key in (${list}) OR parent in (${list}) ORDER BY rank ASC`, maxResults: 100, ...(token && { nextPageToken: token }), fields: ["summary", "status", "issuetype", "assignee", "updated", "parent", "description", "priority", "duedate"] } });
       issues.push(...(j.issues || []));
       if (!j.nextPageToken || j.isLast) break;
@@ -384,18 +457,6 @@ export function createContext({ dir, atlassian, figmaToken, L = (s, v) => (v ? s
     return `# ${issue.key} · ${f.summary || ""}\n\n${meta}\n${L("Fuente")}: ${site(cfg)}/browse/${issue.key}\n\n` +
       (f.description ? `## ${L("Descripción")}\n\n${adfToMarkdown(f.description)}\n\n` : "") +
       (children.length ? `## ${L("Tickets ({n})", { n: children.length })}\n\n| ${L("Clave")} | ${L("Título")} | ${L("Estado")} | ${L("Asignada")} |\n| --- | --- | --- | --- |\n${rows.join("\n")}\n` : "");
-  }
-
-  // Figma: the file's pages and their frames (the design itself does not turn into useful text).
-  async function figmaFile(token, key) {
-    return call(figmaApi(), `/v1/files/${key}?depth=2`, { figma: token });
-  }
-  function figmaMd(key, f) {
-    const pages = (f.document?.children || []).map((p) => {
-      const frames = (p.children || []).filter((c) => /^(FRAME|SECTION|COMPONENT|COMPONENT_SET)$/.test(c.type)).slice(0, 200);
-      return `## ${p.name}\n\n` + (frames.length ? frames.map((c) => `- ${c.name} — https://www.figma.com/design/${key}/?node-id=${encodeURIComponent(c.id.replace(":", "-"))}`).join("\n") : L("(sin frames)"));
-    });
-    return `# ${f.name || key}\n\n${L("Fuente")}: https://www.figma.com/design/${key}/ · ${L("versión {v}", { v: f.version || "?" })}${f.lastModified ? " · " + String(f.lastModified).slice(0, 10) : ""}\n\n${pages.join("\n\n")}\n`;
   }
 
   // GitHub: Markdown files through `gh api` (the person's login). The version is the blob sha.
@@ -487,18 +548,19 @@ export function createContext({ dir, atlassian, figmaToken, L = (s, v) => (v ? s
     const ghVers = await ghVersions(main.kind === "github" ? [main, ...knownGh] : knownGh);
     const current = main.kind === "github" ? ghVers.get(ghKey(main)) : vers.get(mainId);
     let doc = prev?.doc;
-    if (!doc || current == null || current !== doc.version || !fs.existsSync(path.join(base, "proyecto.md"))) {
+    if (!doc || doc.format !== DOC_FORMAT || current == null || current !== doc.version || !fs.existsSync(path.join(base, "proyecto.md"))) {
       const d = await providers[main.kind].read(main, cfg);
-      doc = { kind: main.kind, ...(d.id && { id: d.id }), title: d.title, version: d.version, url: d.url, links: d.links, repos: d.repos };
+      doc = { format: DOC_FORMAT, kind: main.kind, ...(d.id && { id: d.id }), title: d.title, version: d.version, url: d.url, links: d.links, repos: d.repos, about: d.about };
       write(path.join(base, "proyecto.md"), d.markdown);
     }
 
   // 2. What it links to.
     const wanted = [];
+    let omitted = 0;
     for (const link of doc.links) {
-      if (wanted.length >= MAX_ITEMS) break;
       const c = classify(link, cfg?.site);
       if (!c) continue;
+      if (wanted.length >= MAX_ITEMS) { omitted++; continue; }
       if (c.kind === "confluence" && c.tiny) {
         const known = old.get(link);
         const id = known?.id || await resolveTiny(cfg, c.tiny).catch(() => null);
@@ -519,41 +581,44 @@ export function createContext({ dir, atlassian, figmaToken, L = (s, v) => (v ? s
     const jiraKeys = items.filter((i) => i.kind === "jira").map((i) => i.key);
     let jiraData = new Map(), jiraErr = "";
     try { jiraData = await jiraIssues(cfg, jiraKeys); } catch (e) { jiraErr = e.message; }
-    const figma = figmaToken();
 
-    const out = [];
-    for (const it of items) {
+    const one = async (it) => {
       const was = old.get(it.url);
       try {
         if (it.kind === "confluence") {
           const file = `confluence/${it.id}.md`;
-          if (was?.file === file && was.version != null && vers.get(it.id) === was.version && fs.existsSync(path.join(base, file))) { out.push(was); continue; }
+          if (was?.file === file && was.version != null && vers.get(it.id) === was.version && fs.existsSync(path.join(base, file))) return was;
           const p = await page(cfg, it.id);
           write(path.join(base, file), pageMd(p));
-          out.push({ kind: "confluence", id: it.id, url: it.url, title: p.title, version: p.version, file });
-        } else if (it.kind === "jira") {
+          return { kind: "confluence", id: it.id, url: it.url, title: p.title, version: p.version, file };
+        }
+        if (it.kind === "jira") {
           if (jiraErr) throw new Error(jiraErr);
           const d = jiraData.get(it.key);
           if (!d?.issue) throw new Error(d?.error || L("No existe o tu cuenta no tiene acceso (404)"));
           const file = `jira/${it.key}.md`, sig = jiraSig(d);
           if (was?.file !== file || was.version !== sig || !fs.existsSync(path.join(base, file))) write(path.join(base, file), jiraMd(cfg, d));
-          out.push({ kind: "jira", key: it.key, url: it.url, title: `${it.key} · ${d.issue.fields?.summary || ""}`, version: sig, file, children: d.children.length });
-        } else if (it.kind === "github") {
+          return { kind: "jira", key: it.key, url: it.url, title: `${it.key} · ${d.issue.fields?.summary || ""}`, version: sig, file, children: d.children.length };
+        }
+        if (it.kind === "github") {
           const file = ghLocal(it), sha = ghVers.get(ghKey(it));
-          if (was?.file === file && was.version != null && sha === was.version && fs.existsSync(path.join(base, file))) { out.push(was); continue; }
+          if (was?.file === file && was.version != null && sha === was.version && fs.existsSync(path.join(base, file))) return was;
           const g = await ghFile(it);
           write(path.join(base, file), ghMd(g));
-          out.push({ kind: "github", owner: it.owner, repo: it.repo, ref: it.ref, path: it.path, url: it.url, title: g.title, version: g.version, file });
-        } else if (it.kind === "figma") {
-          if (!figma) throw new Error(L("Conecta Figma (un token personal) para descargar sus páginas y frames"));
-          const f = await figmaFile(figma, it.key);
-          const file = `figma/${it.key}.md`;
-          if (was?.file !== file || was.version !== f.version || !fs.existsSync(path.join(base, file))) write(path.join(base, file), figmaMd(it.key, f));
-          out.push({ kind: "figma", key: it.key, url: it.url, title: f.name || it.key, version: f.version || null, file });
-        } else out.push({ kind: "link", url: it.url, title: it.url });
+          return { kind: "github", owner: it.owner, repo: it.repo, ref: it.ref, path: it.path, url: it.url, title: g.title, version: g.version, file };
+        }
+        return { kind: "link", url: it.url };
       } catch (e) {
         // Keep the copy we had: stale with a warning is better than nothing.
-        out.push({ ...(was || { kind: it.kind, url: it.url, title: it.url }), error: e.message });
+        return { ...(was || { kind: it.kind, url: it.url }), error: e.message };
+      }
+    };
+    // A few at a time, in the document's order, each with its section and (when it has no title of its own) its text there.
+    const out = [];
+    for (let i = 0; i < items.length; i += PARALLEL) {
+      for (const { error, section: _, ...r } of await Promise.all(items.slice(i, i + PARALLEL).map(one))) {
+        const a = doc.about[r.url] || {};
+        out.push({ ...r, title: (r.file && r.title) || a.label || r.url, ...(a.section && { section: a.section }), ...(error && { error }) });
       }
     }
 
@@ -564,25 +629,31 @@ export function createContext({ dir, atlassian, figmaToken, L = (s, v) => (v ? s
       try { names = fs.readdirSync(path.join(base, sub)); } catch {}
       for (const n of names) if (!keep.has(`${sub}/${n}`)) fs.rmSync(path.join(base, sub, n), { force: true });
     }
-    const index = { source: url, doc, items: out, checkedAt: Date.now() };
+    const index = { source: url, doc, items: out, ...(omitted && { omitted }), checkedAt: Date.now() };
     write(path.join(base, "INDEX.md"), indexMd(base, index));
     write(path.join(base, "index.json"), JSON.stringify(index, null, 1));
     return index;
   }
 
+  // Items grouped by their section of the document, in its order; those without one go first.
+  function bySection(items) {
+    const m = new Map([["", []]]);
+    for (const i of items) { const k = i.section || ""; if (!m.has(k)) m.set(k, []); m.get(k).push(i); }
+    return [...m].filter(([, list]) => list.length);
+  }
   // The map of the local copy: every file with its size and its headings, to know where to look before reading.
   function indexMd(base, idx) {
-    const kind = { confluence: "Confluence", jira: "Jira", github: "GitHub", figma: "Figma" };
+    const kind = { confluence: "Confluence", jira: "Jira", github: "GitHub" };
     const entry = (file, title, what) => {
       let text = "";
       try { text = fs.readFileSync(path.join(base, file), "utf8"); } catch {}
       const heads = [...text.matchAll(/^(#{2,3}) (.+)$/gm)].slice(0, OUTLINE).map((m) => `${m[1] === "###" ? "    " : "  "}- ${m[2].trim()}`);
       return `- ${file} — ${title} (${what}, ${Math.max(1, Math.round(text.length / 1000))} k)` + (heads.length ? "\n" + heads.join("\n") : "");
     };
-    const lines = [entry("proyecto.md", idx.doc.title, L("documento del proyecto")), ...idx.items.filter((i) => i.file).map((i) => entry(i.file, i.title, kind[i.kind] + (i.children ? `, ${i.children} tickets` : "")))];
-    const others = idx.items.filter((i) => i.kind === "link").map((i) => `- ${i.url}`);
+    const groups = bySection(idx.items.filter((i) => i.file)).map(([name, list]) => (name ? `\n### ${name}\n\n` : "") + list.map((i) => entry(i.file, i.title, kind[i.kind] + (i.children ? `, ${i.children} tickets` : ""))).join("\n"));
+    const others = idx.items.filter((i) => !i.file).map((i) => `- ${i.title && i.title !== i.url ? `${i.title}: ` : ""}${i.url}${i.section ? ` (${i.section})` : ""}`);
     return `# ${idx.doc.title}\n\n${L("Fuente")}: ${idx.doc.url}\n` + (idx.doc.repos.length ? `Repos: ${idx.doc.repos.join(", ")}\n` : "") +
-      `\n## ${L("Ficheros")}\n\n${lines.join("\n")}\n` + (others.length ? `\n## ${L("Otros enlaces (no descargados)")}\n\n${others.join("\n")}\n` : "");
+      `\n## ${L("Ficheros")}\n\n${[entry("proyecto.md", idx.doc.title, L("documento del proyecto")), ...groups].join("\n")}\n` + (others.length ? `\n## ${L("Otros enlaces (no descargados)")}\n\n${others.join("\n")}\n` : "");
   }
 
   // One check at a time per project; callers share the one in flight.
@@ -640,7 +711,7 @@ export function createContext({ dir, atlassian, figmaToken, L = (s, v) => (v ? s
         title: idx?.doc?.title || "", checkedAt: idx?.checkedAt || 0, syncing: !!st.inflight, error: st.error || "",
         sources: idx ? 1 + idx.items.filter((i) => i.kind !== "link").length : 0,
         failing: (idx?.items || []).filter((i) => i.error).map((i) => ({ title: i.title, error: i.error })),
-        repos: idx?.doc?.repos || [],
+        repos: idx?.doc?.repos || [], omitted: idx?.omitted || 0,
       };
     },
     // The local copy as a person sees it: the map first, then the document and every downloaded file; links that are
@@ -653,11 +724,11 @@ export function createContext({ dir, atlassian, figmaToken, L = (s, v) => (v ? s
       const list = [
         { file: "INDEX.md", title: L("Índice"), kind: "index", url: "", size: size("INDEX.md") },
         { file: "proyecto.md", title: idx.doc.title, kind: idx.doc.kind || "confluence", url: idx.doc.url, size: size("proyecto.md") },
-        ...idx.items.filter((i) => i.file).map((i) => ({ file: i.file, title: i.title, kind: i.kind, url: i.url, size: size(i.file), ...(i.children && { children: i.children }) })),
+        ...idx.items.filter((i) => i.file).map((i) => ({ file: i.file, title: i.title, kind: i.kind, url: i.url, size: size(i.file), ...(i.children && { children: i.children }), ...(i.section && { section: i.section }) })),
       ];
       return {
         title: idx.doc.title, url: idx.doc.url, repos: idx.doc.repos || [], checkedAt: idx.checkedAt, folder: base, files: list,
-        others: idx.items.filter((i) => !i.file).map((i) => ({ url: i.url, title: i.title || "", error: i.error || "" })),
+        others: idx.items.filter((i) => !i.file).map((i) => ({ url: i.url, title: i.title || "", error: i.error || "", section: i.section || "" })),
       };
     },
     // One file of the local copy, only one that the index lists (never a path from outside).
@@ -671,18 +742,26 @@ export function createContext({ dir, atlassian, figmaToken, L = (s, v) => (v ? s
       const idx = readIndex(project);
       const base = folder(project);
       if (!idx || !fs.existsSync(path.join(base, "proyecto.md"))) return "";
-      const kind = { confluence: "Confluence", jira: "Jira", github: "GitHub", figma: "Figma" };
+      const kind = { confluence: "Confluence", jira: "Jira", github: "GitHub" };
       const files = idx.items.filter((i) => i.file);
-      const list = files.slice(0, BRIEF_FILES).map((i) => `- ${i.file} — ${i.title} (${kind[i.kind]})${i.error ? " ⚠ copia antigua" : ""}`);
-      if (files.length > BRIEF_FILES) list.push(`- … y ${files.length - BRIEF_FILES} más en INDEX.md`);
+      // Every section shows up, however many files there are: each gets its share of the lines.
+      const groups = bySection(files), share = Math.max(1, Math.floor(BRIEF_FILES / Math.max(1, groups.length)));
+      const max = files.length > BRIEF_FILES ? share : BRIEF_FILES;
+      const list = groups.slice(0, BRIEF_FILES).flatMap(([name, items]) => [
+        ...(name ? [`${name}:`] : []),
+        ...items.slice(0, max).map((i) => `- ${i.file} — ${i.title} (${kind[i.kind]})${i.error ? " ⚠ copia antigua" : ""}`),
+        ...(items.length > max ? [`- … y ${items.length - max} más en INDEX.md`] : []),
+      ]);
+      const others = idx.items.filter((i) => !i.file).length;
       return `# Contexto compartido del proyecto\n\n` +
         `Este proyecto tiene un documento compartido por el equipo: «${idx.doc.title}» (${idx.doc.url}). ` +
         `El panel lo descarga con lo que enlaza y lo mantiene al día en ${base} (comprobado al empezar esta sesión). ` +
         `No lo leas entero de entrada: cuando la tarea necesite contexto del proyecto (requisitos, diseño, decisiones, épicas, cómo probar), ` +
         `mira INDEX.md, que lista cada fichero con sus secciones, y lee solo lo que haga falta. ` +
-        `Úsalo antes que Confluence, Jira, GitHub o Figma por MCP o por la web; para lo que no esté aquí, ve a la fuente.\n\n` +
+        `Úsalo antes que Confluence, Jira o GitHub por MCP o por la web; para lo que no esté aquí, ve a la fuente.\n\n` +
         (idx.doc.repos.length ? `Repos del proyecto: ${idx.doc.repos.join(", ")}.\n` : "") +
-        `Ficheros: proyecto.md (el documento), INDEX.md (el mapa)${list.length ? ",\n" + list.join("\n") : "."}`;
+        `Ficheros: proyecto.md (el documento), INDEX.md (el mapa)${list.length ? ",\n" + list.join("\n") : "."}` +
+        (others ? `\n\nEl documento tiene otros enlaces que no se descargan (${others}; Figma, Google Docs…): están en INDEX.md, en «${L("Otros enlaces (no descargados)")}». Si la tarea necesita uno y tienes un conector para leerlo, ábrelo.` : "");
     },
   };
 }

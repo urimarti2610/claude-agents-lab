@@ -3438,6 +3438,7 @@ const EN = {
   "Descargado ({n})": "Downloaded ({n})",
   "Otros enlaces ({n})": "Other links ({n})",
   "No se descarga: solo se lista": "Not downloaded: only listed",
+  "El documento tiene demasiados enlaces: {n} se quedan fuera": "The document has too many links: {n} are left out",
   "Abrir original": "Open original",
   "Clonando {n} repos… puede tardar unos minutos.": "Cloning {n} repos… this can take a few minutes.",
   "Creando la carpeta…": "Creating the folder…",
@@ -6519,7 +6520,8 @@ function docStatus(d) {
   if (!d) return [L("Sin documento compartido."), ""];
   if (d.syncing && !d.checkedAt) return [L("Descargando…"), ""];
   const ok = [d.title ? `«${d.title}»` : "", L(d.sources === 1 ? "{n} fuente" : "{n} fuentes", { n: d.sources }), d.checkedAt ? L("comprobado {t}", { t: ago(d.checkedAt) }) : L("sin copia local")].filter(Boolean).join(" · ");
-  const bad = d.error ? L("No se pudo comprobar: {e}", { e: d.error }) : d.failing?.length ? L(d.failing.length === 1 ? "1 enlace con error: lo ves en Ver contexto" : "{n} enlaces con error: los ves en Ver contexto", { n: d.failing.length }) : "";
+  const bad = d.error ? L("No se pudo comprobar: {e}", { e: d.error }) : d.failing?.length ? L(d.failing.length === 1 ? "1 enlace con error: lo ves en Ver contexto" : "{n} enlaces con error: los ves en Ver contexto", { n: d.failing.length })
+    : d.omitted ? L("El documento tiene demasiados enlaces: {n} se quedan fuera", { n: d.omitted }) : "";
   return [ok, bad];
 }
 const projDocEdit = new Set();
@@ -6667,7 +6669,7 @@ async function saveProjDoc() {
 }
 // ---------- Contexto del proyecto: what the panel downloaded from the shared document, as Claude finds it ----------
 let ctxProject = "", ctxFile = "";
-const CTX_KIND = { index: "Mapa para Claude", confluence: "Confluence", github: "GitHub", jira: "Jira", figma: "Figma" };
+const CTX_KIND = { index: "Mapa para Claude", confluence: "Confluence", github: "GitHub", jira: "Jira" };
 async function openContextView(project, file) {
   ctxProject = project; ctxFile = file || "proyecto.md";
   $("#ctxTitle").textContent = L("Contexto de {p}", { p: project });
@@ -6698,7 +6700,10 @@ async function loadContextView() {
   };
   const [idx, doc, ...rest] = d.files;
   list.append(fileBtn(doc), fileBtn(idx));
-  if (rest.length) list.append(el("h3", null, L("Descargado ({n})", { n: rest.length })), ...rest.map(fileBtn));
+  // Grouped by the document's own sections (Team, Product, QA…), in its order; without any, one "Descargado" list.
+  const bySection = new Map();
+  for (const f of rest) bySection.set(f.section || "", [...(bySection.get(f.section || "") || []), f]);
+  for (const [name, files] of [...bySection].sort((x, y) => !!x[0] - !!y[0])) list.append(el("h3", null, name ? `${name} (${files.length})` : L("Descargado ({n})", { n: files.length })), ...files.map(fileBtn));
   // The team's workflow is part of what a project's people (and Claude) need to know, though it lives in the team document.
   const fb = el("button"); fb.type = "button"; fb.dataset.file = ":flow"; fb.setAttribute("aria-current", String(ctxFile === ":flow"));
   fb.append(el("span", null, L("Flujo de Jira")), el("small", null, L("del documento del equipo"))); fb.onclick = () => showContextFlow();
@@ -6706,8 +6711,8 @@ async function loadContextView() {
   if (d.others.length) {
     list.append(el("h3", null, L("Otros enlaces ({n})", { n: d.others.length })));
     for (const o of d.others) {
-      const row = el("div", "cother"), link = el("a", null, o.url); link.href = o.url; link.target = "_blank"; link.rel = "noopener noreferrer";
-      row.append(link, o.error ? el("small", "err", o.error) : el("small", null, L("No se descarga: solo se lista")));
+      const row = el("div", "cother"), link = el("a", null, o.title || o.url); link.title = o.url; link.href = o.url; link.target = "_blank"; link.rel = "noopener noreferrer";
+      row.append(link, o.error ? el("small", "err", o.error) : el("small", null, [o.section, L("No se descarga: solo se lista")].filter(Boolean).join(" · ")));
       list.append(row);
     }
   }
