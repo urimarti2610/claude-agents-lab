@@ -52,12 +52,14 @@ function setDlgTab(t) {
 $("#dtNew").onclick = () => setDlgTab("new");
 $("#dtImport").onclick = () => setDlgTab("import");
 $("#dtArch").onclick = () => setDlgTab("arch");
-async function loadArchived() {
+async function loadArchived(kept) {
+  $("#archDelAll").hidden = true;
   const box = $("#archList"); box.replaceChildren(el("div", "blank", L("common.loading")));
   let list;
   let wts = [];
   try { ({ chats: list, worktrees: wts = [] } = await api("/api/archived")); } catch (e) { box.replaceChildren(el("div", "blank", e.message)); return; }
-  renderArchWt(wts);
+  renderArchWt(wts, kept);
+  renderArchDelAll(list);
   box.replaceChildren();
   if (!list.length) box.append(el("div", "blank", L("new_task.no_archived_tasks")));
   for (const x of list) {
@@ -89,6 +91,28 @@ async function loadArchived() {
     row.append(b, del);
     box.append(row);
   }
+}
+// Deletes the tasks listed, not whatever is archived by the time of the second click.
+function renderArchDelAll(list) {
+  const b = $("#archDelAll"), label = b.lastElementChild;
+  const reset = () => { clearTimeout(b._t); b.disabled = false; b.dataset.armed = ""; label.textContent = L("new_task.delete_all"); };
+  reset();
+  b.hidden = list.length < 2; // a single one has its own button
+  b.onclick = async () => {
+    if (b.dataset.armed !== "1") {
+      b.dataset.armed = "1"; label.textContent = L("new_task.delete_all_n_click_again", { n: list.length });
+      b._t = setTimeout(reset, 6000);
+      return;
+    }
+    clearTimeout(b._t); b.disabled = true; label.textContent = L("new_task.deleting");
+    let r;
+    try { r = await api("/api/delete-archived", { ids: list.map((x) => x.id) }); }
+    catch (e) { reset(); return toast(e.message, "error"); }
+    toast(L("new_task.deleted_n_tasks", { n: r.deleted }), r.kept.length ? "info" : "success");
+    await refreshState();
+    if (current?.archived && list.some((x) => x.id === current.id)) openProject(current.project); // it was open, read only
+    loadArchived(r.kept);
+  };
 }
 // Copies (worktrees) archiving couldn't delete (changes not committed): remove them in one go once they're clean.
 function renderArchWt(wts, kept) {
