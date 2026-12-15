@@ -9,6 +9,7 @@ import { git } from "./git.mjs";
 import { L, localeOf } from "./i18n.mjs";
 import { pubL, pubLang } from "./lang.mjs";
 import { homeRepo, qualityRuns, repoDir } from "./quality-state.mjs";
+import { short } from "./util.mjs";
 
 const PR_IMG_MAX = 8 << 20, PR_IMG_COUNT = 40;
 const prAttaching = new Set();
@@ -18,7 +19,8 @@ export function setQualityPr(chat, name, pr) {
   const own = !name || name === homeRepo(chat), box = own ? chat.quality : (chat.quality.prs ||= {}), key = own ? "pr" : name;
   if (pr) box[key] = pr; else delete box[key];
 }
-export async function qualityToPr(chat, name = "") {
+// quiet: returns null instead of failing when the branch has no PR yet.
+export async function qualityToPr(chat, name = "", { quiet = false } = {}) {
   const home = homeRepo(chat), cwd = repoDir(chat, name), lock = chat.id + "\n" + (name || home);
   const items = (chat.quality?.items || []).filter((i) => (i.repo ?? home) === (name || home));
   if (!items.length) throw new Error(L("quality_report.there_no_results_attach_yet"));
@@ -28,9 +30,12 @@ export async function qualityToPr(chat, name = "") {
   try {
     let pr;
     try { pr = await ghJSON(["pr", "view", "--json", "number,url,state,headRefOid"], { cwd }); }
-    catch (e) { throw new Error(/no pull requests? found/i.test(e.message) ? L("quality_report.branch_no_pr_yet_open") : e.message); }
+    catch (e) {
+      if (quiet && /no pull requests? found/i.test(e.message)) return null;
+      throw new Error(/no pull requests? found/i.test(e.message) ? L("quality_report.branch_no_pr_yet_open") : e.message);
+    }
     const m = /github\.com\/([^/]+\/[^/]+)\/pull\/(\d+)/.exec(pr?.url || "");
-    if (!m) throw new Error(L("quality_report.branch_no_pr_yet_open"));
+    if (!m || (quiet && pr.state !== "OPEN")) { if (quiet) return null; throw new Error(L("quality_report.branch_no_pr_yet_open")); }
     const repo = m[1], number = Number(m[2]);
     const [head, status] = await Promise.all([git(cwd, "rev-parse", "HEAD"), git(cwd, "status", "--porcelain")]);
     // Upload this check's images (not the previous check's), each once.
@@ -78,4 +83,20 @@ export async function qualityToPr(chat, name = "") {
     touch(chat);
     return done;
   } finally { prAttaching.delete(lock); }
+}
+
+// After each check, repo by repo: a report already on its PR follows the check; one not attached yet goes on its own
+// once the checks pass (automatic ones pass; manual ones may still wait for a person) and the branch has an open PR.
+export function autoQualityToPr(chat) {
+  if (qualityRuns.has(chat.id) || !chat.quality?.items?.length) return;
+  const home = homeRepo(chat), names = new Set(chat.quality.items.map((i) => (!i.repo || i.repo === home ? "" : i.repo)));
+  for (const name of names) {
+    const attached = !!qualityPr(chat, name)?.commentId;
+    const mine = chat.quality.items.filter((i) => (i.repo ?? home) === (name || home) && i.state !== "skip");
+    const passed = mine.some((i) => i.state === "pass") && mine.every((i) => i.state === "pass" || (i.kind === "manual" && i.state === "todo"));
+    if (!attached && !passed) continue;
+    qualityToPr(chat, name, { quiet: !attached })
+      .then((done) => { if (done && !attached) touch(chat, { t: "system", icon: "git-pull-request", text: L("quality.report_attached_pr_n", { n: done.number }) }); })
+      .catch((e) => touch(chat, { t: "error", text: L("quality.couldnt_update_report_pr") + short(e.message, 300) }));
+  }
 }

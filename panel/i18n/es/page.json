@@ -514,8 +514,10 @@
     "dependabot_set_up_platform_template": "Dependabot configurado con la plantilla de platform.",
     "dependabot_setup_pr_open": "PR de configuración de Dependabot abierto: ",
     "deploy_after_merge_deploy_yml": "Desplegar tras el merge (deploy.yml)",
+    "everyone": "Todos",
     "exposed_secret_t": "Secreto expuesto: {t}",
     "files_n": "Archivos ({n})",
+    "filter_prs_person": "Filtrar PRs por persona",
     "first_one": "Es la primera.",
     "fix_pkg_sev": "Arreglar {pkg} ({sev})",
     "fix_pr_n_t": "Arreglar PR #{n}: {t}",
@@ -560,6 +562,7 @@
     "no_open_issues": "No hay issues abiertos.",
     "no_open_prs": "No hay PR abiertos.",
     "no_patch_yet": "sin parche aún",
+    "no_prs_match": "Ningún PR coincide con la búsqueda",
     "no_releases_yet": "Aún no hay ninguna release.",
     "no_repo_matching_q": "Ningún repo con «{q}»",
     "no_secrets_found_repo": "No se han encontrado secretos en el repo.",
@@ -593,6 +596,7 @@
     "repo_r": "Es en el repo {r}.",
     "reviews": "Revisiones: ",
     "same_style_previous_one_gh": ", con el mismo estilo que la anterior (`gh release view {t}`)",
+    "search_prs": "Buscar PR: número, título, rama, ticket",
     "search_repos": "Buscar repo…",
     "secret_scanning": "Secret scanning activado",
     "secret_scanning_not_available": "Secret scanning no está disponible.",
@@ -731,6 +735,12 @@
     "x_new_agent": "{x}: agente nuevo",
     "x_new_agent_branch_b": "{x}: agente nuevo en su rama {b}",
     "x_qa_task_n_pr": "{x}: tarea de QA con {n} PR"
+  },
+  "jira_prs": {
+    "1_comment": "1 comentario",
+    "conflicts": "conflictos",
+    "n_comments": "{n} comentarios",
+    "waiting_review": "pendiente de revisión"
   },
   "left_panel": {
     "all": "Todas",
@@ -1591,6 +1601,7 @@
   },
   "team": {
     "1_skill": "1 skill para ti",
+    "all_n": "Todas ({n})",
     "board_b": "tablero {b}",
     "comes_team_section_shared_document": "Sale del apartado «Team» de su documento compartido y se actualiza con él. En esos proyectos manda sobre lo demás de esta pestaña.",
     "couldnt_copy_select_text_copy": "No se pudo copiar: selecciona el texto y cópialo",
@@ -1608,19 +1619,19 @@
     "not_list_roles_n_people": "no estás en la lista de roles ({n} personas)",
     "not_understood_x": "No se entiende: {x}",
     "only_needed_projects_whose_document": "Solo hace falta para los proyectos cuyo documento no enlaza un equipo.",
-    "other_roles_n_claude_doesnt": "De otros roles ({n}): Claude no las usa en tus tareas",
+    "other_role_claude_doesnt_use": "De otro rol: Claude no la usa en tus tareas",
     "p_s_team": "Equipo de {p}",
     "publishes_l": "publica en {l}",
     "role_r": "tu rol: {r}",
     "s_panel_moves_tickets_only": "Sale de «{s}». El panel mueve los tickets solo como dice aquí, y Claude lo lee antes de tocar Jira.",
     "settings": "Configuración",
-    "skill_r_1": "Tu skill como {r} (1)",
-    "skills_r_n": "Tus skills como {r} ({n})",
     "team_document": "Documento del equipo",
     "team_document_checked": "Documento del equipo comprobado",
     "team_document_linked_n_skills": "Documento del equipo vinculado: {n} skills",
     "teams_confluence_page_github_md": "Página de Confluence del equipo (o fichero .md de GitHub)",
-    "template_copied": "Plantilla copiada"
+    "template_copied": "Plantilla copiada",
+    "which_skills": "Qué skills ver",
+    "yours_r_n": "Tuyas como {r} ({n})"
   },
   "terminal": {
     "console_check_press_enter": "En la consola. Revisa y pulsa Enter.",

@@ -71,6 +71,8 @@ test("parses the panel's quality report on a PR: standards, states, screenshots 
   assert.deepEqual([r.pass, r.fail, r.pending, r.total], [2, 2, 1, 5]);
   assert.equal(r.items[1].warnOnly, true);
   assert.match(r.items[0].result, /pnpm test/);
+  assert.match(body, /\| \*\*Tests\*\* \| `pnpm test` \| 2\.1 s \|/);
+  assert.match(body.trimEnd().split("\n").pop(), /^<sub>🤖 .+<\/sub>$/);
   const caps = r.items.find((i) => i.name === "Capturas").shots;
   assert.deepEqual(caps.map((s) => s.url), ["https://github.com/acme/web/blob/abc123/pr-7/d1/a.png?raw=true", "https://github.com/acme/web/blob/abc123/pr-7/d1/b.png?raw=true"]);
   assert.match(caps[0].label, /375 px/);
@@ -201,7 +203,11 @@ function fakes() {
       return JSON.stringify({
         number: n, state: n === 7 ? "MERGED" : "OPEN", isDraft: false, headRefOid: n === 7 ? "aaaa111bbbb" : "cccc222",
         statusCheckRollup: n === 8 ? [{ name: "test", conclusion: "FAILURE" }] : [{ name: "test", conclusion: "SUCCESS" }],
-        comments: n === 7 ? [{ author: { login: "ana" }, body: report, createdAt: "2026-12-10T00:00:00Z", url: "https://github.com/acme/web/pull/7#issuecomment-5" }] : [],
+        comments: n === 7 ? [{ author: { login: "ana" }, body: report, createdAt: "2026-12-10T00:00:00Z", url: "https://github.com/acme/web/pull/7#issuecomment-5" }]
+          : n === 8 ? [{ author: { login: "luis" }, body: "¿Y el caso vacío?" }] : [],
+        reviews: n === 8 ? [{ state: "CHANGES_REQUESTED", body: "Falta un test" }, { state: "COMMENTED", body: "" }] : [],
+        reviewDecision: n === 8 ? "CHANGES_REQUESTED" : n === 7 ? "APPROVED" : "",
+        mergeable: n === 8 ? "CONFLICTING" : "MERGEABLE",
       });
     }
     throw new Error("unexpected gh " + args.join(" "));
@@ -234,6 +240,9 @@ test("readiness of the tickets on screen: one Jira search, one PR list per repo,
   assert.equal(r["UM-2"].verdict.level, "yellow"); // ready comment, but CI red
   assert.equal(r["UM-2"].comment.author, "Ana");
   assert.equal(r["UM-2"].prs[0].ci.state, "failure");
+  // The dev's summary: reviewers, conflicts and people's comments (the panel's report and empty reviews don't count).
+  assert.deepEqual(["review", "conflicts", "comments"].map((k) => r["UM-2"].prs[0][k]), ["CHANGES_REQUESTED", true, 2]);
+  assert.deepEqual(["review", "conflicts", "comments"].map((k) => r["UM-1"].prs[0][k]), ["APPROVED", false, 0]);
   assert.equal(r["UM-3"].prs[0].url, "https://github.com/acme/api/pull/3");
   assert.equal(r["UM-3"].verdict.level, "yellow"); // PR open and green, status To Do
 

@@ -530,7 +530,7 @@ export function prReport(items, { img, sha, prSha, dirty, when, L }) {
   const where = [L("quality_report.checked_sha", { sha: "`" + sha + "`" }) + (dirty ? " " + L("common.uncommitted_changes") : ""),
     prSha && !prSha.startsWith(sha) ? "⚠️ " + L("quality_report.pr_sha_may_not_include", { sha: "`" + prSha.slice(0, 7) + "`" }) : null,
     when, L("quality_report.claude_panel")].filter(Boolean).join(" · ");
-  const out = [PR_MARKER, `### ${head}`, `<sub>${where}</sub>`, "", `| | ${L("quality_report.standard")} | ${L("quality_report.result")} |`, "|---|---|---|"];
+  const out = [PR_MARKER, `### ${head}`, `<sub>${where}</sub>`, "", `| | ${L("quality_report.standard")} | ${L("quality_report.result")} | ${L("quality_report.time")} |`, "|:-:|---|---|--:|"];
   for (const it of items) {
     const pcts = (it.shots || []).map((x) => x.pct).filter((x) => x != null);
     const res = it.state === "skip" ? L("quality_report.skipped_task")
@@ -538,17 +538,19 @@ export function prReport(items, { img, sha, prSha, dirty, when, L }) {
       : it.state === "untrusted" ? L("quality_report.repo_commands_not_approved")
       : it.state === "setup" ? L("quality_report.needs_setting_up")
       : it.kind === "manual" ? (it.state === "pass" ? L("quality_report.confirmed_person") : L("quality_report.waiting_person_confirm"))
-      : it.kind === "design" ? [pcts.length && L("quality_report.up_p_off_max_m", { p: Math.max(...pcts), m: it.maxDiff }), it.ms != null && secs(it.ms)].filter(Boolean).join(" · ")
-      : it.kind === "screens" ? [L("common.n_screenshots", { n: (it.shots || []).length }), it.ms != null && secs(it.ms)].filter(Boolean).join(" · ")
-      : ["`" + cell(it.run) + "`", it.code != null && it.state === "fail" && L("common.exit_code_c", { c: it.code }), it.ms != null && secs(it.ms)].filter(Boolean).join(" · ");
-    out.push(`| ${PR_ICON[it.state] || "⏳"} | ${cell(it.name)}${it.blocking === false && it.kind !== "manual" ? " <sub>(" + L("common.only_warns") + ")</sub>" : ""} | ${cell(res)} |`);
+      : it.kind === "design" ? (pcts.length ? L("quality_report.up_p_off_max_m", { p: Math.max(...pcts), m: it.maxDiff }) : "")
+      : it.kind === "screens" ? L("common.n_screenshots", { n: (it.shots || []).length })
+      : ["`" + cell(it.run) + "`", it.code != null && it.state === "fail" && L("common.exit_code_c", { c: it.code })].filter(Boolean).join(" · ");
+    out.push(`| ${PR_ICON[it.state] || "⏳"} | **${cell(it.name)}**${it.blocking === false && it.kind !== "manual" ? " <sub>(" + L("common.only_warns") + ")</sub>" : ""} | ${cell(res)} | ${it.ms != null && /^(pass|fail)$/.test(it.state) ? secs(it.ms) : ""} |`);
   }
   for (const it of items) {
     if (it.state === "fail" && it.out) out.push("", `<details><summary>❌ ${cell(it.name)}: ${L("quality_report.output")}</summary>`, "", fence(it.out), "", "</details>");
   }
   const pic = (it, f, alt) => { const u = f && img(it, f); return u ? `<a href="${u}"><img src="${u}" width="240" alt="${cell(alt).replace(/"/g, "&quot;")}"></a>` : "—"; };
   const label = (x) => `${x.page} · ${x.vp} px${x.scheme === "dark" ? " · " + L("common.dark") : ""}`;
-  for (const it of items.filter((i) => i.shots?.length && (i.kind === "design" || i.kind === "screens"))) {
+  const shown = items.filter((i) => i.shots?.length && (i.kind === "design" || i.kind === "screens"));
+  if (shown.length) out.push("", "---");
+  for (const it of shown) {
     out.push("", `#### ${PR_ICON[it.state] || ""} ${cell(it.name)}`, "");
     if (it.kind === "design") {
       out.push(`| | ${L("common.design")} | ${L("common.page")} | ${L("common.differences")} |`, "|---|---|---|---|");
@@ -566,7 +568,8 @@ export function prReport(items, { img, sha, prSha, dirty, when, L }) {
       }
     }
   }
+  const foot = `\n\n<sub>🤖 ${L("quality_report.footer")}</sub>`;
   let s = out.join("\n");
   if (s.length > 60_000) s = s.slice(0, 60_000) + "\n\n…";
-  return s;
+  return s + foot;
 }

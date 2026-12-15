@@ -7,12 +7,12 @@
   #jira .jlinks { position: absolute; top: 0; right: 0; display: flex; gap: 12px; height: 28px; align-items: center; font-size: 12px; }
   #jira .jlinks a { color: var(--accent); text-decoration: none; }
   #jira .jlinks a:hover { text-decoration: underline; }
-  #jira .jscope, #pDensity .jscope { font: inherit; font-size: 12px; background: none; border: 0; padding: 2px 4px; color: var(--fg-muted); cursor: pointer; border-radius: var(--radius); }
+  #jira .jscope, #pDensity .jscope, .tseg .jscope { font: inherit; font-size: 12px; background: none; border: 0; padding: 2px 4px; color: var(--fg-muted); cursor: pointer; border-radius: var(--radius); }
   /* Two segmented controls (what / whose) so the active filter is obvious at a glance. */
-  #jira .jseg, #pDensity { display: inline-flex; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
-  #jira .jseg .jscope, #pDensity .jscope { border-radius: 0; padding: 3px 10px; }
-  #jira .jseg .jscope + .jscope, #pDensity .jscope + .jscope { border-left: 1px solid var(--border); }
-  #jira .jseg .jscope[aria-pressed="true"], #pDensity .jscope[aria-pressed="true"] { background: var(--accent-subtle); color: var(--accent); }
+  #jira .jseg, #pDensity, .tseg { display: inline-flex; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+  #jira .jseg .jscope, #pDensity .jscope, .tseg .jscope { border-radius: 0; padding: 3px 10px; }
+  #jira .jseg .jscope + .jscope, #pDensity .jscope + .jscope, .tseg .jscope + .jscope { border-left: 1px solid var(--border); }
+  #jira .jseg .jscope[aria-pressed="true"], #pDensity .jscope[aria-pressed="true"], .tseg .jscope[aria-pressed="true"] { background: var(--accent-subtle); color: var(--accent); }
   #jira .jcats { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
   #jira .jfilters { display: flex; gap: 6px; align-items: stretch; }
   #jira .jmine { border: 1px solid var(--border); padding: 3px 10px; flex: none; }
