@@ -347,7 +347,7 @@ export function classify(url, site) {
 
 // ---------- The store: one folder per project ----------
 
-export function createContext({ dir, atlassian, L = (s, v) => (v ? s.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? "") : s), fetchImpl = (...a) => fetch(...a), ghApi = ghApiDefault }) {
+export function createContext({ dir, atlassian, L = (s, v) => (v ? s.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? "") : s), fetchImpl = (...a) => fetch(...a), ghApi = ghApiDefault, onSync = () => {} }) {
   const state = new Map(); // project -> { inflight, checkedAt, error }
   const folder = (project) => path.join(dir, String(project).replace(/[^\w.-]/g, "_") + "-" + crypto.createHash("sha1").update(String(project)).digest("hex").slice(0, 6));
   const readIndex = (project) => { try { return JSON.parse(fs.readFileSync(path.join(folder(project), "index.json"), "utf8")); } catch { return null; } };
@@ -666,7 +666,7 @@ export function createContext({ dir, atlassian, L = (s, v) => (v ? s.replace(/\{
     if (st.inflight) return st.inflight;
     st.url = url;
     st.inflight = syncNow(project, url, force)
-      .then((idx) => { st.checkedAt = idx.checkedAt; st.error = ""; return idx; })
+      .then((idx) => { st.checkedAt = idx.checkedAt; st.error = ""; try { onSync(project); } catch (e) { console.error("onSync", e); } return idx; })
       .catch((e) => { st.checkedAt = Date.now(); st.error = e.message; throw e; })
       .finally(() => { st.inflight = null; });
     state.set(project, st);
@@ -737,6 +737,12 @@ export function createContext({ dir, atlassian, L = (s, v) => (v ? s.replace(/\{
     epics(project) {
       return (readIndex(project)?.items || []).filter((i) => i.kind === "jira" && i.epic && i.key && !i.error).map((i) => i.key);
     },
+    // The pages under its Team section, from the local copy: the team's document and its other pages.
+    teamPages(project) {
+      return (readIndex(project)?.items || []).filter((i) => i.file && (i.kind === "confluence" || i.kind === "github") && /^(the |el )?(team|equipo|squad)\b/i.test(i.section || "")).flatMap((i) => {
+        try { return [{ file: i.file, url: i.url, title: i.title, section: i.section, version: String(i.version ?? ""), markdown: fs.readFileSync(path.join(folder(project), i.file), "utf8") }]; } catch { return []; }
+      });
+    },
     // One file of the local copy, only one that the index lists (never a path from outside).
     read(project, file) {
       const known = this.files(project)?.files.some((f) => f.file === file);
@@ -744,12 +750,13 @@ export function createContext({ dir, atlassian, L = (s, v) => (v ? s.replace(/\{
       return fs.readFileSync(path.join(folder(project), file), "utf8");
     },
     // What Claude is told when a task starts: where things are, not what they say (a few hundred tokens at most).
-    briefing(project) {
+    // `skip`: files it already has another way (the team's pages, as skills); INDEX.md still lists them.
+    briefing(project, skip = []) {
       const idx = readIndex(project);
       const base = folder(project);
       if (!idx || !fs.existsSync(path.join(base, "proyecto.md"))) return "";
       const kind = { confluence: "Confluence", jira: "Jira", github: "GitHub" };
-      const files = idx.items.filter((i) => i.file);
+      const files = idx.items.filter((i) => i.file && !skip.includes(i.file));
       // Every section shows up, however many files there are: each gets its share of the lines.
       const groups = bySection(files), share = Math.max(1, Math.floor(BRIEF_FILES / Math.max(1, groups.length)));
       const max = files.length > BRIEF_FILES ? share : BRIEF_FILES;

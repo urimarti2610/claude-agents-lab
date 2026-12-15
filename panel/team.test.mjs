@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { parseTeamDoc, skillsFor, writePlugin, roleOf, slug, TEMPLATE } from "./team.mjs";
+import { pageSkill, parseTeamConfig, parseTeamDoc, roleInTeam, skillsFor, writePlugin, roleOf, slug, TEMPLATE } from "./team.mjs";
 
 const DOC = `# Carbon Squad
 
@@ -109,4 +109,41 @@ test("the plugin has a manifest and one SKILL.md per skill, rebuilt without left
   writePlugin(dir, { team: "Carbon Squad", url: "https://x/1", skills: skills.slice(0, 1) });
   assert.deepEqual(fs.readdirSync(path.join(dir, "skills")), ["como-creamos-tickets-en-jira"]);
   assert.ok(!fs.readdirSync(path.dirname(dir)).some((f) => f.includes(".tmp-")));
+});
+
+test("the team's configuration: board, language and roles, as a list or a table", () => {
+  const list = `# Carbon\n\n## Configuración\n- **Tablero de Jira:** [Carbon](https://Acme.atlassian.net/jira/software/c/projects/UM/boards/42?x=1)\n- Idioma de comunicaciones: Inglés\n\n### Roles\n- @Ana Pérez: QA\n- Luis Gil (luis@acme.com) — Engineering manager\n- DEV: Eva, Iu Mas y Noa\n- Idioma raro\n\n## Para todos\n\n### Definition of Done\nProbado.\n`;
+  const c = parseTeamConfig(list);
+  assert.deepEqual(c.board, { id: "42", host: "acme.atlassian.net" });
+  assert.equal(c.lang, "en");
+  assert.deepEqual(c.people.map((p) => [p.name, p.email, p.role]), [["Ana Pérez", "", "qa"], ["Luis Gil", "luis@acme.com", "em"], ["Eva", "", "dev"], ["Iu Mas", "", "dev"], ["Noa", "", "dev"]]);
+  // The configuration is not a skill, with or without role headings.
+  assert.deepEqual(parseTeamDoc(list, "Carbon").map((s) => s.name), ["definition-of-done"]);
+  assert.deepEqual(parseTeamDoc("# T\n\n## Settings\nLanguage: English\n\n## How we ship\nOften.\n\n## DoD\nTested.", "T").map((s) => s.name), ["how-we-ship", "dod"]);
+
+  const table = "## Settings\n\n| Language | Spanish |\n| --- | --- |\n\n| Person | Email | Role |\n| --- | --- | --- |\n| Ana | ana@acme.com | PM, QA |\n";
+  const t = parseTeamConfig(table);
+  assert.equal(t.lang, "es");
+  assert.deepEqual(t.people, [{ name: "Ana", email: "ana@acme.com", role: "pm" }]);
+
+  assert.equal(parseTeamConfig("## Para todos\n### Config de CI\nNo."), null);
+  assert.deepEqual(parseTeamConfig("## Config\n- Idioma: klingon\n- Tablero: el de siempre").unknown, ["Idioma: klingon", "Tablero: el de siempre"]);
+  // The template can be copied as it is.
+  assert.ok(parseTeamConfig(TEMPLATE).board && parseTeamConfig(TEMPLATE).lang === "en");
+});
+
+test("your role, from your Atlassian account", () => {
+  const people = [{ name: "Ana Pérez", email: "", role: "qa" }, { name: "Ana", email: "", role: "pm" }, { name: "", email: "luis@acme.com", role: "em" }, { name: "Eva", email: "", role: "dev" }];
+  assert.equal(roleInTeam(people, { name: "ana perez", email: "x@y.z" }), "qa");
+  assert.equal(roleInTeam(people, { name: "Luis", email: "Luis@acme.com" }), "em");
+  assert.equal(roleInTeam(people, { name: "Eva Mas Roca" }), "dev");
+  assert.equal(roleInTeam(people, { name: "Ana Pérez Gil" }), "", "two fit: nobody guesses");
+  assert.equal(roleInTeam(people, {}), "");
+});
+
+test("a whole page as one skill", () => {
+  const k = pageSkill({ title: "Definition of Done", section: "Team", markdown: "# Definition of Done\n\nFuente: https://x · versión 2\n\n## Resumen\n\nUn ticket está hecho cuando está en producción. Y más.\n" });
+  assert.deepEqual([k.role, k.name, k.description], ["all", "definition-of-done", "Un ticket está hecho cuando está en producción."]);
+  assert.ok(k.body.startsWith("## Resumen"));
+  assert.equal(pageSkill({ title: "How to test", section: "Team › QA", markdown: "x" }).role, "qa");
 });

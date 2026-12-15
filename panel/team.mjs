@@ -30,11 +30,87 @@ function firstSentence(body) {
   return out && !/[.!?]$/.test(out) ? out + "." : out;
 }
 
+// ---------- "Configuración": what the whole team shares ----------
+
+const CONFIG_RE = /^(team )?(configuraci[oó]n|config|configuration|settings|ajustes)( del equipo| general)?[\s:]*$/i;
+const fold = (s) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+// The document's lines apart: the configuration section (with the headings inside it) and everything else.
+function splitConfig(markdown) {
+  const config = [], rest = [];
+  let level = 0, fence = false;
+  for (const l of String(markdown || "").split("\n")) {
+    if (/^\s*(```|~~~)/.test(l)) fence = !fence;
+    const m = !fence && l.match(/^(#{1,6})\s+(.+?)\s*#*\s*$/);
+    if (m && level && m[1].length <= level) level = 0;
+    if (m && !level && CONFIG_RE.test(m[2].replace(/^[^\p{L}\p{N}]+/u, ""))) { level = m[1].length; continue; }
+    (level ? config : rest).push(l);
+  }
+  return { config, rest };
+}
+const personRole = (text) => String(text).split(/[,/+&]|\by\b|\band\b/).map((x) => roleOf(x)).find((r) => r && r !== "all") || "";
+/**
+ * What the "Configuración" section says: { board: { id, host }, lang, people: [{ name, email, role }], unknown: [line…] },
+ * or null without one. Lines are "Key: value" (a list, loose lines or table rows): the Jira board (its link), the language
+ * of what gets published, and who has which role ("Ana Pérez: QA", "QA: Ana, Luis", or a Persona | Rol table).
+ */
+export function parseTeamConfig(markdown) {
+  const { config } = splitConfig(markdown);
+  if (!config.some((l) => l.trim())) return null;
+  const out = { board: null, lang: "", people: [], unknown: [] };
+  const person = (text, role) => {
+    const email = text.match(/[^\s()<>[\]:|,;]+@[^\s()<>[\]:|,;]+\.[a-z]{2,}/i)?.[0].toLowerCase() || "";
+    const name = text.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(email ? new RegExp(email.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "ig") : /$^/, "").replace(/\(\s*\)|<\s*>/g, "").replace(/[*_`@\\]/g, "").replace(/\s+/g, " ").trim();
+    if ((name || email) && out.people.length < 200) out.people.push({ name: name.slice(0, 100), email, role });
+  };
+  for (const raw of config) {
+    if (!raw.trim() || /^#/.test(raw)) continue;
+    const row = /^\s*\|/.test(raw), line = raw.replace(/^\s*(?:[-*+]|\d+[.)])\s+(?:\[[ x]\]\s+)?/, "").trim();
+    const board = line.match(/https:\/\/([a-z0-9.-]+)\/[^\s)>\]|]*\/boards\/(\d{1,12})/i);
+    if (board) { out.board ||= { id: board[2], host: board[1].toLowerCase() }; continue; }
+    const plain = line.replace(/\*\*|__|`/g, "");
+    const cells = row ? plain.replace(/^\||\|$/g, "").split(/(?<!\\)\|/).map((c) => c.trim()) : null;
+    const at = plain.search(/:(?!\/\/)|\s[—–-]\s/);
+    const [key, value] = cells ? [cells[0], cells.slice(1).join(" ")] : at < 0 ? [plain, ""] : [plain.slice(0, at), plain.slice(at).replace(/^\s*[:—–-]\s*/, "")];
+    if (/^(idioma|lengua|language)/.test(fold(key))) {
+      const v = fold(value);
+      out.lang ||= /\b(ingles|english|en)\b/.test(v) ? "en" : /\b(espanol|castellano|spanish|es)\b/.test(v) ? "es" : "";
+      if (!out.lang) out.unknown.push(plain.slice(0, 120));
+      continue;
+    }
+    if (cells) { // Persona | Rol, in any order and with an email column if there is one
+      const i = cells.findIndex((c) => personRole(c));
+      if (i >= 0) person(cells.filter((_, j) => j !== i).join(" "), personRole(cells[i]));
+      continue;
+    }
+    if (!value) continue;
+    if (personRole(value)) person(key, personRole(value));
+    else if (personRole(key)) for (const p of value.split(/[,;]|\sy\s|\sand\s/)) { if (p.trim()) person(p, personRole(key)); }
+    else if (/^(tablero|board|rol)/.test(fold(key))) out.unknown.push(plain.slice(0, 120));
+  }
+  return out;
+}
+/** The role the list gives an Atlassian account ({ name, email }): by email, by full name, or by part of it if only one fits. */
+export function roleInTeam(people = [], me = {}) {
+  const email = String(me.email || "").toLowerCase(), name = fold(me.name);
+  const exact = people.find((p) => p.email && p.email === email) || (name && people.find((p) => fold(p.name) === name));
+  if (exact) return exact.role;
+  const words = new Set(name.split(" ").filter(Boolean));
+  const part = words.size ? people.filter((p) => !p.email && p.name && fold(p.name).split(" ").every((w) => words.has(w))) : [];
+  return part.length === 1 ? part[0].role : "";
+}
+
+/** A whole page of the team's (way of working, definition of done…) as one skill; its section may name a role ("Team › QA"). */
+export function pageSkill({ title, markdown, section = "" }) {
+  const body = String(markdown || "").replace(/^\s*# [^\n]*\n/, "").replace(/^\s*(Fuente|Source): .*$/m, "").trim();
+  const role = roleOf(section.split("›").pop()) || "all";
+  return { role, title, name: slug(title), description: firstSentence(body.split("\n").filter((l) => !/^#/.test(l)).join("\n")), body: body.slice(0, MAX_BODY) };
+}
+
 // Markdown -> [{ role, title, body }]. Sections whose heading names a role ("Para todos", "DEV", "QA", "EM", "PM"…)
 // hold that role's skills: each heading one level below is a skill. Without role headings, every top heading is a
 // skill for everyone. The document's own title (its first # heading) and a "Fuente:" line are skipped.
 export function parseTeamDoc(markdown, title = "") {
-  const lines = String(markdown || "").split("\n");
+  const lines = splitConfig(markdown).rest;
   const heads = [];
   let fence = false;
   lines.forEach((l, i) => {
@@ -102,6 +178,18 @@ export function writePlugin(dir, { team, url, skills }) {
 
 // The markdown to start the team document from.
 export const TEMPLATE = `# Nombre del equipo
+
+## Configuración
+- Tablero de Jira: https://tu-equipo.atlassian.net/jira/software/projects/ABC/boards/1
+- Idioma de comunicaciones: inglés
+
+### Roles
+Con el nombre o el email de su cuenta de Atlassian.
+
+| Persona | Rol |
+| --- | --- |
+| Nombre Apellido | DEV |
+| otra.persona@empresa.com | QA |
 
 ## Para todos
 

@@ -463,6 +463,9 @@ test("the map and INDEX.md go by section, external links keep their name, and a 
   assert.match(b, /otros enlaces que no se descargan \(1;/);
   assert.ok(b.length < 3000, `briefing has ${b.length} characters`);
   assert.equal(ctx.files("um").files.find((f) => f.file === "confluence/201.md").section, "Team");
+  // The Team pages, for the team's skills; what Claude gets that way is left out of the map.
+  assert.deepEqual(ctx.teamPages("um").map((p) => [p.file, p.title, p.section, p.version]), [["confluence/201.md", "DoD", "Team", "1"]]);
+  assert.doesNotMatch(ctx.briefing("um", ["confluence/201.md"]), /DoD|Team:/);
   assert.deepEqual(ctx.files("um").others, [{ url: "https://docs.google.com/document/d/abc", title: "General UAT", error: "", section: "QA" }]);
 });
 
