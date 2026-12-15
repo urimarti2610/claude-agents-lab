@@ -138,6 +138,41 @@ test("a standard's command runs without a shell, and a repo's only once the pers
   assert.deepEqual(chat.quality.items.map((i) => i.state), ["untrusted"]);
   assert.ok(!fs.existsSync(mark));
   assert.equal((await get(at)).json().repo.trusted, false);
+
+  // Asked from the start: with the folder open and no task yet, and in the task, with what would run.
+  await refreshProjects();
+  for (const q of ["project=standards", `chat=${chat.id}`]) {
+    const { untrusted } = (await get(`/api/repos?${q}`)).json().repos[0];
+    assert.deepEqual(untrusted.standards, [{ name: "T", run: `touch ${mark}` }], q);
+    assert.equal(untrusted.hash, quality.readRepo(dir).hash, q);
+  }
+  // Only those exact commands; and once approved, what was left unchecked is checked by itself.
+  assert.equal((await post(`${at}/trust`, { hash: "other" })).status, 400);
+  assert.ok(!fs.existsSync(mark));
+  assert.equal((await post(`${at}/trust`, { hash: quality.readRepo(dir).hash })).status, 200);
+  await until(() => chat.quality.items[0].state === "pass" && !chat.quality.running);
+  assert.ok(fs.existsSync(mark));
+  assert.equal((await get(`/api/repos?chat=${chat.id}`)).json().repos[0].untrusted, undefined);
+});
+
+test("approved while Claude works: the check at the end of the turn runs it, even if that turn changed nothing", async () => {
+  const dir = repo("approved"), mark = path.join(dir, "ran");
+  quality.writeRepo(dir, [{ id: "t", name: "T", kind: "command", run: `touch ${mark}` }]);
+  const chat = createChat({ name: "approved", path: dir }, "T", "default");
+  chat.qualityDirty = true; chat.touched = ["a.txt"];
+  const { qualityStop } = await import("../quality-stop.mjs"), { runQuality } = await import("../quality-run.mjs");
+  await qualityStop(chat, {});
+  assert.equal(chat.quality.items[0].state, "untrusted");
+  assert.equal(chat.log.at(-1).text, es["quality.quality_p_n_met_untrusted"].replace("{p}", 0).replace("{n}", 1).replace("{m}", 1));
+  assert.equal(await runQuality(chat), null, "not approved and nothing new: nothing to check");
+
+  chat.status = "working";
+  assert.equal((await post(`/api/chats/${chat.id}/quality/trust`, { hash: quality.readRepo(dir).hash })).status, 200);
+  assert.ok(!fs.existsSync(mark), "not while Claude works");
+  await qualityStop(chat, {});
+  assert.equal(chat.quality.items[0].state, "pass");
+  assert.ok(fs.existsSync(mark));
+  chat.status = "idle";
 });
 
 test("the Jira token: only to an atlassian.net site, in a file only the person reads, never back to the page", async (t) => {

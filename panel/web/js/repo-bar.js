@@ -78,6 +78,7 @@ function repoPr(x) {
 }
 function renderRepoBar() {
   const box = $("#repoBar"), c = sideChat(), d = c && repoDataFor === c.id ? repoData : null;
+  renderTrust(c, d);
   const list = (d?.repos || []).filter((x) => x.isRepo);
   box.hidden = !list.length;
   box.classList.toggle("multi", list.length > 1);
@@ -110,10 +111,11 @@ function renderRepoBar() {
         ...[oct(p.icon), document.createTextNode(p.text + (p.say ? " " + p.say : "")), p.mark && oct(p.mark)].filter(Boolean));
     }
     const t = !c.pseudo && tallyOf(repoItems(c, d.workspace ? x.name : ""), c.quality?.running);
+    const ask = x.untrusted && !t?.spin && t?.cls !== "fail"; // its commands wait for your yes: nothing is checked until then
     const word = el("span", "qword", L("common.quality"));
-    part(card, "rqual " + (t?.cls || ""), "qual", t ? `${L("common.quality_standards")}: ${t.text}` : x.standards ? L(x.standards === 1 ? "repo_bar.1_quality_standard_checked_when" : "repo_bar.n_quality_standards_checked_when", { n: x.standards }) : L("common.repo_no_standards_yet"),
+    part(card, "rqual " + (ask ? "todo" : t?.cls || ""), "qual", ask ? L("quality.trust_pending") : t ? `${L("common.quality_standards")}: ${t.text}` : x.standards ? L(x.standards === 1 ? "repo_bar.1_quality_standard_checked_when" : "repo_bar.n_quality_standards_checked_when", { n: x.standards }) : L("common.repo_no_standards_yet"),
       () => { if (d.workspace && x.name !== seen) selectRepo(x.name); showQuality(); },
-      oct(t?.icon || "checklist", t?.spin ? "spin" : ""), word, document.createTextNode(t ? t.short : String(x.standards)));
+      oct(ask ? "lock" : t?.icon || "checklist", t?.spin ? "spin" : ""), word, document.createTextNode(t ? t.short : String(x.standards)));
     cards.push(card);
   }
   if (d.workspace && d.all.length > 1) {

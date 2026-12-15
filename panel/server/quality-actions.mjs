@@ -10,7 +10,7 @@ import { projectTarget } from "./projects.mjs";
 import { qualityToPr, setQualityPr } from "./quality-pr.mjs";
 import { qualityPropose, qualitySuggestions } from "./quality-propose.mjs";
 import { published, qualityPublish, rootOf } from "./quality-publish.mjs";
-import { runQuality } from "./quality-run.mjs";
+import { checkApproved, runQuality } from "./quality-run.mjs";
 import { qualityChanged, qualityName, qualityPrefs, qualityRuns, qualityScope, qualityState, saveQualityPrefs } from "./quality-state.mjs";
 import { short } from "./util.mjs";
 
@@ -53,6 +53,7 @@ export async function qualityAction(chat, what, body) {
     } else if (body.scope === "me") qualityPrefs.standards = list;
     else throw new Error(L("common.invalid_type"));
     saveQualityPrefs();
+    if (!chat.pseudo) checkApproved(chat);
   } else if (what === "publish") {
     if (!quality.readRepo(scope.cwd).exists) throw new Error(L("common.repo_no_standards_yet"));
     await qualityPublish(chat, scope.cwd);
@@ -63,6 +64,7 @@ export async function qualityAction(chat, what, body) {
     if (!repo.exists || repo.hash !== body.hash) throw new Error(L("quality.file_changed_look_again"));
     qualityPrefs.trusted = [...new Set([...qualityPrefs.trusted, repo.hash])].slice(-200);
     saveQualityPrefs();
+    if (!chat.pseudo) checkApproved(chat);
   } else if (what === "check") {
     if (chat.status !== "idle") throw new Error(L("quality.working_checked_when_finishes"));
     if (qualityRuns.has(chat.id)) throw new Error(L("common.already_checking"));

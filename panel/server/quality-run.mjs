@@ -9,7 +9,7 @@ import { EVIDENCE } from "./config.mjs";
 import { figmaConfig } from "./figma.mjs";
 import { L, langName, uiLang } from "./i18n.mjs";
 import { qualityPr, qualityToPr } from "./quality-pr.mjs";
-import { commandLanes, qualityName, qualityRuns, qualityScopes, qualityState } from "./quality-state.mjs";
+import { approvedSince, commandLanes, qualityName, qualityRuns, qualityScopes, qualityState } from "./quality-state.mjs";
 import { addSpend } from "./spend.mjs";
 import { CLAUDE } from "./system.mjs";
 import { short } from "./util.mjs";
@@ -17,9 +17,10 @@ import { short } from "./util.mjs";
 // Checks the standards that apply to what the task changed. Manual ones go back to "to confirm" when there are new changes.
 // Returns the failed blocking commands, or null when there was nothing to check.
 export async function runQuality(chat, { force = false, signal } = {}) {
-  if (!force && !chat.qualityDirty) return null;
   if (qualityRuns.has(chat.id)) return null;
+  if (!force && !chat.qualityDirty && !chat.quality?.items?.some((i) => i.state === "untrusted")) return null;
   const applies = qualityScopes(chat).flatMap((s) => qualityState(s).applies);
+  if (!force && !chat.qualityDirty && !approvedSince(chat, applies)) return null;
   const prev = new Map((chat.quality?.items || []).map((i) => [i.key, i]));
   const off = new Set(chat.qualityOff || []);
   // Changed since the last check, repo by repo: the others keep their result.
@@ -102,6 +103,14 @@ export async function runQuality(chat, { force = false, signal } = {}) {
     qualityToPr(chat, name).catch((e) => touch(chat, { t: "error", text: L("quality.couldnt_update_report_pr") + short(e.message, 300) }));
   pruneEvidence(chat);
   return failed;
+}
+
+// The person approved the repo's commands after the task was checked without them: check those now. While Claude works
+// its own Stop does it (and can send it back); this waits in case that check had already started.
+export function checkApproved(chat) {
+  if (chat.archived || !approvedSince(chat, qualityScopes(chat).flatMap((s) => qualityState(s).applies))) return;
+  if (chat.status !== "idle" || qualityRuns.has(chat.id)) { setTimeout(() => checkApproved(chat), 2000).unref(); return; }
+  runQuality(chat).then(() => touch(chat)).catch((e) => touch(chat, { t: "error", text: L("quality.couldnt_check_quality") + short(e.message, 300) }));
 }
 
 // Keep only the screenshots the task still shows: each standard's last check and the one before (to compare).
