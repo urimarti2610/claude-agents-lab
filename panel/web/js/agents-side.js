@@ -1,5 +1,5 @@
 function renderAgentsSide() {
-  renderAgentDock(); renderDelivery();
+  renderAgentDock(); renderQualityDock(); renderDelivery();
   const list = Object.values(current?.agents || {}).reverse();
   $("#sbAgentsBox").hidden = !list.length;
   $("#sbAgents").replaceChildren(...list.map((a) => {
