@@ -620,8 +620,10 @@ async function repoInfo(name, p) {
     git(p, "branch", "--show-current"),
     git(p, "log", "-1", "--format=%ct"),
   ]);
-  const main = common.ok ? path.dirname(common.out) : p;
-  return { name, path: p, branch: branch.out, lastCommit: Number(last.out) || 0, worktreeOf: main !== p ? path.basename(main) : null };
+  // Real paths on both sides: a repo linked into a workspace (a symbolic link) is that repo, not a worktree of it.
+  const real = (x) => { try { return fs.realpathSync(x); } catch { return x; } };
+  const main = common.ok ? real(path.dirname(common.out)) : real(p);
+  return { name, path: p, branch: branch.out, lastCommit: Number(last.out) || 0, worktreeOf: main !== real(p) ? path.basename(main) : null };
 }
 // The project list is served from memory and refreshed in the background once it is 10 s old,
 // so no request waits on the git scan of every repo in ~/dev.
