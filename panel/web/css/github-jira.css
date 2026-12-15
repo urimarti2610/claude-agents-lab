@@ -150,10 +150,20 @@
   .gcommits li a { font: 11px var(--mono); color: var(--accent); text-decoration: none; }
   .gcommits li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
   .gnew { display: grid; gap: 6px; margin: 6px 0; }
-  #jira .jprs { display: grid; gap: 2px; margin-top: 4px; }
-  #jira .jprs .gmeta { font-size: 12px; color: var(--fg-muted); display: flex; gap: 4px 10px; flex-wrap: wrap; align-items: center; min-width: 0; }
-  #jira .jprs a { color: var(--accent); text-decoration: none; font: 12px var(--mono); }
-  #jira .jprs a:hover { text-decoration: underline; }
+  /* PRs of a ticket: one line each, state + link on the left, the same small columns on the right in every line. */
+  #jira .jprs { display: grid; gap: 2px; margin-top: 2px; }
+  #jira .jpr { display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 20px; font-size: 12px; }
+  #jira .jpr > a { color: var(--accent); text-decoration: none; font: 12px var(--mono); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #jira .jpr > a:hover { text-decoration: underline; }
+  #jira .jpr .gst.done { color: var(--done); }
+  #jira .jprst { margin-left: auto; display: grid; grid-template-columns: 14px 30px 44px 14px; gap: 6px; align-items: center; flex: none; }
+  #jira .jprst .gst { font-variant-numeric: tabular-nums; }
+  /* While its PRs are read: a grey line where they will be. */
+  #jira .jprs.skel .bar { height: 10px; border-radius: 4px; background: var(--border-muted); animation: jskel 1.2s ease-in-out infinite; }
+  #jira .jprs.skel .bar:first-child { width: 96px; }
+  #jira .jprs.skel .bar:last-child { width: 72px; margin-left: auto; }
+  @keyframes jskel { 50% { opacity: .4; } }
+  @media (prefers-reduced-motion: reduce) { #jira .jprs.skel .bar { animation: none; } }
   .gst { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; white-space: nowrap; }
   .gst.ok { color: var(--success); } .gst.fail { color: var(--danger); } .gst.pend { color: var(--attention); } .gst.muted { color: var(--fg-muted); }
   .sev { font-size: 11px; font-weight: 600; padding: 0 7px; border-radius: 2em; line-height: 18px; text-transform: uppercase; white-space: nowrap; }
