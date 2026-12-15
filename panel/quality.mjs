@@ -484,11 +484,16 @@ export function reviewImage(file) {
 }
 
 // What Claude reads up front (appended to its system prompt) when a project has standards.
-export function briefing(all) {
-  if (!all.length) return "";
-  const lines = all.map((s) => `- ${s.name}${s.kind === "command" ? ` (the panel runs \`${s.run}\`)` : s.kind === "screens" ? ` (the panel screenshots ${s.url}${s.pages.join(", ")} at ${s.viewports.join("/")} px${s.dark ? ", light and dark" : ""}; fails on JS errors${s.overflow === false ? "" : " and horizontal scroll"}; you get the image paths to look at)`
+// others: the standards of the rest of a workspace's repos, [{ name, standards }]. From its root (`short` false) they are
+// spelled out, each under its repo; from inside one repo, a line saying they exist is enough.
+export function briefing(all, others = [], short = false) {
+  if (!all.length && !others.length) return "";
+  const line = (s) => `- ${s.name}${s.kind === "command" ? ` (the panel runs \`${s.run}\`)` : s.kind === "screens" ? ` (the panel screenshots ${s.url}${s.pages.join(", ")} at ${s.viewports.join("/")} px${s.dark ? ", light and dark" : ""}; fails on JS errors${s.overflow === false ? "" : " and horizontal scroll"}; you get the image paths to look at)`
     : s.kind === "design" ? ` (the panel screenshots ${s.frames.map((f) => `${s.url}${f.page} at ${f.vp} px${f.scheme === "dark" ? " dark" : ""}`).join(", ") || "frames still to add"} and compares each with its design${s.frames.some((f) => parseFigma(f.ref)) ? " in Figma" : ""}: fails above ${s.maxDiff} % different pixels${s.review === false ? "" : " or when a reviewer sees clear differences"}; you get the design, screenshot and diff image paths. Match spacing, sizes, colors and type exactly)` : " (a person confirms it)"}` +
-    (s.files?.length ? `, only when you change ${s.files.join(", ")}` : "") + (s.note ? `. ${s.note}` : ""));
+    (s.files?.length ? `, only when you change ${s.files.join(", ")}` : "") + (s.note ? `. ${s.note}` : "");
+  const lines = all.map(line);
+  if (others.length && short) lines.push(`${all.length ? "\n" : ""}If you also change these other repos of the workspace, the standards in their .claude/quality.json apply there: ${others.map((r) => r.name).join(", ")}.`);
+  else for (const r of others) lines.push(`\nWhen you change files in ${r.name}/ (file patterns are relative to it):`, ...r.standards.map(line));
   return "\n\n# Quality standards of this project\n" +
     "When you finish a task that changed files, the panel checks these. Failing a blocking one sends you back to fix it, so check them yourself before you finish:\n" +
     lines.join("\n");
@@ -498,11 +503,11 @@ export function briefing(all) {
 export function failReason(failed, attempt, L, stopped = []) {
   return L("Todavía no has terminado: no se cumplen los estándares de calidad del proyecto.") + "\n\n" +
     failed.map(({ std, res }) => (std.kind === "design"
-      ? `✗ ${std.name} (${L("comparado con el diseño")}):\n\`\`\`\n${res.out || L("(sin salida)")}\n\`\`\`` + (res.dir && res.shots?.length ? "\n" + L("Imágenes (míralas con Read; en la de diferencias, lo rojo es distinto):") + "\n" + res.shots.filter((x) => x.file && x.ref).map((x) => `- ${x.page} ${x.vp} px: ` + L("diseño {d}, página {p}, diferencias {x}", { d: path.join(res.dir, x.ref), p: path.join(res.dir, x.file), x: path.join(res.dir, x.diff) })).join("\n") : "")
+      ? `✗ ${std.repo ? std.repo + ": " : ""}${std.name} (${L("comparado con el diseño")}):\n\`\`\`\n${res.out || L("(sin salida)")}\n\`\`\`` + (res.dir && res.shots?.length ? "\n" + L("Imágenes (míralas con Read; en la de diferencias, lo rojo es distinto):") + "\n" + res.shots.filter((x) => x.file && x.ref).map((x) => `- ${x.page} ${x.vp} px: ` + L("diseño {d}, página {p}, diferencias {x}", { d: path.join(res.dir, x.ref), p: path.join(res.dir, x.file), x: path.join(res.dir, x.diff) })).join("\n") : "")
       : std.kind === "screens"
-      ? `✗ ${std.name} (${L("capturas de {u}", { u: std.url })}):\n\`\`\`\n${res.out || L("(sin salida)")}\n\`\`\`` + (res.dir && res.shots?.length ? "\n" + L("Capturas (míralas con Read):") + " " + res.shots.filter((x) => !x.failed).map((x) => path.join(res.dir, x.file)).join(", ") : "")
-      : `✗ ${std.name} (${L("{r} salió con código {c}", { r: "`" + std.run + "`", c: res.code ?? "?" })}):\n\`\`\`\n${res.out || L("(sin salida)")}\n\`\`\``) + (std.note ? `\n${L("Nota:")} ${std.note}` : "")).join("\n\n") +
-    (stopped.length ? "\n\n" + L("Sin comprobar todavía (se paró al fallar «{x}»): {l}. Se comprobarán todos cuando termines otra vez.", { x: stopped[0].stoppedBy, l: stopped.map((i) => i.name).join(", ") }) : "") +
+      ? `✗ ${std.repo ? std.repo + ": " : ""}${std.name} (${L("capturas de {u}", { u: std.url })}):\n\`\`\`\n${res.out || L("(sin salida)")}\n\`\`\`` + (res.dir && res.shots?.length ? "\n" + L("Capturas (míralas con Read):") + " " + res.shots.filter((x) => !x.failed).map((x) => path.join(res.dir, x.file)).join(", ") : "")
+      : `✗ ${std.repo ? std.repo + ": " : ""}${std.name} (${L("{r} salió con código {c}", { r: "`" + std.run + "`", c: res.code ?? "?" })}):\n\`\`\`\n${res.out || L("(sin salida)")}\n\`\`\``) + (std.note ? `\n${L("Nota:")} ${std.note}` : "")).join("\n\n") +
+    (stopped.length ? "\n\n" + L("Sin comprobar todavía (se paró al fallar «{x}»): {l}. Se comprobarán todos cuando termines otra vez.", { x: stopped[0].stoppedBy, l: stopped.map((i) => (i.repo ? `${i.repo}: ` : "") + i.name).join(", ") }) : "") +
     "\n\n" + L("Arréglalo y termina otra vez; el panel lo volverá a comprobar (intento {a} de {m}). Si no se puede cumplir (p. ej. el fallo no tiene que ver con tu cambio), explícalo y para.", { a: attempt, m: MAX_ATTEMPTS });
 }
 

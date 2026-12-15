@@ -35,6 +35,7 @@ import { cutTurn, readUuids } from "./queue.mjs";
 import { isAgentEvent, settledStatus, stillRunning } from "./background.mjs";
 import { addPrs, createsPr, deliveryBriefing, pendingPrs, prsIn, prState } from "./delivery.mjs";
 import { createAccount } from "./account.mjs";
+import { branchPr, noteRepo, parseStatus, repoOfPath, shellWork } from "./repos.mjs";
 
 const PORT = Number(process.env.CLAUDE_PANEL_PORT || 4777);
 // The projects folder: every folder directly inside it is a project. Chosen in the page (setup wizard,
@@ -1164,8 +1165,10 @@ function purgeEstado() {
 }
 
 function summary(c) {
-  const { log, agents, draft, touched, work, ...rest } = c; // the draft can be long: only the open task (GET /api/chats/:id) carries it
+  const { log, agents, draft, touched, work, repoWork, shellDir, ...rest } = c; // the draft can be long: only the open task (GET /api/chats/:id) carries it
   if (rest.quality?.blockedSig) rest.quality = { ...rest.quality, blockedSig: undefined };
+  // The other repos it works in: the page only needs their names.
+  if (repoWork) rest.repoWork = Object.keys(repoWork);
   return { ...rest, agents: agentsLite(agents), running: runtime.has(c.id), chromeOn: chromeOn(c), extIdle: extIdle(c), hasDraft: !!draft };
 }
 
@@ -1329,7 +1332,7 @@ function startRuntime(chat) {
     });
 
   const shared = sharedDoc(chat.project) ? projectContext.briefing(chat.project, briefSkip(chat.project)) : "";
-  const brief = [qualityBriefing(chat), langBriefing(chat), deliveryBriefing(chat.delivery), guideOn(chat.project) && guideBriefing(), shared].filter(Boolean).join("\n\n");
+  const brief = [repoBriefing(chat), qualityBriefing(chat), langBriefing(chat), deliveryBriefing(chat.delivery), guideOn(chat.project) && guideBriefing(), shared].filter(Boolean).join("\n\n");
   const q = query({
     prompt: input.iter(),
     options: {
@@ -1446,7 +1449,7 @@ function handleMessage(chat, msg) {
         if (b.type === "tool_use") {
           notePrCall(chat, b);
           noteExt(chat, b.name, b.input, b.id, true);
-          noteTouched(chat, b.name, b.input);
+          noteTouched(chat, b.name, b.input, true);
           const d = describeTool(b.name, b.input);
           a.last = d.text; a.seen = (a.seen || 0) + 1; a.tools = Math.max(a.tools, a.seen);
           agentStep(chat, a, { k: "tool", icon: d.icon, text: d.text });
@@ -1895,33 +1898,45 @@ const EDIT_TOOLS = /^(Edit|MultiEdit|Write|NotebookEdit)$/;
 // The folder whose files are checked: the task's, or the copy (worktree) of its repo where it last worked.
 const qualityDir = (chat) => (chat.workdir && fs.existsSync(chat.workdir) ? chat.workdir : chat.cwd);
 const workText = new Map(); // chat id -> this turn's commands and edited paths, to know which copies it names
-function noteTouched(chat, name, inp) {
+function noteTouched(chat, name, inp, sub = false) {
   const abs = EDIT_TOOLS.test(name) ? inp?.file_path || inp?.notebook_path : "", said = abs || (name === "Bash" ? inp?.command : "");
   if (typeof said !== "string" || !said) return;
   (chat.work ||= {}).pending = true;
   workText.set(chat.id, ((workText.get(chat.id) || "") + "\n" + said).slice(-200_000));
-  if (!abs) return;
+  if (!abs) return noteShell(chat, inp, sub);
   const dir = qualityDir(chat), full = path.resolve(chat.cwd, abs), rel = path.relative(dir, full).split(path.sep).join("/");
+  // In a workspace: which repo it belongs to, also outside the task's own folder.
+  const hit = workspaceRepo(chat, full), home = homeRepo(chat);
+  if (hit) {
+    noteRepo(chat, home, { ...hit, file: true });
+    if (hit.name !== home) qualityChanged(chat, hit.name);
+  }
   if (!rel || rel.startsWith("../") || path.isAbsolute(rel)) return;
   // Inside a copy that hangs from this folder (.claude/worktrees/x): git says it, as that copy's.
   for (let d = path.dirname(full); d !== dir && d.startsWith(dir); d = path.dirname(d)) { try { if (fs.statSync(path.join(d, ".git")).isFile()) return; } catch {} }
   addTouched(chat, [rel]);
 }
 function addTouched(chat, files) {
+  qualityChanged(chat, homeRepo(chat));
+  chat.touched = [...new Set([...(chat.touched || []), ...files])].slice(-500);
+}
+// Something changed in a repo since its standards were checked: only those are checked again.
+function qualityChanged(chat, repo) {
   chat.qualityDirty = true;
   chat.qualityEdited = true; // changed something since it was last sent back
-  chat.touched = [...new Set([...(chat.touched || []), ...files])].slice(-500);
+  const list = (chat.dirtyRepos ||= []);
+  if (!list.includes(repo)) list.push(repo);
 }
 // The turn is ending: what did it change, and where? Since the message that started it, or the last time this looked.
 async function lookAtWork(chat) {
   if (!chat.work?.pending) return;
   const text = workText.get(chat.id) || "", say = (t, v) => touch(chat, { t: "system", icon: "alert", text: L(t, v) });
   let found;
-  const top = await repoRoot(chat.cwd);
+  const top = await repoRoot(chat.cwd), home = homeRepo(chat);
   try {
     const proj = projects().find((p) => p.name === chat.project);
     found = await workSince({
-      repos: top ? [chat.cwd] : proj?.workspace ? proj.repos.filter((r) => !r.worktreeOf).map((r) => r.path) : [],
+      repos: top ? [chat.cwd, ...Object.entries(chat.repoWork || {}).filter(([n, w]) => n !== home && fs.existsSync(w.dir)).map(([, w]) => w.dir)] : proj?.workspace ? proj.repos.filter((r) => !r.worktreeOf).map((r) => r.path) : [],
       since: chat.work.since || chat.asks.at(-1)?.ts || Date.now(), text, known: chat.work.copies || [],
       busy: [...chats.values()].filter((c) => c.id !== chat.id && !c.archived && c.status !== "idle").flatMap((c) => [c.cwd, c.workdir].filter(Boolean)),
     });
@@ -1929,9 +1944,20 @@ async function lookAtWork(chat) {
   workText.delete(chat.id);
   chat.work.pending = false;
   // Each one as the folder to check and the files in it: a task may work in a folder of the repo, or above several repos.
-  const places = new Map();
-  for (const w of found) {
+  const places = new Map(), latest = new Map(); // repo -> the copy of it where the latest change is
+  for (const [i, w] of found.entries()) {
     if (w.shared) { say("Calidad: hay cambios en {d}, pero otra tarea trabaja ahí ahora: no sé de quién son y no los compruebo.", { d: tilde(w.root) }); continue; }
+    // In a workspace, each repo keeps its own list and is checked on its own. The latest one is where it works now.
+    const hit = workspaceRepo(chat, w.root);
+    if (hit && hit.name !== home) {
+      const last = latest.get(hit.name);
+      if (last) { say("Calidad: compruebo {d}, donde se trabajó lo último. También hay cambios en {o}, sin comprobar.", { d: tilde(last), o: tilde(w.root) }); continue; }
+      latest.set(hit.name, w.root);
+      for (const rel of w.files) noteRepo(chat, home, { name: hit.name, dir: hit.dir, rel, file: true }, i === 0);
+      qualityChanged(chat, hit.name);
+      if (!w.home) { chat.work.copies = [...new Set([w.root, ...(chat.work.copies || [])])].slice(0, 10); continue; }
+      if (top) continue;
+    }
     const under = top ? path.relative(top, real(chat.cwd)) : "", sub = path.join(w.root, under);
     const dir = w.home ? chat.cwd : fs.existsSync(sub) ? sub : w.root;
     const prefix = top && dir !== w.root && under ? under.split(path.sep).join("/") + "/" : "", into = !top && w.home ? path.relative(chat.cwd, w.repo) + "/" : "";
@@ -1950,15 +1976,71 @@ async function lookAtWork(chat) {
   if (dir !== chat.cwd && quality.readRepo(chat.cwd).exists && !quality.readRepo(dir).exists) say("Calidad: {d} no tiene los estándares del repo ({f}), así que no se comprueban ahí.", { d: tilde(dir), f: quality.REPO_FILE });
 }
 
-function qualityState(chat) {
-  const { repo, all } = quality.standardsFor(qualityDir(chat), qualityPrefs.standards);
-  const hasCommands = repo.standards.some((s) => s.kind !== "manual"); // commands, and screenshots (they start the app)
-  const trusted = !hasCommands || qualityPrefs.trusted.includes(repo.hash);
-  return { repo, all, trusted, hasCommands, applies: all.filter((s) => quality.matches(s, chat.touched || [])) };
+// ---------- the repos a task works in (see repos.mjs) ----------
+const workspaceOf = (project) => projects().find((p) => p.name === project && p.workspace);
+const workspaceRepo = (chat, abs) => { const ws = workspaceOf(chat.project); return ws ? repoOfPath(ws.repos, abs) : null; };
+// The repo the task's own folder belongs to; "" at the root of a workspace and in a project that is a single repo.
+const homeRepo = (chat) => chat.repo || locate(chat.cwd).repo;
+// A command that commits, pushes or opens a PR in a repo: the task works there too, whoever edited the files.
+function noteShell(chat, inp, sub) {
+  if (!workspaceOf(chat.project)) return;
+  const { dirs, cwd } = shellWork(inp?.command, chat.shellDir || chat.cwd);
+  for (const d of dirs) { const hit = workspaceRepo(chat, d); if (hit) noteRepo(chat, homeRepo(chat), hit); }
+  // The main conversation's shell stays where a cd left it (inside the task's folder); a subagent's does not.
+  if (!sub) chat.shellDir = cwd === chat.cwd || !cwd.startsWith(chat.cwd + path.sep) ? undefined : cwd;
+}
+// The checkout of one repo for a task: its own folder, the copy it works in, or the workspace's.
+function repoDir(chat, name) {
+  if (!name || name === homeRepo(chat)) return qualityDir(chat);
+  const w = chat.repoWork && Object.hasOwn(chat.repoWork, name) ? chat.repoWork[name] : null;
+  if (w && fs.existsSync(w.dir)) return w.dir;
+  return projectTarget(chat.project, name).target?.path || chat.cwd;
+}
+// Each folder with standards of its own: the task's, and every other repo it has changed. `at` tells apart
+// the keys of standards with the same name in two repos.
+function qualityScopes(chat) {
+  const home = homeRepo(chat), ws = workspaceOf(chat.project);
+  const touched = chat.touched || [];
+  const root = ws && !home && chat.cwd === ws.path;
+  // A task from before the panel told repos apart: its files say where it worked.
+  if (root && !chat.repoWork) for (const f of touched) { const hit = repoOfPath(ws.repos, path.join(chat.cwd, f)); if (hit) noteRepo(chat, "", { ...hit, file: true }); }
+  const inRepo = (f) => ws.repos.some((r) => f.startsWith(r.name + "/"));
+  return [
+    // At the root, your own standards are checked in each repo; here, only for files outside all of them.
+    { repo: home, at: "", cwd: qualityDir(chat), touched, mine: root ? touched.filter((f) => !inRepo(f)) : touched },
+    ...Object.entries(chat.repoWork || {}).filter(([name, w]) => name !== home && fs.existsSync(w.dir))
+      .map(([name, w]) => ({ repo: name, at: "@" + name, cwd: w.dir, touched: w.touched, mine: w.touched })),
+  ];
+}
+// One of them by name; a repo the task has not changed yet shows what it would be held to.
+function qualityScope(chat, name = "") {
+  const home = homeRepo(chat);
+  if (!name || name === home) return qualityScopes(chat)[0];
+  return qualityScopes(chat).find((s) => s.repo === name) || { repo: name, at: "@" + name, cwd: repoDir(chat, name), touched: [], mine: [] };
 }
 
+function qualityState(scope) {
+  const { repo, all } = quality.standardsFor(scope.cwd, qualityPrefs.standards);
+  const hasCommands = repo.standards.some((s) => s.kind !== "manual"); // commands, and screenshots (they start the app)
+  const trusted = !hasCommands || qualityPrefs.trusted.includes(repo.hash);
+  const applies = all.filter((s) => quality.matches(s, s.scope === "me" ? scope.mine : scope.touched))
+    .map((s) => ({ ...s, key: s.key + scope.at, cwd: scope.cwd, trusted, ...(scope.repo && { repo: scope.repo }) }));
+  return { repo, all, trusted, hasCommands, applies };
+}
+const qualityName = (x) => (x.repo ? `${x.repo}: ${x.name}` : x.name);
+
 function qualityBriefing(chat) {
-  try { return quality.briefing(qualityState(chat).all); } catch { return ""; }
+  try {
+    const ws = workspaceOf(chat.project), home = homeRepo(chat);
+    const others = (ws?.repos || []).filter((r) => r.name !== home && !r.worktreeOf).map((r) => ({ name: r.name, standards: quality.readRepo(r.path).standards })).filter((r) => r.standards.length);
+    return quality.briefing(quality.standardsFor(qualityDir(chat), qualityPrefs.standards).all, others, !!home);
+  } catch { return ""; }
+}
+// At the root of a workspace with a repo picked in the panel: what a request that names none is about.
+function repoBriefing(chat) {
+  const ws = workspaceOf(chat.project);
+  if (!ws || homeRepo(chat) || !chat.activeRepo || !ws.repos.some((r) => r.name === chat.activeRepo)) return "";
+  return `# Repos of this project\n\nThis folder holds several git repos: ${ws.repos.filter((r) => !r.worktreeOf).map((r) => r.name).join(", ")}. The person has "${chat.activeRepo}" selected in the panel: when a request doesn't say which repo it is about, take that one. Each repo has its own branch, pull requests and standards.`;
 }
 
 // Checks the standards that apply to what the task changed. Manual ones go back to "to confirm" when there are new changes.
@@ -1966,26 +2048,30 @@ function qualityBriefing(chat) {
 async function runQuality(chat, { force = false, signal } = {}) {
   if (!force && !chat.qualityDirty) return null;
   if (qualityRuns.has(chat.id)) return null;
-  const st = qualityState(chat), cwd = qualityDir(chat);
+  const applies = qualityScopes(chat).flatMap((s) => qualityState(s).applies);
   const prev = new Map((chat.quality?.items || []).map((i) => [i.key, i]));
   const off = new Set(chat.qualityOff || []);
-  const fresh = chat.qualityDirty;
-  if (!st.applies.length) {
-    chat.qualityDirty = false;
+  // Changed since the last check, repo by repo: the others keep their result.
+  const dirty = chat.dirtyRepos && new Set(chat.dirtyRepos);
+  const freshIn = (s) => !!chat.qualityDirty && (!dirty || dirty.has(s.repo || ""));
+  const settled = (s) => !force && !freshIn(s) && !off.has(s.key) && /^(pass|fail|todo|setup)$/.test(prev.get(s.key)?.state || "");
+  const clean = () => { chat.qualityDirty = false; chat.dirtyRepos = []; };
+  if (!applies.length) {
+    clean();
     if (chat.quality) { chat.quality.items = []; chat.quality.at = Date.now(); }
     return null;
   }
   const ac = new AbortController();
   signal?.addEventListener("abort", () => ac.abort());
   qualityRuns.set(chat.id, ac);
-  const items = st.applies.map((s) => ({
-    key: s.key, scope: s.scope, name: s.name, kind: s.kind, run: s.kind === "screens" ? `${s.url}${s.pages.length === 1 ? s.pages[0] : ""}` : s.kind === "design" ? s.url : s.run, note: s.note, blocking: s.blocking !== false,
+  const items = applies.map((s) => settled(s) ? prev.get(s.key) : ({
+    key: s.key, ...(s.repo && { repo: s.repo }), scope: s.scope, name: s.name, kind: s.kind, run: s.kind === "screens" ? `${s.url}${s.pages.length === 1 ? s.pages[0] : ""}` : s.kind === "design" ? s.url : s.run, note: s.note, blocking: s.blocking !== false,
     ...((s.kind === "screens" || s.kind === "design") && prev.get(s.key)?.shots && { prev: { dir: prev.get(s.key).dir, shots: prev.get(s.key).shots } }),
     ...(s.kind === "design" && { maxDiff: s.maxDiff }),
     state: off.has(s.key) ? "skip"
-      : s.kind === "manual" ? (!fresh && prev.get(s.key)?.state === "pass" ? "pass" : "todo")
-      : s.scope === "repo" && !st.trusted ? "untrusted" : "queued",
-    ...(s.kind === "manual" && !fresh && prev.get(s.key)?.by && { by: prev.get(s.key).by }),
+      : s.kind === "manual" ? (!freshIn(s) && prev.get(s.key)?.state === "pass" ? "pass" : "todo")
+      : s.scope === "repo" && !s.trusted ? "untrusted" : "queued",
+    ...(s.kind === "manual" && !freshIn(s) && prev.get(s.key)?.by && { by: prev.get(s.key).by }),
   }));
   chat.quality = { ...(chat.quality || {}), items, at: Date.now(), running: true };
   const failed = [];
@@ -2002,26 +2088,26 @@ async function runQuality(chat, { force = false, signal } = {}) {
   };
   const runOne = async (it) => {
     if (stop.signal.aborted) return;
-    const std = st.applies.find((s) => s.key === it.key);
-    it.state = "running"; running.add(it.name); showActivity(); touch(chat);
+    const std = applies.find((s) => s.key === it.key), name = qualityName(it);
+    it.state = "running"; running.add(name); showActivity(); touch(chat);
     let res;
     try {
       if (std.kind === "screens" || std.kind === "design") {
         const dir = `${Date.now().toString(36)}-${std.id}`, out = path.join(EVIDENCE, chat.id, dir);
-        res = std.kind === "screens" ? await quality.runScreens(std, cwd, out, stop.signal, L)
-          : await quality.runDesign(std, cwd, out, stop.signal, { figmaToken: figmaConfig()?.token, review: designReview, L });
+        res = std.kind === "screens" ? await quality.runScreens(std, std.cwd, out, stop.signal, L)
+          : await quality.runDesign(std, std.cwd, out, stop.signal, { figmaToken: figmaConfig()?.token, review: designReview, L });
         res.dir = out;
         Object.assign(it, { dir, shots: res.shots.map(({ page, vp, scheme, file, ref, diff, pct, size, review, source, status, errors, overflow, failed }) =>
           std.kind === "screens" ? { page, vp, scheme, file: failed ? null : file, status, errors: errors.slice(0, 5), overflow, failed }
             : { page, vp, scheme, file, ref, diff, pct, size, review, source, status, errors: errors.slice(0, 5), failed }) });
-      } else res = await quality.runCommand(std, cwd, stop.signal, L);
+      } else res = await quality.runCommand(std, std.cwd, stop.signal, L);
     } catch (e) { res = { ok: false, code: null, out: short(String(e?.message || e), 2000), ms: 0 }; }
-    finally { running.delete(it.name); showActivity(); }
+    finally { running.delete(name); showActivity(); }
     // Cut short: by the person (it stays to check) or by another standard's blocking failure.
     if (stop.signal.aborted) { Object.assign(it, ac.signal.aborted ? { state: "queued" } : { state: "stopped", stoppedBy: firstFail }); touch(chat); return; }
     if (res.setup) { Object.assign(it, { state: "setup", out: res.out, figma: !!res.figma, ms: res.ms }); touch(chat); return; }
     Object.assign(it, { state: res.ok ? "pass" : "fail", out: res.out, code: res.code, ms: res.ms });
-    if (!res.ok && it.blocking) { failed.push({ std, res }); firstFail ||= it.name; stop.abort(); }
+    if (!res.ok && it.blocking) { failed.push({ std, res }); firstFail ||= name; stop.abort(); }
     touch(chat);
   };
   // Blocking ones first, the quickest last time first. Screenshots and design comparisons go one after another
@@ -2039,10 +2125,10 @@ async function runQuality(chat, { force = false, signal } = {}) {
     chat.quality.running = false;
     if (chat.activity?.startsWith(L("Comprobando calidad: {x}", { x: "" }))) { chat.activity = activity; chat.activityIcon = icon; }
   }
-  if (!ac.signal.aborted) chat.qualityDirty = false;
+  if (!ac.signal.aborted) clean();
   // Attached to its PR once: the comment follows each later check (same comment, new images).
-  if (!ac.signal.aborted && chat.quality.pr?.commentId)
-    qualityToPr(chat).catch((e) => touch(chat, { t: "error", text: L("No se pudo actualizar el informe en la PR: ") + short(e.message, 300) }));
+  if (!ac.signal.aborted) for (const name of ["", ...Object.keys(chat.quality.prs || {})]) if (qualityPr(chat, name)?.commentId)
+    qualityToPr(chat, name).catch((e) => touch(chat, { t: "error", text: L("No se pudo actualizar el informe en la PR: ") + short(e.message, 300) }));
   pruneEvidence(chat);
   return failed;
 }
@@ -2071,20 +2157,27 @@ function ghInput(args, input, { cwd = DEV, timeout = 60_000 } = {}) {
   });
 }
 const prAttaching = new Set();
-async function qualityToPr(chat) {
-  const items = chat.quality?.items || [];
+// One report per repo, each on its own PR: the task's own repo in `quality.pr`, the others in `quality.prs`.
+const qualityPr = (chat, name) => (!name || name === homeRepo(chat) ? chat.quality?.pr : chat.quality?.prs?.[name]);
+function setQualityPr(chat, name, pr) {
+  const own = !name || name === homeRepo(chat), box = own ? chat.quality : (chat.quality.prs ||= {}), key = own ? "pr" : name;
+  if (pr) box[key] = pr; else delete box[key];
+}
+async function qualityToPr(chat, name = "") {
+  const home = homeRepo(chat), cwd = repoDir(chat, name), lock = chat.id + "\n" + (name || home);
+  const items = (chat.quality?.items || []).filter((i) => (i.repo ?? home) === (name || home));
   if (!items.length) throw new Error(L("Aún no hay resultados que adjuntar"));
   if (qualityRuns.has(chat.id)) throw new Error(L("Ya se está comprobando"));
-  if (prAttaching.has(chat.id)) throw new Error(L("Ya se está adjuntando"));
-  prAttaching.add(chat.id);
+  if (prAttaching.has(lock)) throw new Error(L("Ya se está adjuntando"));
+  prAttaching.add(lock);
   try {
     let pr;
-    try { pr = await ghJSON(["pr", "view", "--json", "number,url,state,headRefOid"], { cwd: qualityDir(chat) }); }
+    try { pr = await ghJSON(["pr", "view", "--json", "number,url,state,headRefOid"], { cwd }); }
     catch (e) { throw new Error(/no pull requests? found/i.test(e.message) ? L("Esta rama aún no tiene PR: ábrela y vuelve a intentarlo") : e.message); }
     const m = /github\.com\/([^/]+\/[^/]+)\/pull\/(\d+)/.exec(pr?.url || "");
     if (!m) throw new Error(L("Esta rama aún no tiene PR: ábrela y vuelve a intentarlo"));
     const repo = m[1], number = Number(m[2]);
-    const [head, status] = await Promise.all([git(qualityDir(chat), "rev-parse", "HEAD"), git(qualityDir(chat), "status", "--porcelain")]);
+    const [head, status] = await Promise.all([git(cwd, "rev-parse", "HEAD"), git(cwd, "status", "--porcelain")]);
     // Upload this check's images (not the previous check's), each once.
     const seen = new Map();
     for (const [it, f] of quality.reportFiles(items)) {
@@ -2116,7 +2209,7 @@ async function qualityToPr(chat) {
       when: new Date().toLocaleString(pubLang(chat) === "en" ? "en-GB" : "es-ES", { dateStyle: "medium", timeStyle: "short" }), L: pubL(chat),
     });
     // The comment we wrote before: remembered, or found again by its marker among the person's own comments.
-    const prev = chat.quality.pr?.number === number && chat.quality.pr.repo === repo ? chat.quality.pr.commentId : null;
+    const was = qualityPr(chat, name), prev = was?.number === number && was.repo === repo ? was.commentId : null;
     let id = prev;
     if (!id) {
       const me = await ghJSON(["api", "user", "--jq", "{login: .login}"]).catch(() => null);
@@ -2125,10 +2218,11 @@ async function qualityToPr(chat) {
     }
     let cm = id ? await ghInput(["api", "-X", "PATCH", `repos/${repo}/issues/comments/${id}`, "--input", "-"], { body }).catch(() => null) : null;
     if (!cm) cm = await ghInput(["api", "-X", "POST", `repos/${repo}/issues/${number}/comments`, "--input", "-"], { body });
-    chat.quality.pr = { repo, number, url: pr.url, commentId: cm.id, commentUrl: cm.html_url, at: Date.now(), sha: head.ok ? head.out.slice(0, 7) : "" };
+    const done = { repo, number, url: pr.url, commentId: cm.id, commentUrl: cm.html_url, at: Date.now(), sha: head.ok ? head.out.slice(0, 7) : "" };
+    setQualityPr(chat, name, done);
     touch(chat);
-    return chat.quality.pr;
-  } finally { prAttaching.delete(chat.id); }
+    return done;
+  } finally { prAttaching.delete(lock); }
 }
 
 // ---------- the repo's standards go to GitHub by themselves ----------
@@ -2147,10 +2241,10 @@ async function qualityRoot(cwd) {
   return { root, file: path.posix.join(prefix, quality.REPO_FILE.split(path.sep).join("/")) };
 }
 // Resolves once the upload has started (so the answer to the save already says "running"); the result comes as a chat event.
-async function qualityPublish(chat) {
-  const where = await qualityRoot(qualityDir(chat));
+async function qualityPublish(chat, cwd = qualityDir(chat)) {
+  const where = await qualityRoot(cwd);
   if (!where) return;
-  rootOf.set(qualityDir(chat), where.root);
+  rootOf.set(cwd, where.root);
   const cur = publishing.get(where.root);
   if (cur) { cur.again = true; return; }
   const job = { again: false };
@@ -2158,7 +2252,7 @@ async function qualityPublish(chat) {
   published.set(where.root, { state: "running" });
   (async () => {
     try {
-      do { job.again = false; published.set(where.root, await publishOnce(chat, where)); } while (job.again);
+      do { job.again = false; published.set(where.root, await publishOnce(chat, where, cwd)); } while (job.again);
     } catch (e) { published.set(where.root, { state: "error", error: short(e.message, 300) }); }
     finally { publishing.delete(where.root); }
     const p = published.get(where.root);
@@ -2171,14 +2265,14 @@ async function qualityPublish(chat) {
 }
 // Standards saved before this existed (or by hand) and never committed: opening the dialog uploads them too, once per run.
 const caughtUp = new Set();
-async function qualityCatchUp(chat) {
-  if (caughtUp.has(qualityDir(chat)) || rootOf.has(qualityDir(chat))) return;
-  caughtUp.add(qualityDir(chat));
-  if (!quality.readRepo(qualityDir(chat)).exists) return;
-  const where = await qualityRoot(qualityDir(chat));
-  if (where && !(await git(where.root, "ls-files", "--error-unmatch", "--", where.file)).ok) await qualityPublish(chat).catch(() => {});
+async function qualityCatchUp(chat, cwd = qualityDir(chat)) {
+  if (caughtUp.has(cwd) || rootOf.has(cwd)) return;
+  caughtUp.add(cwd);
+  if (!quality.readRepo(cwd).exists) return;
+  const where = await qualityRoot(cwd);
+  if (where && !(await git(where.root, "ls-files", "--error-unmatch", "--", where.file)).ok) await qualityPublish(chat, cwd).catch(() => {});
 }
-async function publishOnce(chat, { root, file }) {
+async function publishOnce(chat, { root, file }, cwd) {
   const L = pubL(chat); // what goes to GitHub, in the project's publishing language
   const tracked = await git(root, "ls-files", "--error-unmatch", "--", file);
   if (!tracked.ok) {
@@ -2193,7 +2287,7 @@ async function publishOnce(chat, { root, file }) {
   try { info = await ghJSON(["repo", "view", "--json", "nameWithOwner,defaultBranchRef"], { cwd: root }); } catch { return { state: "local" }; }
   const repo = info?.nameWithOwner, base = info?.defaultBranchRef?.name;
   if (!REPO_RE.test(repo || "") || !base) return { state: "local" };
-  const content = fs.readFileSync(path.join(qualityDir(chat), quality.REPO_FILE), "utf8");
+  const content = fs.readFileSync(path.join(cwd, quality.REPO_FILE), "utf8");
   const url = `repos/${repo}/contents/${file.split("/").map(encodeURIComponent).join("/")}`;
   const open = (await ghJSON(["pr", "list", "--repo", repo, "--head", QUALITY_BRANCH, "--state", "open", "--json", "number,url"]))?.[0];
   if ((await ghFile(repo, file, base)) === content) {
@@ -2571,18 +2665,19 @@ async function qualityStop(chat, input, signal) {
   const sig = failed.map((f) => f.std.key + "\n" + f.res.out).join("\n");
   if (q.blockedSig === sig && !chat.qualityEdited) {
     q.gaveUp = true;
-    touch(chat, { t: "system", icon: "alert", text: L("Calidad: falla {x}. Claude no ha cambiado nada y explica por qué; decide tú.", { x: failed.map((f) => f.std.name).join(", ") }) });
+    touch(chat, { t: "system", icon: "alert", text: L("Calidad: falla {x}. Claude no ha cambiado nada y explica por qué; decide tú.", { x: failed.map((f) => qualityName(f.std)).join(", ") }) });
     return {};
   }
   if ((q.attempts || 0) >= quality.MAX_ATTEMPTS) {
     q.gaveUp = true;
-    touch(chat, { t: "error", text: L("Calidad: sigue fallando {x} tras {n} intentos. Revísalo tú.", { x: failed.map((f) => f.std.name).join(", "), n: quality.MAX_ATTEMPTS }) });
+    touch(chat, { t: "error", text: L("Calidad: sigue fallando {x} tras {n} intentos. Revísalo tú.", { x: failed.map((f) => qualityName(f.std)).join(", "), n: quality.MAX_ATTEMPTS }) });
     return {};
   }
   q.attempts = (q.attempts || 0) + 1;
   q.blockedSig = sig; chat.qualityEdited = false;
   chat.qualityDirty = true; // the fix may come through Bash, which we don't see: check again at the next stop
-  touch(chat, { t: "system", icon: "alert", text: L("Calidad: falla {x}. Claude sigue para arreglarlo ({a} de {n}).", { x: failed.map((f) => f.std.name).join(", "), a: q.attempts, n: quality.MAX_ATTEMPTS }) });
+  chat.dirtyRepos = [...new Set([...failed.map((f) => f.std.repo || ""), ...q.items.filter((i) => i.state === "stopped").map((i) => i.repo || "")])];
+  touch(chat, { t: "system", icon: "alert", text: L("Calidad: falla {x}. Claude sigue para arreglarlo ({a} de {n}).", { x: failed.map((f) => qualityName(f.std)).join(", "), a: q.attempts, n: quality.MAX_ATTEMPTS }) });
   return { decision: "block", reason: quality.failReason(failed, q.attempts, L, q.items.filter((i) => i.state === "stopped")) };
 }
 
@@ -2629,8 +2724,8 @@ function qualitySuggestions(cwd) {
 
 // Proposals tailored by Claude: it reads what the repo says about itself (no tools, nothing runs) plus what the
 // person tells about their team, and answers with standards for them to review. Nothing is saved here.
-async function qualityPropose(chat, about) {
-  const cwd = chat.cwd;
+async function qualityPropose(scope, about) {
+  const cwd = scope.cwd;
   const read = (f, n = 3000) => { try { return fs.readFileSync(path.join(cwd, f), "utf8").slice(0, n); } catch { return ""; } };
   const pkg = readJSON(path.join(cwd, "package.json"), null);
   let root = [];
@@ -2647,7 +2742,7 @@ async function qualityPropose(chat, about) {
     ...workflows.map((f) => [".github/workflows/" + f, read(".github/workflows/" + f, 2000)]),
     ["CODEOWNERS", read(".github/CODEOWNERS", 800) || read("CODEOWNERS", 800)],
     ["Equipo", people ? `${people} personas han hecho commits en el último año` : ""],
-    ["Estándares que ya tiene", JSON.stringify(qualityState(chat).all.map(({ name, kind, run }) => ({ name, kind, run })))],
+    ["Estándares que ya tiene", JSON.stringify(qualityState(scope).all.map(({ name, kind, run }) => ({ name, kind, run })))],
     ["Lo que cuenta la persona de su app, equipo o empresa", String(about || "").slice(0, 2000)],
   ].filter(([, v]) => v);
   const prompt = parts.map(([k, v]) => `## ${k}\n${v}`).join("\n\n") + `
@@ -2690,50 +2785,52 @@ Escribe en el idioma de la persona (${uiLang === "en" ? "English" : "español"})
 }
 const PROPOSE_MODEL = process.env.CLAUDE_PANEL_PROPOSE_MODEL || "sonnet";
 
-function qualityPayload(chat) {
-  const st = qualityState(chat);
+function qualityPayload(chat, name = "") {
+  const scope = qualityScope(chat, name), st = qualityState(scope);
   return {
+    name: scope.repo,
     repo: { file: quality.REPO_FILE, exists: st.repo.exists, hash: st.repo.hash, error: st.repo.error || null, standards: st.repo.standards, trusted: st.trusted, hasCommands: st.hasCommands },
     mine: qualityPrefs.standards,
     applies: st.applies.map((s) => s.key),
-    touched: (chat.touched || []).length,
+    touched: scope.touched.length,
     off: chat.qualityOff || [],
     quality: chat.quality || null,
     running: qualityRuns.has(chat.id),
     figma: figmaConfig() ? { configured: true, handle: figmaConfig().handle || "" } : { configured: false },
     busy: chat.status !== "idle",
-    suggestions: qualitySuggestions(qualityDir(chat)),
-    publish: published.get(rootOf.get(qualityDir(chat))) || null,
+    suggestions: qualitySuggestions(scope.cwd),
+    publish: published.get(rootOf.get(scope.cwd)) || null,
   };
 }
 
 // A folder open with no task: the dialog works on its standards through a stand-in with nothing touched yet.
 // Only what the dialog does (read, save, publish, propose, trust); checks belong to a task.
-function projectQualityChat(project) {
-  const { proj, target } = projectTarget(String(project || ""), "");
-  return { id: "project:" + proj.name, pseudo: true, project: proj.name, cwd: (target || proj).path, status: "idle", touched: [] };
+function projectQualityChat(project, repo) {
+  const { proj, target } = projectTarget(String(project || ""), String(repo || ""));
+  return { id: "project:" + proj.name, pseudo: true, project: proj.name, ...(proj.workspace && target && { repo: target.name }), cwd: (target || proj).path, status: "idle", touched: [] };
 }
 
 // POST /api/chats/:id/quality/<what>
 async function qualityAction(chat, what, body) {
   if (chat.pseudo && !["save", "publish", "propose", "trust"].includes(what)) throw new Error("not found");
+  const name = String(body.repo || ""), scope = qualityScope(chat, name);
   if (what === "save") {
     const list = quality.cleanList(body.standards, L);
     if (body.scope === "repo") {
       // Saved from the panel by the person: those commands are theirs, so trusted.
-      const hash = quality.writeRepo(qualityDir(chat), list);
+      const hash = quality.writeRepo(scope.cwd, list);
       qualityPrefs.trusted = [...new Set([...qualityPrefs.trusted, hash])].slice(-200);
-      await qualityPublish(chat).catch(() => {});
+      await qualityPublish(chat, scope.cwd).catch(() => {});
     } else if (body.scope === "me") qualityPrefs.standards = list;
     else throw new Error(L("Tipo no válido"));
     saveQualityPrefs();
   } else if (what === "publish") {
-    if (!quality.readRepo(qualityDir(chat)).exists) throw new Error(L("Este repo aún no tiene estándares."));
-    await qualityPublish(chat);
+    if (!quality.readRepo(scope.cwd).exists) throw new Error(L("Este repo aún no tiene estándares."));
+    await qualityPublish(chat, scope.cwd);
   } else if (what === "propose") {
-    return { proposals: await qualityPropose(chat, body.about) };
+    return { proposals: await qualityPropose(scope, body.about) };
   } else if (what === "trust") {
-    const { repo } = qualityState(chat);
+    const { repo } = qualityState(scope);
     if (!repo.exists || repo.hash !== body.hash) throw new Error(L("El archivo ha cambiado: vuelve a mirarlo"));
     qualityPrefs.trusted = [...new Set([...qualityPrefs.trusted, repo.hash])].slice(-200);
     saveQualityPrefs();
@@ -2744,11 +2841,11 @@ async function qualityAction(chat, what, body) {
   } else if (what === "stop") {
     qualityRuns.get(chat.id)?.abort();
   } else if (what === "pr") {
-    if (body.action === "forget") { if (chat.quality) delete chat.quality.pr; touch(chat); }
-    else await qualityToPr(chat);
+    if (body.action === "forget") { if (chat.quality) setQualityPr(chat, name, null); touch(chat); }
+    else await qualityToPr(chat, name);
   } else if (what === "item") {
     const key = String(body.key || "");
-    if (!/^(repo|me):[a-z0-9-]{1,40}$/.test(key)) throw new Error(L("Nombre no válido"));
+    if (!/^(repo|me):[a-z0-9-]{1,40}(@[^/\\\x00-\x1f]{1,120})?$/.test(key)) throw new Error(L("Nombre no válido"));
     const it = chat.quality?.items?.find((i) => i.key === key);
     if (body.action === "skip" || body.action === "unskip") {
       const off = new Set(chat.qualityOff || []);
@@ -2766,13 +2863,13 @@ async function qualityAction(chat, what, body) {
     const dir = (i) => path.join(EVIDENCE, chat.id, i.dir);
     send(chat, L("Arregla lo que falla de los estándares de calidad del proyecto:") + "\n\n" +
       failed.map((i) => (i.kind === "design"
-        ? `✗ ${i.name} (${L("comparado con el diseño")}):\n\`\`\`\n${i.out || ""}\n\`\`\`` + (i.shots?.length ? "\n" + L("Imágenes (míralas con Read; en la de diferencias, lo rojo es distinto):") + "\n" + i.shots.filter((x) => x.file && x.ref).map((x) => `- ${x.page} ${x.vp} px: ` + L("diseño {d}, página {p}, diferencias {x}", { d: path.join(dir(i), x.ref), p: path.join(dir(i), x.file), x: path.join(dir(i), x.diff) })).join("\n") : "")
+        ? `✗ ${qualityName(i)} (${L("comparado con el diseño")}):\n\`\`\`\n${i.out || ""}\n\`\`\`` + (i.shots?.length ? "\n" + L("Imágenes (míralas con Read; en la de diferencias, lo rojo es distinto):") + "\n" + i.shots.filter((x) => x.file && x.ref).map((x) => `- ${x.page} ${x.vp} px: ` + L("diseño {d}, página {p}, diferencias {x}", { d: path.join(dir(i), x.ref), p: path.join(dir(i), x.file), x: path.join(dir(i), x.diff) })).join("\n") : "")
         : i.kind === "screens"
-        ? `✗ ${i.name} (${L("capturas de {u}", { u: i.run })}):\n\`\`\`\n${i.out || ""}\n\`\`\`` + (i.shots?.length ? "\n" + L("Capturas (míralas con Read):") + " " + i.shots.filter((x) => x.file).map((x) => path.join(dir(i), x.file)).join(", ") : "")
-        : `✗ ${i.name} (\`${i.run}\`, ${L("código {c}", { c: i.code ?? "?" })}):\n\`\`\`\n${i.out || ""}\n\`\`\``) + (i.note ? `\n${L("Nota:")} ${i.note}` : "")).join("\n\n"));
-    chat.qualityDirty = true;
+        ? `✗ ${qualityName(i)} (${L("capturas de {u}", { u: i.run })}):\n\`\`\`\n${i.out || ""}\n\`\`\`` + (i.shots?.length ? "\n" + L("Capturas (míralas con Read):") + " " + i.shots.filter((x) => x.file).map((x) => path.join(dir(i), x.file)).join(", ") : "")
+        : `✗ ${qualityName(i)} (\`${i.run}\`, ${L("código {c}", { c: i.code ?? "?" })}):\n\`\`\`\n${i.out || ""}\n\`\`\``) + (i.note ? `\n${L("Nota:")} ${i.note}` : "")).join("\n\n"));
+    for (const i of failed) qualityChanged(chat, i.repo || "");
   } else throw new Error("not found");
-  return qualityPayload(chat);
+  return qualityPayload(chat, name);
 }
 
 // ---------- automatic titles ----------
@@ -3128,6 +3225,116 @@ async function chatGit(chat, fresh = false) {
     return { branch: "", isRepo: false, repo, canInit: !ws && path.dirname(chat.cwd) === DEV && fs.existsSync(chat.cwd) };
   }
   return { branch: g.branch, isRepo: true, repo, canInit: false };
+}
+
+// Git from the header: status, fetch, pull (fast-forward only), push (never forced), switch or create a branch.
+// `where` gives the folder: one of the repos of a task (`chat`), or of a project open with no task.
+async function gitAction(res, body, where, chat = null) {
+  let cwd;
+  try { cwd = where(); } catch (e) { return sendJSON(res, 400, { error: e.message }); }
+  const op = String(body.op || "status");
+  const g = (...a) => gitLong(cwd, ...a);
+  const st = async () => {
+    const [br, up, dirty, list] = await Promise.all([
+      git(cwd, "branch", "--show-current"),
+      git(cwd, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"),
+      // Only tracked files: untracked ones (e.g. .claude/worktrees/) don't stop a switch; git itself refuses if one would be overwritten.
+      git(cwd, "status", "--porcelain", "--untracked-files=no"),
+      git(cwd, "for-each-ref", "--sort=-committerdate", "--format=%(refname:short)", "refs/heads"),
+    ]);
+    if (!br.ok) throw new Error(L("Aquí no hay un repositorio git"));
+    let ahead = 0, behind = 0;
+    if (up.ok) {
+      const c = await git(cwd, "rev-list", "--left-right", "--count", "HEAD...@{u}");
+      if (c.ok) [ahead, behind] = c.out.split(/\s+/).map(Number);
+    }
+    return { branch: br.out, upstream: up.ok ? up.out : "", ahead, behind, changes: dirty.ok && dirty.out ? dirty.out.split("\n").length : 0, branches: list.ok ? list.out.split("\n").filter(Boolean).slice(0, 30) : [] };
+  };
+  try {
+    if (op === "status") {
+      const s = await st();
+      // Git moved on outside the panel (Claude, the terminal): the cached branch of the task list is stale.
+      if (gitStateCache.get(cwd)?.data?.branch !== s.branch) gitStateCache.delete(cwd);
+      return sendJSON(res, 200, s);
+    }
+        if (chat && runtime.has(chat.id) && chat.status !== "idle") return sendJSON(res, 409, { error: L("Está trabajando. Espera a que termine o párala.") });
+    const before = await st();
+    let note;
+    if (op === "fetch") { await g("fetch", "--prune"); note = L("Fetch hecho"); }
+    else if (op === "pull") {
+      if (!before.upstream) throw new Error(L("La rama {b} no sigue ninguna rama remota", { b: before.branch }));
+      await g("pull", "--ff-only"); note = L("Pull de {u}", { u: before.upstream });
+    } else if (op === "push") {
+      if (!before.branch) throw new Error(L("No estás en ninguna rama"));
+      await (before.upstream ? g("push") : g("push", "-u", "origin", before.branch)); note = L("Push de {b}", { b: before.branch });
+    } else if (op === "switch" || op === "create") {
+      const b = String(body.branch || "").trim();
+      if (!b || b.startsWith("-") || !(await git(cwd, "check-ref-format", "--branch", b)).ok) throw new Error(L("Nombre de rama no válido"));
+      // Uncommitted changes: the person chooses to take them along (plain git switch, which refuses on conflict) or to stash them.
+      const keep = before.changes ? String(body.with || "") : "";
+      if (before.changes && !["carry", "stash", "discard"].includes(keep)) throw new Error(L("Hay {n} cambios sin commit: elige si te los llevas a la otra rama o los guardas en stash", { n: before.changes }));
+      // Another task working in the same folder would have its files changed under it.
+      const busy = [...chats.values()].some((c) => c.id !== chat?.id && !c.archived && (c.cwd === cwd || Object.values(c.repoWork || {}).some((w) => w.dir === cwd)) && runtime.has(c.id) && c.status !== "idle");
+      if (busy) throw new Error(L("Otra tarea está trabajando en esta carpeta. Espera a que termine."));
+      // A branch can only be in one folder at a time (git worktrees): say where, before stashing or discarding anything.
+      if (op === "switch") {
+        const wl = (await git(cwd, "worktree", "list", "--porcelain")).out.split("\n\n");
+        const other = wl.map((blk) => ({ dir: (blk.match(/^worktree (.+)$/m) || [])[1], br: (blk.match(/^branch refs\/heads\/(.+)$/m) || [])[1] }))
+          .find((w) => w.br === b && w.dir && path.resolve(w.dir) !== path.resolve(cwd));
+        if (other) throw new Error(L("{b} ya está abierta en otra carpeta ({d}). Una rama solo puede estar en una carpeta a la vez: trabaja allí o crea otra rama aquí.", { b, d: other.dir.replace(os.homedir(), "~") }));
+      }
+      if (keep === "stash") await g("stash", "push", "-m", `panel: ${before.branch || "HEAD"} antes de ir a ${b}`);
+      // Discard: only tracked files go back to the last commit; untracked files are left alone.
+      if (keep === "discard") await g("reset", "--hard", "HEAD");
+      try { await (op === "create" ? g("switch", "-c", b) : g("switch", b)); }
+      catch (e) { if (keep === "stash") await g("stash", "pop").catch(() => {}); throw e; }
+      note = keep === "stash" ? L("Ahora en {b}. Tus cambios están en el stash (git stash pop para recuperarlos)", { b })
+        : keep === "carry" ? L("Ahora en {b}, con tus cambios sin commit", { b })
+        : keep === "discard" ? L("Cambios descartados. Ahora en {b}", { b }) : L("Ahora en {b}", { b });
+      invalidateGit();
+    } else return sendJSON(res, 400, { error: "op" });
+    if (chat) touch(chat, { t: "system", icon: "git-branch", text: String(body.repo || "") ? `${body.repo}: ${note}` : note });
+    return sendJSON(res, 200, { ok: true, note, ...(await st()) });
+  } catch (e) {
+    return sendJSON(res, 409, { error: "git: " + short(e.message, 400) });
+  }
+}
+
+// ---------- the header's repo bar ----------
+// One entry per repo the task works in (plus the one in view): its branch, what is not pushed or committed, the
+// branch's PR and how many standards it has. `full` also asks GitHub; without it only git is read, which is instant.
+const openPrs = (repo) => ghCached("prs:" + repo, 20_000, () => ghJSON(["pr", "list", "-R", repo, "--state", "open", "--limit", "30", "--json",
+  "number,title,headRefName,baseRefName,author,isDraft,url,reviewDecision,mergeStateStatus,statusCheckRollup,additions,deletions,changedFiles,updatedAt"]));
+async function repoBar(project, chat, picked, full) {
+  const proj = (await projectsNow()).find((p) => p.name === project);
+  if (!proj) throw new Error(L("Proyecto desconocido"));
+  const names = proj.workspace ? proj.repos.map((r) => r.name) : [""], known = (n) => !!n && names.includes(n);
+  if (chat) qualityScopes(chat); // a task from before this existed: finds where it worked
+  const home = chat ? homeRepo(chat) : "";
+  const working = [home, ...Object.keys(chat?.repoWork || {})].filter((n, i, all) => known(n) && all.indexOf(n) === i);
+  const active = !proj.workspace ? "" : [chat?.activeRepo, working[0], picked, names[0]].find(known) || "";
+  const shown = !proj.workspace ? [""] : known(active) && !working.includes(active) ? [...working, active] : working;
+  const one = async (name) => {
+    const cwd = chat ? repoDir(chat, name) : projectTarget(project, name).target?.path || proj.path;
+    const st = await git(cwd, "status", "--porcelain=v2", "--branch", "--untracked-files=no");
+    const out = { name, label: name || proj.name, isRepo: st.ok, working: !proj.workspace || working.includes(name), ...parseStatus(st.ok ? st.out : ""), standards: 0,
+      copy: cwd !== (proj.workspace ? proj.repos.find((r) => r.name === name)?.path : proj.path) };
+    try { out.standards = quality.standardsFor(cwd, qualityPrefs.standards).all.length; } catch {}
+    if (!full || !st.ok) return out;
+    try {
+      const r = await projectRepo(project, name);
+      if (!r) return { ...out, github: null };
+      const open = await openPrs(r.repo);
+      let pr = open.find((p) => p.headRefName === out.branch);
+      if (pr) pr = { ...pr, state: "OPEN" };
+      else if (out.branch && out.branch !== r.defaultBranch)
+        pr = branchPr(await ghCached(`prb:${r.repo}:${out.branch}`, 60_000, () => ghJSON(["pr", "list", "-R", r.repo, "--head", out.branch, "--state", "all", "--limit", "5", "--json", "number,title,url,state,isDraft,reviewDecision,mergeStateStatus"])));
+      return { ...out, github: { repo: r.repo, defaultBranch: r.defaultBranch, open: open.length }, pr: pr && {
+        number: pr.number, title: pr.title, url: pr.url, state: pr.state, draft: pr.isDraft, review: pr.reviewDecision || "", merge: pr.mergeStateStatus || "", checks: checkSummary(pr.statusCheckRollup || undefined) } };
+    } catch (e) { return { ...out, ghError: short(e.message, 200) }; }
+  };
+  return { project, workspace: !!proj.workspace, home, active, repos: await Promise.all(shown.map(one)),
+    all: proj.workspace ? proj.repos.map((r) => ({ name: r.name, branch: r.branch })) : [] };
 }
 
 // ---------- plan usage (same data as /usage) ----------
@@ -3844,8 +4051,7 @@ async function githubForProject(projectName, repoName, fresh) {
   const r = await projectRepo(projectName, repoName);
   if (!r) return { repo: null, ...(choices && { repos: choices, repoName }) };
   const [prs, issues, runs, sec, autoFix, dependabot, threads, codeScan, secrets, release, branches] = await Promise.all([
-    ghCached("prs:" + r.repo, 20_000, () => ghJSON(["pr", "list", "-R", r.repo, "--state", "open", "--limit", "30", "--json",
-      "number,title,headRefName,baseRefName,author,isDraft,url,reviewDecision,mergeStateStatus,statusCheckRollup,additions,deletions,changedFiles,updatedAt"])),
+    openPrs(r.repo),
     ghCached("issues:" + r.repo, 20_000, () => openIssues(r.repo)),
     ghCached("runs:" + r.repo, 20_000, () => ghJSON(["run", "list", "-R", r.repo, "--limit", "12", "--json",
       "databaseId,workflowName,displayTitle,status,conclusion,headBranch,event,url,createdAt"])),
@@ -4442,6 +4648,12 @@ const server = http.createServer(async (req, res) => {
       const cfg = jiraConfig();
       return sendJSON(res, 200, cfg ? { configured: true, site: cfg.site, email: cfg.email } : { configured: false });
     }
+    if (url.pathname === "/api/repos") {
+      const q = (k) => String(url.searchParams.get(k) || ""), chat = q("chat") ? chats.get(q("chat")) : null;
+      if (q("chat") && !chat) return sendJSON(res, 404, { error: L("Tarea no encontrada") });
+      try { return sendJSON(res, 200, await repoBar(chat ? chat.project : q("project"), chat, q("repo"), url.searchParams.has("full"))); }
+      catch (e) { return sendJSON(res, 400, { error: short(e.message, 300) }); }
+    }
     if (url.pathname === "/api/gh") {
       const project = String(url.searchParams.get("project") || "");
       try {
@@ -4592,13 +4804,14 @@ const server = http.createServer(async (req, res) => {
       return;
     }
     if (url.pathname === "/api/projects/quality") {
-      try { const chat = projectQualityChat(url.searchParams.get("project")); await qualityCatchUp(chat); return sendJSON(res, 200, qualityPayload(chat)); }
+      try { const chat = projectQualityChat(url.searchParams.get("project"), url.searchParams.get("repo")); await qualityCatchUp(chat); return sendJSON(res, 200, qualityPayload(chat)); }
       catch (e) { return sendJSON(res, 400, { error: short(e.message, 300) }); }
     }
     if (parts[0] === "api" && parts[1] === "chats" && parts[3] === "quality" && parts.length === 4) {
       const chat = chats.get(parts[2]);
       if (!chat) return sendJSON(res, 404, { error: L("Tarea no encontrada") });
-      try { await qualityCatchUp(chat); return sendJSON(res, 200, qualityPayload(chat)); }
+      const name = url.searchParams.get("repo") || "";
+      try { await qualityCatchUp(chat, qualityScope(chat, name).cwd); return sendJSON(res, 200, qualityPayload(chat, name)); }
       catch (e) { return sendJSON(res, 500, { error: short(e.message, 300) }); }
     }
     if (parts[0] === "api" && parts[1] === "chats" && parts[3] === "term" && parts.length === 4) {
@@ -4752,7 +4965,8 @@ const server = http.createServer(async (req, res) => {
     // Workspace root: Claude sees every repo, but there is no git there to branch or copy.
     if (!proj) {
       if (body.worktree || branch) return sendJSON(res, 400, { error: L("En la raíz de {p} no hay git: elige un repo para trabajar en una rama o copia aparte.", { p: ws.name }) });
-      const chat = createChat(ws, short(body.title, 80), body.mode, { ...jiraOf(body), ...qaOf(body), ...triageOf(body), ...estadoOf(body), ...sourcesOf(body), ...modelOf(body), ...draftOf(body), ...(typeof body.chrome === "boolean" && { chrome: body.chrome }) });
+      const seen = ws.repos.some((r) => r.name === body.activeRepo) ? { activeRepo: body.activeRepo } : {}; // the one selected in the page
+      const chat = createChat(ws, short(body.title, 80), body.mode, { ...seen, ...jiraOf(body), ...qaOf(body), ...triageOf(body), ...estadoOf(body), ...sourcesOf(body), ...modelOf(body), ...draftOf(body), ...(typeof body.chrome === "boolean" && { chrome: body.chrome }) });
       startWith(chat, body);
       return sendJSON(res, 200, { id: chat.id });
     }
@@ -4826,8 +5040,16 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  // Git in a project open with no task, from the header.
+  if (url.pathname === "/api/projects/git") {
+    return gitAction(res, body, () => {
+      const { target } = projectTarget(String(body.project || ""), String(body.repo || ""));
+      if (!target) throw new Error(L("Aquí no hay un repositorio git"));
+      return target.path;
+    });
+  }
   if (parts[0] === "api" && parts[1] === "projects" && parts[2] === "quality" && parts.length === 4) {
-    try { return sendJSON(res, 200, await qualityAction(projectQualityChat(body.project), parts[3], body)); }
+    try { return sendJSON(res, 200, await qualityAction(projectQualityChat(body.project, body.repo), parts[3], body)); }
     catch (e) { return sendJSON(res, e.message === "not found" ? 404 : 400, { error: short(e.message, 300) }); }
   }
 
@@ -5625,75 +5847,16 @@ const server = http.createServer(async (req, res) => {
     return sendJSON(res, 404, { error: "not found" });
   }
 
-  // Git from the task's header: status, fetch, pull (fast-forward only), push (never forced), switch or create a branch.
-  if (action === "git") {
-    const op = String(body.op || "status");
-    const g = (...a) => gitLong(chat.cwd, ...a);
-    const st = async () => {
-      const [br, up, dirty, list] = await Promise.all([
-        git(chat.cwd, "branch", "--show-current"),
-        git(chat.cwd, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"),
-        // Only tracked files: untracked ones (e.g. .claude/worktrees/) don't stop a switch; git itself refuses if one would be overwritten.
-        git(chat.cwd, "status", "--porcelain", "--untracked-files=no"),
-        git(chat.cwd, "for-each-ref", "--sort=-committerdate", "--format=%(refname:short)", "refs/heads"),
-      ]);
-      if (!br.ok) throw new Error(L("Aquí no hay un repositorio git"));
-      let ahead = 0, behind = 0;
-      if (up.ok) {
-        const c = await git(chat.cwd, "rev-list", "--left-right", "--count", "HEAD...@{u}");
-        if (c.ok) [ahead, behind] = c.out.split(/\s+/).map(Number);
-      }
-      return { branch: br.out, upstream: up.ok ? up.out : "", ahead, behind, changes: dirty.ok && dirty.out ? dirty.out.split("\n").length : 0, branches: list.ok ? list.out.split("\n").filter(Boolean).slice(0, 30) : [] };
-    };
-    try {
-      if (op === "status") {
-        const s = await st();
-        // Git moved on outside the panel (Claude, the terminal): the cached branch of the task list is stale.
-        if (gitStateCache.get(chat.cwd)?.data?.branch !== s.branch) gitStateCache.delete(chat.cwd);
-        return sendJSON(res, 200, s);
-      }
-      const rt = runtime.get(chat.id);
-      if (rt && chat.status !== "idle") return sendJSON(res, 409, { error: L("Está trabajando. Espera a que termine o párala.") });
-      const before = await st();
-      let note;
-      if (op === "fetch") { await g("fetch", "--prune"); note = L("Fetch hecho"); }
-      else if (op === "pull") {
-        if (!before.upstream) throw new Error(L("La rama {b} no sigue ninguna rama remota", { b: before.branch }));
-        await g("pull", "--ff-only"); note = L("Pull de {u}", { u: before.upstream });
-      } else if (op === "push") {
-        if (!before.branch) throw new Error(L("No estás en ninguna rama"));
-        await (before.upstream ? g("push") : g("push", "-u", "origin", before.branch)); note = L("Push de {b}", { b: before.branch });
-      } else if (op === "switch" || op === "create") {
-        const b = String(body.branch || "").trim();
-        if (!b || b.startsWith("-") || !(await git(chat.cwd, "check-ref-format", "--branch", b)).ok) throw new Error(L("Nombre de rama no válido"));
-        // Uncommitted changes: the person chooses to take them along (plain git switch, which refuses on conflict) or to stash them.
-        const keep = before.changes ? String(body.with || "") : "";
-        if (before.changes && !["carry", "stash", "discard"].includes(keep)) throw new Error(L("Hay {n} cambios sin commit: elige si te los llevas a la otra rama o los guardas en stash", { n: before.changes }));
-        // Another task working in the same folder would have its files changed under it.
-        const busy = [...chats.values()].some((c) => c.id !== chat.id && !c.archived && c.cwd === chat.cwd && runtime.has(c.id) && c.status !== "idle");
-        if (busy) throw new Error(L("Otra tarea está trabajando en esta carpeta. Espera a que termine."));
-        // A branch can only be in one folder at a time (git worktrees): say where, before stashing or discarding anything.
-        if (op === "switch") {
-          const wl = (await git(chat.cwd, "worktree", "list", "--porcelain")).out.split("\n\n");
-          const other = wl.map((blk) => ({ dir: (blk.match(/^worktree (.+)$/m) || [])[1], br: (blk.match(/^branch refs\/heads\/(.+)$/m) || [])[1] }))
-            .find((w) => w.br === b && w.dir && path.resolve(w.dir) !== path.resolve(chat.cwd));
-          if (other) throw new Error(L("{b} ya está abierta en otra carpeta ({d}). Una rama solo puede estar en una carpeta a la vez: trabaja allí o crea otra rama aquí.", { b, d: other.dir.replace(os.homedir(), "~") }));
-        }
-        if (keep === "stash") await g("stash", "push", "-m", `panel: ${before.branch || "HEAD"} antes de ir a ${b}`);
-        // Discard: only tracked files go back to the last commit; untracked files are left alone.
-        if (keep === "discard") await g("reset", "--hard", "HEAD");
-        try { await (op === "create" ? g("switch", "-c", b) : g("switch", b)); }
-        catch (e) { if (keep === "stash") await g("stash", "pop").catch(() => {}); throw e; }
-        note = keep === "stash" ? L("Ahora en {b}. Tus cambios están en el stash (git stash pop para recuperarlos)", { b })
-          : keep === "carry" ? L("Ahora en {b}, con tus cambios sin commit", { b })
-          : keep === "discard" ? L("Cambios descartados. Ahora en {b}", { b }) : L("Ahora en {b}", { b });
-        invalidateGit();
-      } else return sendJSON(res, 400, { error: "op" });
-      touch(chat, { t: "system", icon: "git-branch", text: note });
-      return sendJSON(res, 200, { ok: true, note, ...(await st()) });
-    } catch (e) {
-      return sendJSON(res, 409, { error: "git: " + short(e.message, 400) });
-    }
+  // Git from the header, in one of the repos the task works in.
+  if (action === "git") return gitAction(res, body, () => repoDir(chat, String(body.repo || "")), chat);
+  // The repo picked in the header: GitHub, standards and (at the root of a workspace) what Claude takes by default.
+  if (action === "repo") {
+    const name = String(body.repo || "");
+    try { if (!name || !projectTarget(chat.project, name).target) throw new Error(L("Nombre no válido")); } catch (e) { return sendJSON(res, 400, { error: e.message }); }
+    chat.activeRepo = name;
+    save(chat);
+    broadcast({ type: "chat", chat: summary(chat) });
+    return sendJSON(res, 200, { ok: true });
   }
 
   if (action === "git-init") {
