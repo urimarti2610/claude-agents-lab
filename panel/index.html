@@ -589,8 +589,13 @@
   #jira .jmore .jbtns .btn { flex: 1 1 auto; justify-content: center; }
   #jira .jmore .jbtns .btn.qr-e2e { flex-basis: 100%; }
   #jira .jmoves { display: grid; gap: 4px; font-size: 12px; color: var(--fg-muted); }
-  #jira .jmoves .jtrans { gap: 6px; }
-  #jira .jmoves button.jstat { line-height: 22px; font-size: 12px; padding: 0 10px; }
+  #jira .jmoves .jtrans { gap: 8px; }
+  #jira .jmoves .jstat { font-size: 12px; line-height: 22px; padding: 0 10px; white-space: normal; overflow-wrap: anywhere; }
+  /* The select and its button stay together: with a long status they go below it. */
+  #jira .jmoves .jpick { flex: 1 1 180px; display: flex; gap: 8px; align-items: center; min-width: 0; }
+  #jira .jmoves select { flex: 1; min-width: 0; }
+  #jira .jmoves .jpick .btn { flex: none; }
+  #jira .jmoves .jwhat { flex-basis: 100%; }
   #jira .jfoot { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--border-muted); font-size: 12px; color: var(--fg-muted); }
   .gtabs .iconbtn { margin: 0 0 2px auto; align-self: center; flex: none; }
   .ghrepos { display: flex; flex-wrap: wrap; gap: 4px; margin: -2px 0 10px; }
@@ -957,8 +962,8 @@
   @media (prefers-reduced-motion: reduce) { .sbtabs [role="tab"].loading > .tablbl, .sbtabs [role="tab"].loading::after { animation: none; } }
   .sbtabs .iconbtn { margin-left: auto; }
   .sbtabs .iconbtn + .iconbtn { margin-left: 0; }
-  /* Four tabs (QA / EM / PM) fit closer together; if they still don't, the close button stays in view. */
-  body:not([data-role="dev"]) .sbtabs [role="tab"] { padding-left: 6px; padding-right: 6px; }
+  /* Four tabs fit closer together; if they still don't, the close button stays in view. */
+  .sbtabs [role="tab"] { padding-left: 4px; padding-right: 4px; }
   .tabbar > .colbtns { position: sticky; right: 0; background: var(--canvas); }
   .sb:last-child { border-bottom: 0; }
   .sb h2 { font-size: 12px; font-weight: 600; color: var(--fg-muted); margin: 0 0 8px; }
@@ -1472,10 +1477,16 @@
   #mountDlg .mexist p { margin: 0; }
   #mountDlg .mexist .btn { justify-self: start; }
   #mountDlg .mrepos select { font-size: 12px; margin-top: 4px; max-width: 100%; }
-  /* Proyecto tab (QA / EM / PM): one folding Box per section, ordered by role */
+  /* Proyecto tab: one folding Box per section, ordered by role; without a project document, how to add one */
   #proPane { display: grid; gap: 12px; min-width: 0; }
   #proBody { display: grid; gap: 12px; min-width: 0; }
   #proTri { flex: none; }
+  .proempty { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--border); border-radius: 6px; font-size: 13px; line-height: 1.5; min-width: 0; overflow-wrap: anywhere; }
+  .proempty h3 { margin: 0; font-size: 14px; font-weight: 600; }
+  .proempty p { margin: 0; color: var(--fg-muted); }
+  .proempty ol { margin: 0; padding-left: 20px; display: grid; gap: 12px; }
+  .proempty li > .btn, .proempty li > .plink { margin-top: 8px; }
+  .proempty pre { margin: 8px 0 0; padding: 8px 12px; font: 12px/1.5 var(--mono); background: var(--canvas-subtle); border: 1px solid var(--border-muted); border-radius: 6px; white-space: pre-wrap; }
   #proTri > .oct { margin-right: 6px; }
   #proPane .jnote { font-size: 12px; color: var(--fg-muted); }
   .prohead { display: flex; align-items: center; gap: 4px 8px; min-width: 0; }
@@ -2228,7 +2239,6 @@ const EN = {
   "Del equipo": "From the team",
   "Sale de «{s}». El panel mueve los tickets solo como dice aquí, y Claude lo lee antes de tocar Jira.": "From \"{s}\". The panel moves tickets only as it says here, and Claude reads it before touching Jira.",
   "El documento no tiene un apartado «Flujo de Jira» con los estados en orden. En la plantilla de abajo hay uno para copiar.": "The document has no \"Flujo de Jira\" (Jira workflow) section with the statuses in order. The template below has one to copy.",
-  "«{t}» se salta: {s}. Púlsalo otra vez para moverla igualmente.": "\"{t}\" skips: {s}. Click it again to move it anyway.",
   "Por estado": "By status",
   "el sprint en el flujo del equipo": "the sprint along the team's workflow",
   "{n} bloqueados": "{n} blocked",
@@ -2687,7 +2697,6 @@ const EN = {
   "Archivada · {ago}": "Archived · {ago}",
   "Abrir la tarea archivada de Claude que trabajó en {k}": "Open the archived Claude task that worked on {k}",
   "Cambiar el estado en Jira": "Change the status in Jira",
-  "Mover {x} a": "Move {x} to",
   "No hay otros estados disponibles.": "No other statuses available.",
   "De todos": "Everyone",
   "Ver las de todos": "Show everyone's",
@@ -3525,7 +3534,7 @@ const EN = {
   "De otros roles ({n}): Claude no las usa en tus tareas": "Other roles' ({n}): Claude doesn't use them in your tasks",
   "Plantilla copiada": "Template copied",
   "No se pudo copiar: selecciona el texto y cópialo": "Couldn't copy: select the text and copy it",
-  "Tareas, ramas, PR y calidad: el panel tal como lo conoces.": "Tasks, branches, PRs and quality: the panel as you know it.",
+  "Tareas, ramas, PR y calidad. La pestaña Proyecto enseña lo justo: cómo va el sprint, crear un ticket, los bloqueos y las épicas.": "Tasks, branches, PRs and quality. The Project tab shows just enough: how the sprint is going, a new ticket, blockers and epics.",
   "Primero lo que está para probar: en Jira, cada ticket dice si está listo (estado, PR y CI, comentarios «listo para QA» y las comprobaciones del dev), con el filtro «Para probar» y, si el proyecto tiene Playwright, escribir o ejecutar sus e2e con un clic. La pestaña Proyecto enseña lo que espera a QA, los bloqueos y las épicas.": "What's ready to test first: in Jira, each ticket says whether it's ready (status, PR and CI, \"ready for QA\" comments and the dev's checks), with the \"To test\" filter and, when the project has Playwright, writing or running its e2e tests in one click. The Project tab shows what waits for QA, the blockers and the epics.",
   "Primero cómo va el equipo: la pestaña Proyecto enseña el sprint, los bloqueos y los PRs, el triaje del tablero y Claude para el informe del sprint, la daily, la retro o un mensaje al equipo. Calidad y MCP van abajo.": "How the team is doing first: the Project tab shows the sprint, the blockers and the PRs, the board's triage, and Claude for the sprint report, the daily, the retro or a message to the team. Quality and MCP go below.",
   "Primero el producto: la pestaña Proyecto enseña las épicas, el sprint y el contexto, el triaje del tablero y Claude para el informe a stakeholders, las notas de la release o la documentación que falta. Calidad y MCP van abajo.": "The product first: the Project tab shows the epics, the sprint and the context, the board's triage, and Claude for the stakeholder report, the release notes or the missing documentation. Quality and MCP go below.",
@@ -3641,7 +3650,26 @@ const EN = {
   "Hay más de las que caben aquí: busca o filtra para encontrarlas.": "There are more than fit here: search or filter to find them.",
   "Proyecto de Jira: {k}": "Jira project: {k}",
   "Abrir en Jira": "Open in Jira",
-  "Mover a": "Move to",
+  "«{t}» se salta: {s}.": "\"{t}\" skips: {s}.",
+  "Cambiar el estado de {x}": "Change the status of {x}",
+  "Nuevo estado de {x}": "New status of {x}",
+  "Estado actual": "Current status",
+  "Elige un estado…": "Pick a status…",
+  "Confirmar": "Confirm",
+  "{p} aún no tiene documento del proyecto": "{p} has no project document yet",
+  "Es una página de Confluence con los enlaces del proyecto: repos, equipo, épicas, diseño… Con ella, esta pestaña enseña el sprint, los bloqueos y las épicas, y Claude conoce el contexto en cada tarea.": "It is a Confluence page with the project's links: repos, team, epics, design… With it, this tab shows the sprint, blockers and epics, and Claude knows the context in every task.",
+  "Conecta Jira": "Connect Jira",
+  "El panel lee Confluence y Jira con la misma cuenta de Atlassian.": "The panel reads Confluence and Jira with the same Atlassian account.",
+  "Crea la página en Confluence": "Create the page in Confluence",
+  "Un apartado por tema, con sus enlaces debajo. Puedes partir de este ejemplo y añadir los apartados que quieras. Si tu equipo ya tiene la página, salta este paso.": "One section per topic, with its links below. You can start from this example and add any sections you like. If your team already has the page, skip this step.",
+  "Copiar el ejemplo": "Copy the example",
+  "enlace a la página del equipo": "link to the team page",
+  "enlace a cada épica de Jira": "link to each Jira epic",
+  "enlaces a diseño, documentación…": "links to design, documentation…",
+  "Ejemplo copiado": "Example copied",
+  "Vincular el documento": "Link the document",
+  "Pega aquí su enlace": "Paste its link here",
+  "El panel la descarga y la mantiene al día. También vale un fichero .md de GitHub.": "The panel downloads it and keeps it up to date. A GitHub .md file works too.",
   "Nada coincide con la búsqueda y los filtros.": "Nothing matches the search and filters.",
   "Quitar filtros": "Clear filters",
   "Todo el proyecto, sin mirar el sprint": "The whole project, not only the sprint",
@@ -3744,7 +3772,6 @@ const EN = {
   "{n} abiertos · {d}+ días o sin revisión": "{n} open · {d}+ days or without review",
   "{n} días": "{n} days",
   "{n} pt": "{n} pt",
-  "{p} no tiene documento compartido: Claude no tiene el contexto del proyecto.": "{p} has no shared document: Claude doesn't have the project's context.",
   "{p} no tiene repos en GitHub (o gh no tiene sesión).": "{p} has no GitHub repos (or gh is not signed in).",
   "{x}: tarea nueva en {p}": "{x}: new task in {p}",
   "Épica": "Epic",
@@ -6927,6 +6954,7 @@ async function linkProjDoc(project, url) {
     await api("/api/context", { project, action: "link", url });
     toast(url ? L("Documento compartido de {p} vinculado y descargado", { p: project }) : L("{p} ya no tiene documento compartido", { p: project }), 4000, "success");
     await refreshState().catch(() => {});
+    refreshProject(true);
     return true;
   } catch (e) { toast(L("No se pudo vincular el documento de {p}: {e}", { p: project, e: e.message }), 10000, "error"); return false; }
 }
@@ -7097,10 +7125,10 @@ $("#ctxRefresh").onclick = async () => {
   await refreshState().catch(() => {});
   if ($("#ctxDlg").open) await loadContextView();
 };
-// Top bar → the role select (Yo soy), saved in the panel's config: who uses this panel. QA, EM and PM get the Proyecto tab, each with what they look at
-// first; a DEV doesn't see it (nor the triage).
+// Top bar → the role select (Yo soy), saved in the panel's config: who uses this panel. The Proyecto tab shows each one what they look at
+// first; a DEV gets its short version (sprint, new ticket, blockers and epics), without the triage.
 const ROLE_HELP = {
-  dev: "Tareas, ramas, PR y calidad: el panel tal como lo conoces.",
+  dev: "Tareas, ramas, PR y calidad. La pestaña Proyecto enseña lo justo: cómo va el sprint, crear un ticket, los bloqueos y las épicas.",
   qa: "Primero lo que está para probar: en Jira, cada ticket dice si está listo (estado, PR y CI, comentarios «listo para QA» y las comprobaciones del dev), con el filtro «Para probar» y, si el proyecto tiene Playwright, escribir o ejecutar sus e2e con un clic. La pestaña Proyecto enseña lo que espera a QA, los bloqueos y las épicas.",
   em: "Primero cómo va el equipo: la pestaña Proyecto enseña el sprint, los bloqueos y los PRs, el triaje del tablero y Claude para el informe del sprint, la daily, la retro o un mensaje al equipo. Calidad y MCP van abajo.",
   pm: "Primero el producto: la pestaña Proyecto enseña las épicas, el sprint y el contexto, el triaje del tablero y Claude para el informe a stakeholders, las notas de la release o la documentación que falta. Calidad y MCP van abajo.",
@@ -7142,7 +7170,7 @@ function applyRole() {
   document.body.dataset.role = state.role || "dev"; renderRole();
   $("#sbtPro").hidden = !proRole();
   // First load: the role arrives after the page, so the tab you used last (or the role's own) opens now.
-  if (proFirst && proRole() && (localStorage.getItem("panelSbTab") || "pro") === "pro") setSbTab("pro", false);
+  if (proFirst && proRole() && (localStorage.getItem("panelSbTab") || firstTab()) === "pro") setSbTab("pro", false);
   proFirst = false;
 }
 let proFirst = true;
@@ -7651,6 +7679,9 @@ const jiraFold = JSON.parse(localStorage.getItem("panelJiraFold") || "{}"); // s
 let jiraOpenKey = ""; // the ticket whose actions are in sight, kept when the list is read again
 let jiraForm = null; // { project, el }: the new ticket being written, too
 const jiraEpics = new Map(); // panel project -> epic key
+let jiraOrder = []; // the project's statuses as its board shows them, left to right
+// Where a status goes: its place in the board; one it doesn't know, after those, by category.
+const statusRank = (name, category) => { const n = jiraOrder.findIndex((x) => flowKey(x) === flowKey(name)); return n >= 0 ? n : jiraOrder.length + ({ new: 0, indeterminate: 1, done: 2 }[category] ?? 0); };
 const jiraFiltered = () => !!(jiraQ.trim() || jiraEpics.get(jiraFor) || jiraScope === "mine");
 async function refreshJira(fresh) {
   document.querySelectorAll("#jira .jscope[data-view]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.view === jiraView())));
@@ -7708,11 +7739,10 @@ async function refreshJira(fresh) {
     list.append(jiraFiltered() ? note(L("Nada coincide con la búsqueda y los filtros."), " ", clear)
       : note(L(jiraSprint ? "No hay incidencias en el sprint actual." : jiraOpenCat ? "No hay incidencias hechas." : "No hay incidencias abiertas.")));
   }
-  // One group per status: what is under way first, then what is to do, then what is done; inside, the team's order.
-  const groups = new Map(), steps = flowMem.get(project)?.data?.steps || [];
+  // One group per status, in the order of the board's columns.
+  const groups = new Map(); jiraOrder = j.order || [];
   for (const i of j.issues) { if (!groups.has(i.status)) groups.set(i.status, []); groups.get(i.status).push(i); }
-  const rank = (status, i) => [{ indeterminate: 0, new: 1, done: 2 }[i.category] ?? 1, steps.findIndex((s) => flowKey(s.name) === flowKey(status))];
-  for (const [status, issues] of [...groups].sort(([a, [x]], [b, [y]]) => { const p = rank(a, x), q = rank(b, y); return p[0] - q[0] || p[1] - q[1]; })) {
+  for (const [status, issues] of [...groups].sort(([a, [x]], [b, [y]]) => statusRank(a, x.category) - statusRank(b, y.category))) {
     const g = el("details", "jgroup"), head = el("summary"), key = flowKey(status);
     head.append(oct("chevron-down"), el("span", "jstat " + issues[0].category, status), el("span", "counter num", String(issues.length)));
     head.title = flowStep(project, status)?.meaning || ""; // what this status means for the team
@@ -7875,32 +7905,43 @@ function flowSlot(project) {
   }, (e) => body.replaceChildren(el("div", "jnote", e.message)));
   return box;
 }
-// Inside an open ticket: the statuses Jira allows from here; picking one moves the issue.
+// Inside an open ticket: its status → the ones Jira allows from here, and a button to confirm. Nothing moves until then.
+let jiraMove = { key: "", id: "" }; // what is picked and not confirmed yet, kept when the list is read again
 async function issueMoves(i, box) {
   box.replaceChildren(loading(L("Cargando…")));
   let ts;
   try { ts = (await api("/api/jira/transitions", { key: i.key })).transitions; }
   catch (e) { box.replaceChildren(el("span", "jnote", e.message)); return; }
-  const menu = el("div", "jtrans"); menu.setAttribute("role", "group"); menu.setAttribute("aria-label", L("Mover {x} a", { x: i.key }));
-  const choices = ts.filter((t) => t.to !== i.status);
-  if (!choices.length) menu.append(el("span", "jnote", L("No hay otros estados disponibles.")));
-  for (const t of choices) {
-    const b = el("button", "jstat " + t.category, t.to); b.type = "button";
-    b.title = [t.meaning, ...(t.checks || []), t.name !== t.to && t.name].filter(Boolean).join("\n");
-    b.onclick = async () => {
-      // Jumping over steps of the team's workflow takes a second click, with what is skipped in sight.
-      if (t.skips?.length && menu.dataset.ok !== t.id) {
-        menu.dataset.ok = t.id; menu.querySelector(".jskip")?.remove();
-        const w = el("span", "jskip", L("«{t}» se salta: {s}. Púlsalo otra vez para moverla igualmente.", { t: t.to, s: t.skips.join(", ") }));
-        w.setAttribute("role", "alert"); menu.append(w); return;
-      }
-      menu.querySelectorAll("button").forEach((x) => (x.disabled = true));
-      try { const r = await api("/api/jira/transition", { key: i.key, id: t.id }); toast(`${i.key} → ${r.status}`); refreshJira(true); }
-      catch (e) { toast(e.message, 6000, "error"); menu.querySelectorAll("button").forEach((x) => (x.disabled = false)); }
-    };
-    menu.append(b);
-  }
-  box.replaceChildren(el("span", null, L("Mover a")), menu);
+  const menu = el("div", "jtrans"); menu.setAttribute("role", "group"); menu.setAttribute("aria-label", L("Cambiar el estado de {x}", { x: i.key }));
+  const choices = ts.filter((t) => t.to !== i.status).sort((a, b) => statusRank(a.to, a.category) - statusRank(b.to, b.category));
+  const now = el("span", "jstat " + i.category, i.status); now.title = L("Estado actual");
+  menu.append(now);
+  if (!choices.length) { menu.append(el("span", "jnote", L("No hay otros estados disponibles."))); box.replaceChildren(menu); return; }
+  const arrow = el("span", null, "→"); arrow.setAttribute("aria-hidden", "true");
+  const sel = el("select", "input"); sel.setAttribute("aria-label", L("Nuevo estado de {x}", { x: i.key }));
+  // Two ways to the same status: the name of each one tells them apart.
+  const twice = (t) => choices.some((x) => x !== t && x.to === t.to);
+  sel.append(new Option(L("Elige un estado…"), ""), ...choices.map((t) => new Option(twice(t) ? `${t.to} (${t.name})` : t.to, t.id)));
+  const ok = el("button", "btn sm primary", L("Confirmar")); ok.type = "button";
+  const what = el("div", "jwhat"), skip = el("div", "jskip"); skip.setAttribute("role", "alert");
+  // What the picked status means for the team and, in sight before confirming, the steps the move would jump over.
+  const picked = () => choices.find((t) => t.id === sel.value);
+  const sync = () => {
+    const t = picked(); ok.disabled = !t;
+    what.textContent = t ? [t.meaning, ...(t.checks || [])].filter(Boolean).join(" · ") : ""; what.hidden = !what.textContent;
+    skip.textContent = t?.skips?.length ? L("«{t}» se salta: {s}.", { t: t.to, s: t.skips.join(", ") }) : ""; skip.hidden = !skip.textContent;
+  };
+  if (jiraMove.key === i.key && choices.some((t) => t.id === jiraMove.id)) sel.value = jiraMove.id;
+  sel.onchange = () => { jiraMove = { key: i.key, id: sel.value }; sync(); };
+  ok.onclick = async () => {
+    const t = picked(); if (!t) return;
+    ok.disabled = sel.disabled = true;
+    try { const r = await api("/api/jira/transition", { key: i.key, id: t.id }); jiraMove = { key: "", id: "" }; toast(`${i.key} → ${r.status}`); refreshJira(true); }
+    catch (e) { toast(e.message, 6000, "error"); sel.disabled = false; sync(); }
+  };
+  const pick = el("div", "jpick"); pick.append(sel, ok);
+  menu.append(arrow, pick, what, skip); sync();
+  box.replaceChildren(menu);
 }
 async function startIssue(i, btn) {
   if (btn) btn.disabled = true;
@@ -8214,14 +8255,18 @@ function qaChecksBlock(p) {
 // Changing the role in the top bar redraws the Jira tab with or without the QA view.
 new MutationObserver(() => { if (jiraFor) refreshJira(); }).observe(document.body, { attributes: true, attributeFilter: ["data-role"] });
 
-// ---------- Proyecto tab: blockers, epics, QA, sprint, context, PRs and Claude actions, for QA, EM and PM ----------
-// What it shows, and in which order, comes from the role select in the top bar. A DEV has no such tab.
+// ---------- Proyecto tab: blockers, epics, QA, sprint, context, PRs and Claude actions, by role ----------
+// What it shows, and in which order, comes from the role select in the top bar. A DEV gets the short version.
 const PRO_ORDER = {
+  dev: ["sprint", "create", "blocked", "epics"],
   qa: ["qa", "blocked", "epics", "create"],
   em: ["sprint", "flow", "blocked", "actions", "prs", "epics", "qa", "context", "create"],
   pm: ["epics", "sprint", "flow", "actions", "context", "blocked", "qa", "prs", "create"],
 };
+const PRO_OPEN = { dev: 2, qa: 3, em: 4, pm: 4 }; // how many start open: what matters most to each role
 const proRole = () => (PRO_ORDER[state?.role] ? state.role : null);
+// The tab that opens when you never picked one: a DEV starts in Detalles, the rest in Proyecto.
+const firstTab = () => (proRole() && state.role !== "dev" ? "pro" : "det");
 let proProject = null, proData = null, proKey = "", proSeq = 0;
 const proCache = new Map(); // "<role kind>:<project>" -> data, shown at once while it's read again
 const proFold = JSON.parse(localStorage.getItem("panelProFold") || "{}"); // section -> open, once you fold or unfold it
@@ -8237,7 +8282,16 @@ async function refreshProject(fresh) {
   const box = $("#proBody"), project = sideChat()?.project;
   $("#proTri").hidden = !project || !esManager();
   if (!project) { proKey = ""; $("#proSub").textContent = ""; box.replaceChildren(el("div", "jnote", L("Abre una tarea para ver su proyecto."))); return; }
-  const key = `${esManager() ? "status" : "overview"}:${project}`, seq = ++proSeq;
+  // No document, no project to show: what it is and how to add it, left alone while nothing changes (you may be typing).
+  const empty = !!state.sharedDocs && !state.sharedDocs[project];
+  $("#proRefresh").hidden = empty;
+  if (empty) {
+    const k = `empty:${project}:${!!jiraStatus.configured}`;
+    $("#proTri").hidden = true; proSeq++;
+    if (proKey !== k) { proProject = project; proData = null; proKey = k; $("#proSub").textContent = project; setBusy($("#proRefresh"), box, false); box.replaceChildren(proEmpty(project)); }
+    return;
+  }
+  const key = `${role === "qa" ? "overview" : role === "dev" ? "dev" : "status"}:${project}`, seq = ++proSeq;
   if (proProject !== project) pvDraft = {};
   if (proKey !== key) {
     proData = proCache.get(key) || null;
@@ -8249,7 +8303,7 @@ async function refreshProject(fresh) {
   let d;
   try {
     const q = `?project=${encodeURIComponent(project)}${fresh ? "&fresh=1" : ""}`;
-    if (esManager()) d = await api("/api/estado" + q);
+    if (role !== "qa") d = await api("/api/estado" + q + (role === "dev" ? "&light=1" : ""));
     else {
       // QA only needs Jira: same shape as the status, without the sprint, the PRs or the context.
       const o = await api("/api/jira/overview" + q);
@@ -8261,6 +8315,33 @@ async function refreshProject(fresh) {
   if (seq !== proSeq) return;
   proData = d; renderProject();
 }
+// The project document to start from: the sections the panel understands, and what goes in each.
+const proTemplate = () => `## Repos
+org/repo
+
+## Team
+- ${L("enlace a la página del equipo")}
+
+## Epics
+- ${L("enlace a cada épica de Jira")}
+
+## Links
+- ${L("enlaces a diseño, documentación…")}`;
+function proEmpty(project) {
+  const box = el("div", "proempty"), steps = el("ol");
+  const btn = (icon, label, fn, cls = "") => { const b = el("button", "btn sm" + cls); b.type = "button"; b.append(oct(icon), document.createTextNode(label)); b.onclick = () => fn(b); return b; };
+  const step = (title, text, ...more) => { const li = el("li"); li.append(el("b", null, title), el("p", null, text), ...more); steps.append(li); };
+  box.append(el("h3", null, L("{p} aún no tiene documento del proyecto", { p: project })),
+    el("p", null, L("Es una página de Confluence con los enlaces del proyecto: repos, equipo, épicas, diseño… Con ella, esta pestaña enseña el sprint, los bloqueos y las épicas, y Claude conoce el contexto en cada tarea.")), steps);
+  if (!jiraStatus.configured) step(L("Conecta Jira"), L("El panel lee Confluence y Jira con la misma cuenta de Atlassian."), btn("plug", L("Conectar Jira"), () => $("#jiraBtn").click()));
+  step(L("Crea la página en Confluence"), L("Un apartado por tema, con sus enlaces debajo. Puedes partir de este ejemplo y añadir los apartados que quieras. Si tu equipo ya tiene la página, salta este paso."),
+    el("pre", null, proTemplate()), btn("copy", L("Copiar el ejemplo"), async () => {
+      try { await navigator.clipboard.writeText(proTemplate()); toast(L("Ejemplo copiado"), 2500, "success"); } catch (e) { toast(e.message, "error"); }
+    }));
+  const add = () => btn("plus", L("Vincular el documento"), (b) => b.replaceWith(docEditor(project, null, (ok) => { if (!ok) box.querySelector(".plink")?.replaceWith(add()); })), " primary");
+  step(L("Pega aquí su enlace"), L("El panel la descarga y la mantiene al día. También vale un fichero .md de GitHub."), add());
+  return box;
+}
 function renderProject() {
   const d = proData, box = $("#proBody"), role = proRole();
   if (!d || !role) return;
@@ -8270,12 +8351,12 @@ function renderProject() {
   const boxes = PRO_ORDER[role].map((k, i) => {
     const b = esSections[k] ? esSections[k](d) : d.overview ? pvSections[k](d.overview) : null;
     if (!b) return null;
-    b.open = proFold[k] ?? i < (role === "qa" ? 3 : 4); // what matters most to each role starts open
+    b.open = proFold[k] ?? i < PRO_OPEN[role];
     b.firstElementChild.addEventListener("click", () => { proFold[k] = !b.open; localStorage.setItem("panelProFold", JSON.stringify(proFold)); });
     return b;
   }).filter(Boolean);
   if (d.jira.error) boxes.unshift(el("div", "jnote", d.jira.error));
-  if (!esManager() && !d.overview) boxes.push(el("div", "jnote", d.jira.configured ? L("{p} aún no tiene un proyecto de Jira.", { p: proProject }) : L("Jira no está conectado.")));
+  if (role === "qa" && !d.overview) boxes.push(el("div", "jnote", d.jira.configured ? L("{p} aún no tiene un proyecto de Jira.", { p: proProject }) : L("Jira no está conectado.")));
   box.replaceChildren(...boxes);
   if (typing) box.querySelector(`[data-f="${typing}"]`)?.focus();
 }
@@ -8520,14 +8601,6 @@ const esSections = {
   },
   context(d) {
     const c = d.context, { box, body } = pvBox("file", L("Salud del contexto"), null, c.linked && c.checkedAt ? L("comprobado {a}", { a: ago(c.checkedAt) }) : "");
-    if (!c.linked) {
-      body.append(el("div", "jnote", L("{p} no tiene documento compartido: Claude no tiene el contexto del proyecto.", { p: d.project })));
-      const add = el("button", "linkbtn"); add.type = "button";
-      add.append(oct("plus"), document.createTextNode(L("Añadir desde un documento externo")));
-      add.onclick = () => add.replaceWith(docEditor(d.project, null, (ok) => (ok ? refreshProject(true) : renderProject())));
-      body.append(add);
-      return box;
-    }
     const head = el("div", "esline"); head.append(extLink(c.url, c.title || c.url));
     const view = el("button", "linkbtn"); view.type = "button"; view.append(oct("eye"), document.createTextNode(L("Ver contexto"))); view.onclick = () => openContextView(d.project);
     head.append(view); body.append(head);
@@ -9882,7 +9955,7 @@ function setJiraStatus(st) {
   $("#jiraBtn").title = st.configured ? L("Jira conectado · {s}", { s: st.site }) : L("Conectar Jira");
   $("#sbtJira").hidden = !st.configured;
   // First time: the tab you used last (GitHub excepted: it doesn't open by itself). Later: stay where you are.
-  const want = jiraFirst ? localStorage.getItem("panelSbTab") || (proRole() ? "pro" : "det") : sbTab; jiraFirst = false;
+  const want = jiraFirst ? localStorage.getItem("panelSbTab") || firstTab() : sbTab; jiraFirst = false;
   setSbTab(want === "gh" && sbTab !== "gh" ? "det" : want, false);
 }
 let jiraFirst = true;
