@@ -459,7 +459,6 @@ const EN = {
   "Este proyecto no tiene documento compartido": "This project has no shared document",
   "[Cortado: el original es más largo]": "[Cut: the original is longer]",
   "Atlassian rechaza el token: revisa la conexión de Jira (sirve también para Confluence)": "Atlassian rejects the token: check the Jira connection (it is used for Confluence too)",
-  "Figma no acepta el token (403)": "Figma doesn't accept the token (403)",
   "Tu cuenta no tiene permiso para leerlo (403)": "Your account isn't allowed to read it (403)",
   "No existe o tu cuenta no tiene acceso (404)": "It doesn't exist or your account has no access (404)",
   "Demasiadas peticiones (429): se reintentará en la próxima comprobación": "Too many requests (429): it will be retried on the next check",
@@ -487,7 +486,6 @@ const EN = {
   "GitHub no acepta tu sesión: ejecuta gh auth login": "GitHub doesn't accept your session: run gh auth login",
   "GitHub no respondió": "GitHub didn't answer",
   "GitHub tarda en responder": "GitHub is slow to answer",
-  "Conecta Figma (un token personal) para descargar sus páginas y frames": "Connect Figma (a personal token) to download its pages and frames",
   "Confluence tarda en responder": "Confluence is slow to answer",
   "documento del proyecto": "project document",
   "Ficheros": "Files",
@@ -1977,10 +1975,10 @@ const figmaConfig = () => { const c = readJSON(FIGMA_CONFIG, null); return c?.to
 
 // ---------- Shared project context (context.mjs): a team document linked to a project, kept in local files ----------
 // panelConfig.sharedDoc = { "<project>": "https://<site>/wiki/spaces/…/pages/<id>/…" or "https://github.com/<o>/<r>/blob/<ref>/<file>.md" }.
-// Downloaded through the REST APIs with the Jira (Atlassian) and Figma credentials above, and GitHub files through
+// Downloaded through the REST APIs with the Jira (Atlassian) credentials above, and GitHub files through
 // `gh api` with the person's own login; never through an MCP.
 const CONTEXT_DIR = path.join(DATA, "context");
-const projectContext = createContext({ dir: CONTEXT_DIR, atlassian: () => jiraConfig(), figmaToken: () => figmaConfig()?.token || "", L });
+const projectContext = createContext({ dir: CONTEXT_DIR, atlassian: () => jiraConfig(), L });
 const sharedDoc = (project) => panelConfig.sharedDoc?.[project] || "";
 const sharedDocs = () => Object.fromEntries(Object.entries(panelConfig.sharedDoc || {}).map(([p, url]) => [p, { url, ...projectContext.status(p) }]));
 // Every few minutes, so what Claude reads is at most that old even in the middle of a task.

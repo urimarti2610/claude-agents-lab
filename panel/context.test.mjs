@@ -1,4 +1,4 @@
-// node --test: the shared project context against fake Confluence, Jira and Figma APIs.
+// node --test: the shared project context against fake Confluence and Jira APIs.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -33,7 +33,7 @@ const mainDoc = (extra = []) => ({
 });
 
 function fakeApis() {
-  const s = { pages: { 100: { title: "Unified Media", version: 1, adf: mainDoc() }, 200: { title: "Specs", version: 3, adf: { type: "doc", content: [p(t("Spec v3"))] } } }, figmaVersion: "9", calls: [] };
+  const s = { pages: { 100: { title: "Unified Media", version: 1, adf: mainDoc() }, 200: { title: "Specs", version: 3, adf: { type: "doc", content: [p(t("Spec v3"))] } } }, calls: [] };
   const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
   s.fetch = async (url, opts) => {
     const u = new URL(url);
@@ -58,10 +58,6 @@ function fakeApis() {
         { key: "UM-13", fields: { summary: "Play | pause", status: { name: "Hecho" }, assignee: { displayName: "Ana" }, parent: { key: "UM-12" }, updated: "b" } },
       ] });
     }
-    if (u.hostname === "api.figma.com") {
-      assert.equal(opts.headers["X-Figma-Token"], "figtok");
-      return json({ name: "Unified", version: s.figmaVersion, lastModified: "2026-12-02T00:00:00Z", document: { children: [{ name: "Móvil", children: [{ id: "1:2", name: "Home", type: "FRAME" }, { id: "1:3", name: "nota", type: "TEXT" }] }] } });
-    }
     throw new Error("unexpected " + url);
   };
   return s;
@@ -70,7 +66,7 @@ function fakeApis() {
 function setup() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ctx-"));
   const apis = fakeApis();
-  const ctx = createContext({ dir, atlassian: () => ({ site: SITE, email: "a@b.c", token: "tok" }), figmaToken: () => "figtok", fetchImpl: apis.fetch });
+  const ctx = createContext({ dir, atlassian: () => ({ site: SITE, email: "a@b.c", token: "tok" }), fetchImpl: apis.fetch });
   return { dir, apis, ctx, url: `https://${SITE}/wiki/spaces/UM/pages/100/Unified+Media` };
 }
 
@@ -107,7 +103,7 @@ test("links are recognised only on the person's own Atlassian site", () => {
   assert.deepEqual(classify(`https://${SITE}/wiki/spaces/~7120/overview?homepageId=229469`, SITE), { kind: "confluence", id: "229469" });
   assert.deepEqual(classify(`https://${SITE}/browse/UM-1`, SITE), { kind: "jira", key: "UM-1" });
   assert.deepEqual(classify("https://evil.example/wiki/spaces/UM/pages/123/T", SITE), { kind: "link" });
-  assert.deepEqual(classify("https://www.figma.com/file/ABCDEFGHIJ1234/x", SITE), { kind: "figma", key: "ABCDEFGHIJ1234" });
+  assert.deepEqual(classify("https://www.figma.com/file/ABCDEFGHIJ1234/x", SITE), { kind: "link" });
   assert.equal(classify("javascript:alert(1)", SITE), null);
 });
 
@@ -121,9 +117,9 @@ test("sync downloads everything, then only what changed", async () => {
   const epic = fs.readFileSync(path.join(base, "jira/UM-12.md"), "utf8");
   assert.match(epic, /Épica del reproductor/);
   assert.match(epic, /\| UM-13 \| Play \\\| pause \| Hecho \| Ana \|/);
-  assert.match(fs.readFileSync(path.join(base, "figma/ABCDEFGHIJ1234.md"), "utf8"), /- Home — https:\/\/www\.figma\.com\/design\/ABCDEFGHIJ1234\/\?node-id=1-2/);
+  assert.ok(!fs.existsSync(path.join(base, "figma")), "Figma is only a link");
   const st = ctx.status("um");
-  assert.equal(st.sources, 4);
+  assert.equal(st.sources, 3);
   assert.deepEqual(st.repos, ["acme/um-api", "acme/um-web"]);
 
   // Nothing changed: no page bodies are downloaded again.
@@ -199,15 +195,15 @@ test("the local copy can be listed and read, only through the files the index li
 
 test("without an Atlassian account, or with a link to another site, nothing is fetched", async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ctx-"));
-  const ctx = createContext({ dir, atlassian: () => null, figmaToken: () => "", fetchImpl: () => assert.fail("no fetch") });
+  const ctx = createContext({ dir, atlassian: () => null, fetchImpl: () => assert.fail("no fetch") });
   await assert.rejects(ctx.sync("um", `https://${SITE}/wiki/spaces/UM/pages/100/x`), /Conecta Jira/);
-  const ctx2 = createContext({ dir, atlassian: () => ({ site: SITE, email: "a", token: "b" }), figmaToken: () => "", fetchImpl: () => assert.fail("no fetch") });
+  const ctx2 = createContext({ dir, atlassian: () => ({ site: SITE, email: "a", token: "b" }), fetchImpl: () => assert.fail("no fetch") });
   await assert.rejects(ctx2.sync("um2", "https://other.atlassian.net/wiki/spaces/UM/pages/100/x"), /no es una página de Confluence/);
 });
 
 test("fresh() does not wait forever for a slow source", async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ctx-"));
-  const ctx = createContext({ dir, atlassian: () => ({ site: SITE, email: "a", token: "b" }), figmaToken: () => "", fetchImpl: (u, o) => new Promise((_, rej) => o.signal.addEventListener("abort", () => rej(new Error("abort")))) });
+  const ctx = createContext({ dir, atlassian: () => ({ site: SITE, email: "a", token: "b" }), fetchImpl: (u, o) => new Promise((_, rej) => o.signal.addEventListener("abort", () => rej(new Error("abort")))) });
   const r = await ctx.fresh("um", `https://${SITE}/wiki/spaces/UM/pages/100/x`, 50);
   assert.equal(r.ok, false);
 });
@@ -316,7 +312,7 @@ test("a Markdown document gives its title, repos and links", () => {
 test("a GitHub document works without Jira; linked GitHub files are downloaded; only changed shas again", async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ctx-"));
   const gh = fakeGh(ghFiles());
-  const ctx = createContext({ dir, atlassian: () => null, figmaToken: () => "", fetchImpl: () => assert.fail("no fetch without Jira or Figma"), ghApi: gh.api });
+  const ctx = createContext({ dir, atlassian: () => null, fetchImpl: () => assert.fail("no fetch without Jira or Figma"), ghApi: gh.api });
   const idx = await ctx.sync("um", GH_URL);
   const base = ctx.folder("um");
   assert.equal(idx.doc.title, "Unified Media");
@@ -328,11 +324,11 @@ test("a GitHub document works without Jira; linked GitHub files are downloaded; 
   assert.match(fs.readFileSync(path.join(base, "github/acme__team-docs__docs__guia.md"), "utf8"), /^# Guía de estilo\n\nFuente: .*\n\n## Colores/);
   assert.match(fs.readFileSync(path.join(base, "github/acme__team-docs__README.md"), "utf8"), /^# README\.md\n\nFuente: /);
   assert.match(fs.readFileSync(path.join(base, "github/acme__specs__api__v1.md"), "utf8"), /## Endpoints/);
-  // Jira and Confluence links without a Jira account are listed, not downloaded; Figma without a token fails alone.
+  // Jira and Confluence links without a Jira account are listed, not downloaded.
   const st = ctx.status("um");
   assert.equal(st.error, "");
-  assert.deepEqual(st.failing.map((f) => f.title), ["https://www.figma.com/design/ABCDEFGHIJ1234/Unified"]);
-  assert.equal(st.sources, 5);
+  assert.deepEqual(st.failing, []);
+  assert.equal(st.sources, 4);
   assert.deepEqual(st.repos, ["acme/um-api", "acme/um-web"]);
   const index = fs.readFileSync(path.join(base, "INDEX.md"), "utf8");
   assert.match(index, /- github\/acme__team-docs__docs__guia\.md — Guía de estilo \(GitHub, 1 k\)\n  - Colores/);
@@ -368,11 +364,11 @@ test("a GitHub document works without Jira; linked GitHub files are downloaded; 
 test("a GitHub document that can't be read, or isn't Markdown, is said right away", async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ctx-"));
   const gh = fakeGh(ghFiles());
-  const ctx = createContext({ dir, atlassian: () => null, figmaToken: () => "", fetchImpl: () => assert.fail("no fetch"), ghApi: gh.api });
+  const ctx = createContext({ dir, atlassian: () => null, fetchImpl: () => assert.fail("no fetch"), ghApi: gh.api });
   await assert.rejects(ctx.sync("um", "https://github.com/acme/team-docs/blob/main/docs/nope.md"), /No existe o tu cuenta no tiene acceso \(404\)/);
   await assert.rejects(ctx.sync("um", "https://github.com/acme/team-docs/blob/main/docs/app.js"), /no es Markdown/);
   await assert.rejects(ctx.sync("um", "https://example.com/doc"), /ni un fichero Markdown de GitHub/);
-  const noGh = createContext({ dir, atlassian: () => null, figmaToken: () => "", ghApi: () => Promise.reject(Object.assign(new Error("spawn gh ENOENT"), { code: "ENOENT" })) });
+  const noGh = createContext({ dir, atlassian: () => null, ghApi: () => Promise.reject(Object.assign(new Error("spawn gh ENOENT"), { code: "ENOENT" })) });
   await assert.rejects(noGh.sync("um", GH_URL), /Instala GitHub CLI/);
   assert.equal(gh.calls.some((c) => c.includes("..")), false);
 });
@@ -380,7 +376,7 @@ test("a GitHub document that can't be read, or isn't Markdown, is said right awa
 test("preview reads a GitHub document without Jira and stores nothing", async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ctx-"));
   const gh = fakeGh(ghFiles());
-  const ctx = createContext({ dir, atlassian: () => null, figmaToken: () => "", ghApi: gh.api });
+  const ctx = createContext({ dir, atlassian: () => null, ghApi: gh.api });
   assert.deepEqual(await ctx.preview(GH_URL), { title: "Unified Media", url: GH_URL, repos: ["acme/um-api", "acme/um-web"], links: 7 });
   assert.equal(fs.readdirSync(dir).length, 0);
 });
@@ -388,9 +384,95 @@ test("preview reads a GitHub document without Jira and stores nothing", async ()
 test("a Confluence document downloads the GitHub files it links to", async () => {
   const apis = fakeApis(), url = `https://${SITE}/wiki/spaces/UM/pages/100/Unified+Media`;
   const gh = fakeGh(ghFiles());
-  const ctx2 = createContext({ dir: fs.mkdtempSync(path.join(os.tmpdir(), "ctx-")), atlassian: () => ({ site: SITE, email: "a@b.c", token: "tok" }), figmaToken: () => "figtok", fetchImpl: apis.fetch, ghApi: gh.api });
+  const ctx2 = createContext({ dir: fs.mkdtempSync(path.join(os.tmpdir(), "ctx-")), atlassian: () => ({ site: SITE, email: "a@b.c", token: "tok" }), fetchImpl: apis.fetch, ghApi: gh.api });
   apis.pages[100].adf = mainDoc([li(link("https://github.com/acme/specs/blob/main/api/v1.md"))]);
   await ctx2.sync("um", url);
   assert.match(fs.readFileSync(path.join(ctx2.folder("um"), "github/acme__specs__api__v1.md"), "utf8"), /# API v1/);
-  assert.equal(ctx2.status("um").sources, 5);
+  assert.equal(ctx2.status("um").sources, 4);
+});
+
+// ---------- The document as a set of links under free sections ----------
+
+const wiki = (id) => `https://${SITE}/wiki/spaces/UM/pages/${id}/x`;
+const a = (text, href) => t(text, [{ type: "link", attrs: { href } }]);
+const ul = (...items) => ({ type: "bulletList", content: items });
+const EXPECTED = {
+  [wiki(201)]: { section: "Team", label: "Definition of done" },
+  [wiki(202)]: { section: "Release Plans", label: "Rollback runbook" },
+  "https://docs.google.com/document/d/abc": { section: "QA", label: "General UAT" },
+  [`https://${SITE}/browse/UM-12`]: { section: "Epics", label: "" },
+};
+const groups = [["Team", a("Definition of done", wiki(201))], ["Release Plans", a("Rollback runbook", wiki(202))], ["QA", a("General UAT", "https://docs.google.com/document/d/abc")], ["Epics", { type: "inlineCard", attrs: { url: `https://${SITE}/browse/UM-12` } }]];
+const heading = (level, text) => ({ type: "heading", attrs: { level }, content: [t(text)] });
+const repoList = ul(li(t("acme/um-api")), li(a("acme/um-web", "https://github.com/acme/um-web")));
+
+test("sections of a Confluence page: headings at any level, plain or bold titles, nested lists, expands and columns", () => {
+  const shapes = {
+    "same level as Links": [heading(2, "Repos:"), repoList, heading(2, "Links"), ...groups.flatMap(([n, l]) => [heading(2, n), ul(li(l))])],
+    "under Links": [heading(2, "Repos"), repoList, heading(2, "🔗 Links"), ...groups.flatMap(([n, l]) => [heading(3, n), ul(li(l))])],
+    "plain lines": [p(t("Repos:")), repoList, p(t("Links")), ...groups.flatMap(([n, l]) => [p(t(n)), ul(li(l))])],
+    "bold lines": [p(t("Repos", [{ type: "strong" }])), repoList, ...groups.flatMap(([n, l]) => [p(t(n, [{ type: "strong" }]), t(":", [{ type: "strong" }])), p(l)])],
+    "nested lists": [heading(2, "Repos"), repoList, heading(2, "Links"), ul(...groups.map(([n, l]) => ({ type: "listItem", content: [p(t(n)), ul(li(l))] })))],
+    "expands in columns": [{ type: "layoutSection", content: [{ type: "layoutColumn", content: [heading(2, "Repos"), repoList, heading(2, "Links")] }, { type: "layoutColumn", content: groups.map(([n, l]) => ({ type: "expand", attrs: { title: n }, content: [ul(li(l))] })) }] }],
+  };
+  for (const [name, content] of Object.entries(shapes)) {
+    const d = parseDoc({ type: "doc", content });
+    assert.deepEqual(d.about, EXPECTED, name);
+    assert.deepEqual(d.links, Object.keys(EXPECTED), name);
+    assert.deepEqual(d.repos, ["acme/um-api", "acme/um-web"], name);
+  }
+});
+
+test("sections of a Markdown document, in the same shapes", () => {
+  const links = { Team: `[Definition of done](${wiki(201)})`, "Release Plans": `[Rollback runbook](${wiki(202)})`, QA: "[General UAT](https://docs.google.com/document/d/abc)", Epics: `https://${SITE}/browse/UM-12` };
+  const each = (f) => Object.entries(links).map(([n, l]) => f(n, l)).join("\n");
+  const repos = "\n- acme/um-api\n- [acme/um-web](https://github.com/acme/um-web)\n\n";
+  const shapes = {
+    "same level as Links": `# Doc\n\n## Repos${repos}## Links\n${each((n, l) => `## ${n}\n- ${l}\n`)}`,
+    "under Links": `# Doc\n\n## Repos${repos}## Links\n${each((n, l) => `### ${n}\n- ${l}\n`)}`,
+    "plain lines": `Repos:${repos}Links\n${each((n, l) => `${n}\n- ${l}\n`)}`,
+    "bold lines": `**Repos**${repos}${each((n, l) => `**${n}:**\n\n${l}\n`)}`,
+    "nested lists": `## Repos${repos}## Links\n${each((n, l) => `- ${n}\n  - ${l}`)}`,
+  };
+  for (const [name, md] of Object.entries(shapes)) {
+    const d = parseMarkdown(md, GH_URL);
+    assert.deepEqual(d.about, EXPECTED, name);
+    assert.deepEqual(d.repos, ["acme/um-api", "acme/um-web"], name);
+  }
+  // Nested sections keep their path, and Contexto stays free text.
+  const d = parseMarkdown(`## Links\n## QA\n### Migration\n- [Plan](${wiki(1)})\n## Contexto\nVer [esto](${wiki(2)}).\n`, GH_URL);
+  assert.deepEqual(d.about, { [wiki(1)]: { section: "QA › Migration", label: "Plan" } });
+});
+
+test("the map and INDEX.md go by section, external links keep their name, and a big document stays a short map", async () => {
+  const { ctx, url, apis } = setup();
+  const many = Array.from({ length: 120 }, (_, i) => 1000 + i);
+  for (const i of many) apis.pages[i] = { title: `Spec ${i}`, version: 1, adf: { type: "doc", content: [p(t("x"))] } };
+  apis.pages[201] = { title: "DoD", version: 1, adf: { type: "doc", content: [p(t("x"))] } };
+  apis.pages[100].adf = { type: "doc", content: [heading(2, "Links"), heading(2, "Product"), ul(...many.map((i) => li(link(wiki(i))))), heading(2, "Team"), ul(li(a("Definition of done", wiki(201)))), heading(2, "QA"), ul(li(a("General UAT", "https://docs.google.com/document/d/abc")))] };
+  await ctx.sync("um", url);
+  assert.equal(ctx.status("um").sources, 122);
+  assert.equal(ctx.status("um").omitted, 0);
+  const index = fs.readFileSync(path.join(ctx.folder("um"), "INDEX.md"), "utf8");
+  assert.match(index, /### Product\n\n- confluence\/1000\.md — Spec 1000/);
+  assert.match(index, /### Team\n\n- confluence\/201\.md — DoD/);
+  assert.match(index, /- General UAT: https:\/\/docs\.google\.com\/document\/d\/abc \(QA\)/);
+  const b = ctx.briefing("um");
+  assert.match(b, /Product:\n- confluence\/1000\.md/);
+  assert.match(b, /- … y 105 más en INDEX\.md\nTeam:\n- confluence\/201\.md — DoD/);
+  assert.match(b, /otros enlaces que no se descargan \(1;/);
+  assert.ok(b.length < 3000, `briefing has ${b.length} characters`);
+  assert.equal(ctx.files("um").files.find((f) => f.file === "confluence/201.md").section, "Team");
+  assert.deepEqual(ctx.files("um").others, [{ url: "https://docs.google.com/document/d/abc", title: "General UAT", error: "", section: "QA" }]);
+});
+
+test("links past the limit are counted, and a copy made by an older panel reads the document again", async () => {
+  const { ctx, url, apis } = setup();
+  apis.pages[100].adf = { type: "doc", content: [heading(2, "QA"), ul(...Array.from({ length: 205 }, (_, i) => li(link(`https://example.com/${i}`))))] };
+  await ctx.sync("um", url);
+  assert.equal(ctx.status("um").omitted, 5);
+  const file = path.join(ctx.folder("um"), "index.json"), idx = JSON.parse(fs.readFileSync(file, "utf8"));
+  delete idx.doc.format; delete idx.doc.about; idx.doc.links = [];
+  fs.writeFileSync(file, JSON.stringify(idx));
+  assert.equal((await ctx.sync("um", url)).items.length, 200);
 });
