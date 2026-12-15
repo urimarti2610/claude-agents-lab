@@ -32,31 +32,12 @@ function devPrsPaint(row, r) {
   const prs = (r?.prs || []).filter((p) => p.state === "OPEN" || p.state === "MERGED");
   if (!prs.length) return;
   const box = el("div", "jprs");
-  const chip = (kind, icon, label, text = "") => {
-    const s = el("span", "gst " + kind); s.title = label; s.setAttribute("role", "img"); s.setAttribute("aria-label", label);
-    s.append(oct(icon), document.createTextNode(text)); return s;
-  };
   for (const p of prs) {
     const line = el("div", "jpr"), merged = p.state === "MERGED";
     const name = extLink(p.url, `${String(p.repo).split("/").pop()}#${p.number}`); name.title = p.title || p.repo;
-    line.append(chip(merged ? "done" : p.draft ? "muted" : "ok", merged ? "git-merge" : p.draft ? "pencil" : "git-pull-request",
+    line.append(gchip(merged ? "done" : p.draft ? "muted" : "ok", merged ? "git-merge" : p.draft ? "pencil" : "git-pull-request",
       L(merged ? "common.merged" : p.draft ? "common.draft_2" : "common.open")), name);
-    // Four slots (review, comments, checks, conflicts), empty when there is nothing, so the columns line up.
-    const st = el("span", "jprst"), slot = () => st.appendChild(el("span"));
-    const [rev, com, ci, warn] = [slot(), slot(), slot(), slot()];
-    if (merged) st.replaceChildren();
-    else {
-      if (p.review === "APPROVED") rev.append(chip("ok", "check", L("common.approved")));
-      else if (p.review === "CHANGES_REQUESTED") rev.append(chip("fail", "file-diff", L("common.changes_requested")));
-      else if (p.review === "REVIEW_REQUIRED") rev.append(chip("pend", "eye", L("jira_prs.waiting_review")));
-      if (p.comments) com.append(chip("muted", "comment", L(p.comments === 1 ? "jira_prs.1_comment" : "jira_prs.n_comments", { n: p.comments }), String(p.comments)));
-      const c = p.ci;
-      if (c?.state === "failure") ci.append(chip("fail", "x-circle-fill", [L("common.n_t_failing", { n: c.fail, t: c.total }), ...c.failed].join("\n"), `${c.fail}/${c.total}`));
-      else if (c?.state === "pending") ci.append(chip("pend", "clock", L("common.n_running", { n: c.pending }), String(c.pending)));
-      else if (c?.state === "success") ci.append(chip("ok", "check-circle-fill", `${c.ok}/${c.total} ok`, `${c.ok}/${c.total}`));
-      if (p.conflicts) warn.append(chip("fail", "alert", L("jira_prs.conflicts")));
-      else if (p.error) warn.append(chip("muted", "info", L("qa.no_data")));
-    }
+    const st = merged ? el("span", "prst") : prStatus({ review: p.review, comments: p.comments, ci: p.ci, conflicts: p.conflicts, extra: p.error && gchip("muted", "info", L("qa.no_data")) });
     line.append(st);
     box.append(line);
   }
