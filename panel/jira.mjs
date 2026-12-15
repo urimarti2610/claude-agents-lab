@@ -93,7 +93,7 @@ export function createJira({ L = (s, v) => (v ? s.replace(/\{(\w+)\}/g, (_, k) =
     return [...out.values()];
   }
   // The team's workflow if this project follows it, else null.
-  const flowFor = async (cfg, key) => (teamFlow() ? matchFlow(teamFlow(), await statuses(cfg, key)) : null);
+  const flowFor = async (cfg, key) => (teamFlow(key) ? matchFlow(teamFlow(key), await statuses(cfg, key)) : null);
 
   const projectOf = (issueKey) => String(issueKey).replace(/-\d+$/, "");
   async function issueStatus(cfg, issueKey) {
@@ -129,7 +129,7 @@ export function createJira({ L = (s, v) => (v ? s.replace(/\{(\w+)\}/g, (_, k) =
     const key = projectOf(issueKey);
     const [cur, all] = await Promise.all([issueStatus(cfg, issueKey), statuses(cfg, key)]);
     if (cur.category === "done") return { status: null };
-    const flow = teamFlow() ? matchFlow(teamFlow(), all) : null, target = flow && mergedState(flow);
+    const flow = teamFlow(key) ? matchFlow(teamFlow(key), all) : null, target = flow && mergedState(flow);
     if (target) {
       const at = stateIndex(flow, cur.name);
       if (at >= stateIndex(flow, target.name)) return { status: null };
@@ -254,7 +254,7 @@ export function createJira({ L = (s, v) => (v ? s.replace(/\{(\w+)\}/g, (_, k) =
     for (const [n, key] of keys.entries()) {
       let st;
       try { st = await statuses(cfg, key); } catch (e) { if (!n) throw e; continue; }
-      const flow = teamFlow() ? matchFlow(teamFlow(), st) : null;
+      const flow = teamFlow(key) ? matchFlow(teamFlow(key), st) : null;
       // With the team's workflow: what waits for QA, what QA has and what is to be verified once deployed. Not code review.
       const of = flow?.states.filter((s) => s.id && s.category !== "done" && ["ready", "qa", "verify"].includes(s.kind));
       if (!n) mine = of || null;

@@ -21,7 +21,7 @@ import { query, listSessions, getSessionMessages, forkSession } from "@anthropic
 import { createUsage } from "./usage.mjs";
 import * as quality from "./quality.mjs";
 import { createContext } from "./context.mjs";
-import { parseTeamDoc, skillsFor, writePlugin } from "./team.mjs";
+import { pageSkill, parseTeamConfig, parseTeamDoc, roleInTeam, skillsFor, writePlugin } from "./team.mjs";
 import { AFTER_MERGE, flowSteps, kindOf, parseFlow } from "./flow.mjs";
 import { createTriage, BOARD_ID_RE } from "./triage.mjs";
 import { createJira, JIRA_KEY_RE, JIRA_ISSUE_RE } from "./jira.mjs";
@@ -553,9 +553,10 @@ function tr(lang, es, vars) {
 }
 function L(es, vars) { return tr(uiLang, es, vars); }
 // Language for what gets published (PRs, comments, commits): set per project in Preferences → Proyectos.
-// Unset, it is the app's own language, as before.
 const LANG_NAME = { es: "español", en: "English" };
-const publishLang = (project) => (LANGS.has(panelConfig.publishLang?.[project]) ? panelConfig.publishLang[project] : "");
+// Unset, it is the one its team's document says (when the project's own document links it), or the app's, as before.
+const teamLang = (project) => { const l = projectTeams.get(project)?.config?.lang; return LANGS.has(l) ? l : ""; };
+const publishLang = (project) => (LANGS.has(panelConfig.publishLang?.[project]) ? panelConfig.publishLang[project] : teamLang(project));
 const pubLang = (chat) => publishLang(chat.project) || uiLang;
 const pubL = (chat) => (es, vars) => tr(pubLang(chat), es, vars);
 // What Claude is told, only when the project has its own publishing language.
@@ -1233,7 +1234,7 @@ function startRuntime(chat) {
       });
     });
 
-  const shared = sharedDoc(chat.project) ? projectContext.briefing(chat.project) : "";
+  const shared = sharedDoc(chat.project) ? projectContext.briefing(chat.project, projectTeams.get(chat.project)?.plugin ? projectTeams.get(chat.project).files : []) : "";
   const brief = [qualityBriefing(chat), langBriefing(chat), shared].filter(Boolean).join("\n\n");
   const q = query({
     prompt: input.iter(),
@@ -1269,9 +1270,9 @@ function startRuntime(chat) {
       // Claude in Chrome: SDK sessions only get it with the CLI's --chrome flag.
       extraArgs: chromeOn(chat) ? { chrome: null } : undefined,
       // Skills switched off for this project in the panel (panel chats only; the terminal has no per-project switch).
-      skills: toolPrefs[chat.project]?.skillsOff?.length && toolPrefs[chat.project].skillsOn ? [...toolPrefs[chat.project].skillsOn, ...teamSkillNames()] : undefined,
+      skills: toolPrefs[chat.project]?.skillsOff?.length && toolPrefs[chat.project].skillsOn ? [...toolPrefs[chat.project].skillsOn, ...teamSkillNames(chat.project)] : undefined,
       // The team's skills (Preferences → Equipo), for everyone and for this person's role.
-      plugins: teamPlugins(),
+      plugins: teamPlugins(chat.project),
     },
   });
   rt.q = q;
@@ -1482,7 +1483,7 @@ async function withProbe(cwd, fn) {
   const ac = new AbortController();
   let wake;
   const never = { async *[Symbol.asyncIterator]() { await new Promise((r) => (wake = r)); } };
-  const q = query({ prompt: never, options: { cwd, settingSources: ["user", "project", "local"], plugins: teamPlugins(), pathToClaudeCodeExecutable: CLAUDE, abortController: ac, persistSession: false } });
+  const q = query({ prompt: never, options: { cwd, settingSources: ["user", "project", "local"], plugins: teamPlugins(locate(cwd).project), pathToClaudeCodeExecutable: CLAUDE, abortController: ac, persistSession: false } });
   try {
     await q.initializationResult();
     return await fn(q);
@@ -1981,7 +1982,7 @@ const figmaConfig = () => { const c = readJSON(FIGMA_CONFIG, null); return c?.to
 // Downloaded through the REST APIs with the Jira (Atlassian) credentials above, and GitHub files through
 // `gh api` with the person's own login; never through an MCP.
 const CONTEXT_DIR = path.join(DATA, "context");
-const projectContext = createContext({ dir: CONTEXT_DIR, atlassian: () => jiraConfig(), L });
+const projectContext = createContext({ dir: CONTEXT_DIR, atlassian: () => jiraConfig(), L, onSync: (p) => refreshProjectTeam(p) });
 const sharedDoc = (project) => panelConfig.sharedDoc?.[project] || "";
 const sharedInfo = (p) => ({ url: sharedDoc(p), ...projectContext.status(p), missing: missingRepos(p).filter((r) => !r.skipped).map((r) => r.repo) });
 const sharedDocs = () => Object.fromEntries(Object.keys(panelConfig.sharedDoc || {}).map((p) => [p, sharedInfo(p)]));
@@ -1993,13 +1994,70 @@ const sharedDocs = () => Object.fromEntries(Object.keys(panelConfig.sharedDoc ||
 const TEAM_DIR = path.join(DATA, "team"), TEAM_FILE = path.join(TEAM_DIR, "team.json"), TEAM_PLUGIN = path.join(TEAM_DIR, "plugin");
 let team = readJSON(TEAM_FILE, null); // { url, title, version, skills: [{ role, title, name, description, body }], checkedAt, plugin }
 let teamError = "", teamInflight = null;
-const myRole = () => (ROLES.has(panelConfig.role) ? panelConfig.role : "dev");
-function buildTeamPlugin() {
-  const mine = team?.skills ? skillsFor(team.skills, myRole()) : [];
-  if (!mine.length) { fs.rmSync(TEAM_PLUGIN, { recursive: true, force: true }); if (team) team.plugin = ""; return; }
+// The role: the one picked in Preferences, else what the team's document says of this Atlassian account, else dev.
+const myRole = () => (ROLES.has(panelConfig.role) ? panelConfig.role : docRole()?.role || "dev");
+function docRole() {
+  for (const t of [globalTeam(), ...projectTeams.values()]) {
+    const role = t?.config && roleInTeam(t.config.people, jiraMe);
+    if (role) return { role, team: t.title };
+  }
+  return null;
+}
+// Who this is in Atlassian, to find them in the team's list of roles.
+let jiraMe = {};
+async function loadMe() {
+  const cfg = jiraConfig();
+  if (!cfg) { jiraMe = {}; return; }
+  jiraMe = { name: "", email: cfg.email };
+  try { const me = await jiraCached(cfg, "/rest/api/3/myself", 3_600_000); jiraMe = { name: me.displayName || "", email: me.emailAddress || cfg.email }; } catch {}
+  buildTeams();
+}
+// Each project's own team, from the Team section of its shared document: the team document it links (the page with a
+// "Configuración" section, else one with sections per role or the Jira workflow) and the other pages there (way of
+// working, definition of done…), each one a skill. Built from the local copy of the context each time it is checked.
+// Without a team document of its own, those pages go on top of the one in Preferences → Equipo.
+const projectTeams = new Map(); // project -> { url, title, config, skills, flow, files, dir, plugin, sig, builtFor }
+const globalTeam = () => (panelConfig.teamDoc && team?.url === panelConfig.teamDoc ? team : null);
+const teamFor = (project) => projectTeams.get(project) || globalTeam();
+const projectTeamDir = (project) => path.join(DATA, "project-teams", crypto.createHash("sha1").update(project).digest("hex").slice(0, 12));
+function refreshProjectTeam(project) {
+  const pages = sharedDoc(project) ? projectContext.teamPages(project) : [];
+  if (!pages.length) {
+    if (projectTeams.delete(project)) fs.rmSync(projectTeamDir(project), { recursive: true, force: true });
+    return buildTeams();
+  }
+  const base = globalTeam();
+  const sig = JSON.stringify([pages.map((p) => [p.url, p.title, p.section, p.version]), base?.url, base?.version]);
+  if (projectTeams.get(project)?.sig !== sig) {
+    const parsed = pages.map((p) => ({ ...p, config: parseTeamConfig(p.markdown), parts: parseTeamDoc(p.markdown, p.title) }));
+    const doc = parsed.find((p) => p.config) || parsed.find((p) => new Set(p.parts.map((x) => x.role)).size > 1 || (p.parts.length > 1 && parseFlow(p.parts)));
+    const from = doc ? { url: doc.url, title: doc.title, config: doc.config, skills: doc.parts } : base ? { url: base.url, title: base.title, config: base.config, skills: base.skills } : { url: sharedDoc(project), title: projectContext.status(project).title, config: null, skills: [] };
+    const skills = [...from.skills], names = new Set(skills.map((x) => x.name));
+    for (const p of parsed) {
+      if (p === doc || (!doc && base?.title === p.title)) continue;
+      const k = pageSkill(p);
+      if (k.body.length < 3) continue;
+      for (let n = 2, name = k.name; names.has(k.name); n++) k.name = `${name}-${n}`;
+      names.add(k.name); skills.push(k);
+    }
+    projectTeams.set(project, { ...from, skills, flow: parseFlow(skills), files: pages.map((p) => p.file), dir: projectTeamDir(project), sig });
+  }
+  buildTeams();
+}
+// Writes the plugins that are out of date: the team's, and each project's. They follow the role, which a document can change.
+function buildTeams() {
+  const role = myRole(), g = globalTeam();
+  if (g && (g.builtFor !== role || !fs.existsSync(TEAM_PLUGIN))) { buildTeamPlugin(g, TEAM_PLUGIN, role); fs.mkdirSync(TEAM_DIR, { recursive: true }); writeJSON(TEAM_FILE, g); }
+  for (const t of projectTeams.values()) if (t.builtFor !== role || !fs.existsSync(path.join(t.dir, "plugin"))) { fs.mkdirSync(t.dir, { recursive: true }); buildTeamPlugin(t, path.join(t.dir, "plugin"), role); }
+}
+function refreshProjectTeams() { for (const p of Object.keys(panelConfig.sharedDoc || {})) refreshProjectTeam(p); }
+function buildTeamPlugin(t, dir, role) {
+  t.builtFor = role;
+  const mine = skillsFor(t.skills || [], role);
+  if (!mine.length) { fs.rmSync(dir, { recursive: true, force: true }); t.plugin = ""; return; }
   // The workflow is the one skill a mistake is costly without: say when to read it, and the rules that go with it.
-  const flow = parseFlow(team.skills);
-  team.plugin = writePlugin(TEAM_PLUGIN, { team: team.title, url: team.url, skills: mine.map((s) => (s.name !== flow?.skill ? s : {
+  const flow = parseFlow(t.skills);
+  t.plugin = writePlugin(dir, { team: t.title, url: t.url, skills: mine.map((s) => (s.name !== flow?.skill ? s : {
     ...s, description: `The team's Jira statuses in order: ${flow.states.map((x) => x.name).join(" > ")}. Read it before moving a Jira ticket or calling one done.`, body: s.body + "\n\n" + FLOW_RULES })) });
 }
 const FLOW_RULES = `## Rules for Claude
@@ -2007,12 +2065,20 @@ const FLOW_RULES = `## Rules for Claude
 - Don't move a ticket unless you were asked to, and never when this says Jira or someone else moves it.
 - Move it one status at a time, only when what that status means is already true. Never skip a status.
 - A merged PR is not a finished ticket: it is done only when the last status says so.`;
-// The team's Jira workflow (a "Flujo de Jira" heading in its document), parsed once per version of the document.
+// A project's workflow (a "Flujo de Jira" heading in its team's document, or a Team page about it).
 let flowMemo = { team: null, flow: null };
-function teamFlow() {
-  if (!panelConfig.teamDoc || team?.url !== panelConfig.teamDoc) return null;
-  if (flowMemo.team !== team) flowMemo = { team, flow: parseFlow(team.skills || []) };
+function teamFlow(project = "") {
+  const own = projectTeams.get(project);
+  if (own) return own.flow;
+  const g = globalTeam();
+  if (!g) return null;
+  if (flowMemo.team !== g) flowMemo = { team: g, flow: parseFlow(g.skills || []) };
   return flowMemo.flow;
+}
+// The same from a Jira project's key: the panel project linked to it, or whose document has epics there.
+function flowOfKey(key) {
+  const mine = [...projectTeams.keys()];
+  return teamFlow(mine.find((p) => jiraLinks[p] === key) || mine.find((p) => docEpics(p).some((k) => k.startsWith(key + "-"))) || "");
 }
 function teamSync(force = false) {
   const url = panelConfig.teamDoc;
@@ -2021,9 +2087,9 @@ function teamSync(force = false) {
   teamInflight = (async () => {
     try {
       const d = await projectContext.readDoc(url);
-      if (force || !team || team.url !== url || team.version !== d.version || !fs.existsSync(TEAM_PLUGIN)) {
-        team = { url, title: d.title, version: d.version, skills: parseTeamDoc(d.markdown, d.title), checkedAt: Date.now() };
-        buildTeamPlugin();
+      if (force || !team || team.config === undefined || team.url !== url || team.version !== d.version || !fs.existsSync(TEAM_PLUGIN)) {
+        team = { url, title: d.title, version: d.version, skills: parseTeamDoc(d.markdown, d.title), config: parseTeamConfig(d.markdown), checkedAt: Date.now() };
+        refreshProjectTeams(); buildTeams();
       } else team.checkedAt = Date.now();
       fs.mkdirSync(TEAM_DIR, { recursive: true });
       writeJSON(TEAM_FILE, team);
@@ -2033,21 +2099,31 @@ function teamSync(force = false) {
   })();
   return teamInflight;
 }
-function teamStatus() {
-  if (!panelConfig.teamDoc) return null;
-  const role = myRole(), same = team?.url === panelConfig.teamDoc;
+// What the page shows of a team: Preferences → Equipo's, or (with a project) that project's.
+function teamStatus(project = "") {
+  if (!project && !panelConfig.teamDoc) return null;
+  const t = project ? projectTeams.get(project) : globalTeam(), role = myRole(), flow = teamFlow(project);
+  if (project && !t) return null;
   return {
-    url: panelConfig.teamDoc, title: same ? team.title : "", checkedAt: same ? team.checkedAt : 0, error: teamError, syncing: !!teamInflight,
-    flow: teamFlow() && { title: teamFlow().title, states: teamFlow().states, skill: team.plugin && skillsFor(team.skills, role).some((x) => x.name === teamFlow().skill) ? `${team.plugin}:${teamFlow().skill}` : "" },
-    skills: same ? team.skills.map(({ role: r, title, name, description }) => ({ role: r, title, name, description, mine: r === "all" || r === role })) : [],
+    url: t?.url || panelConfig.teamDoc, title: t?.title || "", ...(project ? {} : { checkedAt: t?.checkedAt || 0, error: teamError, syncing: !!teamInflight }),
+    flow: flow && { title: flow.title, states: flow.states, skill: flowSkill(project) }, config: configStatus(t),
+    skills: (t?.skills || []).map(({ role: r, title, name, description }) => ({ role: r, title, name, description, mine: r === "all" || r === role })),
   };
 }
+function flowSkill(project) {
+  const t = teamFor(project), flow = teamFlow(project);
+  return flow && t?.plugin && skillsFor(t.skills, myRole()).some((x) => x.name === flow.skill) ? `${t.plugin}:${flow.skill}` : "";
+}
+const configStatus = (t) => t?.config && { board: boardOf(t)?.id || "", lang: t.config.lang, people: t.config.people.length, me: roleInTeam(t.config.people, jiraMe), unknown: t.config.unknown };
+// The short version, for every project on each refresh of the page.
+const projectTeamsInfo = () => Object.fromEntries([...projectTeams].map(([p, t]) => [p, { url: t.url, title: t.title, skills: skillsFor(t.skills, myRole()).length, flowSkill: flowSkill(p), config: configStatus(t) }]));
 // The plugin for a session, and its skills' full names (plugin:skill) for a project that only allows some skills.
-const teamPlugins = () => (team?.plugin && fs.existsSync(TEAM_PLUGIN) ? [{ type: "local", path: TEAM_PLUGIN }] : undefined);
-const teamSkillNames = () => (team?.plugin ? skillsFor(team.skills, myRole()).map((x) => `${team.plugin}:${x.name}`) : []);
+const teamPlugins = (project) => { const t = teamFor(project), dir = t?.dir ? path.join(t.dir, "plugin") : TEAM_PLUGIN; return t?.plugin && fs.existsSync(dir) ? [{ type: "local", path: dir }] : undefined; };
+const teamSkillNames = (project) => { const t = teamFor(project); return t?.plugin ? skillsFor(t.skills, myRole()).map((x) => `${t.plugin}:${x.name}`) : []; };
 
 const CONTEXT_EVERY = 5 * 60_000;
 async function contextSweep() {
+  await loadMe().catch(() => {});
   await teamSync().catch(() => {});
   for (const [project, url] of Object.entries(panelConfig.sharedDoc || {})) await projectContext.sync(project, url).catch(() => {});
 }
@@ -2148,6 +2224,8 @@ function skipRepos(project, repos) {
   if (repos.length) map[project] = repos; else delete map[project];
   saveConfig({ skipRepos: map });
 }
+// What the last run left on disk is enough to start with; the account's name follows.
+setTimeout(() => { try { refreshProjectTeams(); } catch (e) { console.error("equipo", e); } loadMe().catch(() => {}); }, 0);
 setTimeout(() => contextSweep().catch(() => {}), 15_000).unref();
 setInterval(() => contextSweep().catch(() => {}), CONTEXT_EVERY).unref();
 const REVIEW_MODEL = process.env.CLAUDE_PANEL_REVIEW_MODEL || "sonnet";
@@ -2791,17 +2869,20 @@ const JIRA_CONFIG = path.join(os.homedir(), ".config/claude-panel/jira.json");
 const JIRA_LINKS_FILE = path.join(DATA, "jira-links.json"); // panel project name -> Jira project key
 const jiraLinks = readJSON(JIRA_LINKS_FILE, {});
 // Requests, their short cache, creation and the project overview live in jira.mjs (tested with a fake fetch).
-const jiraApi = createJira({ L, configPath: JIRA_CONFIG, teamFlow: () => teamFlow() });
+const jiraApi = createJira({ L, configPath: JIRA_CONFIG, teamFlow: (key) => flowOfKey(key) });
 const jiraCache = jiraApi.cache; // url -> { t, data }
 const jira = jiraApi.request, jiraCached = jiraApi.cached;
 
 const triage = createTriage({ jira: jiraApi, dir: TRIAGE_DIR, L });
 // The team's board (Preferences → Equipo): where triage looks. Defaults to nothing until someone picks it.
 const teamBoard = () => (BOARD_ID_RE.test(String(panelConfig.teamBoard?.id || "")) ? panelConfig.teamBoard : null);
+// The board a team's document gives, on this person's own Jira site only. A project uses its team's, else the one above.
+const boardOf = (t) => { const b = t?.config?.board; return b && BOARD_ID_RE.test(b.id) && b.host === jiraConfig()?.site.toLowerCase() ? { id: b.id, name: "" } : null; };
+const boardFor = (project) => boardOf(teamFor(project)) || teamBoard();
 // The team's triage skill, if its document has one (a heading with "triaje" / "triage").
-const triageSkill = () => {
-  const s = team?.plugin && skillsFor(team.skills || [], myRole()).find((x) => /triaj|triage/i.test(x.name));
-  return s ? `${team.plugin}:${s.name}` : "";
+const triageSkill = (project) => {
+  const t = teamFor(project), s = t?.plugin && skillsFor(t.skills || [], myRole()).find((x) => /triaj|triage/i.test(x.name));
+  return s ? `${t.plugin}:${s.name}` : "";
 };
 function jiraConfig() {
   const c = readJSON(JIRA_CONFIG, null);
@@ -2899,8 +2980,8 @@ async function jiraCreate(projectName, summary, description, { typeId = "", epic
 // The workflow the panel follows for a project, for everyone to see: its steps, where it comes from and, when there is
 // none for this project, what the panel does instead.
 async function jiraFlow(projectName) {
-  const cfg = jiraConfig(), key = cfg ? jiraLinks[projectName] || null : null, flow = teamFlow();
-  const doc = panelConfig.teamDoc ? { url: panelConfig.teamDoc, title: team?.url === panelConfig.teamDoc ? team.title : "", checkedAt: team?.url === panelConfig.teamDoc ? team.checkedAt : 0, section: flow?.title || "" } : null;
+  const cfg = jiraConfig(), key = cfg ? jiraLinks[projectName] || null : null, flow = teamFlow(projectName), own = projectTeams.get(projectName);
+  const doc = own ? { url: own.url, title: own.title, checkedAt: projectContext.status(projectName).checkedAt, section: flow?.title || "" } : panelConfig.teamDoc ? { url: panelConfig.teamDoc, title: team?.url === panelConfig.teamDoc ? team.title : "", checkedAt: team?.url === panelConfig.teamDoc ? team.checkedAt : 0, section: flow?.title || "" } : null;
   if (!key) return { linked: null, doc };
   const on = flow ? await jiraApi.flowFor(cfg, key) : null;
   if (on) return { linked: key, doc, steps: flowSteps(on), missing: on.missing, extra: on.extra };
@@ -3966,7 +4047,7 @@ const server = http.createServer(async (req, res) => {
       // Archived tasks opened from the right panel, so its rows can still link to them.
       const archivedLinks = [...chats.values()].filter((c) => c.archived && (c.sources?.length || c.jiraKey))
         .map((c) => ({ id: c.id, title: c.title, project: c.project, repo: c.repo || "", updated: c.updated, archived: true, sources: c.sources || [], jiraKey: c.jiraKey || "", qa: c.qa || "" }));
-      return sendJSON(res, 200, { chats: list, projects: projs, spendToday: spend[today()] || 0, spendTotal: total, chromeDefault: chromeOn({}), archivedCount, archivedLinks, jiraSite: jiraConfig()?.site || "", root: tilde(DEV), rootLocked: ROOT_FROM_ENV, onboarded: !!panelConfig.onboarded, publishLang: panelConfig.publishLang || {}, role: ROLES.has(panelConfig.role) ? panelConfig.role : "dev", suggestNearLimit: panelConfig.suggestNearLimit === true, team: teamStatus(), teamBoard: teamBoard(), sharedDocs: sharedDocs(), started: BOOT, version, updatePending: update.pending ? { commits: update.pending.commits } : null });
+      return sendJSON(res, 200, { chats: list, projects: projs, spendToday: spend[today()] || 0, spendTotal: total, chromeDefault: chromeOn({}), archivedCount, archivedLinks, jiraSite: jiraConfig()?.site || "", root: tilde(DEV), rootLocked: ROOT_FROM_ENV, onboarded: !!panelConfig.onboarded, publishLang: panelConfig.publishLang || {}, role: myRole(), roleSet: ROLES.has(panelConfig.role), docRole: docRole(), projectTeams: projectTeamsInfo(), suggestNearLimit: panelConfig.suggestNearLimit === true, team: teamStatus(), teamBoard: teamBoard(), sharedDocs: sharedDocs(), started: BOOT, version, updatePending: update.pending ? { commits: update.pending.commits } : null });
     }
     if (parts[0] === "api" && parts[1] === "chats" && parts[2] && parts.length === 3) {
       const c = chats.get(parts[2]);
@@ -4055,10 +4136,10 @@ const server = http.createServer(async (req, res) => {
     }
     // Triage of the team's board: its backlog with what each ticket is missing; the boards to pick it from.
     if (url.pathname === "/api/triage") {
-      const cfg = jiraConfig(), b = teamBoard();
+      const project = url.searchParams.get("project") || "", cfg = jiraConfig(), b = boardFor(project);
       if (!cfg) return sendJSON(res, 200, { configured: false });
       if (!b) return sendJSON(res, 200, { configured: true, board: null });
-      try { return sendJSON(res, 200, { configured: true, ...(await triage.load(cfg, b.id, { fresh: url.searchParams.has("fresh") })), skill: triageSkill() }); }
+      try { return sendJSON(res, 200, { configured: true, ...(await triage.load(cfg, b.id, { fresh: url.searchParams.has("fresh") })), skill: triageSkill(project) }); }
       catch (e) { return sendJSON(res, 200, { configured: true, board: b, error: short(e.message, 300) }); }
     }
     if (url.pathname === "/api/triage/boards") {
@@ -4561,12 +4642,12 @@ const server = http.createServer(async (req, res) => {
     catch (e) { return sendJSON(res, 400, { error: short(e.message, 300) }); }
   }
   if (url.pathname === "/api/triage/claude") {
-    const cfg = jiraConfig(), b = teamBoard();
+    const project = String(body.project || ""), cfg = jiraConfig(), b = boardFor(project);
     if (!cfg || !b) return sendJSON(res, 400, { error: L("Elige primero el tablero del equipo (Preferencias → Equipo)") });
     try {
       const data = await triage.load(cfg, b.id);
       if (!data.issues.length) return sendJSON(res, 400, { error: L("No hay nada pendiente de triaje en {b}", { b: data.board.name }) });
-      const r = triage.prepare(data, triageSkill());
+      const r = triage.prepare(data, triageSkill(project));
       return sendJSON(res, 200, { id: r.id, text: r.text, count: data.issues.length, board: data.board.name });
     } catch (e) { return sendJSON(res, 400, { error: short(e.message, 300) }); }
   // "Estado del proyecto" → a Claude action: the panel writes the data, the page then starts the task with { estado: id }.
@@ -4589,6 +4670,7 @@ const server = http.createServer(async (req, res) => {
           saveConfig({ teamDoc: "" });
           team = null; teamError = "";
           fs.rmSync(TEAM_DIR, { recursive: true, force: true });
+          refreshProjectTeams();
           return sendJSON(res, 200, { ok: true, team: null });
         }
         // Saved only once it could be read.
@@ -4599,8 +4681,12 @@ const server = http.createServer(async (req, res) => {
       } else if (action === "sync") {
         if (!panelConfig.teamDoc) return sendJSON(res, 400, { error: L("Aún no hay documento del equipo") });
         await teamSync(true);
+      } else if (action === "project") {
+        const t = teamStatus(String(body.project || "-"));
+        return t ? sendJSON(res, 200, t) : sendJSON(res, 404, { error: L("Ese proyecto no existe") });
       } else if (action === "skill") {
-        const s = panelConfig.teamDoc && team?.url === panelConfig.teamDoc && team.skills.find((x) => x.name === String(body.name || ""));
+        const project = String(body.project || "");
+        const s = (project ? projectTeams.get(project) : globalTeam())?.skills.find((x) => x.name === String(body.name || ""));
         if (!s) return sendJSON(res, 404, { error: L("Esa skill no existe") });
         return sendJSON(res, 200, { name: s.name, title: s.title, role: s.role, body: s.body });
       } else return sendJSON(res, 400, { error: "action" });
@@ -4620,11 +4706,12 @@ const server = http.createServer(async (req, res) => {
   // Who uses this panel (Preferences → General → Yo soy): dev, qa, em or pm. It changes what the page puts first.
   if (url.pathname === "/api/role") {
     const role = String(body.role || "");
-    if (!ROLES.has(role)) return sendJSON(res, 400, { error: L("Rol no válido") });
+    // Empty: whatever the team's document says.
+    if (role && !ROLES.has(role)) return sendJSON(res, 400, { error: L("Rol no válido") });
     saveConfig({ role });
     // The team's skills follow the role: everyone's plus this role's.
-    if (team?.skills) { try { buildTeamPlugin(); writeJSON(TEAM_FILE, team); } catch {} }
-    return sendJSON(res, 200, { ok: true, role, team: teamStatus() });
+    try { buildTeams(); } catch {}
+    return sendJSON(res, 200, { ok: true, role: myRole(), team: teamStatus() });
   }
   // Figma: the token goes from the form to a 0600 file, checked against Figma first.
   if (url.pathname === "/api/projects/lang") {
@@ -4744,19 +4831,20 @@ const server = http.createServer(async (req, res) => {
         if (!link) {
           delete map[project];
           saveConfig({ sharedDoc: map });
-          projectContext.clear(project);
+          projectContext.clear(project); refreshProjectTeam(project);
           return sendJSON(res, 200, { ok: true, shared: null });
         }
         // Saved only once the document could be read: a typo or a page without access is said right away.
         await projectContext.sync(project, link, { force: link !== map[project] });
         map[project] = link;
         saveConfig({ sharedDoc: map });
+        refreshProjectTeam(project);
         linkJiraFromDoc(project);
       } else if (action === "sync") {
         if (!map[project]) return sendJSON(res, 400, { error: L("Este proyecto no tiene documento compartido") });
         await projectContext.sync(project, map[project]);
       } else if (action === "clear") {
-        projectContext.clear(project);
+        projectContext.clear(project); refreshProjectTeam(project);
       } else return sendJSON(res, 400, { error: "action" });
     } catch (e) {
       return sendJSON(res, 400, { error: short(e.message, 300) });
@@ -4798,11 +4886,13 @@ const server = http.createServer(async (req, res) => {
         fs.writeFileSync(JIRA_CONFIG, JSON.stringify({ site, email, token }), { mode: 0o600 });
         fs.chmodSync(JIRA_CONFIG, 0o600);
         jiraCache.clear();
+        loadMe().catch(() => {});
         return sendJSON(res, 200, { ok: true, site, name: me.displayName || email });
       }
       if (parts[2] === "disconnect") {
         fs.rmSync(JIRA_CONFIG, { force: true });
         jiraCache.clear();
+        jiraMe = {};
         return sendJSON(res, 200, { ok: true });
       }
       if (parts[2] === "link") {
