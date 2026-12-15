@@ -85,3 +85,26 @@ export async function workSince({ repos, since, text, known = [], busy = [] }) {
   }
   return out.sort((a, b) => b.at - a.at);
 }
+
+/**
+ * The file a message names, which may give only the end of its path ("server.mjs" for panel/server.mjs) or be in another
+ * copy of the repo. `dirs`: where to look, the best first; `touched`: what the task changed, to choose between several.
+ * → { abs }, { many: [abs…] } when it can't tell which one, or {} .
+ */
+export async function findFile(raw, dirs, touched = []) {
+  const there = (p) => { try { fs.statSync(p); return true; } catch { return false; } };
+  if (path.isAbsolute(raw)) return there(raw) ? { abs: raw } : {};
+  const exact = dirs.map((d) => path.resolve(d, raw)).find(there);
+  if (exact) return { abs: exact };
+  const rel = path.posix.normalize(raw);
+  if (rel.startsWith("..")) return {};
+  for (const d of dirs) {
+    // Tracked and new files, without what .gitignore leaves out (node_modules…).
+    const all = (await git(d, "ls-files", "-co", "--exclude-standard", "-z").catch(() => "")).split("\0");
+    const hits = [...new Set(all.filter((f) => f.endsWith("/" + rel)))].filter((f) => there(path.join(d, f)));
+    const mine = hits.filter((f) => touched.includes(f)), pick = hits.length === 1 ? hits : mine;
+    if (pick.length === 1) return { abs: path.join(d, pick[0]) };
+    if (hits.length) return { many: hits.map((f) => path.join(d, f)) };
+  }
+  return {};
+}

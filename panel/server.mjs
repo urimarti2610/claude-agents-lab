@@ -21,7 +21,7 @@ import { query, listSessions, getSessionMessages, forkSession } from "@anthropic
 import { createUsage } from "./usage.mjs";
 import * as quality from "./quality.mjs";
 import { createContext } from "./context.mjs";
-import { real, repoRoot, workSince } from "./changes.mjs";
+import { findFile, real, repoRoot, workSince } from "./changes.mjs";
 import { GUIDE_SKILL, guideBriefing, writeGuide } from "./guide.mjs";
 import { pageSkill, parseTeamConfig, parseTeamDoc, roleInTeam, skillChanges, skillsFor, writePlugin } from "./team.mjs";
 import { AFTER_MERGE, flowSteps, kindOf, parseFlow, parseQaPlan } from "./flow.mjs";
@@ -401,6 +401,7 @@ const EN = {
   "Modo no válido": "Invalid mode",
   "Archivo no válido": "Invalid file",
   "No encuentro {f}": "Can't find {f}",
+  "Hay varios {f}: {l}": "There are several {f}: {l}",
   "No encuentro VS Code (el comando `code`). Instálalo o pon su ruta en CLAUDE_PANEL_EDITOR.": "Can't find VS Code (the `code` command). Install it or put its path in CLAUDE_PANEL_EDITOR.",
   "Claude no acepta ese modo: ": "Claude does not accept that mode: ",
   "La terminal no está abierta": "The terminal is not open",
@@ -5324,19 +5325,21 @@ const server = http.createServer(async (req, res) => {
   if (!chat) return sendJSON(res, 404, { error: L("Tarea no encontrada") });
   const action = parts[3];
 
-  // A file the chat talks about, opened in VS Code (in this task's folder window when it's inside it).
+  // A file the chat talks about, opened in VS Code (in the window of the folder or copy it is in).
   if (action === "vscode") {
     const raw = String(body.file || "").trim();
     if (!raw || raw.length > 1000 || raw.includes("\0")) return sendJSON(res, 400, { error: L("Archivo no válido") });
     const line = Math.max(0, Math.min(1e7, parseInt(body.line, 10) || 0));
-    const abs = path.resolve(chat.cwd, raw.replace(/^~(?=\/|$)/, os.homedir()));
-    let st;
-    try { st = fs.statSync(abs); } catch { return sendJSON(res, 404, { error: L("No encuentro {f}", { f: raw }) }); }
+    // Where the task works now, its folder, the other copies it used and, above several repos, each of them.
+    const ws = projects().find((p) => p.name === chat.project);
+    const dirs = [...new Set([qualityDir(chat), chat.cwd, ...(chat.work?.copies || []), ...(ws?.workspace && chat.cwd === ws.path ? ws.repos.map((r) => r.path) : [])])].filter((d) => fs.existsSync(d));
+    const found = await findFile(raw.replace(/^~(?=\/|$)/, os.homedir()), dirs, chat.touched || []), abs = found.abs;
+    if (!abs) return sendJSON(res, 404, { error: found.many ? L("Hay varios {f}: {l}", { f: raw, l: found.many.slice(0, 4).map((f) => path.relative(dirs.find((d) => f.startsWith(d + path.sep)), f)).join(", ") + (found.many.length > 4 ? "…" : "") }) : L("No encuentro {f}", { f: raw }) });
+    const st = fs.statSync(abs), home = dirs.filter((d) => abs === d || abs.startsWith(d + path.sep)).sort((a, b) => b.length - a.length)[0];
     const bin = vscodeBin();
     if (!bin) return sendJSON(res, 409, { error: L("No encuentro VS Code (el comando `code`). Instálalo o pon su ruta en CLAUDE_PANEL_EDITOR.") });
-    const inside = abs === chat.cwd || abs.startsWith(chat.cwd + path.sep);
     const target = st.isFile() && line ? `${abs}:${line}` : abs;
-    const args = inside && abs !== chat.cwd ? [chat.cwd, "-g", target] : st.isFile() ? ["-g", target] : [abs];
+    const args = home && abs !== home ? [home, "-g", target] : st.isFile() ? ["-g", target] : [abs];
     spawn(bin, args, { detached: true, stdio: "ignore" }).on("error", () => {}).unref();
     return sendJSON(res, 200, { ok: true });
   }
