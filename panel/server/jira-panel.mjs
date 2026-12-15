@@ -1,6 +1,6 @@
 // Jira of a project: list, create, start, move, overview and triage (see ../jira.mjs and ../triage.mjs).
 import { AFTER_MERGE, flowSteps, kindOf } from "../flow.mjs";
-import { JIRA_ISSUE_RE } from "../jira.mjs";
+import { JIRA_ISSUE_RE, cleanEpics, projectScope } from "../jira.mjs";
 import { createTriage } from "../triage.mjs";
 import { TRIAGE_DIR, panelConfig } from "./config.mjs";
 import { projectRepos } from "./github.mjs";
@@ -66,17 +66,18 @@ export async function jiraForProject(projectName, scope, sprint, fresh, filters 
   // The current sprint shows everything in it, closed included; otherwise only what is still open.
   const extra = jiraFilters(filters);
   // Outside the sprint only what is still open, unless a status was picked (Hechas included).
-  // An epic of another Jira project (the document can list some) brings its own tickets.
+  // With epics in the project's document, only their tickets: the sprint can hold other projects' epics. `epic: "all"`
+  // shows the whole Jira project. An epic of another Jira project (the document can list some) brings its own tickets.
+  const listed = cleanEpics(docEpics(projectName));
   const away = JIRA_ISSUE_RE.test(filters.epic || "") && !filters.epic.startsWith(key + "-");
-  const jql = (away ? `parent = "${filters.epic}"` : `project = "${key}"`) + (sprint || JIRA_CAT_ID[filters.cat] ? "" : " AND statusCategory != Done") + (scope === "mine" ? " AND assignee = currentUser()" : "") +
+  const jql = (away ? `parent = "${filters.epic}"` : projectScope(key, filters.epic ? [] : listed)) + (sprint || JIRA_CAT_ID[filters.cat] ? "" : " AND statusCategory != Done") + (scope === "mine" ? " AND assignee = currentUser()" : "") +
     (sprint ? ` AND sprint in (${sprintIds.join(",")})` : "") + extra.map((x) => " AND " + x).join("") + " ORDER BY statusCategory DESC, rank ASC";
-  // Open epics, for the epic filter. "Epic" is the type's name in JQL whatever the site's language; no epics → no filter.
-  const epicsP = jiraCached(cfg, "/rest/api/3/search/jql", 300_000, { jql: `project = "${key}" AND issuetype = Epic AND statusCategory != Done ORDER BY rank ASC`, maxResults: 50, fields: ["summary"] })
-    .then((r) => (r.issues || []).map((i) => ({ key: i.key, summary: i.fields?.summary || "" }))).catch(() => []);
-  // The document's epics too, closed or from other Jira projects, after the open ones.
-  const listed = docEpics(projectName).slice(0, 100);
-  const docP = !listed.length ? [] : jiraCached(cfg, "/rest/api/3/search/jql", 300_000, { jql: `key in (${listed.join(", ")})`, maxResults: 100, fields: ["summary"] })
-    .then((r) => (r.issues || []).map((i) => ({ key: i.key, summary: i.fields?.summary || "" }))).catch(() => []);
+  // For the epic filter: the document's epics (closed or from other Jira projects too), in its order; without them, the
+  // Jira project's open ones. No epics → no filter.
+  const epicsP = !listed.length ? jiraApi.openEpics(cfg, key).catch(() => [])
+    : jiraCached(cfg, "/rest/api/3/search/jql", 300_000, { jql: `key in (${listed.join(", ")})`, maxResults: 100, fields: ["summary"] })
+      .then((r) => (r.issues || []).map((i) => ({ key: i.key, summary: i.fields?.summary || "" })).sort((a, b) => listed.indexOf(a.key) - listed.indexOf(b.key)))
+      .catch(() => listed.map((k) => ({ key: k, summary: "" })));
   // The groups go in the order of the board's columns: the team's board, else the project's.
   const orderP = jiraApi.order(cfg, away ? filters.epic.replace(/-\d+$/, "") : key, [boardFor(projectName)?.id, board?.id].filter(Boolean)).catch(() => []);
   const found = sprint && !sprintIds.length ? { issues: [] } // no sprint running
@@ -88,7 +89,7 @@ export async function jiraForProject(projectName, scope, sprint, fresh, filters 
     backlogUrl: board && board.type === "scrum" ? `${base}/boards/${board.id}/backlog` : null,
     // Epics (and anything above them) are containers, not work to pick up: leave them out of the list.
     issues: (found.issues || []).filter((i) => !(i.fields?.issuetype?.hierarchyLevel > 0)).map((i) => issueRow(cfg, i)),
-    epics: [...new Map([...(await epicsP), ...(await docP)].map((e) => [e.key, e])).values()], filtered: extra.length > 0, more: !!found.nextPageToken,
+    epics: await epicsP, fromDoc: listed.length > 0, filtered: extra.length > 0, more: !!found.nextPageToken,
     sprints: active.map((x) => ({ name: x.name, end: x.endDate || null })), order: await orderP,
   };
 }

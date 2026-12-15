@@ -110,7 +110,7 @@ const esSections = {
     if (!c.failing.length) body.append(el("div", "jnote", L("status.every_link_reads_fine")));
     for (const f of c.failing) { const r = el("div", "jissue"); r.append(el("div", "jsum", f.title), el("div", "pvby", f.error)); body.append(r); }
     const miss = c.missingEpics;
-    if (d.overview?.epics?.fromDoc) { /* the Épicas section says it, next to the ones the document lists */ } else if (miss?.length) {
+    if (d.overview?.epics?.fromDoc) { /* the document's epics are the project: the other open ones are other projects' */ } else if (miss?.length) {
       // A long list folds: the count is what matters at a glance.
       const more = esMore(L("status.epics_document_doesnt_mention_n", { n: miss.length }), miss.map((e) => pvIssue({ ...e, status: L("common.epic"), category: "new" })));
       more.open = miss.length <= 3; body.append(more);

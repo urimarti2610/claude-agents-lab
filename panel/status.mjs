@@ -14,6 +14,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { adfToMarkdown } from "./context.mjs";
+import { projectScope } from "./jira.mjs";
 
 const DAY = 86_400_000;
 const STALE_DAYS = 3; // an issue in progress with no change for this long is "stopped"
@@ -233,7 +234,8 @@ export function createStatus({ jira, gh, dir, L = sourceL, now = () => Date.now(
   }
 
   // The active sprint with its issues (paged, with the changelog for the scope added), computed.
-  async function sprint(cfg, key, blockedKeys = []) {
+  // `epics`: the ones the project's document lists; then only their tickets count, not the other projects' in the sprint.
+  async function sprint(cfg, key, blockedKeys = [], epics = []) {
     const a = await activeSprint(cfg, key);
     if (a.none) return { none: a.none };
     if (!/^\d{1,12}$/.test(String(a.sprint.id))) throw new Error(L("common.invalid_sprint"));
@@ -242,7 +244,7 @@ export function createStatus({ jira, gh, dir, L = sourceL, now = () => Date.now(
     const issues = [];
     let token;
     for (let page = 0; page < MAX_PAGES; page++) {
-      const r = await search(cfg, { jql: `sprint = ${a.sprint.id} ORDER BY rank ASC`, maxResults: 100, fields: want, expand: "changelog", ...(token && { nextPageToken: token }) });
+      const r = await search(cfg, { jql: `sprint = ${a.sprint.id}${epics.length ? ` AND ${projectScope(key, epics)}` : ""} ORDER BY rank ASC`, maxResults: 100, fields: want, expand: "changelog", ...(token && { nextPageToken: token }) });
       issues.push(...(r.issues || []));
       token = r.nextPageToken;
       if (!token || r.isLast) break;
@@ -252,9 +254,9 @@ export function createStatus({ jira, gh, dir, L = sourceL, now = () => Date.now(
   }
 
   // Open tickets (of the sprint, else of the project) with whether they have criteria and design. Only for that action.
-  async function tickets(cfg, key, sprintId) {
+  async function tickets(cfg, key, sprintId, epics = []) {
     const f = await fields(cfg);
-    const scope = /^\d{1,12}$/.test(String(sprintId || "")) ? `sprint = ${sprintId}` : `project = "${key}"`;
+    const scope = /^\d{1,12}$/.test(String(sprintId || "")) ? `sprint = ${sprintId}${epics.length ? ` AND ${projectScope(key, epics)}` : ""}` : projectScope(key, epics);
     const r = await search(cfg, { jql: `${scope} AND statusCategory != Done ORDER BY rank ASC`, maxResults: 100,
       fields: ["summary", "status", "issuetype", "assignee", "description", "attachment", "issuelinks", ...f.ac] });
     return (r.issues || []).filter((i) => !(i.fields?.issuetype?.hierarchyLevel > 0)).map((i) => ({

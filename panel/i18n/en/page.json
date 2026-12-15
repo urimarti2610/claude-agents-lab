@@ -662,6 +662,8 @@
   },
   "jira": {
     "all_epics": "All epics",
+    "project_epics": "Project",
+    "everything_k": "Everything in {k}",
     "api_token": "API token",
     "atlassian_account_email": "Your Atlassian account email",
     "board": "Board",
@@ -1103,7 +1105,6 @@
     "nothing_waiting_qa": "Nothing waiting for QA.",
     "one_section_per_topic_links": "One section per topic, with its links below. You can start from this example and add any sections you like. If your team already has the page, skip this step.",
     "open": "open",
-    "open_k_but_not_document": "Open in {k} but not in the document ({n})",
     "open_task_see_project": "Open a task to see its project.",
     "open_their_progress": "open, with their progress",
     "overdue": "Overdue",

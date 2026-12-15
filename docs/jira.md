@@ -45,7 +45,7 @@ flowchart LR
 - **New issue**: the **+** on top, next to refresh. What you write stays if the list is read again.
 - **Search**: text (summary, description and comments, through JQL `text ~`) or an issue key (`UM-12`), asked to Jira
   as you type; Esc clears it. Characters that are Lucene operators (`- * ( ) " :`…) are treated as spaces.
-- **Epic**: when the project has open epics or its shared document lists some (from other Jira projects too), a menu keeps only one epic's tickets (`parent = …`). Search and epic last
+- **Epic**: when the project has open epics or its shared document lists some (from other Jira projects too), a menu keeps only one epic's tickets (`parent = …`). When the document lists epics, the menu has only those, and the list (sprint, open and done) shows only their tickets, since a sprint can hold several projects' epics; tickets without an epic are left out too. *Everything in ABC*, in the same menu, shows the whole Jira project. Search and epic last
   while the page is open; *Clear filters* resets them when nothing matches.
 - Links to the project's **board** and, on scrum boards, its **backlog**; *Change*, to link another Jira project, is at the bottom.
 - **Which agent works on what**: an issue that a panel task works on shows *Claude: <task>*; click it to open that
@@ -76,7 +76,7 @@ These sections read the linked Jira project:
 | Section | What it shows | Jira requests |
 | --- | --- | --- |
 | **Blockers** | Open issues that are flagged (*Impediment*, `flagged is not EMPTY`) or *is blocked by* an issue that is not done yet (from `issuelinks`; one whose blockers are all done drops out). Who has each one, which issues block it, and since when (from the changelog: when the flag was set or the blocking link added), the longest blocked first. | 1 search with the changelog |
-| **Epics** | Open epics with progress: children done / total, counted from one search `parent in (…)` (paged by 100). The due date, or the *Target end* of Plans when there is no due date. *Overdue* when the date has passed; *At risk* when it is 14 days away or less and under half is done. When the project's shared document links epics, those are the ones shown, in its order, from any Jira project and closed ones too, with the progress of the whole project on top; the linked project's other open epics come folded apart. Blockers and For QA then include the tickets of epics from other Jira projects. | 2 searches (or more past 100 children) |
+| **Epics** | Open epics with progress: children done / total, counted from one search `parent in (…)` (paged by 100). The due date, or the *Target end* of Plans when there is no due date. *Overdue* when the date has passed; *At risk* when it is 14 days away or less and under half is done. When the project's shared document links epics, those are the ones shown, in its order, from any Jira project and closed ones too, with the progress of the whole project on top, and no others. Blockers, For QA and Sprint then count only the tickets of those epics. | 2 searches (or more past 100 children) |
 | **For QA** | Issues in a status whose name looks like QA, testing or review (`QA`, `UAT`, `Test`, `Testing`, `Review`, `En revisión`, `Pruebas`, `Validación`, `Verificar`…; matched in the project's statuses, done ones left out, and asked to Jira by status id), and what was done in the last 14 days. Without such statuses it says so and only lists the done ones. | 1 search |
 | **Create a ticket** | Type (the project's standard types; *Bug* preselected for QA, *Task* otherwise), title, description and an optional open epic as parent. Same path as **New issue (+)**: assigned to you. | 1 create |
 
@@ -92,10 +92,10 @@ when you go back to DEV or QA).
 
 | Section | What it shows | Where it comes from |
 | --- | --- | --- |
-| **Sprint** | The board's active sprint: name, goal, dates, days left; progress by status category (to do / in progress / done) in tickets and story points when the site has that field; scope added after it started (created later, or moved into it later per the changelog's *Sprint* field); blocked tickets in it; tickets in progress with no change for 3+ days. | Board and active sprint (agile API), 1 search `sprint = <id>` with the changelog (paged by 100) |
+| **Sprint** | The board's active sprint: name, goal, dates, days left; progress by status category (to do / in progress / done) in tickets and story points when the site has that field; scope added after it started (created later, or moved into it later per the changelog's *Sprint* field); blocked tickets in it; tickets in progress with no change for 3+ days. | Board and active sprint (agile API), 1 search `sprint = <id>` (plus the document's epics, when it lists some) with the changelog (paged by 100) |
 | **Ask Claude** | Two groups, both always there: **Producto** (stakeholder report, release notes, tickets without acceptance criteria or design, missing documentation) and **Equipo** (sprint report, prepare the daily, prepare the retro, what has been stuck for days and why, message to the team). PM sees *Producto* first; EM *Equipo* first. | — |
 | **Epics** | The overview's epics with progress. | Same as the project overview (shared cache) |
-| **Context health** | Whether the project has a shared document, its last check and error, links that fail, and the open epics it never mentions (by key or title, in the local copy of the document and what it links; when the document lists its epics, the Epics section shows the rest instead). | The local copy (`context/<project>/`) |
+| **Context health** | Whether the project has a shared document, its last check and error, links that fail, and the open epics it never mentions (by key or title, in the local copy of the document and what it links; not when the document lists its epics: the rest are other projects'). | The local copy (`context/<project>/`) |
 | **PRs** | Open PRs of the project's repos (every repo of a workspace) that are 3+ days old or have no review yet (drafts don't wait for review). | `gh pr list` per repo, in parallel |
 | **QA queue** | The overview's *For QA*. | Same as the project overview |
 
