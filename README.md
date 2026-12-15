@@ -1,7 +1,7 @@
 # Claude Panel
 
 **All your Claude Code projects on one screen.** A page on your own computer to run several Claude Code agents at once,
-with GitHub and Jira in the same place. Free and open source.
+with GitHub and Jira in the same place. Free, open source, and it runs on your own machine.
 
 [![Claude Panel in 50 seconds](https://img.youtube.com/vi/ZmcA91_SEFU/maxresdefault.jpg)](https://www.youtube.com/watch?v=ZmcA91_SEFU)
 
