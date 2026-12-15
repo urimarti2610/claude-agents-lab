@@ -38,6 +38,26 @@
   #delivery .dvst { margin-left: auto; flex: none; font-size: 12px; color: var(--fg-muted); }
   .jdeliv { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 12px; color: var(--fg-muted); }
   .jdeliv a { color: var(--accent); }
+  /* the quality check above the composer: gold while it runs, green when it passes, red when something fails */
+  #qualDock { --qd: var(--attention); --qd-bg: var(--attention-subtle); border: 1px solid var(--qd); border-radius: 10px; background: var(--qd-bg); padding: 4px 6px; display: grid; gap: 2px; }
+  #qualDock[hidden] { display: none; }
+  #qualDock.pass { --qd: var(--success); --qd-bg: var(--success-subtle); }
+  #qualDock.fail { --qd: var(--danger); --qd-bg: var(--danger-subtle); }
+  #qualDock.stopped { --qd: var(--border); --qd-bg: var(--canvas-subtle); }
+  #qualDock .qdtop { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px; }
+  #qualDock .qdhead { display: flex; gap: 6px; align-items: center; min-width: 0; font: 600 12px/22px inherit; color: var(--qd); background: none; border: 0; border-radius: 6px; padding: 0 6px; cursor: pointer; text-align: left; }
+  #qualDock.stopped .qdhead { color: var(--fg-muted); }
+  #qualDock .qdhead:hover { background: var(--canvas); }
+  #qualDock .qdhead > span:first-of-type { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #qualDock .qdhead .oct { width: 14px; height: 14px; flex: none; }
+  #qualDock .qdhead .num, #qualDock time { font: 11px var(--mono); color: var(--fg-muted); font-variant-numeric: tabular-nums; }
+  #qualDock .iconbtn { width: 26px; height: 26px; color: var(--fg-muted); }
+  #qualDock .iconbtn .oct { width: 14px; height: 14px; }
+  #qualDock .qdlist { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 6px 2px; }
+  #qualDock .qdi { display: inline-flex; gap: 4px; align-items: center; max-width: 100%; font-size: 12px; line-height: 18px; color: var(--fg); background: var(--canvas); border: 1px solid var(--border-muted); border-radius: 999px; padding: 0 8px 0 6px; }
+  #qualDock .qdi > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #qualDock .qdi .oct { width: 12px; height: 12px; flex: none; color: var(--fg-muted); }
+  #qualDock .qdi.running .oct { color: var(--attention); } #qualDock .qdi.pass .oct { color: var(--success); } #qualDock .qdi.fail .oct { color: var(--danger); }
   #agentDock { border: 1px solid var(--agent-border); border-bottom: 0; border-radius: 10px 10px 0 0; background: var(--agent-subtle); margin-bottom: -12px; padding: 6px 6px 4px; display: grid; gap: 1px; }
   #agentDock[hidden] { display: none; }
   #agentDock:not([hidden]) + .editor { border-top-left-radius: 0; border-top-right-radius: 0; border-color: var(--agent-border); }
