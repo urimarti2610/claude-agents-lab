@@ -46,13 +46,24 @@ flowchart LR
 - **Which agent works on what**: an issue that a panel task works on shows *Claude: <task>*; click it to open that
   task. The task, in turn, shows *This task works on ABC-12*.
 
-## Project overview (QA, product, EM)
+## The Proyecto tab (QA, EM, PM)
 
-**Vista del proyecto**, next to the board link, opens one dialog over the linked Jira project for the people around the
-code. A switch at the top, **QA / Producto / EM**, only changes which section comes first (remembered in this browser; until you pick one, it follows Preferences → General → Yo soy):
-QA sees *For QA* first, product sees *Epics*, an EM sees *Blockers*. Every section is always there.
+With Preferences → General → Yo soy set to **QA**, **EM** or **PM**, the side panel has a fourth tab next to Detalles, Jira
+and GitHub: **Proyecto**, on the project of the open task or folder. A **DEV** doesn't have it, nor the triage. What it
+shows, and in which order, comes from that setting:
 
-![Project overview](screenshots/project-view.png)
+| Role | Sections, in order |
+| --- | --- |
+| **QA** | For QA, Blockers, Epics, Create a ticket |
+| **EM** | Sprint, Blockers, Ask Claude, PRs, Epics, For QA, Context health, Create a ticket. Plus the **Triaje** button |
+| **PM** | Epics, Sprint, Ask Claude, Context health, Blockers, For QA, PRs, Create a ticket. Plus the **Triaje** button |
+
+The first three start open; what you fold or unfold is remembered in this browser. Changing role in Preferences opens the
+tab with the new view (or closes it for DEV).
+
+## Project overview (QA, EM, PM)
+
+These sections read the linked Jira project:
 
 | Section | What it shows | Jira requests |
 | --- | --- | --- |
@@ -67,20 +78,18 @@ reviews, release dates) are not part of it.
 
 ## Project status (EM, PM)
 
-**Estado del proyecto** puts the state of the sprint, the product and the project's context on one screen, with Claude
-actions for the people who manage it. Anyone opens it from the Jira tab (next to *Vista del proyecto*). With Preferences →
-General → Yo soy set to **EM** or **PM**, Detalles starts with an *Estado del proyecto* box (the sprint in one line, its
-progress, blockers, PRs waiting and epics missing from the document) and its **Abrir el estado del proyecto** button; *Calidad*
-and *MCP y skills* move below and start folded (once; they open again when you go back to DEV or QA). DEV sees no change.
+For **EM** and **PM**, the Proyecto tab adds the state of the sprint, the PRs and the project's context, with Claude actions
+for the people who manage it. In Detalles, *Calidad* and *MCP y skills* move below and start folded (once; they open again
+when you go back to DEV or QA).
 
 | Section | What it shows | Where it comes from |
 | --- | --- | --- |
 | **Sprint** | The board's active sprint: name, goal, dates, days left; progress by status category (to do / in progress / done) in tickets and story points when the site has that field; scope added after it started (created later, or moved into it later per the changelog's *Sprint* field); blocked tickets in it; tickets in progress with no change for 3+ days. | Board and active sprint (agile API), 1 search `sprint = <id>` with the changelog (paged by 100) |
-| **Ask Claude** | Two groups, both always there: **Producto** (stakeholder report, release notes, tickets without acceptance criteria or design, missing documentation) and **Equipo** (sprint report, prepare the daily, prepare the retro, what has been stuck for days and why, message to the team). PM sees *Producto* first; everyone else *Equipo* first. | — |
-| **Epics** | The overview's epics with progress. | Same as *Vista del proyecto* (shared cache) |
+| **Ask Claude** | Two groups, both always there: **Producto** (stakeholder report, release notes, tickets without acceptance criteria or design, missing documentation) and **Equipo** (sprint report, prepare the daily, prepare the retro, what has been stuck for days and why, message to the team). PM sees *Producto* first; EM *Equipo* first. | — |
+| **Epics** | The overview's epics with progress. | Same as the project overview (shared cache) |
 | **Context health** | Whether the project has a shared document, its last check and error, links that fail, and the open epics it never mentions (by key or title, in the local copy of the document and what it links). | The local copy (`context/<project>/`) |
 | **PRs** | Open PRs of the project's repos (every repo of a workspace) that are 3+ days old or have no review yet (drafts don't wait for review). | `gh pr list` per repo, in parallel |
-| **QA queue** | The overview's *For QA*. | Same as *Vista del proyecto* |
+| **QA queue** | The overview's *For QA*. | Same as the project overview |
 
 Every section loads on its own (one failing shows its error), the whole screen is cached for 60 seconds per project and ↻
 reads it again. Nothing is written to Jira or GitHub.
@@ -139,9 +148,9 @@ real emails), doesn't comment on or move the issue or the PRs unless you ask, an
 To test an open PR's code, Claude fetches its branch into the copy (`git fetch origin <branch>`, `git switch --detach FETCH_HEAD`).
 Archiving the task deletes its folder; one gathered but never started is deleted a day later.
 
-## Triage of the team's board (EM)
+## Triage of the team's board (EM, PM)
 
-Choose the team's board in Preferences → Equipo. The **Triaje** button in the Jira tab (first for EM) lists what's pending on it: the backlog when the board has sprints (Jira Agile `/board/{id}/backlog`), otherwise every open issue on the board. Epics are left out.
+Choose the team's board in Preferences → Equipo. The **Triaje** button in the Proyecto tab lists what's pending on it: the backlog when the board has sprints (Jira Agile `/board/{id}/backlog`), otherwise every open issue on the board. Epics are left out.
 
 - Each issue shows what's missing to plan it: no epic, no estimate (only when the board has an estimation field), no description, no acceptance criteria (looked for in the description: *criterios de aceptación*, *acceptance criteria*, *AC:*, *DoD*, *dado/cuando/entonces*, *given/when/then*; bugs are exempt), no assignee. Issues created in the last 7 days are *Nuevos*. Chips filter by each gap, with counts.
 - On each issue: priority, epic and sprint (applied in Jira when changed), **Asignármelo**, and **Pedir lo que falta**: an editable draft comment to the reporter, published only when you press *Publicar en Jira*.

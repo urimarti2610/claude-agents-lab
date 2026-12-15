@@ -1,4 +1,4 @@
-// "Estado del proyecto": the screen EMs and PMs open on a project (anyone can, from the Jira tab), and the Claude
+// "Estado del proyecto": what EMs and PMs see in the Proyecto tab, and the Claude
 // actions it offers (reports, daily, retro, release notes, missing documentation…).
 //
 // The panel gathers everything itself, through Jira's REST API with the person's token and the `gh` CLI (never an

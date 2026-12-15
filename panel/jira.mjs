@@ -1,6 +1,6 @@
 // Jira Cloud through its REST API with the person's own API token (never an MCP): the request helper with its
-// short cache, issue creation, and the project overview ("Vista del proyecto": blockers, epics, QA) that the Jira tab
-// opens for QA, product and engineering managers. Kept apart from server.mjs so it can be tested with a fake fetch.
+// short cache, issue creation, and the project overview (blockers, epics, QA) that the Proyecto tab
+// shows to QA, product and engineering managers. Kept apart from server.mjs so it can be tested with a fake fetch.
 
 export const JIRA_KEY_RE = /^[A-Z][A-Z0-9_]{0,19}$/;
 export const JIRA_ISSUE_RE = /^[A-Z][A-Z0-9_]{0,19}-\d{1,9}$/;
