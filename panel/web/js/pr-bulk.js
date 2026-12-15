@@ -1,5 +1,5 @@
 // ---------- several PRs at once: direct actions (gh) or a task for Claude ----------
-const prSel = new Set(); let prSelFor = null, bulkCtx = null, bulkBusy = false;
+const prSel = new Set(); let prSelFor = null, bulkCtx = null;
 // The checkboxes only show after "Bulk actions": the list stays clean until you want several at once.
 let prPicking = false;
 function setPrPicking(on) {
@@ -15,7 +15,6 @@ function bulkButton(label, icon, fn, { danger, confirm } = {}) {
   const b = el("button", "btn sm" + (danger ? " danger" : "")); b.type = "button";
   if (icon) b.append(oct(icon));
   b.append(document.createTextNode(label));
-  b.disabled = bulkBusy;
   let armed = false, t;
   b.onclick = () => {
     // Hard to undo (merge, close): first click arms, second runs.
@@ -24,7 +23,7 @@ function bulkButton(label, icon, fn, { danger, confirm } = {}) {
       t = setTimeout(() => { armed = false; b.lastChild.textContent = label; }, 5000);
       return;
     }
-    clearTimeout(t); fn();
+    clearTimeout(t); armed = false; b.lastChild.textContent = label; fn(b);
   };
   return b;
 }
@@ -55,10 +54,10 @@ function renderBulk() {
   const n = sel.length, list = sel.map((p) => "#" + p.number).join(" ");
   const method = g.methods.includes(prefs.merge) ? prefs.merge : g.methods[0];
   const direct = el("div", "gbtns");
-  if (method) direct.append(bulkButton(L("github_bulk.merge"), "git-merge", () => bulkDirect("merge", sel), { confirm: L("github_bulk.merge_n_m", { n, m: MERGE_LABEL[method].toLowerCase() }) }));
+  if (method) direct.append(bulkButton(L("github_bulk.merge"), "git-merge", (b) => bulkDirect("merge", sel, b), { confirm: L("github_bulk.merge_n_m", { n, m: MERGE_LABEL[method].toLowerCase() }) }));
   direct.append(
-    bulkButton(L("common.update_branch"), "sync", () => bulkDirect("update-branch", sel)),
-    bulkButton(L("common.close"), "x", () => bulkDirect("close", sel), { danger: true, confirm: L("github_bulk.close_n_without_merging", { n }) }),
+    bulkButton(L("common.update_branch"), "sync", (b) => bulkDirect("update-branch", sel, b)),
+    bulkButton(L("common.close"), "x", (b) => bulkDirect("close", sel, b), { danger: true, confirm: L("github_bulk.close_n_without_merging", { n }) }),
   );
   const claude = el("div", "gbtns");
   claude.append(el("span", "muted", L("github_bulk.claude")),
@@ -68,31 +67,31 @@ function renderBulk() {
   bulkBox.append(direct, claude, el("div", "jnote", L("github_bulk.list_direct_actions_run_panel", { list })));
 }
 // One after another, in list order, so a merge can't race the next one.
-async function bulkDirect(action, sel) {
+function bulkDirect(action, sel, btn) {
   const { g, project, repo } = bulkCtx;
   const method = g.methods.includes(prefs.merge) ? prefs.merge : g.methods[0];
-  bulkBusy = true; renderBulk();
-  const ok = [], bad = [];
-  for (const p of sel) {
-    toast(`#${p.number}…`, 60_000, "info");
-    try {
-      const body = { project, repo, number: p.number };
-      if (action === "merge") {
-        if (p.draft) throw new Error(L("github_bulk.draft"));
-        if (!MERGEABLE.has(p.state)) throw new Error(STATE_NOTE[p.state] || L("github_bulk.github_wont_merge_right_now"));
-        const r = await api("/api/gh/merge", { ...body, method, deleteBranch: true, jiraKey: p.jiraKey || "" });
-        ok.push(`#${p.number}${r.jiraStatus ? ` (${r.jiraKey} → ${r.jiraStatus})` : r.jiraNote ? ` (${r.jiraNote})` : ""}`);
-      } else {
-        await api(`/api/gh/${action}`, body);
-        ok.push("#" + p.number);
-      }
-      prSel.delete(p.number);
-    } catch (e) { bad.push(`#${p.number}: ${e.message}`); }
-  }
-  bulkBusy = false;
-  const verb = L({ merge: "github_bulk.merged", close: "github_bulk.closed", "update-branch": "github_bulk.updated" }[action]);
-  toast([ok.length && `${verb}: ${ok.join(", ")}`, bad.length && L("github_bulk.failed_x", { x: bad.join(" · ") })].filter(Boolean).join(" — "), bad.length ? 12_000 : 6000, bad.length ? (ok.length ? "warning" : "error") : "success");
-  refreshGh(true); if (action === "merge") refreshJira(true);
+  return ghAction(btn, action === "merge" ? L("github.merging") : btn.textContent, async () => {
+    const ok = [], bad = [];
+    for (const p of sel) {
+      toast(`#${p.number}…`, 60_000, "info");
+      try {
+        const body = { project, repo, number: p.number };
+        if (action === "merge") {
+          if (p.draft) throw new Error(L("github_bulk.draft"));
+          if (!MERGEABLE.has(p.state)) throw new Error(STATE_NOTE[p.state] || L("github_bulk.github_wont_merge_right_now"));
+          const r = await api("/api/gh/merge", { ...body, method, deleteBranch: true, jiraKey: p.jiraKey || "" });
+          ok.push(`#${p.number}${r.jiraStatus ? ` (${r.jiraKey} → ${r.jiraStatus})` : r.jiraNote ? ` (${r.jiraNote})` : ""}`);
+        } else {
+          await api(`/api/gh/${action}`, body);
+          ok.push("#" + p.number);
+        }
+        prSel.delete(p.number);
+      } catch (e) { bad.push(`#${p.number}: ${e.message}`); }
+    }
+    const verb = L({ merge: "github_bulk.merged", close: "github_bulk.closed", "update-branch": "github_bulk.updated" }[action]);
+    toast([ok.length && `${verb}: ${ok.join(", ")}`, bad.length && L("github_bulk.failed_x", { x: bad.join(" · ") })].filter(Boolean).join(" — "), bad.length ? 12_000 : 6000, bad.length ? (ok.length ? "warning" : "error") : "success");
+    if (action === "merge") refreshJira(true);
+  });
 }
 // A new task that works through the selected PRs; you follow it in its own chat.
 async function bulkClaude(kind, sel) {

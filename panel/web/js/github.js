@@ -10,7 +10,13 @@ function ghTabState(st, why) {
   t.title = st === "loading" ? L("github.loading_github") : st === "off" ? why : "";
   if (st !== "ready") $("#cntGh").hidden = true;
 }
+// Resolves once the list on screen is up to date, also when a newer refresh overtakes this one.
+let ghLast = null;
 async function refreshGh(fresh) {
+  let run = ghLast = loadGh(fresh);
+  for (await run; run !== ghLast; await run) run = ghLast;
+}
+async function loadGh(fresh) {
   const cur = sideChat();
   if (!cur) return;
   const project = cur.project, seq = ++ghSeq;
@@ -23,6 +29,8 @@ async function refreshGh(fresh) {
   let g;
   try { g = await api(`/api/gh?project=${encodeURIComponent(project)}&repo=${encodeURIComponent(want)}${fresh ? "&fresh=1" : ""}`); }
   catch (e) { g = { error: e.message }; }
+  // An action is running on this list: don't redraw it halfway, the action ends with its own refresh.
+  if (ghHold?.view === key) await ghHold.done;
   if (seq !== ghSeq) return;
   setBusy(ghRefresh, box, false);
   ghRepoName = g.repoName || "";
@@ -79,12 +87,12 @@ async function refreshGh(fresh) {
     const updateBtn = () => {
       const upd = el("button", "btn sm"); upd.type = "button"; upd.append(oct("sync"), document.createTextNode(L("common.update_branch")));
       upd.title = L("github.brings_latest_b_into_pr", { b: p.base });
-      upd.onclick = async () => { upd.disabled = true; try { await api("/api/gh/update-branch", { project, repo, number: p.number }); toast(L("github.n_branch_updated", { n: p.number })); refreshGh(true); } catch (e) { toast(e.message, 6000, "error"); upd.disabled = false; } };
+      upd.onclick = () => ghAction(upd, L("common.update_branch"), async () => { await api("/api/gh/update-branch", { project, repo, number: p.number }); toast(L("github.n_branch_updated", { n: p.number })); });
       return upd;
     };
     if (p.draft) {
       const ready = el("button", "btn sm", L("github.ready_review")); ready.type = "button";
-      ready.onclick = async () => { ready.disabled = true; try { await api("/api/gh/ready", { project, repo, number: p.number }); toast(L("github.n_ready_review", { n: p.number })); refreshGh(true); } catch (e) { toast(e.message, 6000, "error"); ready.disabled = false; } };
+      ready.onclick = () => ghAction(ready, L("github.ready_review"), async () => { await api("/api/gh/ready", { project, repo, number: p.number }); toast(L("github.n_ready_review", { n: p.number })); });
       btns.append(ready);
     } else if (p.state === "BEHIND") {
       // Not mergeable until it has the base's latest commits: offer that instead of Merge.
@@ -104,12 +112,12 @@ async function refreshGh(fresh) {
           armT = setTimeout(() => { armed = false; merge.lastChild.textContent = label; merge.classList.replace("danger", "primary"); }, 5000);
           return;
         }
-        clearTimeout(armT); merge.disabled = true; sel.disabled = true; merge.lastChild.textContent = L("github.merging");
-        try {
+        clearTimeout(armT); armed = false; merge.lastChild.textContent = label; merge.classList.replace("danger", "primary");
+        return ghAction(merge, L("github.merging"), async () => {
           const r = await api("/api/gh/merge", { project, repo, number: p.number, method: sel.value, deleteBranch: true, admin: bypass, jiraKey: p.jiraKey || "" });
           toast(L("github.n_merged", { n: p.number }) + (r.jiraStatus ? ` · ${r.jiraKey} → ${r.jiraStatus}` : r.jiraError ? ` · Jira: ${r.jiraError}` : r.jiraNote ? ` · ${r.jiraNote}` : ""), r.jiraError || r.jiraNote ? 8000 : 5000, r.jiraError ? "warning" : "success");
-          refreshGh(true); refreshJira(true);
-        } catch (e) { toast(e.message, 8000, "error"); merge.disabled = false; sel.disabled = false; merge.lastChild.textContent = label; armed = false; merge.classList.replace("danger", "primary"); }
+          refreshJira(true);
+        });
       };
       const split = el("span", "gsplit"); split.append(sel, merge); // the method and its button read as one control
       btns.append(split);
