@@ -4569,8 +4569,9 @@ const server = http.createServer(async (req, res) => {
       const err = await inRepoQueue(proj.path, async () => {
         if (fs.existsSync(dir)) return L("Ya hay una copia aparte con esa rama");
         const exists = (await git(proj.path, "rev-parse", "--verify", "--quiet", `refs/heads/${branch}`)).ok;
-        const r = await (exists ? git(proj.path, "worktree", "add", dir, branch) : git(proj.path, "worktree", "add", "-b", branch, dir));
-        return r.ok ? "" : "git: " + short(r.out, 300);
+        // gitLong: checking out a big repo takes well over git()'s 4 s, and a killed checkout leaves a half-made copy.
+        try { await gitLong(proj.path, "worktree", "add", "--quiet", ...(exists ? [dir, branch] : ["-b", branch, dir])); return ""; }
+        catch (e) { return "git: " + short(e.message, 300); }
       });
       if (err) return sendJSON(res, 409, { error: err });
       try {
