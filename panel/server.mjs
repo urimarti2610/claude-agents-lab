@@ -498,6 +498,9 @@ const EN = {
   "ya estaba": "already there",
   "enlazado a {p}": "linked to {p}",
   "Ya no lo encuentro en este ordenador": "I can no longer find it on this computer",
+  "Ese repo no falta en {p}": "{p} is not missing that repo",
+  "{p} es un solo repo: monta una carpeta con todos los del documento": "{p} is a single repo: set up a folder with all the document's repos",
+  "Ya hay una carpeta {n} en {p}": "There is already a folder {n} in {p}",
   "Índice": "Index",
   "Rol no válido": "Invalid role",
   "Valor no válido": "Invalid value",
@@ -1980,7 +1983,8 @@ const figmaConfig = () => { const c = readJSON(FIGMA_CONFIG, null); return c?.to
 const CONTEXT_DIR = path.join(DATA, "context");
 const projectContext = createContext({ dir: CONTEXT_DIR, atlassian: () => jiraConfig(), L });
 const sharedDoc = (project) => panelConfig.sharedDoc?.[project] || "";
-const sharedDocs = () => Object.fromEntries(Object.entries(panelConfig.sharedDoc || {}).map(([p, url]) => [p, { url, ...projectContext.status(p) }]));
+const sharedInfo = (p) => ({ url: sharedDoc(p), ...projectContext.status(p), missing: missingRepos(p).filter((r) => !r.skipped).map((r) => r.repo) });
+const sharedDocs = () => Object.fromEntries(Object.keys(panelConfig.sharedDoc || {}).map((p) => [p, sharedInfo(p)]));
 // Every few minutes, so what Claude reads is at most that old even in the middle of a task.
 // ---------- the team's way of working, as skills (Preferences → Equipo) ----------
 // One document per person (the team's: Confluence page or GitHub Markdown file). Its sections for everyone and for
@@ -2076,7 +2080,7 @@ function githubRemote(dir) {
   let cfg = "";
   try { cfg = fs.readFileSync(path.join(gitDir, "config"), "utf8"); } catch { return ""; }
   const url = cfg.match(/\[remote "origin"\][^[]*?\burl\s*=\s*(\S+)/)?.[1] || "";
-  return url.match(/github\.com[:/]+([^/\s]+\/[^/\s]+?)(?:\.git)?\/?$/i)?.[1].toLowerCase() || "";
+  return url.match(/github[\w.-]*[:/]+([^/\s]+\/[^/\s]+?)(?:\.git)?\/?$/i)?.[1].toLowerCase() || "";
 }
 async function clonedRepos(want = []) {
   const out = new Map(), missing = new Set(want.map((r) => r.toLowerCase()));
@@ -2115,6 +2119,34 @@ function cloneRepo(repo, dest) {
       done(err, out, stderr);
     });
   });
+}
+const repoDest = (dir, repo) => path.join(dir, repo.split("/")[1].replace(/\.git$/, ""));
+// Puts a repo inside a workspace folder: a symbolic link to the copy you already have (how "link"), or a clone.
+async function addRepo(dir, repo, how, local) {
+  const dest = repoDest(dir, repo);
+  if (how === "link") {
+    const at = local.get(repo.toLowerCase());
+    if (!at) throw new Error(L("Ya no lo encuentro en este ordenador"));
+    fs.symlinkSync(at, dest, "dir");
+    return L("enlazado a {p}", { p: tilde(at) });
+  }
+  try { await cloneRepo(repo, dest); } catch (e) { fs.rmSync(dest, { recursive: true, force: true }); throw e; }
+  return "";
+}
+// The repos a project's document lists and the project doesn't have: someone added one after you set it up.
+// `skipped` ones were left out on purpose (panelConfig.skipRepos): the context view still offers them, nothing else does.
+function missingRepos(project) {
+  const listed = projectContext.status(project).repos.filter((r) => GH_REPO_RE.test(r));
+  const proj = listed.length && projects().find((p) => p.name === project);
+  if (!proj) return [];
+  const have = new Set((proj.workspace ? proj.repos : [proj]).map((r) => githubRemote(r.path)));
+  const skip = new Set(panelConfig.skipRepos?.[project] || []);
+  return listed.filter((r) => !have.has(r.toLowerCase())).map((repo) => ({ repo, skipped: skip.has(repo) }));
+}
+function skipRepos(project, repos) {
+  const map = { ...panelConfig.skipRepos };
+  if (repos.length) map[project] = repos; else delete map[project];
+  saveConfig({ skipRepos: map });
 }
 setTimeout(() => contextSweep().catch(() => {}), 15_000).unref();
 setInterval(() => contextSweep().catch(() => {}), CONTEXT_EVERY).unref();
@@ -4600,7 +4632,9 @@ const server = http.createServer(async (req, res) => {
     // Every repo already lives in one project of the panel: link the document there instead of a second copy.
     const owners = new Set(repos.map((r) => r.project));
     const only = repos.length && owners.size === 1 && !owners.has("") ? [...owners][0] : "";
-    const existing = only ? { name: only, linked: panelConfig.sharedDoc?.[only] || "" } : null;
+    // So is a project that already has this very document, even if the document has grown: its context view offers the rest.
+    const mine = only || (await projectsNow()).find((p) => panelConfig.sharedDoc?.[p.name] === link)?.name || "";
+    const existing = mine ? { name: mine, linked: panelConfig.sharedDoc?.[mine] || "", missing: repos.filter((r) => r.project !== mine && missingRepos(mine).some((m) => m.repo === r.repo)).length } : null;
     return sendJSON(res, 200, { title: doc.title, url: doc.url, links: doc.links, name, root: tilde(DEV), repos, existing });
   }
   if (url.pathname === "/api/context/setup") {
@@ -4619,23 +4653,18 @@ const server = http.createServer(async (req, res) => {
     setupBusy.add(name);
     try {
       // The document must be readable before anything is created.
-      try { await projectContext.preview(link); } catch (e) { return sendJSON(res, 400, { error: short(e.message, 300) }); }
+      let doc;
+      try { doc = await projectContext.preview(link); } catch (e) { return sendJSON(res, 400, { error: short(e.message, 300) }); }
       fs.mkdirSync(dir, { recursive: true });
       const results = [];
       const local = repos.some((r) => r.how === "link") ? await clonedRepos(repos.filter((r) => r.how === "link").map((r) => r.repo)) : new Map();
       for (const { repo: r, how } of repos) {
-        const dest = path.join(dir, r.split("/")[1].replace(/\.git$/, ""));
-        if (fs.existsSync(dest)) { results.push({ repo: r, ok: true, note: L("ya estaba") }); continue; }
-        if (how === "link") {
-          const at = local.get(r.toLowerCase());
-          if (!at) { results.push({ repo: r, ok: false, error: L("Ya no lo encuentro en este ordenador") }); continue; }
-          try { fs.symlinkSync(at, dest, "dir"); results.push({ repo: r, ok: true, note: L("enlazado a {p}", { p: tilde(at) }) }); }
-          catch (e) { results.push({ repo: r, ok: false, error: short(e.message, 300) }); }
-          continue;
-        }
-        try { await cloneRepo(r, dest); results.push({ repo: r, ok: true }); }
-        catch (e) { fs.rmSync(dest, { recursive: true, force: true }); results.push({ repo: r, ok: false, error: short(e.message, 300) }); }
+        if (fs.existsSync(repoDest(dir, r))) { results.push({ repo: r, ok: true, note: L("ya estaba") }); continue; }
+        try { results.push({ repo: r, ok: true, note: await addRepo(dir, r, how, local) }); }
+        catch (e) { results.push({ repo: r, ok: false, error: short(e.message, 300) }); }
       }
+      // What was left out on purpose is not announced as missing later.
+      skipRepos(name, doc.repos.filter((r) => !repos.some((x) => x.repo === r)));
       const map = { ...panelConfig.sharedDoc, [name]: link };
       saveConfig({ sharedDoc: map });
       invalidateGit();
@@ -4643,6 +4672,35 @@ const server = http.createServer(async (req, res) => {
       try { await projectContext.sync(name, link, { force: true }); } catch (e) { syncError = short(e.message, 300); }
       return sendJSON(res, 200, { ok: true, name, path: tilde(dir), results, syncError });
     } finally { setupBusy.delete(name); }
+  }
+  // Repos the document lists and the project doesn't have: the list (with the copy you may already have somewhere else),
+  // adding one (link to that copy, or clone), or leaving it out.
+  if (url.pathname === "/api/context/missing" || url.pathname === "/api/context/repo") {
+    const project = String(body.project || "");
+    const proj = (await projectsNow()).find((p) => p.name === project);
+    if (!proj || !sharedDoc(project)) return sendJSON(res, 404, { error: L("Este proyecto no tiene documento compartido") });
+    const missing = missingRepos(project);
+    if (url.pathname === "/api/context/missing") {
+      const local = await clonedRepos(missing.map((r) => r.repo));
+      // A project that is one repo can't hold others inside: those need a folder for all of them.
+      return sendJSON(res, 200, { workspace: !!proj.workspace, url: sharedDoc(project), repos: missing.map((r) => ({ ...r, elsewhere: local.has(r.repo.toLowerCase()) ? tilde(local.get(r.repo.toLowerCase())) : "" })) });
+    }
+    const repo = String(body.repo || ""), how = String(body.how || "");
+    if (!missing.some((r) => r.repo === repo)) return sendJSON(res, 404, { error: L("Ese repo no falta en {p}", { p: project }) });
+    if (!["link", "clone", "skip"].includes(how)) return sendJSON(res, 400, { error: "how" });
+    const others = (panelConfig.skipRepos?.[project] || []).filter((r) => r !== repo);
+    if (how === "skip") { skipRepos(project, [...others, repo]); return sendJSON(res, 200, { ok: true }); }
+    if (!proj.workspace) return sendJSON(res, 400, { error: L("{p} es un solo repo: monta una carpeta con todos los del documento", { p: project }) });
+    if (setupBusy.has(project)) return sendJSON(res, 409, { error: L("Ya se está montando {n}", { n: project }) });
+    if (fs.existsSync(repoDest(proj.path, repo))) return sendJSON(res, 409, { error: L("Ya hay una carpeta {n} en {p}", { n: path.basename(repoDest(proj.path, repo)), p: project }) });
+    setupBusy.add(project);
+    try { await addRepo(proj.path, repo, how, how === "link" ? await clonedRepos([repo]) : new Map()); }
+    catch (e) { return sendJSON(res, 400, { error: short(e.message, 300) }); }
+    finally { setupBusy.delete(project); }
+    skipRepos(project, others);
+    invalidateGit();
+    await projectsNow();
+    return sendJSON(res, 200, { ok: true });
   }
   // The local copy of a project's context, to look at it: the list of files, or one of them.
   if (url.pathname === "/api/context/files" || url.pathname === "/api/context/file") {
@@ -4683,7 +4741,7 @@ const server = http.createServer(async (req, res) => {
     } catch (e) {
       return sendJSON(res, 400, { error: short(e.message, 300) });
     }
-    return sendJSON(res, 200, { ok: true, shared: map[project] ? { url: map[project], ...projectContext.status(project) } : null });
+    return sendJSON(res, 200, { ok: true, shared: map[project] ? sharedInfo(project) : null });
   }
   if (url.pathname === "/api/figma/config") {
     const token = String(body.token || "").trim();
