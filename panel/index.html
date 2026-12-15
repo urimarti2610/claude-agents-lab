@@ -2821,6 +2821,7 @@ const EN = {
   "Volver a leer": "Reload",
   "Hecho": "Done",
   "Trabajando": "Working",
+  "En segundo plano": "In the background",
   "Te necesita": "Needs you",
   "Lista": "Ready",
   "ahora": "now",
@@ -3966,6 +3967,8 @@ const initial = (s) => (s || "?").replace(/^www\./, "")[0].toUpperCase();
 const noEmoji = (s) => String(s || "").replace(/^[\p{Extended_Pictographic}️‍]+\s*/u, "");
 const ktok = (n) => n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1000 ? (n / 1000).toFixed(n >= 1e5 ? 0 : 1) + "k" : String(n || 0);
 const STATUS = { working: L("Trabajando"), waiting: L("Te necesita"), idle: L("Lista") };
+// Claude has ended its turn and only what it left running in the background remains.
+const statusText = (c) => c.status === "working" && c.awaitingAgents ? L("En segundo plano") : STATUS[c.status];
 const STATUS_ICON = { working: "sync", waiting: "alert-fill", idle: "check-circle-fill" };
 const TOOL_ICON = { pencil: "pencil", file: "file", terminal: "terminal", search: "search", globe: "globe", agent: "person", checklist: "checklist",
   question: "question", cpu: "cpu", plug: "plug", gear: "gear", lock: "lock", check: "check", x: "x", stop: "stop", comment: "comment", sync: "sync", history: "history", "git-branch": "git-branch", zap: "zap", issue: "issue-opened" };
@@ -4470,10 +4473,10 @@ function renderSide() {
       g.append(e);
     }
     if (!isFolded) for (const c of cs) {
-      const row = el("button", "task" + (current?.id === c.id ? " active" : "") + (attention.has(c.id) ? " notify" : "")); row.type = "button"; row.title = STATUS[c.status];
+      const row = el("button", "task" + (current?.id === c.id ? " active" : "") + (attention.has(c.id) ? " notify" : "")); row.type = "button"; row.title = statusText(c);
       if (current?.id === c.id) row.setAttribute("aria-current", "true");
       const mid = el("div");
-      const meta = el("div", "meta"); meta.append(document.createTextNode(STATUS[c.status] + " · "), timeEl(c.updated));
+      const meta = el("div", "meta"); meta.append(document.createTextNode(statusText(c) + " · "), timeEl(c.updated));
       if (c.repo) meta.append(el("span", "mono", c.repo));
       if (c.worktree) meta.append(el("span", "wt", c.worktree.branch));
       if (c.context) meta.append(el("span", "mono", `ctx ${c.context.pct}%`));
@@ -4747,7 +4750,7 @@ function renderHeader() {
   const arch = !!c.archived;
   $("#stateLabel").className = "state " + (arch ? "archived" : c.status);
   $("#stateLabel").replaceChildren(...(arch ? [oct("archive"), document.createTextNode(L("Archivada"))]
-    : [oct(STATUS_ICON[c.status], c.status === "working" ? "spin" : ""), document.createTextNode(STATUS[c.status])]));
+    : [oct(STATUS_ICON[c.status], c.status === "working" ? "spin" : ""), document.createTextNode(statusText(c))]));
   // Archived: read only. The message box gives way to a bar that reactivates (unarchives) it.
   $("#composer").classList.toggle("archived", arch); $("#archBar").hidden = !arch;
   $("#archBtn").hidden = $("#sumBtn").hidden = arch;
@@ -8773,7 +8776,7 @@ function openLinked(t) { openChat(t.id); location.hash = t.id; }
 function ownerButton(t, fallback, what) {
   const own = el("button", "jowner" + (t.archived ? " arch" : "")); own.type = "button";
   own.append(t.archived ? oct("archive") : statusIcon(t), el("span", null, L("Claude:")), el("b", null, (t.title || "").replace(JIRA_IN_TITLE, "") || fallback),
-    el("span", "st", t.archived ? L("Archivada") : STATUS[t.status]));
+    el("span", "st", t.archived ? L("Archivada") : statusText(t)));
   own.title = t.archived ? L("Abrir la tarea archivada de Claude que trabajó en {k}", { k: what }) : L("Abrir la tarea de Claude que trabaja en {k}", { k: what });
   own.onclick = () => openLinked(t);
   return own;
