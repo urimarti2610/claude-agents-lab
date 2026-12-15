@@ -248,6 +248,17 @@ export function createQa({ dir, jira, gh, site = "", L = (s, v) => (v ? s.replac
       ...(skills.length ? ["## Skills de pruebas", "", "Úsalas si encajan: " + skills.map((s) => `/${s}`).join(", "), ""] : []),
     ];
   }
+  // How the team tests (parseQaPlan in flow.mjs), word for word. The ticket is the person's to move, with the panel's buttons.
+  function teamMd(team) {
+    return !team ? [] : [
+      `## Cómo prueba el equipo: ${team.title}`, "",
+      "Del documento del equipo. Si no coincide con los pasos de arriba, manda esto.", "",
+      ...(team.body.trim() ? [cut(team.body.trim().replace(/^(#{1,4}) /gm, "##$1 "), 6000), ""] : []),
+      ...(team.steps.length ? ["Pasos: " + team.steps.join(" · "), ""] : []),
+      "- Di al final, en una línea, si el resultado es OK o Error. No muevas el ticket: lo mueve la persona desde el panel.",
+      "- Si hay que dejar pruebas o un comentario en el ticket, prepáralo y enséñaselo a la persona antes de publicarlo.", "",
+    ];
+  }
   const E2E_STEPS = {
     "e2e-write": [
       "1. Lee issue.md y prs.md. Si el código de un PR abierto no está en esta copia, tráelo como dice prs.md.",
@@ -264,7 +275,7 @@ export function createQa({ dir, jira, gh, site = "", L = (s, v) => (v ? s.replac
       "5. Termina con un informe corto, en el chat y en evidence/REPORT.md: specs que pasan, fallan o son inestables, con el motivo y la ruta de su evidencia.",
     ],
   };
-  function indexMd(i, found, comments, folder, { mode = "qa", playwright = [], skills = [] } = {}) {
+  function indexMd(i, found, comments, folder, { mode = "qa", playwright = [], skills = [], team = null } = {}) {
     if (E2E_STEPS[mode]) {
       return [
         `# ${mode === "e2e-write" ? "Test e2e" : "e2e"} de ${i.key} — ${i.summary}`, "",
@@ -299,6 +310,7 @@ export function createQa({ dir, jira, gh, site = "", L = (s, v) => (v ? s.replac
       "4. Si el repo tiene Playwright (playwright.config.*, @playwright/test), busca los specs que tocan los ficheros cambiados o la funcionalidad y lánzalos solo a ellos; guarda la salida en evidence/.",
       "5. Termina con un informe corto, en el chat y en evidence/REPORT.md: una tabla caso → pasa / falla / no se puede probar, con el motivo y la ruta de su evidencia.",
       "",
+      ...teamMd(team),
       "## Reglas", "",
       "- Pregunta a la persona antes de ejecutar nada que escriba en entornos compartidos (staging, preproducción, producción, bases de datos o APIs compartidas, colas, correos reales).",
       "- No comentes ni cambies la incidencia en Jira, ni los PRs en GitHub, salvo que te lo pidan.",
@@ -313,7 +325,7 @@ export function createQa({ dir, jira, gh, site = "", L = (s, v) => (v ? s.replac
     // Reads the issue, its comments and its PRs, writes the files and returns the folder and Claude's first message.
     // mode: "qa" (Probar (QA)), "e2e-write" (write this ticket's Playwright test) or "e2e-run" (run the e2e).
     // playwright: [{ repo, config }] found by the server; skills: names of the person's testing skills, mentioned to Claude.
-    async gather(key, { repos = [], mode = "qa", playwright = [], skills = [] } = {}) {
+    async gather(key, { repos = [], mode = "qa", playwright = [], skills = [], team = null } = {}) {
       if (!JIRA_ISSUE_RE.test(key)) throw new Error(L("Incidencia no válida"));
       if (!QA_MODES.has(mode)) throw new Error(L("Tipo de tarea no válido"));
       skills = skills.filter((s) => SKILL_RE.test(s)).slice(0, 8);
@@ -324,14 +336,14 @@ export function createQa({ dir, jira, gh, site = "", L = (s, v) => (v ? s.replac
       const id = `${key}-${crypto.randomBytes(4).toString("hex")}`;
       const folder = path.join(dir, id);
       fs.mkdirSync(path.join(folder, "evidence"), { recursive: true });
-      const files = { "issue.md": issueMd(issue), "comments.md": commentsMd(issue, comments, commentsError), "prs.md": prsMd(issue, found, repos), "INDEX.md": indexMd(issue, found, comments, folder, { mode, playwright, skills }) };
+      const files = { "issue.md": issueMd(issue), "comments.md": commentsMd(issue, comments, commentsError), "prs.md": prsMd(issue, found, repos), "INDEX.md": indexMd(issue, found, comments, folder, { mode, playwright, skills, team }) };
       for (const [name, text] of Object.entries(files)) fs.writeFileSync(path.join(folder, name), text);
       fs.writeFileSync(path.join(folder, "meta.json"), JSON.stringify({ mode }));
       return {
         id, folder, files: Object.keys(files),
         issue: { key: issue.key, summary: issue.summary, status: issue.status, url: issue.url, hasCriteria: !!issue.criteria },
         comments: comments.length, prs: found.prs.map(({ repo, number, title, state, url, branch }) => ({ repo, number, title, state, url, branch })),
-        mode, text: message(issue, folder, mode, skills),
+        mode, text: message(issue, folder, mode, skills, team),
       };
     },
     // What kind of task a QA folder is for ("qa", "e2e-write", "e2e-run"), read from the folder the panel wrote.
@@ -351,7 +363,7 @@ export function createQa({ dir, jira, gh, site = "", L = (s, v) => (v ? s.replac
   };
 
   // Short on purpose: paths and steps. Everything else is in the files.
-  function message(issue, folder, mode = "qa", skills = []) {
+  function message(issue, folder, mode = "qa", skills = [], team = null) {
     const vars = { key: issue.key, sum: String(issue.summary).slice(0, 120), dir: folder };
     const tail = skills.length ? " " + L("Skills de pruebas que puedes usar: {list}.", { list: skills.map((s) => "/" + s).join(", ") }) : "";
     if (mode === "e2e-write") return L("Escribe el test e2e de Playwright de {key}: \"{sum}\". El material está en {dir}: empieza por INDEX.md (incidencia, criterios, PRs y dónde está la configuración de Playwright). " +
@@ -363,6 +375,7 @@ export function createQa({ dir, jira, gh, site = "", L = (s, v) => (v ? s.replac
     return L("Prueba {key} como QA: \"{sum}\". El material está en {dir}: empieza por INDEX.md (incidencia, criterios, comentarios y PRs). " +
       "1) Lista los casos de prueba manuales. 2) Pruébalos en el navegador con Claude in Chrome si la app arranca en local. " +
       "3) Lanza los e2e de Playwright relacionados, si los hay. 4) Acaba con un informe: pasa / falla / no se puede probar, con las rutas de las evidencias. " +
-      "Pregúntame antes de ejecutar nada que escriba en entornos compartidos.", vars) + tail;
+      "Pregúntame antes de ejecutar nada que escriba en entornos compartidos.", vars)
+      + (team ? " " + L("INDEX.md trae también cómo prueba el equipo: eso manda sobre estos pasos.") : "") + tail;
   }
 }

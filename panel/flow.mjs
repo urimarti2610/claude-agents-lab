@@ -147,3 +147,53 @@ export function flowSteps(flow) {
     panel: s === start ? "start" : s === merged ? (s.by === "panel" ? "merge" : "merge-jira") : s === review && s.by === "panel" ? "review" : "",
   }));
 }
+
+// ---------- how the team tests a ticket, and where it goes then ----------
+// From the QA section of the team document: its bullets are the steps, and two of them say where the ticket goes
+// ("OK → Ready for Deployment", "error? -> pasar a To Do").
+const QA_TITLE_RE = /\bqa\b|\bprob(ar|amos|ando)\b|\bprueb|\btest/;
+const FAIL_RE = /^(error(es)?|ko|mal|fall[aoe]s?|fail(s|ed|ure)?|bugs?|rechazad[oa]|rejected|(no|not) (ok|pasa|funciona|va|esta)|(va|sale|esta) mal|algo falla|it fails|hay (un |algun )?(error(es)?|fallos?|bugs?)|con (errores|fallos))\b/;
+const OK_RE = /^(ok|okay|bien|correcto|pasa|pass(es|ed)?|funciona|works|it works|aprobado|approved|todo (ok|bien|correcto|pasa|funciona)|(va|sale|esta) (todo )?(ok|bien)|sin (errores|fallos))\b/;
+const MOVE = "(?:(?:se|lo|la)\\s+)?(?:pasar?(?:lo|la)?|mover(?:lo|la)?|mueve|devolver(?:lo|la)?|volver|vuelve|move(?:\\s+it)?|send(?:\\s+it)?|goes|back)\\s+(?:back\\s+)?(?:al?|to)\\s+(?:estado\\s+|status\\s+)?";
+const OUTCOME_RE = new RegExp(`^(.{1,40}?)\\s*([?:,|]|→|➜|[-=]+>|>|\\s[—–-]\\s|(?=\\b${MOVE}))([\\s?:,|→➜>=–—-]*)(.+)$`, "i");
+const MOVE_RE = new RegExp(`^${MOVE}`, "i");
+function outcome(line) {
+  const m = line.replace(/^[^\p{L}\p{N}]+/u, "").match(OUTCOME_RE);
+  if (!m) return null;
+  const head = fold(m[1]).replace(/^(si|if|cuando|when)\s+/, "").replace(/^(it|todo) (?=pass|fail|pasa|funciona|va)/, "").trim(), rest = m[4].trim();
+  const result = FAIL_RE.test(head) ? "fail" : OK_RE.test(head) ? "ok" : "";
+  const to = rest.replace(MOVE_RE, "").replace(/^["'«“]+/, "").trim().slice(0, 120);
+  // "Fallos: cómo se reportan" is a step: where the ticket goes takes an arrow, a verb or something like a status.
+  return result && to && (/[→➜>]/.test(m[2] + m[3]) || to !== rest || kindOf(to)) ? { result, to } : null;
+}
+
+/**
+ * How the team tests, from its document's sections: { title, body, steps: [text], ok, fail } (`ok` and `fail`: where the
+ * ticket goes, as written), or null when nothing there is about QA. Without bullets, the steps are the QA section's other skills.
+ */
+export function parseQaPlan(skills = []) {
+  const about = skills.filter((s) => !FLOW_TITLE_RE.test(s.title || "") && (s.role === "qa" || (s.role === "all" && QA_TITLE_RE.test(fold(s.title)))))
+    .sort((a, b) => (b.role === "qa") - (a.role === "qa"));
+  const read = about.map((s) => {
+    const plan = { title: s.title, body: String(s.body || ""), steps: [], ok: "", fail: "" };
+    for (const raw of plan.body.split("\n")) {
+      const bullet = /^\s{0,1}(?:[-*+]|\d+[.)])\s+/.test(raw);
+      const l = clean(raw.replace(/^\s*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?/, "").replace(/^\s*\||\|\s*$/g, "")).replace(/&gt;/g, ">");
+      const o = l && outcome(l);
+      if (o) plan[o.result] ||= o.to;
+      else if (bullet && l && plan.steps.length < 10) plan.steps.push(l.slice(0, 160));
+    }
+    return plan;
+  });
+  const plan = read.find((p) => p.ok || p.fail) || read.find((p) => p.steps.length && QA_TITLE_RE.test(fold(p.title))) || read[0];
+  if (!plan) return null;
+  if (!plan.steps.length) plan.steps = about.filter((s) => s.role === "qa" && s.title !== plan.title).map((s) => s.title).slice(0, 10);
+  return plan;
+}
+/** The status a text starts with ("To Do y avisar al dev" → "To Do"), or "". The longest one wins. */
+export const statusIn = (text, names) => [...names].sort((a, b) => b.length - a.length).find((n) => same(n) && same(text).startsWith(same(n))) || "";
+/** Without an "OK → …" in the document: the workflow's status after QA. */
+export function testedState(flow) {
+  const at = flow.states.findLastIndex((s) => s.kind === "qa");
+  return at < 0 ? null : flow.states.slice(at + 1).find((s) => s.id) || null;
+}

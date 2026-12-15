@@ -22,7 +22,7 @@ import { createUsage } from "./usage.mjs";
 import * as quality from "./quality.mjs";
 import { createContext } from "./context.mjs";
 import { pageSkill, parseTeamConfig, parseTeamDoc, roleInTeam, skillsFor, writePlugin } from "./team.mjs";
-import { AFTER_MERGE, flowSteps, kindOf, parseFlow } from "./flow.mjs";
+import { AFTER_MERGE, flowSteps, kindOf, parseFlow, parseQaPlan } from "./flow.mjs";
 import { createTriage, BOARD_ID_RE } from "./triage.mjs";
 import { createJira, JIRA_KEY_RE, JIRA_ISSUE_RE } from "./jira.mjs";
 import { createQa, QA_MODES } from "./qa.mjs";
@@ -109,6 +109,10 @@ const EN = {
   "{k} sigue en «{s}»: a «{t}» la mueve {q}": "{k} stays in \"{s}\": {q} moves it to \"{t}\"",
   "{k} sigue en «{s}»: a «{t}» la mueve Jira": "{k} stays in \"{s}\": Jira moves it to \"{t}\"",
   "{k} sigue en «{s}»: pasarla a «{t}» se saltaría {x}": "{k} stays in \"{s}\": moving it to \"{t}\" would skip {x}",
+  "{k}: {a} → {b}, QA OK": "{k}: {a} → {b}, QA passed",
+  "{k}: {a} → {b}, QA con errores": "{k}: {a} → {b}, QA found errors",
+  "El documento del equipo no dice a qué estado pasa": "The team document doesn't say which status it goes to",
+  "INDEX.md trae también cómo prueba el equipo: eso manda sobre estos pasos.": "INDEX.md also has how the team tests: that comes before these steps.",
   "{k}: {a} → {b}, al abrir el PR": "{k}: {a} → {b}, as its PR was opened",
   "La rama {b} ya no existía: la copia se ha vuelto a crear desde {r}.": "Branch {b} no longer existed: the copy was made again from {r}.",
   "Claude Code ya no guarda esta conversación: aquí la sigues leyendo, pero Claude no la recuerda. Cuéntale lo que necesite en el próximo mensaje.": "Claude Code no longer keeps this conversation: you can still read it here, but Claude doesn't remember it. Tell it what it needs in your next message.",
@@ -1252,7 +1256,7 @@ function makeInput() {
 }
 
 function armIdle(chat) {
-  if (chat.status === "idle") handOver(chat, { move: true });
+  if (chat.status === "idle") { handOver(chat, { move: true }); planQa(chat); }
   const rt = runtime.get(chat.id);
   if (!rt) return;
   clearTimeout(rt.idleTimer);
@@ -1579,6 +1583,34 @@ async function planTicket(chat) {
     save(chat);
     broadcast({ type: "chat", chat: summary(chat) });
   } catch (e) { console.log("Plan del ticket:", short(e.message, 200)); }
+}
+// The same for a "Probar (QA)" task: the team document's steps, and where the ticket goes if it passes or fails. The person
+// says which with a button (qaResult). Read again as the task goes on: the document and the ticket change meanwhile.
+const qaTask = (chat) => !!chat.jiraKey && !!chat.qa && !chat.qaKind;
+async function planQa(chat) {
+  const cfg = jiraConfig(), team = teamFor(chat.project);
+  if (!cfg || !team || !qaTask(chat)) return;
+  const before = JSON.stringify({ ...chat.delivery?.ticket, t: 0 });
+  try {
+    const [plan, now] = await Promise.all([jiraApi.qaPlan(cfg, chat.jiraKey.replace(/-\d+$/, ""), parseQaPlan(team.skills || [])), jiraApi.issueStatus(cfg, chat.jiraKey)]);
+    const t = ((chat.delivery ||= {}).ticket ||= { key: chat.jiraKey });
+    if (t.status !== now.name) t.note = "";
+    Object.assign(t, { plan: { qa: { ...plan, url: team.url } }, status: now.name, t: Date.now() });
+    if (JSON.stringify({ ...t, t: 0 }) === before) return;
+    save(chat);
+    broadcast({ type: "chat", chat: summary(chat) });
+  } catch (e) { console.log("Plan de QA:", short(e.message, 200)); }
+}
+async function qaResult(chat, result) {
+  const cfg = jiraConfig();
+  if (!cfg) throw new Error(L("Jira no está configurado"));
+  const t = chat.delivery?.ticket, to = t?.plan?.qa?.[result]?.to;
+  if (!to) throw new Error(L("El documento del equipo no dice a qué estado pasa"));
+  const r = await jiraApi.tested(cfg, chat.jiraKey, to);
+  jiraCache.clear();
+  Object.assign(t, { status: r.status, note: r.note, ...(r.moved && { from: r.from, moved: r.status, result }) });
+  touch(chat, r.moved ? { t: "system", icon: "issue", text: L(result === "ok" ? "{k}: {a} → {b}, QA OK" : "{k}: {a} → {b}, QA con errores", { k: chat.jiraKey, a: r.from, b: r.status }) } : undefined);
+  return { status: r.status, moved: r.moved, note: r.note };
 }
 const delivering = new Set();
 async function handOver(chat, { move = false } = {}) {
@@ -2856,6 +2888,7 @@ function startWith(chat, body) {
   if (text || files.length) send(chat, text, files);
   else touch(chat);
   planTicket(chat);
+  planQa(chat);
 }
 
 // Claude in Chrome per task; a task that never chose follows Claude Code's own default (/chrome in the terminal).
@@ -3247,7 +3280,7 @@ async function jiraQa(projectName, repo, key, mode = "qa") {
   // "Probar (QA)" doesn't wait for a catalog nobody asked for yet: it uses it only when it's already there.
   const setup = await qaSetup(projectName, mode === "qa" ? { cachedOnly: true } : { wait: 8000 }).catch(() => ({ playwright: [], skills: [] }));
   if (mode !== "qa" && !setup.playwright.length) throw new Error(L("Este proyecto no tiene configuración de Playwright"));
-  return qaTools(cfg).gather(key, { repos, mode, playwright: setup.playwright, skills: setup.skills.filter((x) => x.enabled).map((x) => x.name) });
+  return qaTools(cfg).gather(key, { repos, mode, playwright: setup.playwright, skills: setup.skills.filter((x) => x.enabled).map((x) => x.name), team: parseQaPlan(teamFor(projectName)?.skills || []) });
 }
 
 // ---------- "Listo para probar" and Playwright for QA (readiness.mjs) ----------
@@ -4260,6 +4293,7 @@ const server = http.createServer(async (req, res) => {
       // logTotal and msgCount describe the whole log; the page asks for the rest when you want it.
       const tail = Number(url.searchParams.get("tail")) || 0;
       if (c.delivery?.prs?.length && Date.now() - (c.delivery.t || 0) > 60_000) handOver(c); // merged meanwhile? (answers later, as an event)
+      if (qaTask(c) && !c.archived && Date.now() - (c.delivery?.ticket?.t || 0) > 60_000) planQa(c);
       const log = tail > 0 ? c.log.slice(-tail) : c.log;
       const msgCount = c.log.reduce((n, e) => n + (e.t === "user" || e.t === "claude" ? 1 : 0), 0);
       return sendJSON(res, 200, { ...summary(c), draft: c.draft || null, agents: c.agents, ...(await chatGit(c)), log, logTotal: c.log.length, msgCount });
@@ -5193,6 +5227,13 @@ const server = http.createServer(async (req, res) => {
     const args = inside && abs !== chat.cwd ? [chat.cwd, "-g", target] : st.isFile() ? ["-g", target] : [abs];
     spawn(bin, args, { detached: true, stdio: "ignore" }).on("error", () => {}).unref();
     return sendJSON(res, 200, { ok: true });
+  }
+
+  // A QA task's verdict, from its two buttons: the ticket goes where the team document says.
+  if (action === "qa-result") {
+    if (!qaTask(chat) || !["ok", "fail"].includes(body.result)) return sendJSON(res, 400, { error: "bad request" });
+    try { return sendJSON(res, 200, await qaResult(chat, body.result)); }
+    catch (e) { return sendJSON(res, 502, { error: short(e.message, 300) }); }
   }
 
   if (action === "quality" && parts.length === 5) {
