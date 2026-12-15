@@ -3076,7 +3076,8 @@ async function jiraOverview(projectName, fresh) {
   const key = jiraLinks[projectName];
   if (!key) return { configured: true, linked: null };
   if (fresh) jiraCache.clear();
-  return { configured: true, ...(await jiraApi.overview(cfg, key, { docEpics: docEpics(projectName) })) };
+  const [o, repos] = await Promise.all([jiraApi.overview(cfg, key, { docEpics: docEpics(projectName) }), projectRepos(projectName)]);
+  return { configured: true, ...o, qa: await qaByPrs(o.qa, repos) };
 }
 
 // Assign to me and move to "in progress" (the team's workflow decides which; never backwards).
@@ -3165,6 +3166,13 @@ async function projectRepos(projectName) {
   const names = proj.workspace ? proj.repos.map((r) => r.name) : [""];
   return [...new Set((await Promise.all(names.map((n) => projectRepo(projectName, n).catch(() => null)))).map((r) => r?.repo).filter(Boolean))];
 }
+// For QA, as the team defines it: its status (jira.mjs) and its PRs (readiness.mjs readyForQa, through `gh`).
+// The rest wait on their PRs. A copy: the overview is cached in jira.mjs. Both the Proyecto tab of QA and the status use it.
+async function qaByPrs(qa, repos) {
+  if (!qa || qa.error || !qa.issues.length) return qa;
+  try { const { ready, waiting } = await readiness.splitForQa(qa.issues, { repos }); return { ...qa, issues: ready, waiting }; }
+  catch (e) { return { ...qa, prsError: short(e.message, 300) }; }
+}
 // Every section on its own: one that fails shows its error and the others still load. Cached a minute per project.
 async function gatherStatus(project) {
   const cfg = jiraConfig(), key = cfg ? jiraLinks[project] || null : null;
@@ -3176,13 +3184,7 @@ async function gatherStatus(project) {
     cfg && key ? part(statusApi.sprint(cfg, key, ovP.then((r) => (r.data?.blocked?.issues || []).map((i) => i.key)))) : Promise.resolve({ data: null }),
     part(reposP.then((repos) => statusApi.prs(repos))),
   ]);
-  // For QA, as the team defines it: its status (jira.mjs) and its PRs (readiness.mjs readyForQa, through `gh`).
-  // A copy: the overview is cached in jira.mjs.
-  let qa = ov.data?.qa || null;
-  if (qa && !qa.error && qa.issues.length) {
-    try { const { ready, waiting } = await readiness.splitForQa(qa.issues, { repos: await reposP }); qa = { ...qa, issues: ready, waiting }; }
-    catch (e) { qa = { ...qa, prsError: short(e.message, 300) }; }
-  }
+  const qa = await qaByPrs(ov.data?.qa || null, await reposP);
   const url = sharedDoc(project), st = url ? projectContext.status(project) : null;
   const epics = ov.data?.epics?.items || [];
   const context = {
