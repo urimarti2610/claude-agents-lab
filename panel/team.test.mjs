@@ -121,6 +121,10 @@ test("the team's configuration: board, language and roles, as a list or a table"
   assert.deepEqual(parseTeamDoc(list, "Carbon").map((s) => s.name), ["definition-of-done"]);
   assert.deepEqual(parseTeamDoc("# T\n\n## Settings\nLanguage: English\n\n## How we ship\nOften.\n\n## DoD\nTested.", "T").map((s) => s.name), ["how-we-ship", "dod"]);
 
+  // Names that are links: a mail link gives the email too, and the ":" inside an address doesn't split the line.
+  const links = "## Config\n- [Eva Mas](mailto:Eva@acme.com): PM\n- **[Iu](https://acme.atlassian.net/wiki/people/557058:ab-1)**: DEV\n- QA: [Ana](mailto:ana@acme.com?subject=Hi), [luis@acme.com](mailto:luis@acme.com)\n- Noa <mailto:noa@acme.com>: EM\n\n| [Pau](mailto:pau@acme.com) | DEV |\n";
+  assert.deepEqual(parseTeamConfig(links).people.map((p) => [p.name, p.email, p.role]), [["Eva Mas", "eva@acme.com", "pm"], ["Iu", "", "dev"], ["Ana", "ana@acme.com", "qa"], ["", "luis@acme.com", "qa"], ["Noa", "noa@acme.com", "em"], ["Pau", "pau@acme.com", "dev"]]);
+
   const table = "## Settings\n\n| Language | Spanish |\n| --- | --- |\n\n| Person | Email | Role |\n| --- | --- | --- |\n| Ana | ana@acme.com | PM, QA |\n";
   const t = parseTeamConfig(table);
   assert.equal(t.lang, "es");
