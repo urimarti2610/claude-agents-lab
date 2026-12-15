@@ -534,9 +534,6 @@
   #jira .jmoves .jtrans { gap: 6px; }
   #jira .jmoves button.jstat { line-height: 22px; font-size: 12px; padding: 0 10px; }
   #jira .jfoot { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--border-muted); font-size: 12px; color: var(--fg-muted); }
-  .sbext { display: inline-grid; place-items: center; width: 22px; height: 22px; margin-left: -4px; border-radius: var(--radius); color: var(--fg-muted); }
-  .sbext:hover { background: var(--btn-hover); color: var(--accent); }
-  .sbext .oct { width: 14px; height: 14px; }
   .gtabs .iconbtn { margin: 0 0 2px auto; align-self: center; flex: none; }
   .ghrepos { display: flex; flex-wrap: wrap; gap: 4px; margin: -2px 0 10px; }
   .ghrepos button { font: 12px var(--mono); display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border: 1px solid var(--border-muted); border-radius: 999px; background: none; color: var(--fg-muted); cursor: pointer; }
@@ -1632,7 +1629,6 @@
             <button type="button" role="tab" id="sbtJira" aria-selected="false" hidden>Jira <span class="counter num" id="cntJira" hidden></span></button>
             <button type="button" role="tab" id="sbtGh" aria-selected="false" disabled title="Abre una tarea para ver su repo de GitHub"><span class="tablbl">GitHub</span> <span class="counter num" id="cntGh" hidden></span></button>
             <button type="button" role="tab" id="sbtPro" aria-selected="false" hidden>Proyecto</button>
-            <a class="sbext" id="ghExt" target="_blank" rel="noopener noreferrer" hidden><span data-oct="link-external"></span></a>
             
             <button type="button" class="iconbtn sm" id="sbClose" aria-label="Ocultar panel" title="Ocultar panel"><span data-oct="x"></span></button>
           </div>
@@ -2613,7 +2609,6 @@ const EN = {
   "Refrescar Jira": "Refresh Jira",
   "Abre una tarea para ver su Jira.": "Open a task to see its Jira.",
   "Volver a leer GitHub": "Reload GitHub",
-  "Abrir {r} en GitHub": "Open {r} on GitHub",
   "Refrescar GitHub": "Refresh GitHub",
   "Repo del workspace": "Workspace repo",
   "Cambiar de repo ({n} en este workspace)": "Switch repo ({n} in this workspace)",
@@ -4388,7 +4383,7 @@ function sideSwitching(next) {
   const want = ghPick[next.id] || ghRepoOf(next) || localStorage.getItem("panelGhRepo:" + next.project) || "";
   if (ghFor !== next.project + "\n" + want) {
     ghSeq++; ghFor = null;
-    $("#ghBody").replaceChildren(loading(L("Cargando…"))); ghLink(); $("#ghRepos").hidden = true; ghTabState("loading");
+    $("#ghBody").replaceChildren(loading(L("Cargando…"))); $("#ghRepos").hidden = true; ghTabState("loading");
   } else setBusy(ghRefresh, $("#ghBody"), true); // same repo: dimmed until it's redrawn for this task
 }
 // An open folder with no task selected: the right panel shows that project's GitHub and Jira.
@@ -8767,7 +8762,7 @@ async function refreshGh(fresh) {
   const want = ghPick[cur.id] || ghRepoOf(cur) || localStorage.getItem("panelGhRepo:" + project) || "";
   const key = project + "\n" + want;
   const box = $("#ghBody");
-  if (ghFor !== key) { box.replaceChildren(loading(L("Cargando…"))); ghLink(); ghTabState("loading"); }
+  if (ghFor !== key) { box.replaceChildren(loading(L("Cargando…"))); ghTabState("loading"); }
   ghFor = key;
   setBusy(ghRefresh, box, true);
   let g;
@@ -8783,7 +8778,6 @@ async function refreshGh(fresh) {
   // Loading GitHub never switches tabs: the GitHub tab only opens when you click it.
   if (!has && !g.error) { if (sbTab === "gh") setSbTab("det", false); return; }
   if (g.error) { const n = el("div", "jnote", g.error); box.replaceChildren(n); n.style.display = "flex"; n.style.alignItems = "center"; n.append(ghRefresh); return; }
-  ghLink(g.url, g.repo);
   const alerts = g.security?.alerts || [];
   const failing = g.prs.filter((p) => p.checks.fail).length;
   $("#cntGh").hidden = false; $("#cntGh").textContent = String(g.prs.length);
@@ -9294,11 +9288,6 @@ function ghTabs(tabs) {
 const ghRefresh = el("button", "iconbtn sm"); ghRefresh.type = "button"; ghRefresh.id = "ghRefresh";
 ghRefresh.title = L("Volver a leer GitHub"); ghRefresh.setAttribute("aria-label", L("Refrescar GitHub")); ghRefresh.append(oct("sync"));
 ghRefresh.onclick = () => refreshGh(true);
-// The repo on github.com, as an icon next to the GitHub tab; none while loading.
-function ghLink(url, repo) {
-  const a = $("#ghExt"); a.hidden = !url;
-  if (url) { a.href = url; a.title = a.ariaLabel = L("Abrir {r} en GitHub", { r: repo }); } else a.removeAttribute("href");
-}
 
 // ---------- consola (shell real en la carpeta de la tarea; no pasa por Claude) ----------
 const termUI = { term: null, fit: null, es: null, chatId: null, open: localStorage.getItem("panelConsole") === "1" };
