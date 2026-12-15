@@ -109,6 +109,7 @@
   .brand .mark { width: 28px; height: 28px; border-radius: 7px; flex: none; }
   .usage { margin: 0 auto; display: flex; gap: 24px; align-items: center; }
   .topTools { display: flex; align-items: center; gap: 8px; }
+  #roleSel { width: auto; flex: none; height: 28px; font-size: 12px; line-height: 20px; padding: 2px 28px 2px 10px; }
   .topTools .sep { width: 1px; height: 20px; background: var(--border); margin: 0 4px; }
   .topbar.nousage .topTools { margin-left: auto; }
   /* Narrow windows: labels go first, then the less used buttons move into ⋯ (#topMore), then the plan meters. */
@@ -1401,7 +1402,6 @@
   .pproj .pdocline .linkbtn { font-size: 12px; margin: 0; }
   .plink { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
   .plink .input { flex: 1 1 220px; min-width: 0; }
-  .prole { justify-self: start; }
   .pteam { display: grid; gap: 8px; padding: 12px 16px; min-width: 0; }
   .pteam + .pteam { border-top: 1px solid var(--border-muted); }
   .pteam .pteamhd { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; font-size: 12px; color: var(--fg-muted); }
@@ -1462,10 +1462,6 @@
   #proPane .jnote { font-size: 12px; color: var(--fg-muted); }
   .prohead { display: flex; align-items: center; gap: 4px 8px; min-width: 0; }
   .prohead > p { margin: 0 auto 0 0; color: var(--fg-muted); min-width: 0; overflow-wrap: anywhere; }
-  .pvroles { display: inline-flex; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
-  .pvroles .jscope { font: inherit; font-size: 12px; background: none; border: 0; border-radius: 0; padding: 4px 12px; color: var(--fg-muted); cursor: pointer; }
-  .pvroles .jscope + .jscope { border-left: 1px solid var(--border); }
-  .pvroles .jscope[aria-pressed="true"] { background: var(--accent-subtle); color: var(--accent); font-weight: 600; }
   .pvbox { border: 1px solid var(--border); border-radius: 6px; min-width: 0; }
   .pvbox > summary { list-style: none; cursor: pointer; padding: 8px 12px; background: var(--canvas-subtle); border-radius: 6px; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 4px 8px; flex-wrap: wrap; }
   .pvbox > summary::-webkit-details-marker { display: none; }
@@ -1594,6 +1590,8 @@
   <div class="usage" id="usage" aria-label="Uso de tu plan"></div>
   <div class="topTools">
     <button id="jiraBtn" class="btn sm tbx" type="button" title="Conexión con Jira"><span class="jdot" id="jiraDot"></span><span id="jiraBtnLabel">Conectar Jira</span></button>
+    <select id="roleSel" class="input" aria-label="Yo soy">
+      <option value="dev">DEV</option><option value="qa">QA</option><option value="em">EM</option><option value="pm">PM</option></select>
     <button id="revBtn" class="iconbtn" type="button" aria-label="Te piden revisión" title="PR en los que te piden revisión, en cualquier repo"><span data-oct="eye"></span><span class="counter num alert" id="cntRev" hidden></span></button>
     <button id="portsBtn" class="iconbtn tbx" type="button" aria-label="Puertos abiertos" title="Lo que escucha en este ordenador y puedes cerrar"><span data-oct="server"></span><span class="counter num" id="cntPorts" hidden></span></button>
     <button id="spendBtn" class="iconbtn tbx" type="button" aria-label="Consumo" title="En qué se van tus créditos"><span data-oct="graph"></span></button>
@@ -1955,12 +1953,6 @@
                 <option value="es">Español</option>
                 <option value="en">English</option>
               </select></div></div>
-            <div class="prow"><div class="plbl"><b id="pRoleLbl">Yo soy</b><small id="pRoleHelp"></small><small id="pRoleDoc" hidden></small></div>
-              <div class="pctl"><div class="pvroles prole" role="radiogroup" aria-labelledby="pRoleLbl" id="pRole">
-                <button type="button" class="jscope" role="radio" data-role="dev" aria-checked="true">DEV</button>
-                <button type="button" class="jscope" role="radio" data-role="qa" aria-checked="false">QA</button>
-                <button type="button" class="jscope" role="radio" data-role="em" aria-checked="false">EM</button>
-                <button type="button" class="jscope" role="radio" data-role="pm" aria-checked="false">PM</button></div></div></div>
             <div class="prow full"><div class="plbl"><b>Carpeta de proyectos</b><small>Cada carpeta que haya dentro es un proyecto.</small></div>
               <div class="rootrow"><span data-oct="file-directory"></span><span class="mono" id="pRoot"></span>
                 <button class="linkbtn" type="button" id="pRootBtn">Cambiar…</button></div>
@@ -2023,7 +2015,8 @@
           <div class="pcard" id="pProjects"></div>
         </section>
         <section role="tabpanel" id="ppTeam" aria-labelledby="ptTeam" hidden>
-          <div class="psec"><h3>Equipo</h3><p>Cómo trabaja tu equipo, en un documento que todos editan (Confluence o un fichero Markdown en GitHub): cómo se crean los tickets, qué procesos hay, cuándo algo está hecho… Cada apartado se convierte en una skill de Claude. Tienes las de «Para todos» y las de tu rol (Yo soy, en General). Claude solo ve el nombre y una línea de cada una, y lee el resto cuando le hace falta. Lo de un proyecto concreto va en su documento compartido, en Proyectos.</p></div>
+          <div class="psec"><h3>Equipo</h3><p>Cómo trabaja tu equipo, en un documento que todos editan (Confluence o un fichero Markdown en GitHub): cómo se crean los tickets, qué procesos hay, cuándo algo está hecho… Cada apartado se convierte en una skill de Claude. Tienes las de «Para todos» y las de tu rol (el que eliges arriba, en la barra). Claude solo ve el nombre y una línea de cada una, y lee el resto cuando le hace falta. Lo de un proyecto concreto va en su documento compartido, en Proyectos.</p></div>
+          <div class="pcard" id="pRoleBox" hidden><div class="pteam"><small id="pRoleDoc"></small></div></div>
           <div class="pcard" id="pProjTeams" hidden></div>
           <div class="pcard" id="pTeam"></div>
           <div class="pcard" id="pBoardBox"><div class="prow"><div class="plbl"><label for="pBoard">Tablero del equipo</label><small>Su backlog es lo que sale en Triaje (pestaña Proyecto). Si el documento del equipo dice un tablero, se usa ese.</small></div>
@@ -3476,7 +3469,7 @@ const EN = {
   "Triaje de {n} tickets: Claude prepara la propuesta": "Triage of {n} issues: Claude is preparing the proposal",
   "Equipo": "Team",
   "Para todos": "Everyone",
-  "Cómo trabaja tu equipo, en un documento que todos editan (Confluence o un fichero Markdown en GitHub): cómo se crean los tickets, qué procesos hay, cuándo algo está hecho… Cada apartado se convierte en una skill de Claude. Tienes las de «Para todos» y las de tu rol (Yo soy, en General). Claude solo ve el nombre y una línea de cada una, y lee el resto cuando le hace falta. Lo de un proyecto concreto va en su documento compartido, en Proyectos.": "How your team works, in a document everyone edits (Confluence or a Markdown file on GitHub): how tickets are created, which processes there are, when something is done… Each section becomes a Claude skill. You get the ones under \"Para todos\" and your role's (I am, in General). Claude only sees each one's name and one line, and reads the rest when it needs it. What belongs to a specific project goes in its shared document, under Projects.",
+  "Cómo trabaja tu equipo, en un documento que todos editan (Confluence o un fichero Markdown en GitHub): cómo se crean los tickets, qué procesos hay, cuándo algo está hecho… Cada apartado se convierte en una skill de Claude. Tienes las de «Para todos» y las de tu rol (el que eliges arriba, en la barra). Claude solo ve el nombre y una línea de cada una, y lee el resto cuando le hace falta. Lo de un proyecto concreto va en su documento compartido, en Proyectos.": "How your team works, in a document everyone edits (Confluence or a Markdown file on GitHub): how tickets are created, which processes there are, when something is done… Each section becomes a Claude skill. You get the ones under \"Para todos\" and your role's (the one you pick in the top bar). Claude only sees each one's name and one line, and reads the rest when it needs it. What belongs to a specific project goes in its shared document, under Projects.",
   "Cómo escribir el documento del equipo": "How to write the team document",
   "Un título por cada cosa, agrupados en «Para todos», «DEV», «QA», «EM» y «PM». Cada título de dentro es una skill; su primera frase dice a Claude cuándo usarla. Puedes copiar esta plantilla en una página de Confluence.": "One heading per thing, grouped under \"Para todos\", \"DEV\", \"QA\", \"EM\" and \"PM\" (English names like \"Everyone\" or \"Product\" work too). Each heading inside is a skill; its first sentence tells Claude when to use it. You can copy this template into a Confluence page.",
   "Copiar la plantilla": "Copy the template",
@@ -3561,7 +3554,6 @@ const EN = {
   "Otros enlaces ({n})": "Other links ({n})",
   "No se descarga: solo se lista": "Not downloaded: only listed",
   "Publica en el idioma del equipo ({l})": "Publishes in the team's language ({l})",
-  "Lo dice el documento de {t}.": "From {t}'s document.",
   "El documento de {t} dice que eres {r}.": "{t}'s document says you are {r}.",
   "Usar lo que diga el documento": "Use what the document says",
   "Configuración": "Settings",
@@ -6683,7 +6675,7 @@ $("#prefsBtn").onclick = () => {
   keysDraft = JSON.parse(JSON.stringify(keys)); recording = null; renderKeys();
   chatTextControls(chatText);
   renderVersion(); $("#pUpdMsg").textContent = "";
-  renderPrefProjects(); roleDraft = state.role || "dev"; renderRole(); renderTeam(); loadBoards();
+  renderPrefProjects(); renderRoleDoc(); renderTeam(); loadBoards();
   $("#prefsDlg").showModal();
 };
 // Preferences tabs: click, or arrows / Home / End on the list (vertical, and horizontal when the window is narrow).
@@ -7031,7 +7023,7 @@ $("#ctxRefresh").onclick = async () => {
   await refreshState().catch(() => {});
   if ($("#ctxDlg").open) await loadContextView();
 };
-// Preferences → General → Yo soy: who uses this panel. QA, EM and PM get the Proyecto tab, each with what they look at
+// Top bar → the role select (Yo soy), saved in the panel's config: who uses this panel. QA, EM and PM get the Proyecto tab, each with what they look at
 // first; a DEV doesn't see it (nor the triage).
 const ROLE_HELP = {
   dev: "Tareas, ramas, PR y calidad: el panel tal como lo conoces.",
@@ -7039,48 +7031,41 @@ const ROLE_HELP = {
   em: "Primero cómo va el equipo: la pestaña Proyecto enseña el sprint, los bloqueos y los PRs, el triaje del tablero y Claude para el informe del sprint, la daily, la retro o un mensaje al equipo. Calidad y MCP van abajo.",
   pm: "Primero el producto: la pestaña Proyecto enseña las épicas, el sprint y el contexto, el triaje del tablero y Claude para el informe a stakeholders, las notas de la release o la documentación que falta. Calidad y MCP van abajo.",
 };
-let roleDraft = "dev";
 function renderRole() {
-  document.querySelectorAll("#pRole [data-role]").forEach((b) => { const on = b.dataset.role === roleDraft; b.setAttribute("aria-checked", String(on)); b.setAttribute("aria-pressed", String(on)); b.tabIndex = on ? 0 : -1; });
-  $("#pRoleHelp").textContent = L(ROLE_HELP[roleDraft]);
-  // What the team's document says of you: followed until you pick another one, and one click to go back to it.
+  const s = $("#roleSel"), role = state.role || "dev";
+  s.value = role; s.title = `${L("Yo soy")} ${role.toUpperCase()}. ${L(ROLE_HELP[role])}`;
+}
+// Preferences → Equipo: what the team's document says of you. It's followed until you pick another role, and one click goes back to it.
+function renderRoleDoc() {
   const d = state.docRole, from = $("#pRoleDoc");
-  from.hidden = !d;
+  $("#pRoleBox").hidden = !d;
   if (!d) return;
-  const follows = !state.roleSet && roleDraft === d.role;
-  from.replaceChildren(document.createTextNode(follows ? L("Lo dice el documento de {t}.", { t: d.team }) : L("El documento de {t} dice que eres {r}.", { t: d.team, r: L(TEAM_ROLE_LABEL[d.role]) })));
-  if (follows) return;
+  const says = L("El documento de {t} dice que eres {r}.", { t: d.team, r: L(TEAM_ROLE_LABEL[d.role]) });
+  from.replaceChildren(document.createTextNode(says));
+  if (!state.roleSet && state.role === d.role) return;
   const b = el("button", "linkbtn", L("Usar lo que diga el documento")); b.type = "button";
-  b.onclick = async () => {
-    b.disabled = true;
-    try { const r = await api("/api/role", { role: "" }); roleDraft = r.role; await refreshState().catch(() => {}); applyRole(); renderRole(); renderTeam(); }
-    catch (e) { toast(e.message, 6000, "error"); b.disabled = false; }
-  };
+  b.onclick = async () => { b.disabled = true; await saveRole(""); renderRoleDoc(); renderTeam(); };
   from.append(" ", b);
 }
-document.querySelectorAll("#pRole [data-role]").forEach((b) => { b.onclick = () => { roleDraft = b.dataset.role; renderRole(); }; });
-$("#pRole").addEventListener("keydown", (e) => {
-  const order = ["dev", "qa", "em", "pm"], i = order.indexOf(roleDraft);
-  const j = { ArrowRight: i + 1, ArrowDown: i + 1, ArrowLeft: i - 1, ArrowUp: i - 1 }[e.key];
-  if (j === undefined) return;
-  e.preventDefault(); roleDraft = order[(j + 4) % 4]; renderRole(); $(`#pRole [data-role="${roleDraft}"]`).focus();
-});
+$("#roleSel").onchange = () => saveRole($("#roleSel").value);
 async function saveSuggest() {
   const on = $("#pSuggest").value === "on";
   if (on === !!state.suggestNearLimit) return;
   try { await api("/api/suggestions", { nearLimit: on }); state.suggestNearLimit = on; renderSuggest(); }
   catch (e) { toast(e.message, 6000, "error"); }
 }
-async function saveRole() {
-  if (roleDraft === (state.role || "dev")) return;
+// Empty: back to whatever the team's document says.
+async function saveRole(role) {
+  const sel = $("#roleSel"); sel.disabled = true;
   try {
-    await api("/api/role", { role: roleDraft });
-    state.role = roleDraft; applyRole(); await refreshState().catch(() => {});
-    if (roleDraft !== "dev") setSbTab("pro"); // their view, right away
+    const r = await api("/api/role", { role });
+    state.role = r.role; applyRole(); await refreshState().catch(() => {});
+    if (role && role !== "dev") setSbTab("pro"); // their view, right away
   } catch (e) { toast(e.message, 6000, "error"); }
+  sel.disabled = false; renderRole();
 }
 function applyRole() {
-  document.body.dataset.role = state.role || "dev";
+  document.body.dataset.role = state.role || "dev"; renderRole();
   $("#sbtPro").hidden = !proRole();
   // First load: the role arrives after the page, so the tab you used last (or the role's own) opens now.
   if (proFirst && proRole() && (localStorage.getItem("panelSbTab") || "pro") === "pro") setSbTab("pro", false);
@@ -7379,7 +7364,6 @@ async function saveProjLang() {
 $("#pRootBtn").onclick = () => pickRoot();
 $("#pSetup").onclick = () => { $("#prefsDlg").close(); openSetup(); };
 $("#pSave").onclick = async () => {
-  await saveRole();
   await saveSuggest();
   await saveProjLang();
   await saveProjDoc();
@@ -7911,7 +7895,7 @@ $("#jiraQ").addEventListener("keydown", (e) => {
 });
 $("#jiraEpic").onchange = (e) => { if (e.target.value) jiraEpics.set(jiraFor, e.target.value); else jiraEpics.delete(jiraFor); refreshJira(); };
 
-// ---------- QA (Preferences → Yo soy: QA): "Listo para probar", the dev's checks and Playwright, in the Jira tab ----------
+// ---------- QA (top bar → QA): "Listo para probar", the dev's checks and Playwright, in the Jira tab ----------
 // Its own block: refreshJira only calls qaDecorateRow for each ticket and qaAfterJira once the list is on screen.
 // Readiness is asked lazily for the tickets on screen, in one request (the server caches it 60 s, and so does the page).
 const qaRole = () => state.role === "qa";
@@ -8147,11 +8131,11 @@ function qaChecksBlock(p) {
   wrap.append(list);
   return wrap;
 }
-// Changing "Yo soy" in Preferences redraws the Jira tab with or without the QA view.
+// Changing the role in the top bar redraws the Jira tab with or without the QA view.
 new MutationObserver(() => { if (jiraFor) refreshJira(); }).observe(document.body, { attributes: true, attributeFilter: ["data-role"] });
 
 // ---------- Proyecto tab: blockers, epics, QA, sprint, context, PRs and Claude actions, for QA, EM and PM ----------
-// What it shows, and in which order, comes from Preferences → General → Yo soy. A DEV has no such tab.
+// What it shows, and in which order, comes from the role select in the top bar. A DEV has no such tab.
 const PRO_ORDER = {
   qa: ["qa", "blocked", "epics", "create"],
   em: ["sprint", "flow", "blocked", "actions", "prs", "epics", "qa", "context", "create"],
@@ -8217,7 +8201,7 @@ function renderProject() {
 }
 $("#proRefresh").onclick = () => refreshProject(true);
 $("#proTri").onclick = () => openTriage(proProject);
-// Changing "Yo soy" redraws the tab for the new role, or leaves it if it's gone.
+// Changing the role redraws the tab for the new role, or leaves it if it's gone.
 new MutationObserver(() => {
   estadoRoleDefaults();
   if (sbTab === "pro") proRole() ? refreshProject() : setSbTab("det");

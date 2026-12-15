@@ -4781,7 +4781,7 @@ const server = http.createServer(async (req, res) => {
     }
     return sendJSON(res, 200, { ok: true, nearLimit: body.nearLimit });
   }
-  // Who uses this panel (Preferences → General → Yo soy): dev, qa, em or pm. It changes what the page puts first.
+  // Who uses this panel (the select in the top bar): dev, qa, em or pm. It changes what the page puts first.
   if (url.pathname === "/api/role") {
     const role = String(body.role || "");
     // Empty: whatever the team's document says.
