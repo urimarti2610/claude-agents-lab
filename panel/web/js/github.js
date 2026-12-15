@@ -55,23 +55,20 @@ async function refreshGh(fresh) {
     const pick = el("input", "prsel"); pick.hidden = !multi; pick.type = "checkbox"; pick.checked = prSel.has(p.number);
     pick.setAttribute("aria-label", L("github.select_n", { n: p.number }));
     pick.onchange = () => { pick.checked ? prSel.add(p.number) : prSel.delete(p.number); renderBulk(); };
-    top.append(pick, oct("git-pull-request"), extLink(p.url, "#" + p.number));
+    top.append(pick, gchip(p.draft ? "muted" : "ok", p.draft ? "pencil" : "git-pull-request", L(p.draft ? "common.draft_2" : "common.open")), extLink(p.url, "#" + p.number));
     if (p.jiraKey) top.append(p.jiraUrl ? extLink(p.jiraUrl, p.jiraKey) : el("span", null, p.jiraKey));
     top.append(el("span", null, `${p.author || ""} · ${ago(p.updated)}`));
     const title = el("div", "gtitle" + (p.branch === myBranch ? " mine" : ""), p.title);
-    const meta = el("div", "gmeta");
+    const meta = el("div", "gmeta prline");
     const br = el("code", null, `${p.branch} → ${p.base}`); meta.append(br);
     const diff = el("span"); diff.append(el("span", "add", `+${p.additions}`), document.createTextNode(" "), el("span", "del", `−${p.deletions}`), document.createTextNode(L("github.n_files", { n: p.files }))); meta.append(diff);
+    // Branch and size on the left; on the right the same status columns as the PRs under a Jira ticket.
+    br.title = br.textContent;
     const c = p.checks;
-    if (!c.total) meta.append(gst("muted", "circle", L("common.no_checks")));
-    else if (c.fail) meta.append(gst("fail", "x-circle-fill", L("common.n_t_failing", { n: c.fail, t: c.total })));
-    else if (c.pending) meta.append(gst("pend", "clock", L("common.n_running", { n: c.pending })));
-    else meta.append(gst("ok", "check-circle-fill", `${c.ok}/${c.total} ok`));
-    if (p.review === "APPROVED") meta.append(gst("ok", "check", L("common.approved")));
-    else if (p.review === "CHANGES_REQUESTED") meta.append(gst("fail", "comment", L("common.changes_requested")));
-    if (p.draft) meta.append(gst("muted", "pencil", L("common.draft_2")));
-    if (p.unresolved) meta.append(gst("pend", "comment", L(p.unresolved === 1 ? "github.1_unresolved_comment" : "github.n_unresolved_comments", { n: p.unresolved })));
-    const note = STATE_NOTE[p.state] && p.state !== "DRAFT" ? el("div", "jnote", STATE_NOTE[p.state]) : null;
+    meta.append(prStatus({ review: p.review, comments: p.unresolved,
+      commentsLabel: p.unresolved && L(p.unresolved === 1 ? "github.1_unresolved_comment" : "github.n_unresolved_comments", { n: p.unresolved }),
+      ci: { ...c, state: !c.total ? "none" : c.fail ? "failure" : c.pending ? "pending" : "success" }, conflicts: p.state === "DIRTY" }));
+    const note = STATE_NOTE[p.state] && p.state !== "DRAFT" && p.state !== "DIRTY" ? el("div", "jnote", STATE_NOTE[p.state]) : null;
 
     // Two fixed rows, so the buttons don't land wherever the width lets them: what GitHub does now
     // (merge, update branch; "Ver cambios" always at its right end), then what a Claude task does.

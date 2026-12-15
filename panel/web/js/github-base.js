@@ -8,6 +8,24 @@ function ago(iso) {
 }
 function extLink(href, text, cls) { const a = el("a", cls, text); a.href = href; a.target = "_blank"; a.rel = "noopener noreferrer"; return a; }
 function gst(kind, icon, text) { const s = el("span", "gst " + kind); s.append(oct(icon), document.createTextNode(text)); return s; }
+// A PR's status as an icon (and a number when there is one); the words go to the tooltip and screen readers.
+function gchip(kind, icon, label, text = "") { const s = gst(kind, icon, text); s.title = label; s.setAttribute("role", "img"); s.setAttribute("aria-label", label); return s; }
+// Review, comments, checks and conflicts of a PR in four fixed columns, empty when there is nothing, so
+// they line up from one PR to the next. Used by GitHub → PRs and by the PRs under each Jira ticket.
+function prStatus({ review, comments, commentsLabel, ci, conflicts, extra }) {
+  const st = el("span", "prst"), [rev, com, chk, warn] = [0, 0, 0, 0].map(() => st.appendChild(el("span")));
+  if (review === "APPROVED") rev.append(gchip("ok", "check", L("common.approved")));
+  else if (review === "CHANGES_REQUESTED") rev.append(gchip("fail", "file-diff", L("common.changes_requested")));
+  else if (review === "REVIEW_REQUIRED") rev.append(gchip("pend", "eye", L("jira_prs.waiting_review")));
+  if (comments) com.append(gchip(commentsLabel ? "pend" : "muted", "comment", commentsLabel || L(comments === 1 ? "jira_prs.1_comment" : "jira_prs.n_comments", { n: comments }), String(comments)));
+  if (ci?.state === "failure") chk.append(gchip("fail", "x-circle-fill", [L("common.n_t_failing", { n: ci.fail, t: ci.total }), ...(ci.failed || [])].join("\n"), `${ci.fail}/${ci.total}`));
+  else if (ci?.state === "pending") chk.append(gchip("pend", "clock", L("common.n_running", { n: ci.pending }), String(ci.pending)));
+  else if (ci?.state === "success") chk.append(gchip("ok", "check-circle-fill", `${ci.ok}/${ci.total} ok`, `${ci.ok}/${ci.total}`));
+  else if (ci?.state === "none") chk.append(gchip("muted", "circle", L("common.no_checks")));
+  if (conflicts) warn.append(gchip("fail", "alert", L("jira_prs.conflicts")));
+  else if (extra) warn.append(extra);
+  return st;
+}
 function gsec(k, title, count, children) {
   const d = el("details", "gsec"); d.open = !ghSecClosed.has(k);
   const sum = el("summary"); sum.append(oct("chevron-down"), document.createTextNode(title));
