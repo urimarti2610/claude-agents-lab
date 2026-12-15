@@ -22,6 +22,16 @@ const PARALLEL = 6; // downloads at a time
 const DOC_FORMAT = 2; // what is kept about the document: a copy made by an older panel is read again
 const OUTLINE = 12; // headings per file in INDEX.md
 const FRESH_MS = 20_000; // a check younger than this counts as "just checked"
+// The review of the local copy (what may be missing, left over, too short or too long), by size in characters.
+const SHORT_FILE = 600; // a page this short is likely a stub, or content Confluence didn't hand over (macros, embeds)
+const LONG_FILE = 40_000; // ~10k tokens: reading it whole is expensive, splitting it helps Claude find the part it needs
+const LEFTOVER_RE = /(^|[\s\[(|·-])(draft|borrador|wip|old|deprecated|obsolet[oe]|archived|archivad[oa])([\s\])|:.,-]|$)/i;
+// What a project's context usually covers, recognised by section names and titles (English and Spanish).
+const AREAS = [
+  { name: "producto", re: /\b(product|producto|requirements?|requisitos?|specs?|specification|especificaci[oó]n|brief|prd)\b/i },
+  { name: "técnico", re: /\b(sdd|technical|t[eé]cnic[oa]s?|tech|architecture|arquitectura|design doc|rfc|adr|spike)\b/i },
+  { name: "QA", re: /\b(qa|test(ing|s)?|pruebas?|uat|acceptance)\b/i },
+];
 const JIRA_KEY_RE = /^[A-Z][A-Z0-9_]{0,19}-\d{1,9}$/;
 
 // ---------- Atlassian Document Format (Confluence pages and Jira descriptions) → Markdown ----------
@@ -600,7 +610,7 @@ export function createContext({ dir, atlassian, L = (s, v) => (v ? s.replace(/\{
           if (!d?.issue) throw new Error(d?.error || L("No existe o tu cuenta no tiene acceso (404)"));
           const file = `jira/${it.key}.md`, sig = jiraSig(d);
           if (was?.file !== file || was.version !== sig || !fs.existsSync(path.join(base, file))) write(path.join(base, file), jiraMd(cfg, d));
-          return { kind: "jira", key: it.key, url: it.url, title: `${it.key} · ${d.issue.fields?.summary || ""}`, version: sig, file, children: d.children.length, ...(isEpic(d.issue, doc.about[it.url]?.section) && { epic: true }) };
+          return { kind: "jira", key: it.key, url: it.url, title: `${it.key} · ${d.issue.fields?.summary || ""}`, version: sig, file, children: d.children.length, ...(isEpic(d.issue, doc.about[it.url]?.section) && { epic: true }), ...(d.issue.fields?.status?.statusCategory?.key === "done" && { done: true }) };
         }
         if (it.kind === "github") {
           const file = ghLocal(it), sha = ghVers.get(ghKey(it));
@@ -775,6 +785,54 @@ export function createContext({ dir, atlassian, L = (s, v) => (v ? s.replace(/\{
         (idx.doc.repos.length ? `Repos del proyecto: ${idx.doc.repos.join(", ")}.\n` : "") +
         `Ficheros: proyecto.md (el documento), INDEX.md (el mapa)${list.length ? ",\n" + list.join("\n") : "."}` +
         (others ? `\n\nEl documento tiene otros enlaces que no se descargan (${others}; Figma, Google Docs…): están en INDEX.md, en «${L("Otros enlaces (no descargados)")}». Si la tarea necesita uno y tienes un conector para leerlo, ábrelo.` : "");
+    },
+    // A review of the local copy for the people who keep the document: what may be missing, what may be left over, and
+    // what is too short or too long. Only the index and the files on disk: no requests, no AI.
+    // `skip` is the briefing's (what Claude gets is measured as it is sent).
+    review(project, skip = []) {
+      const idx = readIndex(project);
+      if (!idx) return null;
+      const base = folder(project);
+      const text = (f) => { try { return fs.readFileSync(path.join(base, f), "utf8"); } catch { return ""; } };
+      const tokens = (chars) => Math.round(chars / 4);
+      const files = [{ file: "proyecto.md", title: idx.doc.title }, ...idx.items.filter((i) => i.file)].map((i) => ({ ...i, chars: text(i.file).length }));
+      const out = [];
+      const add = (kind, level, msg, file) => out.push({ kind, level, text: msg, ...(file && { file }) });
+
+      // Missing: links that can't be read, what is usual in a project and isn't there, what didn't fit.
+      for (const i of idx.items.filter((x) => x.error)) add("falta", "warn", L("No se pudo descargar «{t}»: {e}", { t: i.title, e: i.error }), i.file);
+      if (idx.omitted) add("falta", "warn", L("{n} enlaces pasan del límite de {m} y no se descargan", { n: idx.omitted, m: MAX_ITEMS }));
+      const words = [...idx.items.map((i) => `${i.section || ""} ${i.title || ""}`), idx.doc.title].join("\n");
+      for (const a of AREAS) if (!a.re.test(words)) add("falta", "warn", L("No hay nada de {a}: ninguna sección ni página lo nombra", { a: L(a.name) }));
+      if (!idx.items.some((i) => i.kind === "jira" && i.epic)) add("falta", "warn", L("No enlaza ninguna épica de Jira"));
+      if (!(idx.doc.repos || []).length) add("falta", "warn", L("No dice qué repos tiene el proyecto (una sección «Repos» con org/repo)"));
+      const listed = idx.items.filter((i) => !i.file && !i.error).length;
+      if (listed) add("falta", "info", L("{n} enlaces no se descargan (Figma, Google Docs…): Claude solo los ve si tiene un conector", { n: listed }));
+
+      // Left over: drafts and old pages, closed epics, the same page twice.
+      for (const i of idx.items.filter((x) => x.file && LEFTOVER_RE.test(x.title || ""))) add("sobra", "warn", L("«{t}» parece un borrador o una página antigua", { t: i.title }), i.file);
+      for (const i of idx.items.filter((x) => x.kind === "jira" && x.done && x.file)) add("sobra", "info", L("{t} está cerrada: ¿sigue haciendo falta?", { t: i.title }), i.file);
+      const byTitle = new Map();
+      for (const i of files) { const k = String(i.title || "").trim().toLowerCase(); if (k) byTitle.set(k, [...(byTitle.get(k) || []), i]); }
+      for (const [, same] of byTitle) if (same.length > 1) add("sobra", "warn", L("Hay {n} páginas con el mismo título, «{t}»: ¿alguna repetida?", { t: same[0].title, n: same.length }), same[1].file);
+
+      // Size: pages that say almost nothing, pages too long to read whole, pages cut.
+      for (const i of files) {
+        if (i.chars > MAX_FILE) add("largo", "warn", L("«{t}» está cortada: pasa de {k} k caracteres", { t: i.title, k: MAX_FILE / 1000 }), i.file);
+        else if (i.chars > LONG_FILE) add("largo", "warn", L("«{t}» es muy larga (~{n} k tokens): partirla ayuda a leer solo lo que hace falta", { t: i.title, n: Math.round(tokens(i.chars) / 1000) }), i.file);
+        else if (i.chars < SHORT_FILE) add("corto", "warn", L("«{t}» casi no tiene texto: puede ser un esbozo o contenido que no se pudo leer (macros, incrustados)", { t: i.title }), i.file);
+      }
+      const downloaded = idx.items.filter((i) => i.file).length;
+      if (downloaded < 3) add("corto", "warn", L("El documento enlaza muy poco ({n} páginas o tickets): a Claude le faltará contexto", { n: downloaded }));
+      if (downloaded > BRIEF_FILES) add("largo", "info", L("Enlaza {n} ficheros: el mapa que recibe Claude lista unos {m} y el resto está en INDEX.md", { n: downloaded, m: BRIEF_FILES }));
+
+      const total = files.reduce((s, i) => s + i.chars, 0);
+      const biggest = files.reduce((a, b) => (b.chars > a.chars ? b : a), files[0]);
+      return {
+        files: files.length, tokens: tokens(total), briefTokens: tokens(this.briefing(project, skip).length), indexTokens: tokens(text("INDEX.md").length),
+        biggest: { file: biggest.file, title: biggest.title, tokens: tokens(biggest.chars) },
+        issues: out,
+      };
     },
   };
 }

@@ -492,3 +492,40 @@ test("the document's epics: by type, by section, never one that can't be read", 
   await ctx.sync("um", url);
   assert.deepEqual(ctx.epics("um"), ["UM-13", "UM-12"]);
 });
+
+test("the review says what is missing, left over, too short or too long, and what Claude gets", async () => {
+  const { ctx, url, apis } = setup();
+  assert.equal(ctx.review("um"), null);
+  // The default document: one short spec, one epic, repos; no QA, no technical design; Figma only listed.
+  await ctx.sync("um", url);
+  let r = ctx.review("um");
+  const has = (kind, re) => r.issues.some((i) => i.kind === kind && re.test(i.text));
+  assert.ok(has("falta", /nada de técnico/) && has("falta", /nada de QA/));
+  assert.ok(!has("falta", /nada de producto/), "Specs counts as product");
+  assert.ok(!has("falta", /épica/) && !has("falta", /repos/));
+  assert.ok(has("falta", /2 enlaces no se descargan/));
+  assert.ok(has("corto", /«Specs» casi no tiene texto/) && r.issues.find((i) => /«Specs»/.test(i.text)).file === "confluence/200.md");
+  assert.ok(has("corto", /enlaza muy poco \(2/));
+  assert.ok(r.briefTokens > 0 && r.briefTokens === Math.round(ctx.briefing("um").length / 4));
+  assert.ok(r.tokens > 0 && r.files === 3);
+
+  // A long draft page, a closed epic and a page that can't be read.
+  apis.pages[200] = { title: "Specs (draft)", version: 4, adf: { type: "doc", content: [p(t("y".repeat(45_000)))] } };
+  apis.pages[100].adf = mainDoc([li(link(`https://${SITE}/wiki/spaces/UM/pages/999/Gone`))]);
+  const fetch0 = apis.fetch;
+  apis.fetch = async (u, o) => {
+    const res = await fetch0(u, o);
+    if (!String(u).includes("/search/jql")) return res;
+    const j = await res.json();
+    for (const i of j.issues) if (i.key === "UM-12") i.fields.status.statusCategory = { key: "done" };
+    return new Response(JSON.stringify(j), { headers: { "content-type": "application/json" } });
+  };
+  const ctx2 = createContext({ dir: path.dirname(ctx.folder("um")), atlassian: () => ({ site: SITE, email: "a@b.c", token: "tok" }), fetchImpl: apis.fetch });
+  await ctx2.sync("um", url, { force: true });
+  r = ctx2.review("um");
+  assert.ok(has("falta", /No se pudo descargar/));
+  assert.ok(has("sobra", /«Specs \(draft\)» parece un borrador/));
+  assert.ok(has("sobra", /UM-12 · Player está cerrada/));
+  assert.ok(has("largo", /«Specs \(draft\)» es muy larga \(~\d+ k tokens\)/));
+  assert.equal(r.biggest.file, "confluence/200.md");
+});
