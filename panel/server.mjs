@@ -30,6 +30,7 @@ import { createReadiness, compact as readyCompact, findPlaywright, testingTools 
 import { createStatus, epicsNotInDoc, ESTADO_ACTIONS } from "./status.mjs";
 import * as copilot from "./copilot.mjs";
 import { readUuids } from "./queue.mjs";
+import { isAgentEvent, settledStatus, stillRunning } from "./background.mjs";
 import { addPrs, createsPr, deliveryBriefing, pendingPrs, prsIn, prState } from "./delivery.mjs";
 import { createAccount } from "./account.mjs";
 
@@ -1178,16 +1179,24 @@ function agentEnd(a, status) {
   if (a.status !== "running") return;
   a.status = status; a.ended = Date.now();
 }
-const busyAgents = (chat) => Object.values(chat.agents || {}).filter((a) => a.status === "running").length;
-// When Claude ends its turn, the task stays "En curso" while subagents it left in the background are still working.
+const runningNow = (chat) => stillRunning(chat.agents, runtime.get(chat.id)?.live);
+// When Claude ends its turn, the task stays "En segundo plano" while subagents or commands it left there are still running.
 function settleChat(chat) {
-  const n = busyAgents(chat);
-  const m = runtime.get(chat.id)?.bg.length || 0; // shell commands / monitors still running in the background
-  chat.status = n || m ? "working" : "idle";
+  const now = runningNow(chat), { agents: n, procs: m } = now;
+  chat.status = settledStatus(now, chat.pending);
   chat.activity = n ? (n === 1 ? L("Esperando a 1 subagente") : L("Esperando a {n} subagentes", { n }))
     : m ? (m === 1 ? L("Esperando a 1 proceso en segundo plano") : L("Esperando a {n} procesos en segundo plano", { n: m })) : "";
   if (n || m) chat.activityIcon = n ? "agent" : "terminal";
+  // Nothing is left: a subagent whose end never came is not shown working forever.
+  else for (const a of Object.values(chat.agents || {})) agentEnd(a, "stopped");
   chat.awaitingAgents = !!(n || m);
+}
+// The last background task is done: Claude usually picks up its result in a new turn (which ends with its own
+// "result"); if it doesn't within a few seconds, the task is ready.
+function settleSoon(chat, rt) {
+  chat.activity = L("Pensando"); chat.activityIcon = "sync";
+  clearTimeout(rt.settleTimer);
+  rt.settleTimer = setTimeout(() => { if (!chat.awaitingAgents) return; settleChat(chat); touch(chat); armIdle(chat); }, 8000);
 }
 
 // Server-sent events
@@ -1266,7 +1275,7 @@ function retireStale(chat) {
 function startRuntime(chat) {
   const input = makeInput();
   account.check();
-  const rt = { account: account.key(), input, pending: new Map(), idleTimer: null, q: null, tools: new Map(), bg: [], prCalls: new Map() };
+  const rt = { account: account.key(), input, pending: new Map(), idleTimer: null, q: null, tools: new Map(), live: null, prCalls: new Map() };
   runtime.set(chat.id, rt);
 
   const canUseTool = (toolName, toolInput, { signal, suggestions }) =>
@@ -1288,7 +1297,11 @@ function startRuntime(chat) {
       touch(chat, isQuestion ? { t: "tool", icon: "question", text: L("Te ha hecho una pregunta") } : { t: "tool", icon: "lock", text: L("Pide permiso: {x}", { x: describeTool(toolName, toolInput).text }) });
       signal?.addEventListener("abort", () => {
         if (rt.pending.delete(pid)) {
-          chat.pending = null;
+          if (chat.pending?.id === pid) {
+            chat.pending = null;
+            // Nothing left to answer: back to what it was doing.
+            if (chat.status === "waiting") { if (chat.awaitingAgents) settleChat(chat); else chat.status = "working"; }
+          }
           resolve({ behavior: "deny", message: "Cancelado" });
           touch(chat);
         }
@@ -1376,41 +1389,30 @@ function handleMessage(chat, msg) {
     return;
   }
   if (msg.type === "system" && msg.subtype === "background_tasks_changed") {
-    // Subagents are tracked on their own (task_* below); here, what else keeps Claude waiting: background commands and monitors.
     const rt = runtime.get(chat.id);
     if (!rt) return;
-    rt.bg = (msg.tasks || []).filter((t) => !t.ambient && t.task_type !== "local_agent");
-    // Mid-turn nothing changes: the turn's own "result" settles the task. Once it has ended, follow the background set.
+    rt.live = msg.tasks || [];
+    // Mid-turn nothing changes: the turn's own "result" settles the task. Once it has ended, follow the list.
     if (chat.status === "idle" || chat.awaitingAgents) {
       clearTimeout(rt.settleTimer);
-      if (rt.bg.length || busyAgents(chat)) { settleChat(chat); touch(chat); }
-      else if (chat.awaitingAgents) {
-        // The last one is done: Claude usually picks up its result in a new turn; if it doesn't, the task is ready.
-        chat.activity = L("Pensando"); chat.activityIcon = "sync";
-        rt.settleTimer = setTimeout(() => { if (!chat.awaitingAgents) return; settleChat(chat); touch(chat); armIdle(chat); }, 8000);
-        touch(chat);
-      }
+      const now = runningNow(chat);
+      if (now.agents || now.procs) { settleChat(chat); touch(chat); }
+      else if (chat.awaitingAgents) { settleSoon(chat, rt); touch(chat); }
     }
     return;
   }
-  if (msg.type === "system" && /^task_(started|progress|notification)$/.test(msg.subtype) && msg.tool_use_id && (!msg.task_type || msg.task_type === "local_agent")) {
+  if (msg.type === "system" && /^task_(started|progress|notification)$/.test(msg.subtype) && isAgentEvent(msg, chat.agents)) {
     const a = agentOf(chat, msg.tool_use_id);
     if (msg.description && !a.desc) a.desc = msg.description;
     if (msg.subagent_type) a.type = msg.subagent_type;
     if (msg.task_id) a.taskId = msg.task_id;
-    if (msg.is_backgrounded) a.bg = true;
+    if (typeof msg.is_backgrounded === "boolean") a.bg = msg.is_backgrounded;
     if (msg.usage) { a.tokens = msg.usage.total_tokens || a.tokens; a.tools = msg.usage.tool_uses ?? a.tools; a.ms = msg.usage.duration_ms; }
     if (msg.summary) a.summary = short(msg.summary, 300);
     if (msg.subtype === "task_notification") {
       agentEnd(a, msg.status === "completed" ? "done" : msg.status === "failed" ? "failed" : "stopped");
-      // The last background subagent is done: Claude usually picks up its result in a new turn (which ends
-      // with its own "result"); if it doesn't within a few seconds, the task is ready.
-      const rt = runtime.get(chat.id);
-      if (chat.awaitingAgents && !busyAgents(chat) && rt) {
-        chat.activity = L("Pensando"); chat.activityIcon = "sync";
-        clearTimeout(rt.settleTimer);
-        rt.settleTimer = setTimeout(() => { if (!chat.awaitingAgents) return; settleChat(chat); touch(chat); armIdle(chat); }, 8000);
-      }
+      const rt = runtime.get(chat.id), now = runningNow(chat);
+      if (chat.awaitingAgents && rt && !now.agents && !now.procs) settleSoon(chat, rt);
     }
     touch(chat);
     return;
@@ -1469,6 +1471,16 @@ function handleMessage(chat, msg) {
     return;
   }
   if (msg.type === "user" && Array.isArray(msg.message?.content)) notePrResults(chat, msg.message.content);
+  // A subagent's own subagents: their end comes inside its messages.
+  if (msg.type === "user" && msg.parent_tool_use_id && Array.isArray(msg.message?.content)) {
+    let ended = false;
+    for (const b of msg.message.content) {
+      const a = b.type === "tool_result" && chat.agents?.[b.tool_use_id];
+      if (a && !a.bg && a.status === "running") { agentEnd(a, b.is_error ? "failed" : "done"); ended = true; }
+    }
+    if (ended) touch(chat);
+    return;
+  }
   if (msg.type === "user" && !msg.parent_tool_use_id && Array.isArray(msg.message?.content)) {
     const tools = runtime.get(chat.id)?.tools;
     for (const b of msg.message.content) {
@@ -4922,7 +4934,7 @@ const server = http.createServer(async (req, res) => {
     if (body.nearLimit !== (panelConfig.suggestNearLimit === true)) {
       saveConfig({ suggestNearLimit: body.nearLimit });
       // It is set when Claude Code starts: idle tasks start again with their next message; busy ones keep theirs until they close.
-      for (const c of chats.values()) { const rt = runtime.get(c.id); if (rt && c.status === "idle" && !rt.bg.length) rt.input.close(); }
+      for (const c of chats.values()) { const rt = runtime.get(c.id); if (rt && c.status === "idle" && !runningNow(c).procs) rt.input.close(); }
     }
     return sendJSON(res, 200, { ok: true, nearLimit: body.nearLimit });
   }
@@ -5236,8 +5248,19 @@ const server = http.createServer(async (req, res) => {
     const gone = new Set(rt?.input.dropAll());
     for (const [u, id] of held) if (id === chat.id) { held.delete(u); gone.add(u); }
     if (rt) {
+      const turnOver = chat.awaitingAgents;
       const r = await rt.q.interrupt({ cancelQueued: true }).catch(() => null);
       for (const u of r?.cancelled || []) gone.add(u);
+      // The turn had already ended and only background work was left: that is what there is to stop.
+      if (turnOver && chat.awaitingAgents) {
+        const ids = (rt.live || Object.values(chat.agents || {}).filter((a) => a.status === "running" && a.taskId).map((a) => ({ task_id: a.taskId }))).filter((t) => !t.ambient).map((t) => t.task_id);
+        const stopped = new Set();
+        await Promise.all(ids.map((id) => rt.q.stopTask(id).then(() => stopped.add(id), () => {})));
+        if (rt.live) rt.live = rt.live.filter((t) => !stopped.has(t.task_id));
+        for (const a of Object.values(chat.agents || {})) if (stopped.has(a.taskId)) agentEnd(a, "stopped");
+        // Claude may have started a turn meanwhile: then its own end settles the task.
+        if (chat.awaitingAgents && runtime.get(chat.id) === rt) { clearTimeout(rt.settleTimer); settleChat(chat); armIdle(chat); }
+      }
     }
     let n = 0;
     for (const e of chat.log) if (e.queued && gone.has(e.uuid)) { unsent(chat, e); n++; }
