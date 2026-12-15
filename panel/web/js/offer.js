@@ -87,12 +87,12 @@ async function startFromFolder(project, text) {
   const p = state.projects.find((x) => x.name === project);
   const worktree = !!p?.branch && wantWorktree(state.chats.some((c) => c.project === project));
   const att = takeAttachments();
-  t.value = ""; autosize(); histMark(); btn.disabled = true;
+  t.value = ""; autosize(); histMark(); btn.disabled = true; localStorage.removeItem(draftKey("project:" + project));
   try {
     const { id } = await api("/api/chats", { project, text, files: att.map((a) => a.path), mode: $("#mode").value, model: $("#model").value, effort: $("#effort").value, worktree, ...(p?.workspace && { activeRepo: repoInView({ project }) }),
       ...(!folderModelPicked && { autoModel: prefs.autoModel || "", autoAccept: !!prefs.autoAccept }) });
     await refreshState(); openChat(id);
-  } catch (e) { toast(e.message, 6000, "error"); if (projView === project && !current) { t.value = text; autosize(); histMark(); putBackAttachments(att); } }
+  } catch (e) { toast(e.message, 6000, "error"); localStorage.setItem(draftKey("project:" + project), text); if (projView === project && !current) { t.value = text; autosize(); histMark(); putBackAttachments(att); } }
   finally { btn.disabled = false; }
 }
 async function answer(body) {
