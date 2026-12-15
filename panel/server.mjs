@@ -30,6 +30,7 @@ import { createReadiness, compact as readyCompact, findPlaywright, testingTools 
 import { createStatus, epicsNotInDoc, ESTADO_ACTIONS } from "./status.mjs";
 import * as copilot from "./copilot.mjs";
 import { readUuids } from "./queue.mjs";
+import { addPrs, createsPr, deliveryBriefing, pendingPrs, prsIn, prState } from "./delivery.mjs";
 import { createAccount } from "./account.mjs";
 
 const PORT = Number(process.env.CLAUDE_PANEL_PORT || 4777);
@@ -106,6 +107,10 @@ const EN = {
   "{k} sigue en «{s}», que no está en el flujo del equipo": "{k} stays in \"{s}\", which is not in the team's workflow",
   "{k} sigue en «{s}»: a «{t}» la mueve {q}": "{k} stays in \"{s}\": {q} moves it to \"{t}\"",
   "{k} sigue en «{s}»: a «{t}» la mueve Jira": "{k} stays in \"{s}\": Jira moves it to \"{t}\"",
+  "{k} sigue en «{s}»: pasarla a «{t}» se saltaría {x}": "{k} stays in \"{s}\": moving it to \"{t}\" would skip {x}",
+  "{k}: {a} → {b}, al abrir el PR": "{k}: {a} → {b}, as its PR was opened",
+  "La rama {b} ya no existía: la copia se ha vuelto a crear desde {r}.": "Branch {b} no longer existed: the copy was made again from {r}.",
+  "Claude Code ya no guarda esta conversación: aquí la sigues leyendo, pero Claude no la recuerda. Cuéntale lo que necesite en el próximo mensaje.": "Claude Code no longer keeps this conversation: you can still read it here, but Claude doesn't remember it. Tell it what it needs in your next message.",
   "{k} sigue en «{s}»: Jira no deja pasarla a «{t}» desde ahí": "{k} stays in \"{s}\": Jira doesn't allow moving it to \"{t}\" from there",
   "{k} sigue en «{s}»: el proyecto tiene estados después del merge ({x}). Define el flujo en el documento del equipo": "{k} stays in \"{s}\": the project has statuses after the merge ({x}). Define the workflow in the team document",
   "Arregla lo que tenga razón. Con lo que no estés de acuerdo, no lo cambies: dime en una línea por qué. Prueba, haz commit y push a {b}. No contestes ni resuelvas los hilos en GitHub. No hagas merge.": "Fix what it is right about. Where you disagree, don't change it: tell me why in one line. Test, commit and push to {b}. Don't reply to or resolve the threads on GitHub. Don't merge.",
@@ -1216,6 +1221,7 @@ function makeInput() {
 }
 
 function armIdle(chat) {
+  if (chat.status === "idle") handOver(chat, { move: true });
   const rt = runtime.get(chat.id);
   if (!rt) return;
   clearTimeout(rt.idleTimer);
@@ -1238,7 +1244,7 @@ function retireStale(chat) {
 function startRuntime(chat) {
   const input = makeInput();
   account.check();
-  const rt = { account: account.key(), input, pending: new Map(), idleTimer: null, q: null, tools: new Map(), bg: [] };
+  const rt = { account: account.key(), input, pending: new Map(), idleTimer: null, q: null, tools: new Map(), bg: [], prCalls: new Map() };
   runtime.set(chat.id, rt);
 
   const canUseTool = (toolName, toolInput, { signal, suggestions }) =>
@@ -1268,7 +1274,7 @@ function startRuntime(chat) {
     });
 
   const shared = sharedDoc(chat.project) ? projectContext.briefing(chat.project, briefSkip(chat.project)) : "";
-  const brief = [qualityBriefing(chat), langBriefing(chat), shared].filter(Boolean).join("\n\n");
+  const brief = [qualityBriefing(chat), langBriefing(chat), deliveryBriefing(chat.delivery), shared].filter(Boolean).join("\n\n");
   const q = query({
     prompt: input.iter(),
     options: {
@@ -1394,6 +1400,7 @@ function handleMessage(chat, msg) {
       let changed = false;
       for (const b of msg.message?.content || []) {
         if (b.type === "tool_use") {
+          notePrCall(chat, b);
           noteExt(chat, b.name, b.input, b.id, true);
           noteTouched(chat, b.name, b.input);
           const d = describeTool(b.name, b.input);
@@ -1420,6 +1427,7 @@ function handleMessage(chat, msg) {
         touch(chat, { t: "claude", text: b.text });
       } else if (b.type === "tool_use" && b.name !== "AskUserQuestion") {
         const d = describeTool(b.name, b.input);
+        notePrCall(chat, b);
         noteExt(chat, b.name, b.input, b.id);
         noteTouched(chat, b.name, b.input);
         chat.activity = d.text;
@@ -1438,6 +1446,7 @@ function handleMessage(chat, msg) {
     }
     return;
   }
+  if (msg.type === "user" && Array.isArray(msg.message?.content)) notePrResults(chat, msg.message.content);
   if (msg.type === "user" && !msg.parent_tool_use_id && Array.isArray(msg.message?.content)) {
     const tools = runtime.get(chat.id)?.tools;
     for (const b of msg.message.content) {
@@ -1500,6 +1509,78 @@ function handleMessage(chat, msg) {
     armIdle(chat);
     if (!msg.is_error && msg.subtype === "success") retitle(chat);
   }
+}
+
+// Whether Claude Code still has a conversation, in any folder. If its history can't be read, it counts as kept.
+function sessionKept(id) {
+  const root = path.join(os.homedir(), ".claude/projects");
+  try { return fs.readdirSync(root).some((d) => fs.existsSync(path.join(root, d, path.basename(id) + ".jsonl"))); } catch { return true; }
+}
+
+// ---------- what a task hands over: its PRs and its ticket (delivery.mjs) ----------
+// chat.delivery = { prs: [{ url, repo, number, title, state }], ticket: { key, plan, from, status, moved, note, error, acted }, t }.
+// The PRs are read from Claude's own `gh pr create` calls. When the turn ends, the panel (not Claude) moves the ticket,
+// as far as the team's workflow lets it.
+const ticketTask = (chat) => !!chat.jiraKey && !chat.qa && !chat.triage;
+function notePrCall(chat, b) {
+  const n = createsPr(b.name, b.input);
+  if (n) runtime.get(chat.id)?.prCalls.set(b.id, n);
+}
+function notePrResults(chat, content) {
+  const calls = runtime.get(chat.id)?.prCalls;
+  for (const b of content) {
+    const n = b.type === "tool_result" && calls?.get(b.tool_use_id);
+    if (!n) continue;
+    calls.delete(b.tool_use_id);
+    if (addPrs((chat.delivery ||= {}), prsIn(resultText(b.content), n))) touch(chat);
+  }
+}
+// What will happen at the end, known from the start: the page shows it above the message box.
+async function planTicket(chat) {
+  const cfg = jiraConfig();
+  if (!cfg || !ticketTask(chat) || chat.delivery?.ticket) return;
+  try {
+    const plan = await jiraApi.reviewPlan(cfg, chat.jiraKey.replace(/-\d+$/, ""));
+    (chat.delivery ||= {}).ticket ||= { key: chat.jiraKey, plan };
+    save(chat);
+    broadcast({ type: "chat", chat: summary(chat) });
+  } catch (e) { console.log("Plan del ticket:", short(e.message, 200)); }
+}
+const delivering = new Set();
+async function handOver(chat, { move = false } = {}) {
+  if (delivering.has(chat.id) || (!chat.delivery && !ticketTask(chat))) return;
+  delivering.add(chat.id);
+  const d = (chat.delivery ||= {}), before = JSON.stringify({ ...d, t: 0 });
+  let moved = "";
+  try {
+    // Opened some other way (a script, the API): the PR of the task's own branch.
+    if (move && !d.prs?.length && ticketTask(chat) && chat.worktree?.branch && fs.existsSync(chat.cwd)) {
+      const own = await ghJSON(["pr", "list", "--head", chat.worktree.branch, "--json", "url", "--limit", "1"], { cwd: chat.cwd }).catch(() => []);
+      if (own?.[0]) addPrs(d, prsIn(own[0].url));
+    }
+    await Promise.all((d.prs || []).filter((p) => !p.title || p.state === "open" || p.state === "draft").map(async (p) => {
+      const v = await ghJSON(["pr", "view", String(p.number), "-R", p.repo, "--json", "title,state,isDraft"]).catch(() => null);
+      if (v) { p.title = short(v.title, 160); p.state = prState(v); }
+    }));
+    const cfg = ticketTask(chat) ? jiraConfig() : null, todo = pendingPrs(d);
+    if (cfg) {
+      const t = (d.ticket ||= { key: chat.jiraKey });
+      try {
+        if (move && todo.length) {
+          const r = await jiraApi.reviewed(cfg, chat.jiraKey);
+          Object.assign(t, { plan: r.plan, status: r.status, note: r.note, error: "", acted: [...(t.acted || []), ...todo.map((p) => p.url)] });
+          if (r.moved) { t.from = r.from; t.moved = r.status; moved = L("{k}: {a} → {b}, al abrir el PR", { k: chat.jiraKey, a: r.from, b: r.status }); }
+        } else if (d.prs?.length) {
+          const now = (await jiraApi.issueStatus(cfg, chat.jiraKey)).name;
+          if (now !== t.status) { t.status = now; t.note = ""; }
+        }
+      } catch (e) { t.error = short(e.message, 200); }
+    }
+  } finally { delivering.delete(chat.id); }
+  d.t = Date.now();
+  if (moved) return touch(chat, { t: "system", icon: "issue", text: moved });
+  save(chat);
+  if (JSON.stringify({ ...d, t: 0 }) !== before) broadcast({ type: "chat", chat: summary(chat) });
 }
 
 // ---------- tools per project: MCP servers, plugins, skills ----------
@@ -2740,6 +2821,7 @@ function startWith(chat, body) {
   const text = String(body.text || "").trim(), files = attachmentsOf(body.files);
   if (text || files.length) send(chat, text, files);
   else touch(chat);
+  planTicket(chat);
 }
 
 // Claude in Chrome per task; a task that never chose follows Claude Code's own default (/chrome in the terminal).
@@ -2752,6 +2834,8 @@ let chromeDefault = { t: 0, on: false };
 
 // The Jira issue a task works on ("Dar a Claude"): shown in the list, the header and the Jira tab.
 const jiraOf = (body) => (JIRA_ISSUE_RE.test(String(body.jiraKey || "")) ? { jiraKey: String(body.jiraKey) } : {});
+// Older tasks have it only in their title ("KEY-1 · …") or branch, as in the page's jiraKeyOf.
+const ticketOf = (c) => c.jiraKey || (c.title?.match(/^([A-Z][A-Z0-9_]{0,19}-\d{1,9}) · /) || c.worktree?.branch?.match(/^([A-Z][A-Z0-9_]{0,19}-\d{1,9})(?:-|$)/) || [])[1] || "";
 // A QA task ("Probar (QA)"): the folder the panel wrote for it with /api/jira/qa, found again by its id (never a path from the page).
 // "Que Claude haga el triaje": the backlog files the panel wrote, found again by their id. They ride in the same
 // read-only extra folder as a QA task's material.
@@ -3088,7 +3172,8 @@ async function jiraStart(issueKey) {
   await jira(cfg, "PUT", `/rest/api/3/issue/${issueKey}/assignee`, { accountId: me.accountId });
   const r = await jiraApi.start(cfg, issueKey);
   jiraCache.clear();
-  return r;
+  // Where it goes once its PR is open, for the message that starts Claude's task.
+  return { ...r, review: await jiraApi.reviewPlan(cfg, issueKey.replace(/-\d+$/, "")).catch(() => null) };
 }
 
 // The statuses an issue can move to from where it is now (Jira workflows decide which).
@@ -4123,8 +4208,8 @@ const server = http.createServer(async (req, res) => {
       const total = Object.values(spend).reduce((a, b) => a + b, 0);
       const archivedCount = [...chats.values()].filter((c) => c.archived).length;
       // Archived tasks opened from the right panel, so its rows can still link to them.
-      const archivedLinks = [...chats.values()].filter((c) => c.archived && (c.sources?.length || c.jiraKey))
-        .map((c) => ({ id: c.id, title: c.title, project: c.project, repo: c.repo || "", updated: c.updated, archived: true, sources: c.sources || [], jiraKey: c.jiraKey || "", qa: c.qa || "" }));
+      const archivedLinks = [...chats.values()].filter((c) => c.archived && (c.sources?.length || ticketOf(c)))
+        .map((c) => ({ id: c.id, title: c.title, project: c.project, repo: c.repo || "", updated: c.updated, archived: true, sources: c.sources || [], jiraKey: ticketOf(c), qa: c.qa || "", qaKind: c.qaKind || "", delivery: c.delivery }));
       return sendJSON(res, 200, { chats: list, projects: projs, spendToday: spend[today()] || 0, spendTotal: total, chromeDefault: chromeOn({}), archivedCount, archivedLinks, jiraSite: jiraConfig()?.site || "", root: tilde(DEV), rootLocked: ROOT_FROM_ENV, onboarded: !!panelConfig.onboarded, publishLang: panelConfig.publishLang || {}, role: myRole(), roleSet: ROLES.has(panelConfig.role), docRole: docRole(), projectTeams: projectTeamsInfo(), suggestNearLimit: panelConfig.suggestNearLimit === true, team: teamStatus(), teamBoard: teamBoard(), sharedDocs: sharedDocs(), started: BOOT, version, updatePending: update.pending ? { commits: update.pending.commits } : null });
     }
     if (parts[0] === "api" && parts[1] === "chats" && parts[2] && parts.length === 3) {
@@ -4133,6 +4218,7 @@ const server = http.createServer(async (req, res) => {
       // ?tail=N: only the last N entries, so opening a long task does not ship and paint all of it.
       // logTotal and msgCount describe the whole log; the page asks for the rest when you want it.
       const tail = Number(url.searchParams.get("tail")) || 0;
+      if (c.delivery?.prs?.length && Date.now() - (c.delivery.t || 0) > 60_000) handOver(c); // merged meanwhile? (answers later, as an event)
       const log = tail > 0 ? c.log.slice(-tail) : c.log;
       const msgCount = c.log.reduce((n, e) => n + (e.t === "user" || e.t === "claude" ? 1 : 0), 0);
       return sendJSON(res, 200, { ...summary(c), draft: c.draft || null, agents: c.agents, ...(await chatGit(c)), log, logTotal: c.log.length, msgCount });
@@ -4586,6 +4672,7 @@ const server = http.createServer(async (req, res) => {
         if (key && JIRA_ISSUE_RE.test(key)) {
           try { const m = await jiraMerged(key); jiraStatus = m.status || null; jiraNote = m.note || null; } catch (e) { jiraError = short(e.message, 200); }
         }
+        for (const c of chats.values()) if (c.delivery?.prs?.some((p) => p.repo === r.repo && p.number === number)) handOver(c);
         return sendJSON(res, 200, { ok: true, jiraKey: key || null, jiraStatus, jiraNote, jiraError });
       }
       if (parts[2] === "ready") {
@@ -5391,16 +5478,30 @@ const server = http.createServer(async (req, res) => {
   if (action === "unarchive") {
     // Its copy was removed with "Borrar copias": make it again from its branch, at the same place.
     const wt = chat.worktree;
+    let note = "";
     if (wt?.removed) {
       if (!fs.existsSync(wt.path)) {
-        try { await gitLong(wt.repo, "worktree", "add", wt.path, wt.branch); invalidateGit(); }
+        try {
+          // Its branch may have been deleted after the merge: then from the remote's, or from the main one.
+          let from = "";
+          if (!(await git(wt.repo, "rev-parse", "--verify", "--quiet", `refs/heads/${wt.branch}`)).ok)
+            for (const ref of [`origin/${wt.branch}`, "origin/HEAD", "HEAD"]) if ((await git(wt.repo, "rev-parse", "--verify", "--quiet", ref + "^{commit}")).ok) { from = ref; break; }
+          await gitLong(wt.repo, "worktree", "add", ...(from ? ["--no-track", "-b", wt.branch, wt.path, from] : [wt.path, wt.branch]));
+          if (from) note = L("La rama {b} ya no existía: la copia se ha vuelto a crear desde {r}.", { b: wt.branch, r: from });
+          invalidateGit();
+        }
         catch (e) { return sendJSON(res, 409, { error: L("No se pudo volver a crear su copia aparte: ") + short(e.message, 200) }); }
       }
       delete wt.removed;
     }
     chat.archived = false;
-    touch(chat);
-    return sendJSON(res, 200, { ok: true });
+    // Claude Code deletes old conversations (30 days by default): resuming one that is gone would fail, so it starts afresh.
+    const gone = !!chat.sdkSessionId && !runtime.has(chat.id) && !sessionKept(chat.sdkSessionId);
+    if (gone) chat.sdkSessionId = null;
+    touch(chat, note ? { t: "system", icon: "git-branch", text: note } : undefined);
+    if (gone) touch(chat, { t: "system", icon: "alert", text: L("Claude Code ya no guarda esta conversación: aquí la sigues leyendo, pero Claude no la recuerda. Cuéntale lo que necesite en el próximo mensaje.") });
+    if (chat.delivery?.prs?.length) await handOver(chat); // Claude must know which of its PRs are merged
+    return sendJSON(res, 200, { ok: true, gone });
   }
 
   if (action === "terminal") {

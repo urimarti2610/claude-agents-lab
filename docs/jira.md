@@ -112,7 +112,8 @@ map. Archiving the task deletes its folder; one prepared but never started is de
 
 | Action | What it does |
 | --- | --- |
-| **Give to Claude** | Assigns the issue to you, moves it to *in progress* and opens a **new Claude task** in a separate copy on its own branch (`ABC-12-short-summary`). The agent reads the issue, proposes a plan before touching code, and when it is done and tested pushes and opens a PR titled `ABC-12: <summary>` with the issue link. It doesn't merge: you do, from the GitHub tab. |
+| **Give to Claude** | Assigns the issue to you, moves it to *in progress* and opens a **new Claude task** in a separate copy on its own branch (`ABC-12-short-summary`). The agent reads the issue, proposes a plan before touching code, and when it is done and tested pushes and opens a PR titled `ABC-12: <summary>` with the issue link. It doesn't merge: you do, from the GitHub tab. What it will do at the end, and then what it did, is shown above the message box (see [What the task hands over](#what-the-task-hands-over)). |
+| **Continue with Claude** | On a ticket whose Claude task is archived (the ticket keeps the link to it): reactivates that task with its conversation, its copy and its branch, ready for you to write what is missing. Nothing is sent. If the branch was deleted after the merge, it is made again from the remote; if Claude Code no longer keeps the conversation (it deletes them after 30 days by default), the panel says so and Claude starts without remembering it. *New task* starts another one instead. |
 | **Test (QA)** | Opens a **new Claude task that tests the issue** (see [Testing an issue](#testing-an-issue-qa)). Inside every open issue; it is the main (green) button with the QA role or when the status name reads like QA or review (*Ready for QA*, *In review*, *Testing*, *Validación*…). It doesn't touch the issue. If an open QA task for it exists, the button says *Open QA* and opens it. |
 | **Start** | Only assigns it to you and moves it to *in progress*, for work you do yourself. |
 | **Move to** | Inside an open issue. Moves the issue to any status its workflow allows from where it is now (Jira decides which). |
@@ -224,6 +225,8 @@ when you point at it.
 **What it changes:**
 
 - **Start / Give to Claude** move the ticket to the workflow's *in progress* status, never backwards.
+- **Claude opening its PR** moves the ticket to the workflow's *review* status, only when the document says the panel moves it
+  and without skipping statuses.
 - **Merging a PR** moves its ticket to the status after the merge only when the document says the panel moves it. If Jira
   or a person does, the panel leaves it and says so.
 - **Move to**: a move that skips statuses names them and asks for a second click.
@@ -236,6 +239,22 @@ when you point at it.
 
 The panel can't check conditions outside Jira and GitHub, such as whether the PR environment exists: they are shown, not
 enforced.
+
+## What the task hands over
+
+A strip above the message box, in every task that works on a ticket:
+
+- **When done**, from the start: it will open a PR, and where the ticket goes then and who moves it (the panel, Jira or a
+  person, as the team's workflow says).
+- **Created N PRs**, once there are any: each PR with its link, title and state (open, draft, merged, closed), and the
+  ticket's move (*In progress → In code review*), or why it stayed. Tasks without a ticket show their PRs too.
+
+The ticket in the Jira tab shows the same PRs under its task, also when the task is archived.
+
+Claude opens the PR; the panel, not Claude, moves the ticket when the turn ends, through Jira's REST API. Without a team
+workflow it goes from *in progress* to the project's review status (*In review*, *Code review*…), and stays where it is if
+there is none. It never goes backwards, a draft PR doesn't move it, and each PR moves it once: if you move the ticket back
+by hand, it stays there.
 
 ## Closing the loop
 
