@@ -1388,6 +1388,7 @@
   .pvtag.attention { color: var(--attention); background: var(--attention-subtle); }
   .pvby { font-size: 12px; color: var(--fg-muted); display: flex; flex-wrap: wrap; gap: 4px 8px; }
   .pvby a { font-family: var(--mono); color: var(--accent); text-decoration: none; }
+  .pvall { display: grid; gap: 4px; padding: 0 0 10px; font-size: 13px; }
   .pvprog { display: grid; grid-template-columns: minmax(60px, 1fr) auto; gap: 8px; align-items: center; font-size: 12px; color: var(--fg-muted); }
   .pvprog .bar > i { background: var(--success); }
   .pvform { padding: 12px; display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
@@ -3480,6 +3481,10 @@ const EN = {
   "{n} vencidas o en riesgo": "{n} overdue or at risk",
   "abiertas, con su avance": "open, with their progress",
   "No hay épicas abiertas.": "There are no open epics.",
+  "las del documento, con su avance": "the document's, with their progress",
+  "Todo el proyecto": "The whole project",
+  "Cerradas ({n})": "Closed ({n})",
+  "Abiertas en {k} que el documento no lista ({n})": "Open in {k} but not in the document ({n})",
   "Vencida": "Overdue",
   "En riesgo": "At risk",
   "objetivo: {d}": "target: {d}",
@@ -7975,24 +7980,36 @@ const pvSections = {
   },
   epics(d) {
     const e = d.epics, late = e.items.filter((x) => x.warn).length;
-    const { box, body } = pvBox("tasklist", L("Épicas"), e.error ? null : e.items.length, late ? L("{n} vencidas o en riesgo", { n: late }) : L("abiertas, con su avance"));
+    const closed = e.items.filter((x) => x.category === "done"), open = e.items.filter((x) => x.category !== "done");
+    const { box, body } = pvBox("tasklist", L("Épicas"), e.error ? null : e.items.length, late ? L("{n} vencidas o en riesgo", { n: late }) : e.fromDoc ? L("las del documento, con su avance") : L("abiertas, con su avance"));
     if (e.error) body.append(el("div", "jnote", e.error));
-    else if (!e.items.length) body.append(el("div", "jnote", L("No hay épicas abiertas.")));
-    const rest = [];
-    for (const [n, x] of e.items.entries()) {
-      const tags = x.warn === "late" ? [el("span", "pvtag danger", L("Vencida"))] : x.warn === "risk" ? [el("span", "pvtag attention", L("En riesgo"))] : [];
-      const when = x.due && (x.dueKind === "target" ? L("objetivo: {d}", { d: pvDate(x.due) }) : L("vence el {d}", { d: pvDate(x.due) }));
-      const row = pvIssue(x, tags, [when]);
-      const pct = x.total ? Math.round(100 * x.done / x.total) : 0;
+    else if (!open.length) body.append(el("div", "jnote", L("No hay épicas abiertas.")));
+    const progress = (done, total, label) => {
+      const pct = total ? Math.round(100 * done / total) : 0;
       const prog = el("div", "pvprog"), bar = el("div", "bar"), fill = el("i");
       fill.style.width = pct + "%"; bar.append(fill);
       bar.setAttribute("role", "progressbar"); bar.setAttribute("aria-valuemin", "0"); bar.setAttribute("aria-valuemax", "100"); bar.setAttribute("aria-valuenow", String(pct));
-      bar.setAttribute("aria-label", L("Avance de {x}", { x: x.key }));
-      prog.append(bar, el("span", "num", x.total ? L("{d} de {t} hechas · {p} %", { d: x.done, t: x.total, p: pct }) : L("Sin tickets")));
-      row.append(prog);
-      n < 5 ? body.append(row) : rest.push(row);
+      bar.setAttribute("aria-label", label);
+      prog.append(bar, el("span", "num", total ? L("{d} de {t} hechas · {p} %", { d: done, t: total, p: pct }) : L("Sin tickets")));
+      return prog;
+    };
+    // The document's epics are the whole project: how far it is, closed ones included.
+    if (e.fromDoc && e.items.length > 1) {
+      const all = el("div", "pvall"), sum = (k) => e.items.reduce((n, x) => n + x[k], 0);
+      all.append(el("b", null, L("Todo el proyecto")), progress(sum("done"), sum("total"), L("Avance de {x}", { x: proProject })));
+      body.append(all);
     }
-    if (rest.length) body.append(esMore(L("{n} épicas más", { n: rest.length }), rest));
+    const epicRow = (x) => {
+      const tags = x.warn === "late" ? [el("span", "pvtag danger", L("Vencida"))] : x.warn === "risk" ? [el("span", "pvtag attention", L("En riesgo"))] : [];
+      const when = x.due && (x.dueKind === "target" ? L("objetivo: {d}", { d: pvDate(x.due) }) : L("vence el {d}", { d: pvDate(x.due) }));
+      const row = pvIssue(x, tags, [when]);
+      row.append(progress(x.done, x.total, L("Avance de {x}", { x: x.key })));
+      return row;
+    };
+    body.append(...open.slice(0, 5).map(epicRow));
+    if (open.length > 5) body.append(esMore(L("{n} épicas más", { n: open.length - 5 }), open.slice(5).map(epicRow)));
+    if (closed.length) body.append(esMore(L("Cerradas ({n})", { n: closed.length }), closed.map(epicRow)));
+    if (e.outside?.length) body.append(esMore(L("Abiertas en {k} que el documento no lista ({n})", { k: d.linked, n: e.outside.length }), e.outside.map(epicRow)));
     return box;
   },
   qa(d) {
@@ -8171,7 +8188,7 @@ const esSections = {
     if (!c.failing.length) body.append(el("div", "jnote", L("Todos los enlaces se leen bien.")));
     for (const f of c.failing) { const r = el("div", "jissue"); r.append(el("div", "jsum", f.title), el("div", "pvby", f.error)); body.append(r); }
     const miss = c.missingEpics;
-    if (miss?.length) {
+    if (d.overview?.epics?.fromDoc) { /* the Épicas section says it, next to the ones the document lists */ } else if (miss?.length) {
       // A long list folds: the count is what matters at a glance.
       const more = esMore(L("Épicas que el documento no menciona ({n})", { n: miss.length }), miss.map((e) => pvIssue({ ...e, status: L("Épica"), category: "new" })));
       more.open = miss.length <= 3; body.append(more);

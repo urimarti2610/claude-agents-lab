@@ -2863,10 +2863,16 @@ async function jiraForProject(projectName, scope, sprint, fresh, filters = {}) {
   // The current sprint shows everything in it, closed included; otherwise only what is still open.
   const extra = jiraFilters(filters);
   // Outside the sprint only what is still open, unless a status was picked (Hechas included).
-  const jql = `project = "${key}"` + (sprint || JIRA_CAT_ID[filters.cat] ? "" : " AND statusCategory != Done") + (scope === "mine" ? " AND assignee = currentUser()" : "") +
+  // An epic of another Jira project (the document can list some) brings its own tickets.
+  const away = JIRA_ISSUE_RE.test(filters.epic || "") && !filters.epic.startsWith(key + "-");
+  const jql = (away ? `parent = "${filters.epic}"` : `project = "${key}"`) + (sprint || JIRA_CAT_ID[filters.cat] ? "" : " AND statusCategory != Done") + (scope === "mine" ? " AND assignee = currentUser()" : "") +
     (sprint ? ` AND sprint in (${sprintIds.join(",")})` : "") + extra.map((x) => " AND " + x).join("") + " ORDER BY statusCategory DESC, rank ASC";
   // Open epics, for the epic filter. "Epic" is the type's name in JQL whatever the site's language; no epics → no filter.
   const epicsP = jiraCached(cfg, "/rest/api/3/search/jql", 300_000, { jql: `project = "${key}" AND issuetype = Epic AND statusCategory != Done ORDER BY rank ASC`, maxResults: 50, fields: ["summary"] })
+    .then((r) => (r.issues || []).map((i) => ({ key: i.key, summary: i.fields?.summary || "" }))).catch(() => []);
+  // The document's epics too, closed or from other Jira projects, after the open ones.
+  const listed = docEpics(projectName).slice(0, 100);
+  const docP = !listed.length ? [] : jiraCached(cfg, "/rest/api/3/search/jql", 300_000, { jql: `key in (${listed.join(", ")})`, maxResults: 100, fields: ["summary"] })
     .then((r) => (r.issues || []).map((i) => ({ key: i.key, summary: i.fields?.summary || "" }))).catch(() => []);
   const found = sprint && !sprintIds.length ? { issues: [] } // no sprint running
     : await jiraCached(cfg, "/rest/api/3/search/jql", 30_000, { jql, maxResults: sprint ? 100 : 50, fields: ["summary", "status", "priority", "issuetype", "assignee"] });
@@ -2877,7 +2883,7 @@ async function jiraForProject(projectName, scope, sprint, fresh, filters = {}) {
     backlogUrl: board && board.type === "scrum" ? `${base}/boards/${board.id}/backlog` : null,
     // Epics (and anything above them) are containers, not work to pick up: leave them out of the list.
     issues: (found.issues || []).filter((i) => !(i.fields?.issuetype?.hierarchyLevel > 0)).map((i) => issueRow(cfg, i)),
-    epics: await epicsP, filtered: extra.length > 0,
+    epics: [...new Map([...(await epicsP), ...(await docP)].map((e) => [e.key, e])).values()], filtered: extra.length > 0,
     sprints: active.map((x) => ({ name: x.name, end: x.endDate || null })),
   };
 }
@@ -2902,6 +2908,18 @@ async function jiraFlow(projectName) {
   return { linked: key, doc, defined: !!flow, after };
 }
 
+const docEpics = (project) => (sharedDoc(project) ? projectContext.epics(project) : []);
+// A project with no Jira yet takes the one its document's epics belong to (the most common, if there are several).
+function linkJiraFromDoc(project) {
+  if (jiraLinks[project] || !jiraConfig()) return;
+  const n = new Map();
+  for (const k of docEpics(project)) { const p = k.replace(/-\d+$/, ""); n.set(p, (n.get(p) || 0) + 1); }
+  const key = [...n].sort((a, b) => b[1] - a[1])[0]?.[0];
+  if (!key) return;
+  jiraLinks[project] = key;
+  writeJSON(JIRA_LINKS_FILE, jiraLinks);
+}
+
 // Proyecto tab: blockers, epics with progress and QA of the linked Jira project, for QA, product and EMs.
 async function jiraOverview(projectName, fresh) {
   const cfg = jiraConfig();
@@ -2909,7 +2927,7 @@ async function jiraOverview(projectName, fresh) {
   const key = jiraLinks[projectName];
   if (!key) return { configured: true, linked: null };
   if (fresh) jiraCache.clear();
-  return { configured: true, ...(await jiraApi.overview(cfg, key)) };
+  return { configured: true, ...(await jiraApi.overview(cfg, key, { docEpics: docEpics(projectName) })) };
 }
 
 // Assign to me and move to "in progress" (the team's workflow decides which; never backwards).
@@ -3002,7 +3020,7 @@ async function projectRepos(projectName) {
 async function gatherStatus(project) {
   const cfg = jiraConfig(), key = cfg ? jiraLinks[project] || null : null;
   const part = (p) => p.then((data) => ({ data }), (e) => ({ error: short(e.message, 300) }));
-  const ovP = cfg && key ? part(jiraApi.overview(cfg, key)) : Promise.resolve({ data: null });
+  const ovP = cfg && key ? part(jiraApi.overview(cfg, key, { docEpics: docEpics(project) })) : Promise.resolve({ data: null });
   const [ov, sp, pr] = await Promise.all([
     ovP,
     cfg && key ? part(statusApi.sprint(cfg, key, ovP.then((r) => (r.data?.blocked?.issues || []).map((i) => i.key)))) : Promise.resolve({ data: null }),
@@ -3014,7 +3032,8 @@ async function gatherStatus(project) {
     linked: !!url, url, title: st?.title || "", checkedAt: st?.checkedAt || 0, error: st?.error || "", failing: st?.failing || [],
     folder: url ? projectContext.folder(project) : "",
     // Only once there is a local copy and the epics could be read.
-    missingEpics: url && st?.checkedAt && !ov.data?.epics?.error ? epicsNotInDoc(epics, statusApi.contextText(projectContext.folder(project))) : null,
+    // With epics of its own, the document says which count: the rest of the open ones are the missing ones.
+    missingEpics: url && st?.checkedAt && !ov.data?.epics?.error ? ov.data?.epics?.fromDoc ? ov.data.epics.outside : epicsNotInDoc(epics, statusApi.contextText(projectContext.folder(project))) : null,
     epicsChecked: epics.length,
   };
   const o = ov.data;
@@ -4669,7 +4688,7 @@ const server = http.createServer(async (req, res) => {
       saveConfig({ sharedDoc: map });
       invalidateGit();
       let syncError = "";
-      try { await projectContext.sync(name, link, { force: true }); } catch (e) { syncError = short(e.message, 300); }
+      try { await projectContext.sync(name, link, { force: true }); linkJiraFromDoc(name); } catch (e) { syncError = short(e.message, 300); }
       return sendJSON(res, 200, { ok: true, name, path: tilde(dir), results, syncError });
     } finally { setupBusy.delete(name); }
   }
@@ -4732,6 +4751,7 @@ const server = http.createServer(async (req, res) => {
         await projectContext.sync(project, link, { force: link !== map[project] });
         map[project] = link;
         saveConfig({ sharedDoc: map });
+        linkJiraFromDoc(project);
       } else if (action === "sync") {
         if (!map[project]) return sendJSON(res, 400, { error: L("Este proyecto no tiene documento compartido") });
         await projectContext.sync(project, map[project]);

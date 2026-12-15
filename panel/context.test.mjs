@@ -476,3 +476,16 @@ test("links past the limit are counted, and a copy made by an older panel reads 
   fs.writeFileSync(file, JSON.stringify(idx));
   assert.equal((await ctx.sync("um", url)).items.length, 200);
 });
+
+test("the document's epics: by type, by section, never one that can't be read", async () => {
+  const { ctx, url, apis } = setup();
+  assert.deepEqual(ctx.epics("um"), []);
+  const browse = (k) => li(link(`https://${SITE}/browse/${k}`));
+  // UM-12 is an epic by its type; UM-13 is a plain ticket, so it counts only under Epics.
+  apis.pages[100].adf = { type: "doc", content: [heading(2, "QA"), ul(browse("UM-13"), browse("UM-12"), browse("NOPE-1"))] };
+  await ctx.sync("um", url);
+  assert.deepEqual(ctx.epics("um"), ["UM-12"]);
+  apis.pages[100] = { ...apis.pages[100], version: 2, adf: { type: "doc", content: [heading(2, "Épicas"), ul(browse("UM-13"), browse("UM-12"))] } };
+  await ctx.sync("um", url);
+  assert.deepEqual(ctx.epics("um"), ["UM-13", "UM-12"]);
+});
