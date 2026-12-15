@@ -1,0 +1,137 @@
+// node --test: the team's Jira workflow: reading it from the document, matching it to a project, and what the panel does
+// with a ticket when it's started or its PR is merged, against a fake Jira (no real tickets are moved).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { parseFlow, matchFlow, kindOf, mergedState, startState, skipped, flowSteps } from "./flow.mjs";
+import { createJira } from "./jira.mjs";
+import { parseTeamDoc, TEMPLATE } from "./team.mjs";
+import { computeSprint } from "./status.mjs";
+import { verdict } from "./readiness.mjs";
+
+const PLAIN = `to Do > in progress > in code review > ready for QA > in QA > Ready for deployment > Post Deploy verification > Done
+
+to do: está por hacer
+in progress: se ha empezado
+in code review: PR abierto
+ready for QA: mergeado y PR environment creado
+in QA: el QA lo está mirando
+Ready for deployment: El QA lo ha comprobado y funciona
+Post Deploy verification: se ha hecho deploy y se tiene que comprobar en prod
+Done: Verificado`;
+const KINDS = ["todo", "progress", "review", "ready", "qa", "deploy", "verify", "done"];
+const flowOf = (body, title = "Flujo de Jira") => parseFlow([{ role: "all", title, name: "flujo-de-jira", body }]);
+const CATS = ["new", ...Array(6).fill("indeterminate"), "done"];
+const STATUSES = ["To Do", "In Progress", "In Code Review", "Ready for QA", "In QA", "Ready for Deployment", "Post Deploy Verification", "Done"].map((name, i) => ({ id: String(i + 1), name, category: CATS[i] }));
+const SIMPLE = [STATUSES[0], STATUSES[1], STATUSES[7]];
+
+test("reads the workflow written as plain lines, as a list and as the template's table", () => {
+  const plain = flowOf(PLAIN);
+  assert.deepEqual(plain.states.map((s) => s.kind), KINDS);
+  assert.equal(plain.states[3].meaning, "mergeado y PR environment creado");
+  assert.ok(plain.states.every((s) => s.by === ""));
+
+  const list = flowOf("- **To Do**: por hacer\n- **In Progress**: empezado (lo mueve el panel)\n  - Tiene persona asignada\n- **Ready for QA**: PR mergeado (lo mueve Jira)\n- **Done**: verificado (lo mueve QA)\n\nNota: hablad antes con el equipo.");
+  assert.deepEqual(list.states.map((s) => [s.name, s.by]), [["To Do", ""], ["In Progress", "panel"], ["Ready for QA", "jira"], ["Done", "person"]]);
+  assert.deepEqual(list.states[1].checks, ["Tiene persona asignada"]);
+  assert.equal(list.states[2].meaning, "PR mergeado");
+
+  const table = parseFlow(parseTeamDoc(TEMPLATE));
+  assert.deepEqual(table.states.map((s) => s.kind), KINDS);
+  assert.deepEqual(table.states.map((s) => s.by), ["person", "panel", "jira", "jira", "person", "person", "jira", "person"]);
+  assert.deepEqual(table.states[3].checks, ["El enlace al entorno está en el ticket"]);
+});
+
+test("other sections are not a workflow", () => {
+  assert.equal(flowOf("Qué tipo usar: Task o Bug\nTítulo: corto", "Cómo creamos tickets en Jira"), null);
+  assert.equal(flowOf("- Paso uno: abrir\n- Paso dos: mirar\n- Paso tres: cerrar", "Flujo de soporte"), null);
+  assert.equal(kindOf("Verificado"), "done"); assert.equal(kindOf("Ready for review"), "review"); assert.equal(kindOf("Bloqueada"), "");
+});
+
+test("applies only to the Jira projects with those statuses", () => {
+  const f = flowOf(PLAIN);
+  assert.equal(matchFlow(f, SIMPLE), null);
+  const m = matchFlow(f, [...STATUSES.slice(0, 6), STATUSES[7], { id: "9", name: "Blocked", category: "indeterminate" }]);
+  assert.deepEqual(m.missing, ["Post Deploy verification"]); assert.deepEqual(m.extra, ["Blocked"]);
+  assert.equal(mergedState(m).kind, "ready"); assert.equal(startState(m).kind, "progress");
+  assert.deepEqual(skipped(m, "In Code Review", "Done"), ["ready for QA", "in QA", "Ready for deployment"]);
+  assert.deepEqual(skipped(m, "In QA", "In Progress"), []);
+  assert.deepEqual(flowSteps(m).filter((s) => s.panel).map((s) => [s.kind, s.panel]), [["progress", "start"], ["ready", "merge-jira"]]);
+});
+
+// A Jira with one issue, UM-1, that can go to any status.
+function fake(statuses, at) {
+  const s = { at, moves: [] }, cat = (x) => ({ id: x.id, name: x.name, statusCategory: { key: x.category } });
+  const json = (b) => new Response(JSON.stringify(b), { status: 200 });
+  s.fetch = async (url, o) => {
+    const p = new URL(url).pathname;
+    if (p === "/rest/api/3/project/UM/statuses") return json([{ statuses: statuses.map(cat) }]);
+    if (p === "/rest/api/3/issue/UM-1") return json({ fields: { status: cat(statuses.find((x) => x.name === s.at)) } });
+    if (p === "/rest/api/3/issue/UM-1/transitions" && o.method === "POST") { s.at = statuses.find((x) => "t" + x.id === JSON.parse(o.body).transition.id).name; s.moves.push(s.at); return new Response(null, { status: 204 }); }
+    if (p === "/rest/api/3/issue/UM-1/transitions") return json({ transitions: [...statuses].reverse().map((x) => ({ id: "t" + x.id, name: "Go " + x.name, to: cat(x) })) });
+    return new Response("{}", { status: 404 });
+  };
+  return s;
+}
+const CFG = { site: "acme.atlassian.net", email: "a@b.c", token: "x" };
+const run = async (what, statuses, at, flow = null) => { const f = fake(statuses, at); const r = await createJira({ fetchImpl: f.fetch, teamFlow: () => flow })[what](CFG, "UM-1"); return { ...r, moves: f.moves }; };
+const panelMoves = flowOf(PLAIN.replace("environment creado", "environment creado (lo mueve el panel)"));
+
+test("merged: never to done over QA and the deploy", async () => {
+  // Nothing says who moves it: Jira does, the panel leaves it and says so.
+  let r = await run("merged", STATUSES, "In Code Review", flowOf(PLAIN));
+  assert.deepEqual(r.moves, []); assert.match(r.note, /la mueve Jira/);
+  r = await run("merged", STATUSES, "In Code Review", panelMoves);
+  assert.deepEqual(r.moves, ["Ready for QA"]); assert.equal(r.status, "Ready for QA");
+  // Already there, or further: not moved, and never backwards.
+  for (const at of ["Ready for QA", "In QA", "Done"]) assert.deepEqual((await run("merged", STATUSES, at, panelMoves)).moves, [], at);
+  // No workflow defined, but the project has statuses after the merge.
+  r = await run("merged", STATUSES, "In Code Review");
+  assert.deepEqual(r.moves, []); assert.match(r.note, /Ready for QA, In QA/);
+  // Three columns: done, as always, also when the team's workflow is another.
+  assert.deepEqual((await run("merged", SIMPLE, "In Progress")).moves, ["Done"]);
+  assert.deepEqual((await run("merged", SIMPLE, "In Progress", panelMoves)).moves, ["Done"]);
+});
+
+test("start: to in progress, not to the first status Jira offers, and never backwards", async () => {
+  for (const f of [null, panelMoves]) {
+    assert.deepEqual((await run("start", STATUSES, "To Do", f)).moves, ["In Progress"]);
+    assert.deepEqual((await run("start", STATUSES, "In QA", f)).moves, []);
+  }
+});
+
+test("the QA queue follows the workflow: not code review, with the day it got to its status", async () => {
+  const bodies = [], f = async (url, o) => {
+    const p = new URL(url).pathname;
+    if (p.endsWith("/UM/statuses")) return new Response(JSON.stringify([{ statuses: STATUSES.map((x) => ({ id: x.id, name: x.name, statusCategory: { key: x.category } })) }]));
+    if (p.endsWith("/search/jql")) { const b = JSON.parse(o.body); bodies.push(b); return new Response(JSON.stringify({ isLast: true, issues: /statusCategoryChangedDate/.test(b.jql) ? [{ key: "UM-5", fields: { summary: "x", status: { name: "In QA", statusCategory: { key: "indeterminate" } }, statuscategorychangedate: "2026-12-01T10:00:00Z" }, changelog: { histories: [{ created: "2026-12-13T10:00:00Z", items: [{ field: "status" }] }] } }] : [] })); }
+    return new Response("[]");
+  };
+  const o = await createJira({ fetchImpl: f, teamFlow: () => flowOf(PLAIN) }).overview(CFG, "UM");
+  assert.deepEqual(o.qa.groups.map((g) => g.kind), ["ready", "qa", "verify"]);
+  assert.match(bodies.find((b) => /statusCategoryChangedDate/.test(b.jql)).jql, /status in \(4, 5, 7\)/);
+  assert.equal(o.qa.issues[0].since, "2026-12-13T10:00:00Z");
+});
+
+test("transitions: what each status means and what the move skips", async () => {
+  const f = fake(STATUSES, "In Code Review");
+  const t = Object.fromEntries((await createJira({ fetchImpl: f.fetch, teamFlow: () => flowOf(PLAIN) }).transitions(CFG, "UM-1")).map((x) => [x.to, x]));
+  assert.deepEqual(t["Ready for QA"].skips, []); assert.match(t["Ready for QA"].meaning, /mergeado/);
+  assert.equal(t.Done.skips.length, 4); assert.deepEqual(t["To Do"].skips, []);
+});
+
+test("the sprint by status, with the oldest ticket of each", () => {
+  const issue = (key, n, moved) => ({ key, fields: { summary: key, status: { name: STATUSES[n].name, statusCategory: { key: CATS[n] } }, created: "2026-12-01T10:00:00Z", updated: "2026-12-14T10:00:00Z" },
+    changelog: { histories: moved ? [{ created: "2026-12-02T10:00:00Z", items: [{ field: "status" }] }, { created: moved, items: [{ field: "status" }] }] : [] } });
+  const s = computeSprint({ sprint: { id: 1 }, now: Date.parse("2026-12-15T10:00:00Z"), flow: matchFlow(flowOf(PLAIN), STATUSES), blockedKeys: ["UM-2"],
+    issues: [issue("UM-1", 3, "2026-12-14T10:00:00Z"), issue("UM-2", 3, "2026-12-10T10:00:00Z"), issue("UM-3", 7, "2026-12-09T10:00:00Z")] });
+  const ready = s.flow.steps[3];
+  assert.deepEqual([ready.count, ready.oldest, ready.blocked, ready.tickets[0].key], [2, 5, 1, "UM-2"]);
+  assert.equal(s.flow.steps[7].count, 1); assert.equal(s.flow.steps[7].oldest, null);
+  assert.equal(computeSprint({ sprint: { id: 1 }, issues: [] }).flow, undefined);
+});
+
+test("a ticket past QA is not ready to test", () => {
+  const prs = [{ repo: "o/r", number: 1, state: "MERGED", ci: { state: "success" } }];
+  assert.equal(verdict({ status: "Ready for deployment", past: true, prs }).label, "Ya pasó QA");
+  assert.equal(verdict({ status: "Ready for QA", qa: true, prs }).level, "green");
+});

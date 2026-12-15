@@ -8,6 +8,7 @@
 // where the files are: the owner's rule is that tasks never get big context inline.
 //
 // Read only: Jira and GitHub are only asked. Whatever goes outward is drafted in the folder, never published.
+import { stateOf } from "./flow.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
@@ -65,6 +66,12 @@ export function actionMessage(action, { project, folder, L = (s, v) => s.replace
   return L(WHAT[action], { p: String(project).slice(0, 60) }) + " " + L(TAIL, { dir: folder, out: a.out });
 }
 
+// When an issue got to its current status (the changelog), or when it was created if it never moved.
+function statusSince(i) {
+  const at = (i.changelog?.histories || []).filter((h) => (h.items || []).some((it) => it.field === "status")).map((h) => h.created).sort((a, b) => ms(a) - ms(b)).pop();
+  return at || i.fields?.created || null;
+}
+
 // The story points of an issue: the first numeric value among the site's story point fields.
 function pointsOf(f, spFields) {
   for (const id of spFields) if (typeof f?.[id] === "number" && Number.isFinite(f[id])) return f[id];
@@ -75,7 +82,7 @@ function pointsOf(f, spFields) {
  * The active sprint from its issues (as Jira's search returns them, with `expand: changelog`).
  * Pure: everything it needs comes in, so it can be tested with fake data.
  */
-export function computeSprint({ sprint, issues = [], spFields = [], blockedKeys = [], site = "", now = Date.now(), staleDays = STALE_DAYS }) {
+export function computeSprint({ sprint, issues = [], spFields = [], blockedKeys = [], site = "", now = Date.now(), staleDays = STALE_DAYS, flow = null }) {
   const start = ms(sprint.activatedDate || sprint.startDate), end = ms(sprint.endDate);
   const today = new Date(now); today.setHours(0, 0, 0, 0);
   const endDay = Number.isFinite(end) ? new Date(end) : null; endDay?.setHours(0, 0, 0, 0);
@@ -95,7 +102,7 @@ export function computeSprint({ sprint, issues = [], spFields = [], blockedKeys 
     const row = {
       key: i.key, summary: f.summary || "", status: f.status?.name || "?", category: cat, type: f.issuetype?.name || "",
       assignee: f.assignee?.displayName || "", points, created: f.created || null, updated: f.updated || null,
-      inStatusSince: f.statuscategorychangedate || null, blocked: blocked.has(i.key), url: site ? `https://${site}/browse/${i.key}` : "",
+      inStatusSince: f.statuscategorychangedate || null, statusSince: statusSince(i), blocked: blocked.has(i.key), url: site ? `https://${site}/browse/${i.key}` : "",
     };
     list.push(row);
     const who = row.assignee || "—";
@@ -126,6 +133,15 @@ export function computeSprint({ sprint, issues = [], spFields = [], blockedKeys 
       if (idle != null && idle >= staleDays) stale.push({ key: row.key, summary: row.summary, status: row.status, assignee: row.assignee, idleDays: idle, inStatusDays: inStatus, blocked: row.blocked, url: row.url });
     }
   }
+  // The sprint along the team's workflow: how many tickets in each status and which has been there the longest.
+  const steps = flow?.states.filter((s) => s.id).map((s) => {
+    const of = list.filter((r) => stateOf({ states: [s] }, r.status)).map((r) => ({ ...r, days: Number.isFinite(ms(r.statusSince)) ? Math.floor((now - ms(r.statusSince)) / DAY) : null }))
+      .sort((a, b) => (b.days ?? -1) - (a.days ?? -1));
+    const open = s.category !== "done";
+    return { status: s.name, kind: s.kind, meaning: s.meaning, who: s.who, category: s.category, count: of.length, oldest: open ? of[0]?.days ?? null : null,
+      blocked: open ? of.filter((r) => r.blocked).length : 0,
+      tickets: open ? of.slice(0, 20).map(({ key, summary, status, category, assignee, days, blocked, url }) => ({ key, summary, status, category, assignee, days, blocked, url })) : [] };
+  });
   added.sort((a, b) => String(a.at).localeCompare(String(b.at)));
   stale.sort((a, b) => b.idleDays - a.idleDays);
   const all = totals.new.issues + totals.indeterminate.issues + totals.done.issues;
@@ -136,6 +152,7 @@ export function computeSprint({ sprint, issues = [], spFields = [], blockedKeys 
     totals, donePct: all ? Math.round((100 * totals.done.issues) / all) : 0,
     added, addedPoints: anyPoints ? added.reduce((s, a) => s + (a.points || 0), 0) : null,
     blockers: list.filter((r) => r.blocked && r.category !== "done").length,
+    ...(steps && { flow: { steps, missing: flow.missing, outside: list.filter((r) => !stateOf(flow, r.status)).length } }),
     stale, staleDays, people: [...people.values()].sort((a, b) => (a.name === "—") - (b.name === "—") || a.name.localeCompare(b.name)), list,
   };
 }
@@ -231,7 +248,7 @@ export function createStatus({ jira, gh, dir, L = (s, v) => (v ? s.replace(/\{(\
       if (!token || r.isLast) break;
     }
     // The blockers come from the overview, gathered at the same time: `blockedKeys` may be a promise.
-    return { ...computeSprint({ sprint: a.sprint, issues, spFields: f.sp, blockedKeys: await blockedKeys, site: cfg.site, now: now() }), others: a.others };
+    return { ...computeSprint({ sprint: a.sprint, issues, spFields: f.sp, blockedKeys: await blockedKeys, site: cfg.site, now: now(), flow: await Promise.resolve(jira.flowFor?.(cfg, key)).catch(() => null) }), others: a.others };
   }
 
   // Open tickets (of the sprint, else of the project) with whether they have criteria and design. Only for that action.
@@ -300,6 +317,7 @@ export function createStatus({ jira, gh, dir, L = (s, v) => (v ? s.replace(/\{(\
       `- Añadido después de empezar: ${s.added.length} tickets${s.hasPoints ? n(s.addedPoints, "pt") : ""}`,
       `- Bloqueados: ${s.blockers} · Parados ${s.staleDays}+ días: ${s.stale.length}`,
     ] : [`- ${s.none || s.error || "Sin sprint"}`];
+    const flowLines = (s.flow?.steps || []).map((x, n) => `${n + 1}. ${x.status}${x.meaning ? `: ${x.meaning}` : ""} — ${x.count} tickets${x.oldest != null ? `, el que más lleva ${x.oldest} días` : ""}${x.blocked ? `, ${x.blocked} bloqueados` : ""}`);
     const ep = data.epics || [], late = ep.filter((e) => e.warn).length;
     const files = [
       ["sprint.json", "el sprint activo: fechas, totales por estado, alcance añadido, parados, por persona y la lista de tickets"],
@@ -315,6 +333,7 @@ export function createStatus({ jira, gh, dir, L = (s, v) => (v ? s.replace(/\{(\
       `# Estado de ${project}`, "",
       `Reunido por el panel el ${new Date(now()).toISOString().slice(0, 16).replace("T", " ")} (solo lectura de Jira y GitHub)` + (data.jiraKey ? `; proyecto de Jira ${data.jiraKey}.` : "; sin Jira vinculado."), "",
       "## Sprint", "", ...sprintLines, "",
+      ...(flowLines.length ? ["## Flujo de Jira del equipo (el sprint por estado)", "", ...flowLines, ""] : []),
       "## Resumen", "",
       `- Épicas abiertas: ${ep.length}${late ? ` (${late} vencidas o en riesgo)` : ""}`,
       `- Cola de QA: ${data.qa?.issues?.length ?? 0}`,
