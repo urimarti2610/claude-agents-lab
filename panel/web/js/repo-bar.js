@@ -25,10 +25,11 @@ async function refreshRepos(full = true) {
     if (seq !== repoSeq || sideChat()?.id !== c.id) return;
     // Read from git alone: keep what GitHub said a moment ago, if the branch is still the same.
     if (!more) for (const x of d.repos) { const o = repoData?.repos.find((y) => y.name === x.name && y.branch === x.branch); if (o) { x.pr = o.pr; x.github = o.github; x.ghError = o.ghError; } }
-    const first = !repoData; repoData = d;
+    const prs = (x) => x?.repos.map((r) => [r.name, r.pr?.number, r.pr?.state].join()).join("\n");
+    const first = !repoData, prMoved = prs(repoData) !== prs(d); repoData = d;
     const own = !c.pseudo && d.repos.find((x) => x.name === d.home); if (own?.isRepo) syncBranch(c.id, own.branch);
     renderRepoBar();
-    if (first && d.workspace && current) renderQuality(current);
+    if (((first && d.workspace) || prMoved) && current) renderQuality(current);
   };
   await ask(false);
   if (full && seq === repoSeq) await ask(true);

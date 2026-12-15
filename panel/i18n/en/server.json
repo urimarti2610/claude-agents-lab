@@ -293,6 +293,7 @@
     "quality_p_n_met_m": "Quality: {p} of {n} met; {m} for you to confirm",
     "quality_p_n_met_untrusted": "Quality: {p} of {n} met; {m} not checked until you trust the repo's commands",
     "quality_p_n_met_what": "Quality: {p} of {n} met (what fails doesn't block)",
+    "quality_same_code_not_repeated": "Quality: the code is the same already checked ({p} of {n} met), not repeated",
     "quality_standards": "quality standards",
     "quality_there_changes_d_but": "Quality: there are changes in {d}, but another task is working there now: I can't tell whose they are, so they are not checked.",
     "quality_x_fails_claude_changed": "Quality: {x} fails. Claude changed nothing and explains why; your call.",

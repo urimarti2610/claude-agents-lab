@@ -78,28 +78,40 @@ function qualityItems(c, items, repo) {
   // The report on the branch's PR: one comment with the results and the images, kept up to date after each check.
   if (!c.quality.running && (repo || !projectOf(c.project)?.workspace) && items.some((i) => i.state !== "skip")) {
     const pr = !repo || repo === homeOf(c) ? c.quality.pr : c.quality.prs?.[repo];
-    const b = el("button", "btn sm"); b.type = "button";
-    const label = () => b.replaceChildren(oct("git-pull-request"), document.createTextNode(pr ? L("quality.update_pr_n", { n: pr.number }) : L("quality.attach_pr")));
-    label();
-    b.title = pr ? L("quality.publishes_results_images_again_same")
-      : L("quality.posts_comment_results_screenshots_branchs", { b: "claude-panel-evidence" });
-    b.onclick = async () => {
-      b.disabled = true; b.replaceChildren(oct("sync", "spin"), document.createTextNode(L("quality.uploading_github")));
-      try { await qualPost("pr", { repo }); toast(L("quality.results_posted_pr")); }
-      catch (e) { toast(e.message, "error"); label(); b.disabled = false; }
+    const off = !!c.qualityPrOff?.includes(repo === homeOf(c) ? "" : repo), projAuto = state.qualityAutoPr?.[c.project] !== false;
+    const open = repoDataFor === c.id && repoData?.repos.find((x) => x.name === repo)?.pr?.state === "OPEN";
+    const prBtn = (cls, text, title, action) => {
+      const x = el("button", cls, text); x.type = "button"; x.title = title;
+      x.onclick = () => { x.disabled = true; qualPost("pr", { action, repo }).catch((e) => { x.disabled = false; toast(e.message, "error"); }); };
+      return x;
     };
-    foot.append(b);
+    // Attached by hand only with a PR to attach it to, and when it doesn't go there on its own.
+    if (pr || (open && (off || !projAuto))) foot.append(attachButton(pr, repo));
+    else if (projAuto && !off) {
+      const w = el("span", "qpr"); w.append(el("span", "muted", L("quality.goes_pr_by_itself")), prBtn("btn sm", L("quality.dont_attach"), L("quality.dont_attach_help"), "forget"));
+      foot.append(w);
+    } else if (off && projAuto) foot.append(prBtn("btn sm", L("quality.attach_by_itself"), L("quality.attach_by_itself_help"), "auto"));
     if (pr) {
       const a = el("a", "qprlink", L("quality.view_comment")); a.href = pr.commentUrl; a.target = "_blank"; a.rel = "noopener";
       a.title = L("quality.posted_t", { t: new Date(pr.at).toLocaleString() });
-      const off = el("button", "linkbtn", L("quality.stop_updating")); off.type = "button";
-      off.title = L("quality.comment_stays_pr_but_panel");
-      off.onclick = () => qualPost("pr", { action: "forget", repo }).catch((e) => toast(e.message, "error"));
-      const w = el("span", "qpr"); w.append(a, off); foot.append(w);
+      const w = el("span", "qpr"); w.append(a, prBtn("linkbtn", L("quality.stop_updating"), L("quality.comment_stays_pr_but_panel"), "forget")); foot.append(w);
     }
   }
   if (foot.childElementCount) out.append(foot);
   return out;
+}
+function attachButton(pr, repo) {
+  const b = el("button", "btn sm"); b.type = "button";
+  const label = () => b.replaceChildren(oct("git-pull-request"), document.createTextNode(pr ? L("quality.update_pr_n", { n: pr.number }) : L("quality.attach_pr")));
+  label();
+  b.title = pr ? L("quality.publishes_results_images_again_same")
+    : L("quality.posts_comment_results_screenshots_branchs", { b: "claude-panel-evidence" });
+  b.onclick = async () => {
+    b.disabled = true; b.replaceChildren(oct("sync", "spin"), document.createTextNode(L("quality.uploading_github")));
+    try { await qualPost("pr", { repo }); toast(L("quality.results_posted_pr")); }
+    catch (e) { toast(e.message, "error"); label(); b.disabled = false; }
+  };
+  return b;
 }
 // What goes for the whole task: check again, or send Claude back to fix it.
 function qualityActions(c, t) {

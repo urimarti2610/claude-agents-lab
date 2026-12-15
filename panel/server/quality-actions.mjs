@@ -7,7 +7,7 @@ import { figmaConfig } from "./figma.mjs";
 import { L } from "./i18n.mjs";
 import { send } from "./messages.mjs";
 import { projectTarget } from "./projects.mjs";
-import { qualityToPr, setQualityPr } from "./quality-pr.mjs";
+import { autoQualityToPr, qualityToPr, setPrOff, setQualityPr } from "./quality-pr.mjs";
 import { qualityPropose, qualitySuggestions } from "./quality-propose.mjs";
 import { published, qualityPublish, rootOf } from "./quality-publish.mjs";
 import { checkApproved, runQuality } from "./quality-run.mjs";
@@ -72,8 +72,10 @@ export async function qualityAction(chat, what, body) {
   } else if (what === "stop") {
     qualityRuns.get(chat.id)?.abort();
   } else if (what === "pr") {
-    if (body.action === "forget") { if (chat.quality) setQualityPr(chat, name, null); touch(chat); }
-    else await qualityToPr(chat, name);
+    // "forget": not on the PR, or no longer updated there, until the person says otherwise ("auto", or attaching it by hand).
+    if (body.action === "forget") { if (chat.quality) setQualityPr(chat, name, null); setPrOff(chat, name, true); touch(chat); }
+    else if (body.action === "auto") { setPrOff(chat, name, false); touch(chat); autoQualityToPr(chat); }
+    else { await qualityToPr(chat, name); setPrOff(chat, name, false); touch(chat); }
   } else if (what === "item") {
     const key = String(body.key || "");
     if (!/^(repo|me):[a-z0-9-]{1,40}(@[^/\\\x00-\x1f]{1,120})?$/.test(key)) throw new Error(L("common.invalid_name"));
@@ -86,6 +88,7 @@ export async function qualityAction(chat, what, body) {
     } else if ((body.action === "done" || body.action === "undo") && it?.kind === "manual") {
       it.state = body.action === "done" ? "pass" : "todo";
       it.by = body.action === "done" ? Date.now() : undefined;
+      autoQualityToPr(chat); // the next check may find nothing to repeat: the comment says it now
     } else throw new Error(L("common.invalid_type"));
     touch(chat);
   } else if (what === "fix") {

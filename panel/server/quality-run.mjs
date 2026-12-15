@@ -1,8 +1,10 @@
 // Running a task's quality standards, with the design review.
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { query } from "@anthropic-ai/claude-agent-sdk";
+import { contentId } from "../changes.mjs";
 import * as quality from "../quality.mjs";
 import { touch } from "./chats.mjs";
 import { EVIDENCE } from "./config.mjs";
@@ -15,6 +17,7 @@ import { CLAUDE } from "./system.mjs";
 import { short } from "./util.mjs";
 
 // Checks the standards that apply to what the task changed. Manual ones go back to "to confirm" when there are new changes.
+// What already passed on this very code is not run again: a commit, a push or a PR changes no file.
 // Returns the failed blocking commands, or null when there was nothing to check.
 export async function runQuality(chat, { force = false, signal } = {}) {
   if (qualityRuns.has(chat.id)) return null;
@@ -26,7 +29,7 @@ export async function runQuality(chat, { force = false, signal } = {}) {
   // Changed since the last check, repo by repo: the others keep their result.
   const dirty = chat.dirtyRepos && new Set(chat.dirtyRepos);
   const freshIn = (s) => !!chat.qualityDirty && (!dirty || dirty.has(s.repo || ""));
-  const settled = (s) => !force && !freshIn(s) && !off.has(s.key) && /^(pass|fail|todo|setup)$/.test(prev.get(s.key)?.state || "");
+  const settled = (s) => same(s) || !force && !freshIn(s) && !off.has(s.key) && /^(pass|fail|todo|setup)$/.test(prev.get(s.key)?.state || "");
   const clean = () => { chat.qualityDirty = false; chat.dirtyRepos = []; };
   if (!applies.length) {
     clean();
@@ -36,8 +39,13 @@ export async function runQuality(chat, { force = false, signal } = {}) {
   const ac = new AbortController();
   signal?.addEventListener("abort", () => ac.abort());
   qualityRuns.set(chat.id, ac);
+  // Each standard as it is checked now: its own definition and the content of its folder.
+  const ids = new Map();
+  for (const s of applies) if (!ids.has(s.cwd)) ids.set(s.cwd, await contentId(s.cwd, qualityScopes(chat).find((x) => x.cwd === s.cwd)?.touched));
+  const sigOf = new Map(applies.map((s) => [s.key, ids.get(s.cwd) && createHash("sha256").update(ids.get(s.cwd) + JSON.stringify(s)).digest("hex").slice(0, 32)]));
+  const same = (s) => !force && !off.has(s.key) && prev.get(s.key)?.state === "pass" && !!sigOf.get(s.key) && prev.get(s.key).sig === sigOf.get(s.key);
   const items = applies.map((s) => settled(s) ? prev.get(s.key) : ({
-    key: s.key, ...(s.repo && { repo: s.repo }), scope: s.scope, name: s.name, kind: s.kind, run: s.kind === "screens" ? `${s.url}${s.pages.length === 1 ? s.pages[0] : ""}` : s.kind === "design" ? s.url : s.run, note: s.note, blocking: s.blocking !== false,
+    key: s.key, sig: sigOf.get(s.key), ...(s.repo && { repo: s.repo }), scope: s.scope, name: s.name, kind: s.kind, run: s.kind === "screens" ? `${s.url}${s.pages.length === 1 ? s.pages[0] : ""}` : s.kind === "design" ? s.url : s.run, note: s.note, blocking: s.blocking !== false,
     ...((s.kind === "screens" || s.kind === "design") && prev.get(s.key)?.shots && { prev: { dir: prev.get(s.key).dir, shots: prev.get(s.key).shots } }),
     ...(s.kind === "design" && { maxDiff: s.maxDiff }),
     state: off.has(s.key) ? "skip"
@@ -45,7 +53,8 @@ export async function runQuality(chat, { force = false, signal } = {}) {
       : s.scope === "repo" && !s.trusted ? "untrusted" : "queued",
     ...(s.kind === "manual" && !freshIn(s) && prev.get(s.key)?.by && { by: prev.get(s.key).by }),
   }));
-  chat.quality = { ...(chat.quality || {}), items, at: Date.now(), running: true };
+  const reused = applies.some((s) => freshIn(s) && same(s)) && !items.some((i) => i.state === "queued");
+  chat.quality = { ...(chat.quality || {}), items, at: Date.now(), running: true, reused };
   const failed = [];
   const activity = chat.activity, icon = chat.activityIcon;
   // Everything runs at once, and the first blocking failure stops the rest: Claude is going back anyway, so it
@@ -99,7 +108,7 @@ export async function runQuality(chat, { force = false, signal } = {}) {
   }
   if (!ac.signal.aborted) clean();
   // On its PR: attached once the checks pass, then the comment follows each later check (same comment, new images).
-  if (!ac.signal.aborted) autoQualityToPr(chat);
+  if (!ac.signal.aborted) autoQualityToPr(chat, { reused });
   pruneEvidence(chat);
   return failed;
 }
