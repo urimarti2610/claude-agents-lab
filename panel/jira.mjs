@@ -8,7 +8,7 @@ export const JIRA_KEY_RE = /^[A-Z][A-Z0-9_]{0,19}$/;
 export const JIRA_ISSUE_RE = /^[A-Z][A-Z0-9_]{0,19}-\d{1,9}$/;
 // Status names that look like QA, testing or review, in Spanish and English ("QA", "In Review", "Testing",
 // "En revisión", "Pruebas", "Validación", "UAT"…). Only statuses that are not done count.
-// The statuses of a ticket for QA, as the team defines it (with all its PRs merged, which the server checks).
+// The statuses a ticket can be for QA from, as the team defines it (its PRs decide: readiness.mjs readyForQa).
 export const FOR_QA = new Set(["review", "ready"]);
 export const QA_STATUS_RE = /(^|[^a-z])(qa|q\.a\.|uat|test|tests|testing|tested|review|reviewing|revisi[oó]n|revisar|pruebas?|probando|probar|verif\w*|validaci[oó]n|validation|validar|validating)([^a-z]|$)/i;
 const TTL = 60_000; // overview searches: one minute, like the rest of the tab
@@ -248,8 +248,8 @@ export function createJira({ L = (s, v) => (v ? s.replace(/\{(\w+)\}/g, (_, k) =
     });
   }
 
-  // For QA, as the team defines it: in "Ready for QA" or "In code review" (the server then keeps those whose PRs are all
-  // merged), and what was done lately. One search.
+  // For QA, as the team defines it: the tickets in "Ready for QA" or "In code review" (the server then keeps those whose
+  // PRs allow it, readiness.mjs readyForQa), and what was done lately. One search.
   // `keys`: the linked Jira project and any other the document's epics belong to, each with its own statuses.
   async function qa(cfg, keys, scope) {
     const seen = new Map();

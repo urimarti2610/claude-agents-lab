@@ -141,21 +141,31 @@ export function devChecks(comments = [], head = "") {
 const R = (t, v) => (v ? { t, v } : { t });
 const prName = (p) => `${String(p.repo).split("/").pop()}#${p.number}`;
 
+// Every PR of the ticket merged: at least one, and none open (a closed one was dropped).
+export const allMerged = (prs = []) => { const live = prs.filter((p) => p.state !== "CLOSED"); return live.length > 0 && live.every((p) => p.state === "MERGED"); };
+const hasLive = (prs = []) => prs.some((p) => p.state === "OPEN" || p.state === "MERGED");
+
 /**
- * As the team defines "for QA": its status and every PR merged.
- * green "Listo para probar": in code review, ready for QA or in QA, with all its PRs merged (allMerged);
- *   the dev's checks, when attached, don't fail.
- * yellow "Casi": a PR, but one still open, the status not there yet, or the dev's checks fail.
- *   A "listo para QA" comment is said, but it doesn't make it green.
- * grey "Aún no": no open or merged PR.
+ * For QA, as the team defines it. `stage` is the kind of its status (flow.mjs): "ready" or "review", else "".
+ * Ready for QA: with all its PRs merged, or with none. In code review: only once all its PRs are merged
+ * (nobody moved it to Ready for QA yet). Any other status: no.
  */
-export function verdict({ status = "", category = "", qa = false, past = false, prs = [], comment = null } = {}) {
+export const readyForQa = (stage, prs = []) => stage === "ready" ? !hasLive(prs) || allMerged(prs) : stage === "review" && allMerged(prs);
+
+/**
+ * green "Listo para probar": readyForQa, and the dev's checks, when attached, don't fail.
+ *   A "listo para QA" comment is said, but it doesn't make it green.
+ * yellow "Casi": a PR, but one still open, the status not for QA, or the dev's checks fail.
+ * grey "Aún no": no open or merged PR (and not ready for QA without one), "En QA" or "Ya pasó QA" (`past`, `inQa`).
+ */
+export function verdict({ status = "", category = "", stage = "", past = false, inQa = false, prs = [], comment = null } = {}) {
   const reasons = [];
-  if (category === "done") reasons.push(R("Ya está hecha en Jira ({s})", { s: status }));
-  else if (past) reasons.push(R("Estado de Jira «{s}»: ya ha pasado QA", { s: status }));
-  else if (qa) reasons.push(R("Estado de Jira «{s}»: cuenta para QA", { s: status }));
-  else reasons.push(R("Estado de Jira «{s}»: aún no cuenta para QA (revisión de código o Ready for QA)", { s: status }));
   const live = prs.filter((p) => p.state === "OPEN" || p.state === "MERGED");
+  if (category === "done") reasons.push(R("Ya está hecha en Jira ({s})", { s: status }));
+  else if (past) reasons.push(inQa ? R("Estado de Jira «{s}»: QA ya la tiene", { s: status }) : R("Estado de Jira «{s}»: ya ha pasado QA", { s: status }));
+  else if (stage === "ready") reasons.push(R("Estado de Jira «{s}»: lista para QA", { s: status }));
+  else if (stage === "review") reasons.push(R("Estado de Jira «{s}»: en revisión de código; vale para QA si todos sus PR están fusionados", { s: status }));
+  else reasons.push(R("Estado de Jira «{s}»: no es para QA (hace falta Ready for QA o revisión de código)", { s: status }));
   for (const p of live.slice(0, 3)) {
     const n = prName(p);
     if (p.state === "MERGED") reasons.push(p.ci?.state === "failure" ? R("{p} fusionado, con el CI en rojo", { p: n }) : R("{p} fusionado", { p: n }));
@@ -168,6 +178,7 @@ export function verdict({ status = "", category = "", qa = false, past = false, 
   if (!live.length) reasons.push(R(prs.length ? "Sus PR están cerrados sin fusionar" : "Sin PR enlazado"));
   if (comment) reasons.push(R("{a} comentó «{x}»", { a: comment.author, x: comment.text.slice(0, 80) }));
   if (live.length && !allMerged(prs)) reasons.push(R("Para QA hacen falta todos sus PR fusionados"));
+  else if (stage === "review" && live.length) reasons.push(R("Todos sus PR están fusionados: falta pasarla a Ready for QA"));
   // The dev's checks: of the first merged PR, else the first one.
   const main = live.find((p) => p.state === "MERGED") || live[0];
   const ch = main?.checks;
@@ -177,15 +188,12 @@ export function verdict({ status = "", category = "", qa = false, past = false, 
   if (ch?.stale) reasons.push(R("Las comprobaciones son de {a}; la PR va por {b}", { a: ch.sha, b: ch.head.slice(0, 7) }));
 
   let level;
-  if (past || !live.length) level = "grey";
-  else if (qa && allMerged(prs) && !(ch?.fail > 0)) level = "green";
-  else level = "yellow";
-  const label = past ? "Ya pasó QA" : { green: "Listo para probar", yellow: "Casi", grey: "Aún no" }[level];
+  if (past) level = "grey";
+  else if (category !== "done" && readyForQa(stage, prs) && !(ch?.fail > 0)) level = "green";
+  else level = live.length ? "yellow" : "grey";
+  const label = past ? (inQa ? "En QA" : "Ya pasó QA") : { green: "Listo para probar", yellow: "Casi", grey: "Aún no" }[level];
   return { level, label, reasons };
 }
-
-// The team's "for QA" needs every PR of the ticket merged: at least one, and none open (a closed one was dropped).
-export const allMerged = (prs = []) => { const live = prs.filter((p) => p.state !== "CLOSED"); return live.length > 0 && live.every((p) => p.state === "MERGED"); };
 
 // ---------- gathering the signals, batched ----------
 const prState = (s) => ({ DECLINED: "CLOSED" })[String(s || "").toUpperCase()] || String(s || "").toUpperCase() || "?";
@@ -248,11 +256,10 @@ export function createReadiness({ search, devPrs = async () => ({ prs: [] }), fl
         } catch (e) { p.error = String(e.message || e).slice(0, 200); }
       }));
       // With the team's workflow, its own statuses say whether it's QA's turn; else the name does.
-      const kind = flowState(flows.get(key.replace(/-\d+$/, "")), status)?.kind;
-      const forQa = FOR_QA.has(kind ?? kindOf(status)) || (kind ?? kindOf(status)) === "qa";
+      const kind = flowState(flows.get(key.replace(/-\d+$/, "")), status)?.kind ?? kindOf(status), open = category !== "done";
       const since = lastStatusChange(i.changelog?.histories);
       out.set(key, {
-        key, status, category, qa: category !== "done" && forQa, past: category !== "done" && ["deploy", "verify"].includes(kind), statusSince: since,
+        key, status, category, stage: open && FOR_QA.has(kind) ? kind : "", past: open && ["qa", "deploy", "verify"].includes(kind), inQa: open && kind === "qa", statusSince: since,
         comment: readyComment(f.comment?.comments, since),
         prs: prs.map(({ repo, number, title, state, url, branch, draft, head, mergedAt, ci, checks, error }) => ({ repo, number, title, state, url, branch, draft, head, mergedAt, ci, checks: checks || null, error })),
       });
@@ -279,14 +286,14 @@ export function createReadiness({ search, devPrs = async () => ({ prs: [] }), fl
       for (const k of Object.keys(res)) if (!res[k].error) res[k] = { ...res[k], verdict: verdict(res[k]) };
       return res;
     },
-    // The "for QA" queue (jira.mjs, qa): those with all their PRs merged stay; the rest wait, with the PRs they have.
-    async splitMerged(issues = [], { repos = [] } = {}) {
+    // The "for QA" queue (jira.mjs, qa: tickets in code review or ready for QA): readyForQa stays, the rest waits on its PRs.
+    async splitForQa(issues = [], { repos = [] } = {}) {
       const res = {};
       for (let i = 0; i < issues.length; i += MAX_KEYS) Object.assign(res, await this.forIssues(issues.slice(i, i + MAX_KEYS).map((x) => x.key), { repos }));
       const ready = [], waiting = [];
       for (const x of issues) {
-        const prs = (res[x.key]?.prs || []).filter((p) => p.state !== "CLOSED").map(({ repo, number, state, url }) => ({ repo, number, state, url }));
-        (allMerged(prs) ? ready : waiting).push({ ...x, prs });
+        const r = res[x.key], prs = (r?.prs || []).filter((p) => p.state !== "CLOSED").map(({ repo, number, state, url }) => ({ repo, number, state, url }));
+        (r && !r.error && readyForQa(r.stage, prs) ? ready : waiting).push({ ...x, prs });
       }
       return { ready, waiting };
     },
