@@ -3176,11 +3176,11 @@ async function gatherStatus(project) {
     cfg && key ? part(statusApi.sprint(cfg, key, ovP.then((r) => (r.data?.blocked?.issues || []).map((i) => i.key)))) : Promise.resolve({ data: null }),
     part(reposP.then((repos) => statusApi.prs(repos))),
   ]);
-  // For QA, as the team defines it: its status (jira.mjs) and its PRs (readiness.mjs readyForQa, through `gh`).
+  // For QA, as the team defines it: its status (jira.mjs) and every PR merged (readiness.mjs, through `gh`).
   // A copy: the overview is cached in jira.mjs.
   let qa = ov.data?.qa || null;
   if (qa && !qa.error && qa.issues.length) {
-    try { const { ready, waiting } = await readiness.splitForQa(qa.issues, { repos: await reposP }); qa = { ...qa, issues: ready, waiting }; }
+    try { const { ready, waiting } = await readiness.splitMerged(qa.issues, { repos: await reposP }); qa = { ...qa, issues: ready, waiting }; }
     catch (e) { qa = { ...qa, prsError: short(e.message, 300) }; }
   }
   const url = sharedDoc(project), st = url ? projectContext.status(project) : null;

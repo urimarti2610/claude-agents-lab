@@ -133,5 +133,5 @@ test("the sprint by status, with the oldest ticket of each", () => {
 test("a ticket past QA is not ready to test", () => {
   const prs = [{ repo: "o/r", number: 1, state: "MERGED", ci: { state: "success" } }];
   assert.equal(verdict({ status: "Ready for deployment", past: true, prs }).label, "Ya pasó QA");
-  assert.equal(verdict({ status: "Ready for QA", stage: "ready", prs }).level, "green");
+  assert.equal(verdict({ status: "Ready for QA", qa: true, prs }).level, "green");
 });

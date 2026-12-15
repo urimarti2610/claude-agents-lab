@@ -3639,9 +3639,9 @@ const EN = {
   "Sin tickets": "No tickets",
   "Para QA": "For QA",
   "El flujo de {k} no tiene estados de revisión de código ni «Ready for QA».": "{k}'s workflow has no code review or \"Ready for QA\" status.",
-  "Ready for QA con todos sus PR fusionados o sin PR, y en revisión de código con todos sus PR ya fusionados.": "Ready for QA with all its PRs merged or none, and in code review with all its PRs already merged.",
+  "En revisión de código o lista para QA, con todos sus PR fusionados.": "In code review or ready for QA, with all its PRs merged.",
   "No se han podido comprobar los PR: {m}": "The PRs couldn't be checked: {m}",
-  "En esos estados, a la espera de sus PR ({n})": "In those statuses, waiting on their PRs ({n})",
+  "En esos estados, con PR sin fusionar o sin PR ({n})": "In those statuses, with unmerged PRs or none ({n})",
   "estados: {s}": "statuses: {s}",
   "abierto": "open",
   "Nada esperando QA.": "Nothing waiting for QA.",
@@ -3762,12 +3762,8 @@ const EN = {
   "Casi": "Almost",
   "Aún no": "Not yet",
   "Ya está hecha en Jira ({s})": "Already done in Jira ({s})",
-  "Estado de Jira «{s}»: lista para QA": "Jira status \"{s}\": ready for QA",
-  "Estado de Jira «{s}»: en revisión de código; vale para QA si todos sus PR están fusionados": "Jira status \"{s}\": in code review; it counts for QA once all its PRs are merged",
-  "Estado de Jira «{s}»: no es para QA (hace falta Ready for QA o revisión de código)": "Jira status \"{s}\": not for QA (it takes Ready for QA or code review)",
-  "Estado de Jira «{s}»: QA ya la tiene": "Jira status \"{s}\": QA already has it",
-  "Todos sus PR están fusionados: falta pasarla a Ready for QA": "All its PRs are merged: it still has to be moved to Ready for QA",
-  "En QA": "In QA",
+  "Estado de Jira «{s}»: cuenta para QA": "Jira status \"{s}\": counts for QA",
+  "Estado de Jira «{s}»: aún no cuenta para QA (revisión de código o Ready for QA)": "Jira status \"{s}\": doesn't count for QA yet (code review or Ready for QA)",
   "Para QA hacen falta todos sus PR fusionados": "For QA, all its PRs must be merged",
   "{p} fusionado, con el CI en rojo": "{p} merged, with CI red",
   "{p} fusionado": "{p} merged",
@@ -8297,7 +8293,7 @@ const pvSections = {
     const q = d.qa, { box, body } = pvBox("check-circle", L("Para QA"), q.error ? null : q.issues.length, q.statuses?.length ? L("estados: {s}", { s: q.statuses.join(", ") }) : "");
     if (q.error) { body.append(el("div", "jnote", q.error)); return box; }
     if (!q.statuses.length) body.append(el("div", "jnote", L("El flujo de {k} no tiene estados de revisión de código ni «Ready for QA».", { k: d.linked })));
-    else body.append(el("div", "muted", L("Ready for QA con todos sus PR fusionados o sin PR, y en revisión de código con todos sus PR ya fusionados.")));
+    else body.append(el("div", "muted", L("En revisión de código o lista para QA, con todos sus PR fusionados.")));
     if (q.prsError) body.append(el("div", "jnote", L("No se han podido comprobar los PR: {m}", { m: q.prsError })));
     else if (q.statuses.length && !q.issues.length) body.append(el("div", "jnote", L("Nada esperando QA.")));
     const prs = (i) => i.prs?.length ? i.prs.map((p) => `${String(p.repo).split("/").pop()}#${p.number}` + (p.state === "MERGED" ? "" : ` (${p.state === "OPEN" ? L("abierto") : p.state})`)).join(", ") : i.prs && L("Sin PR enlazado");
@@ -8307,7 +8303,7 @@ const pvSections = {
       const of = q.issues.filter((i) => flowKey(i.status) === flowKey(g.status));
       body.append(el("h4", null, `${g.status} (${of.length})`), ...(g.meaning ? [el("div", "muted", g.meaning)] : []), ...of.map(row));
     } else body.append(...q.issues.map(row));
-    if (q.waiting?.length) body.append(esMore(L("En esos estados, a la espera de sus PR ({n})", { n: q.waiting.length }), q.waiting.map(row)));
+    if (q.waiting?.length) body.append(esMore(L("En esos estados, con PR sin fusionar o sin PR ({n})", { n: q.waiting.length }), q.waiting.map(row)));
     const done = L("Hechas en los últimos {n} días", { n: q.recentDays || 14 }) + ` (${q.done.length})`;
     if (q.done.length) body.append(esMore(done, q.done.map((i) => pvIssue(i, [], [i.type, i.assignee || L("Sin asignar"), i.since && pvDate(i.since)]))));
     else body.append(el("h4", null, done), el("div", "jnote", L("Nada terminado estos días.")));
