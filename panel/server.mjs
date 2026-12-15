@@ -30,6 +30,7 @@ import { createReadiness, compact as readyCompact, findPlaywright, testingTools 
 import { createStatus, epicsNotInDoc, ESTADO_ACTIONS } from "./status.mjs";
 import * as copilot from "./copilot.mjs";
 import { readUuids } from "./queue.mjs";
+import { createAccount } from "./account.mjs";
 
 const PORT = Number(process.env.CLAUDE_PANEL_PORT || 4777);
 // The projects folder: every folder directly inside it is a project. Chosen in the page (setup wizard,
@@ -1199,14 +1200,26 @@ function armIdle(chat) {
   const rt = runtime.get(chat.id);
   if (!rt) return;
   clearTimeout(rt.idleTimer);
+  if (retireStale(chat)) return;
   rt.idleTimer = setTimeout(() => {
     if (chat.status === "idle") rt.input.close();
   }, IDLE_CLOSE_MS);
 }
 
+// A session keeps the Claude account it started with. After switching accounts, close the ones that are not working:
+// they start again, with the new account, on their next message. Messages sent while it closes wait in rt.retired.
+function retireStale(chat) {
+  const rt = runtime.get(chat.id);
+  if (!rt || rt.retired || rt.account === account.key() || chat.status !== "idle" || chat.log.some((e) => e.queued)) return false;
+  rt.retired = [];
+  rt.input.close();
+  return true;
+}
+
 function startRuntime(chat) {
   const input = makeInput();
-  const rt = { input, pending: new Map(), idleTimer: null, q: null, tools: new Map(), bg: [] };
+  account.check();
+  const rt = { account: account.key(), input, pending: new Map(), idleTimer: null, q: null, tools: new Map(), bg: [] };
   runtime.set(chat.id, rt);
 
   const canUseTool = (toolName, toolInput, { signal, suggestions }) =>
@@ -1291,12 +1304,14 @@ function startRuntime(chat) {
       runtime.delete(chat.id);
       for (const a of Object.values(chat.agents || {})) agentEnd(a, "stopped");
       clearTimeout(rt.settleTimer);
+      const waiting = rt.retired || [];
       chat.awaitingAgents = false;
-      chat.status = "idle";
-      chat.activity = "";
+      chat.status = waiting.length ? "working" : "idle";
+      chat.activity = waiting.length ? L("Pensando") : "";
       chat.pending = null;
       for (const e of chat.log) if (e.queued) setEntry(chat, e, { queued: false });
       touch(chat);
+      for (const [content, uuid] of waiting) deliverNow(chat, content, uuid);
     }
   })();
   return rt;
@@ -1424,6 +1439,7 @@ function handleMessage(chat, msg) {
   }
   // Near or at the plan's limit: the page says why there are no suggestions (see renderSuggest).
   if (msg.type === "rate_limit_event") {
+    if (runtime.get(chat.id)?.account !== account.key()) return; // the limit of the account used before
     const r = msg.rate_limit_info || {};
     const next = r.status && r.status !== "allowed" && r.resetsAt ? { full: r.status === "rejected", until: r.resetsAt * 1000 } : null;
     if (JSON.stringify(next) !== JSON.stringify(chat.planLimit || null)) { chat.planLimit = next; touch(chat); }
@@ -2621,6 +2637,7 @@ function deliver(chat, content, uuid) {
 function deliverNow(chat, content, uuid) {
   if (!chats.has(chat.id)) return;
   const rt = runtime.get(chat.id) || startRuntime(chat);
+  if (rt.retired) { rt.retired.push([content, uuid]); return; }
   clearTimeout(rt.idleTimer);
   rt.input.push(content, uuid);
 }
@@ -2746,7 +2763,7 @@ const MODEL_RE = /^[\w.\-\[\]]{1,80}$/;
 const modelOf = (body) => ({ ...(MODEL_RE.test(body.model || "") && { modelPref: body.model }), ...(EFFORTS.has(body.effort) && { effort: body.effort }),
   ...(MODEL_RE.test(body.autoModel || "") && body.autoModel !== body.model && { autoModel: body.autoModel, autoAccept: body.autoAccept === true }) });
 // The models this Claude Code offers (as in /model), read once an hour from an idle process: no model call.
-const modelsCache = { t: 0, data: null, inflight: null };
+let modelsCache = { t: 0, data: null, inflight: null };
 // Output styles of a folder (as /output-style lists them), from the running session or an idle probe (cached 10 min).
 const stylesCache = new Map(); // cwd -> { t, data, inflight }
 async function listStyles(cwd) {
@@ -2774,10 +2791,11 @@ async function listCommands(cwd) {
 }
 async function listModels() {
   if (modelsCache.data && Date.now() - modelsCache.t < 3600_000) return modelsCache.data;
-  modelsCache.inflight ||= withProbe(DEV, (q) => q.supportedModels())
-    .then((m) => { modelsCache.data = m.map(({ value, resolvedModel, displayName, description, supportsEffort, supportedEffortLevels, supportsFastMode }) => ({ value, resolvedModel, displayName, description, supportsEffort, supportedEffortLevels, supportsFastMode })); modelsCache.t = Date.now(); return modelsCache.data; })
-    .finally(() => { modelsCache.inflight = null; });
-  return modelsCache.inflight;
+  const c = modelsCache; // switching accounts starts another one
+  c.inflight ||= withProbe(DEV, (q) => q.supportedModels())
+    .then((m) => { c.data = m.map(({ value, resolvedModel, displayName, description, supportsEffort, supportedEffortLevels, supportsFastMode }) => ({ value, resolvedModel, displayName, description, supportsEffort, supportedEffortLevels, supportsFastMode })); c.t = Date.now(); return c.data; })
+    .finally(() => { c.inflight = null; });
+  return c.inflight;
 }
 
 function createChat(project, title, mode, extra = {}) {
@@ -2833,12 +2851,15 @@ async function chatGit(chat, fresh = false) {
 
 // ---------- plan usage (same data as /usage) ----------
 
-const usageCache = { t: 0, data: null, inflight: null };
+let usageCache = { t: 0, data: null, inflight: null };
 async function planUsage() {
-  if (usageCache.data && Date.now() - usageCache.t < 60_000) return usageCache.data;
-  if (usageCache.inflight) return usageCache.inflight;
-  usageCache.inflight = (async () => {
-    const live = [...runtime.values()][0];
+  account.check();
+  const c = usageCache; // switching accounts starts another one, so a late answer about the old account is not kept
+  if (c.data && Date.now() - c.t < 60_000) return c.data;
+  if (c.inflight) return c.inflight;
+  c.inflight = (async () => {
+    // Only a session of the current account: one started before switching answers with the old account's limits.
+    const live = [...runtime.values()].find((r) => r.q && !r.retired && r.account === account.key());
     let q = live?.q, ac = null, wake = null;
     if (!q) {
       // No task open: start an idle Claude Code process just to ask; no model call is made.
@@ -2850,20 +2871,43 @@ async function planUsage() {
       const u = await q.usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET({ skipBehaviors: true });
       const rl = u.rate_limits || {};
       const win = (w) => (w ? { pct: w.utilization_precise ?? w.utilization, resetsAt: w.resets_at } : null);
-      usageCache.data = {
+      c.data = {
         available: !!u.rate_limits_available, plan: u.subscription_type,
         fiveHour: win(rl.five_hour), sevenDay: win(rl.seven_day),
         meter: rl.meter || { warning: 75, critical: 90 },
       };
-      usageCache.t = Date.now();
+      c.t = Date.now();
     } finally {
       wake?.();
       ac?.abort();
     }
-    return usageCache.data;
-  })().finally(() => (usageCache.inflight = null));
-  return usageCache.inflight;
+    return c.data;
+  })().finally(() => (c.inflight = null));
+  return c.inflight;
 }
+
+// ---------- another Claude account ----------
+
+// Signing in with another account (/login, here or in a terminal) leaves everything read with the old one out of date:
+// plan limits, models, the account's MCP connectors and the sessions already open.
+const ACCOUNT_FILE = path.join(DATA, "account.json"); // { key }: the account of the last run, hashed
+function forgetAccount() {
+  writeJSON(ACCOUNT_FILE, { key: account.key() });
+  usageCache = { t: 0, data: null, inflight: null };
+  modelsCache = { t: 0, data: null, inflight: null };
+  mcpAllCache = null;
+  for (const c of [catalogCache, commandsCache, stylesCache]) c.clear();
+  for (const chat of chats.values()) {
+    retireStale(chat);
+    if (!chat.planLimit) continue;
+    chat.planLimit = null;
+    save(chat);
+    broadcast({ type: "chat", chat: summary(chat) });
+  }
+}
+const account = createAccount({ home: os.homedir(), onChange: ({ signedIn }) => { forgetAccount(); broadcast({ type: "account", signedIn }); } });
+if (readJSON(ACCOUNT_FILE, {}).key !== account.key()) forgetAccount(); // switched while the panel was closed
+setInterval(() => account.check(), 3000).unref();
 
 // ---------- Jira (REST API with the person's own API token) ----------
 

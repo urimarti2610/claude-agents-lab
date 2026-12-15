@@ -2710,6 +2710,7 @@ const EN = {
   "se reinicia {when}": "resets {when}",
   "a las {time}": "at {time}",
   "Límites del plan no disponibles": "Plan limits not available",
+  "Has cambiado de cuenta de Claude: límites y modelos actualizados": "You switched Claude accounts: limits and models updated",
   "Sesión 5 h": "5 h session",
   "Semana": "Week",
   "Todas": "All",
@@ -4198,10 +4199,12 @@ function meter(label, w, m) {
   box.append(el("b", null, label), bar, el("span", "pct", Math.round(pct) + "%"), el("span", "reset", resetText(w.resetsAt)));
   return box;
 }
+let usageAsk = 0;
 async function refreshUsage() {
-  const box = $("#usage");
+  const box = $("#usage"), ask = ++usageAsk;
   try {
     const u = await api("/api/usage");
+    if (ask !== usageAsk) return; // a later question is on its way (another account, maybe)
     box.replaceChildren();
     if (!u.available) { box.append(el("span", "muted", L("Límites del plan no disponibles"))); return; }
     if (u.fiveHour) box.append(meter(L("Sesión 5 h"), u.fiveHour, u.meter));
@@ -9659,6 +9662,12 @@ async function refreshState() { state = await api("/api/state"); state.ready = t
 const es = new EventSource("/api/events");
 es.onmessage = (ev) => {
   const msg = JSON.parse(ev.data);
+  if (msg.type === "account") {
+    // Signed in to Claude Code with another account: limits and models are that one's now.
+    refreshUsage(); loadModels();
+    if (msg.signedIn) toast(L("Has cambiado de cuenta de Claude: límites y modelos actualizados"), 5000, "info");
+    return;
+  }
   if (msg.type === "qualityPublished") {
     // Saved from a folder with no task: the PR's outcome has no conversation to land in.
     if (msg.entry) toast(msg.entry.text, msg.entry.t === "error" ? "error" : "success");
