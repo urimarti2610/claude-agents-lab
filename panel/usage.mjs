@@ -422,5 +422,26 @@ export function createUsage({ projectsDir, cacheFile, dev }) {
       turns: turns.slice(0, 25),
     };
   }
-  return { report };
+  // Each MCP server in one project: calls and what being connected cost there, plus its calls in every project.
+  async function mcpUse(project, days = 30) {
+    const since = Date.now() - days * 864e5;
+    const sessions = await (running ||= scan().finally(() => (running = null)));
+    const mcp = {};
+    const of = (s) => (mcp[s] ||= { calls: 0, fixedCost: 0, allCalls: 0 });
+    for (const { turns, session } of sessions) {
+      for (const t of turns) {
+        if (!(Date.parse(t.ts) >= since)) continue;
+        const here = projectOf(t.cwd || session.cwd) === project;
+        for (const [name, [calls]] of Object.entries(t.tools)) {
+          const s = mcpServer(name);
+          if (!s) continue;
+          of(s).allCalls += calls;
+          if (here) of(s).calls += calls;
+        }
+        if (here) for (const [k, c] of Object.entries(t.fixed)) if (k.startsWith("mcp:")) of(k.slice(4)).fixedCost += c;
+      }
+    }
+    return { days, mcp };
+  }
+  return { report, mcpUse };
 }
