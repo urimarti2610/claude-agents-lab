@@ -57,3 +57,16 @@ test("without the remote it says so and leaves everything alone", () => {
   git(dir, "remote", "set-url", "origin", path.join(HOME, "gone"));
   assert.equal(run(dir, "runUpdate").status, "offline");
 });
+
+test("a restart starts the same program again, with its arguments as they are", async () => {
+  const out = path.join(HOME, "again.json"), script = path.join(HOME, "a $(touch x) b.mjs");
+  // The first run restarts itself; the second one finds the file and writes what it got.
+  fs.writeFileSync(script, `import fs from "node:fs";
+    const out = ${JSON.stringify(out)};
+    if (fs.existsSync(out)) fs.writeFileSync(out, JSON.stringify({ args: process.argv.slice(2) }));
+    else { fs.writeFileSync(out, ""); (await import(${JSON.stringify(path.join(PANEL, "server/update.mjs"))})).restartSelf(); }`);
+  const args = ["--port", "a b", "$(id)"];
+  execFileSync(process.execPath, [script, ...args], { env: process.env, stdio: "ignore" });
+  for (let i = 0; i < 100 && !fs.readFileSync(out, "utf8"); i++) await new Promise((r) => setTimeout(r, 100));
+  assert.deepEqual(JSON.parse(fs.readFileSync(out, "utf8")).args, args);
+});

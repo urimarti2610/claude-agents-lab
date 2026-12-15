@@ -25,6 +25,7 @@ export function stopSelf() {
     } else process.exit(0);
   }, 500);
 }
+const RELAUNCH = `setTimeout(() => require("node:child_process").spawn(process.execPath, process.argv.slice(1), { detached: true, stdio: "inherit" }).unref(), 1000)`;
 export function restartSelf() {
   flushSaves();
   if (process.env.INVOCATION_ID) {
@@ -32,8 +33,8 @@ export function restartSelf() {
     setTimeout(() => process.exit(0), 5000); // in case systemd doesn't stop us
     return;
   }
-  // The script is fixed; node's path and arguments go in as $0 "$@" so the shell never parses them.
-  spawn("/bin/sh", ["-c", 'sleep 1; exec "$0" "$@"', process.execPath, ...process.argv.slice(1)], { cwd: process.cwd(), env: process.env, detached: true, stdio: "inherit" }).unref();
+  // Another node waits for this one to free the port, then starts the server with the same arguments. No shell.
+  spawn(process.execPath, ["-e", RELAUNCH, "--", ...process.argv.slice(1)], { cwd: process.cwd(), env: process.env, detached: true, stdio: "inherit" }).unref();
   process.exit(0);
 }
 
