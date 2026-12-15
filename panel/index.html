@@ -1323,6 +1323,18 @@
   #ctxView { overflow: auto; padding: 16px 20px; min-width: 0; overflow-wrap: anywhere; }
   #ctxView .ctxsrc { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--fg-muted); margin-bottom: 12px; }
   #ctxView .ctxsrc a { color: var(--accent); }
+  #ctxList button small.warn { color: var(--attention); }
+  #ctxView .crev-sum { font-size: 13px; color: var(--fg-muted); margin: 0 0 12px; }
+  #ctxView .crev-sum b { color: var(--fg); }
+  #ctxView .crev h3 { font-size: 13px; margin: 16px 0 6px; }
+  #ctxView .crev ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+  #ctxView .crev li { display: flex; gap: 8px; align-items: baseline; font-size: 13px; }
+  #ctxView .crev li::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--fg-muted); transform: translateY(-1px); }
+  #ctxView .crev li.warn::before { background: var(--attention); }
+  #ctxView .crev li > span { min-width: 0; overflow-wrap: anywhere; }
+  #ctxView .crev li button { flex: none; background: none; border: 0; padding: 0; color: var(--accent); font: inherit; font-size: 12px; cursor: pointer; }
+  #ctxView .crev li button:hover { text-decoration: underline; }
+  #ctxView .crev + .crev-sum { margin-top: 16px; font-size: 12px; }
   #ctxDlg footer { display: flex; align-items: center; gap: 12px; }
   #ctxDlg footer small { margin-right: auto; color: var(--fg-muted); font-size: 12px; overflow-wrap: anywhere; min-width: 0; }
   @media (max-width: 720px) {
@@ -3696,6 +3708,18 @@ const EN = {
   "Comprobaciones del dev: {f} de {n} fallan": "The dev's checks: {f} of {n} fail",
   "Comprobaciones del dev: {p} de {n} cumplidas": "The dev's checks: {p} of {n} met",
   "Las comprobaciones son de {a}; la PR va por {b}": "The checks are from {a}; the PR is at {b}",
+  "Revisión del contexto": "Context review",
+  "{n} avisos": "{n} warnings",
+  "Sin avisos": "No warnings",
+  "Qué falta": "What's missing",
+  "Qué sobra": "What's left over",
+  "Muy corto": "Too short",
+  "Muy largo": "Too long",
+  "Nada que señalar": "Nothing to point out",
+  "Al empezar cada tarea Claude recibe solo el mapa: ": "When each task starts Claude only gets the map: ",
+  "~{n} tokens": "~{n} tokens",
+  "Si leyera todo ({f} ficheros) serían ~{t} tokens; INDEX.md, ~{i}; el más grande, «{b}», ~{bt}.": "Reading everything ({f} files) would be ~{t} tokens; INDEX.md, ~{i}; the biggest, \"{b}\", ~{bt}.",
+  "Se calcula con la copia local, sin IA: son pistas para quien mantiene el documento, no errores.": "Worked out from the local copy, without AI: hints for whoever keeps the document, not errors.",
 };
 function L(es, vars) {
   const s = LANG === "en" ? EN[es] ?? es : es;
@@ -6773,7 +6797,7 @@ async function saveProjDoc() {
   projDocEdit.clear();
 }
 // ---------- Contexto del proyecto: what the panel downloaded from the shared document, as Claude finds it ----------
-let ctxProject = "", ctxFile = "";
+let ctxProject = "", ctxFile = "", ctxData = null;
 const CTX_KIND = { index: "Mapa para Claude", confluence: "Confluence", github: "GitHub", jira: "Jira" };
 async function openContextView(project, file) {
   ctxProject = project; ctxFile = file || "proyecto.md";
@@ -6789,6 +6813,7 @@ async function loadContextView() {
   try { d = await api("/api/context/files", { project }); }
   catch (e) { $("#ctxList").replaceChildren(); $("#ctxView").replaceChildren(el("div", "jnote err", e.message)); return; }
   if (project !== ctxProject) return;
+  ctxData = d;
   loadMissingRepos(project);
   const st = d.status || {};
   $("#ctxSub").replaceChildren();
@@ -6805,6 +6830,14 @@ async function loadContextView() {
     return b;
   };
   const [idx, doc, ...rest] = d.files;
+  // The review first: what the people who keep the document may want to fix.
+  if (d.review) {
+    const warns = d.review.issues.filter((i) => i.level === "warn").length;
+    const rb = el("button"); rb.type = "button"; rb.dataset.file = ":review"; rb.setAttribute("aria-current", String(ctxFile === ":review"));
+    rb.append(el("span", null, L("Revisión del contexto")), el("small", warns ? "warn" : null, warns ? L("{n} avisos", { n: warns }) : L("Sin avisos")));
+    rb.onclick = () => showContextReview();
+    list.append(rb);
+  }
   list.append(fileBtn(doc), fileBtn(idx));
   // Grouped by the document's own sections (Team, Product, QA…), in its order; without any, one "Descargado" list.
   const bySection = new Map();
@@ -6823,7 +6856,7 @@ async function loadContextView() {
     }
   }
   if (st.error) list.prepend(el("div", "cother", el("small", "err", L("No se pudo comprobar: {e}", { e: st.error }))));
-  if (ctxFile === ":flow") showContextFlow(); else showContextFile(d.files.find((f) => f.file === ctxFile) || doc);
+  if (ctxFile === ":flow") showContextFlow(); else if (ctxFile === ":review" && d.review) showContextReview(); else showContextFile(d.files.find((f) => f.file === ctxFile) || doc);
 }
 // The document's repos this project doesn't have: use the copy you already have, clone it, or leave it out.
 async function loadMissingRepos(project) {
@@ -6859,6 +6892,38 @@ async function loadMissingRepos(project) {
   const head = el("div", null, el("b", null, L("Repos del documento que no están en {p}", { p: project })));
   if (!d.workspace) head.append(btn(L("Montar una carpeta con todos"), " primary", () => { $("#ctxDlg").close(); openMount(d.url); }));
   box.replaceChildren(head, ...rows);
+}
+// What may be missing, left over, too short or too long, and what it all weighs for Claude. Worked out by the server from
+// the local copy (no AI); each point opens the file it is about.
+const REVIEW_GROUPS = [["falta", "Qué falta"], ["sobra", "Qué sobra"], ["corto", "Muy corto"], ["largo", "Muy largo"]];
+function showContextReview() {
+  const r = ctxData?.review;
+  if (!r) return;
+  ctxFile = ":review";
+  for (const b of document.querySelectorAll("#ctxList button")) b.setAttribute("aria-current", String(b.dataset.file === ":review"));
+  const n = (x) => x.toLocaleString(LANG);
+  const sum = el("p", "crev-sum");
+  sum.append(
+    document.createTextNode(L("Al empezar cada tarea Claude recibe solo el mapa: ")), el("b", null, L("~{n} tokens", { n: n(r.briefTokens) })),
+    document.createTextNode(". " + L("Si leyera todo ({f} ficheros) serían ~{t} tokens; INDEX.md, ~{i}; el más grande, «{b}», ~{bt}.", { f: r.files, t: n(r.tokens), i: n(r.indexTokens), b: r.biggest.title, bt: n(r.biggest.tokens) })),
+  );
+  const box = el("div", "crev");
+  for (const [kind, title] of REVIEW_GROUPS) {
+    const items = r.issues.filter((i) => i.kind === kind);
+    const ul = el("ul");
+    for (const i of items) {
+      const li = el("li", i.level === "warn" ? "warn" : null);
+      li.append(el("span", null, i.text));
+      const f = i.file && ctxData.files.find((x) => x.file === i.file);
+      if (f) { const b = el("button", null, L("Ver")); b.type = "button"; b.onclick = () => showContextFile(f); li.append(b); }
+      ul.append(li);
+    }
+    if (!items.length) ul.append(el("li", null, el("span", null, L("Nada que señalar"))));
+    box.append(el("h3", null, L(title)), ul);
+  }
+  const view = $("#ctxView");
+  view.replaceChildren(el("h2", null, L("Revisión del contexto")), sum, box, el("p", "crev-sum", L("Se calcula con la copia local, sin IA: son pistas para quien mantiene el documento, no errores.")));
+  view.scrollTop = 0;
 }
 async function showContextFlow() {
   ctxFile = ":flow";

@@ -86,6 +86,23 @@ const MODE_LABEL = { default: "Preguntar", acceptEdits: "Aceptar ediciones", pla
 const LANGS = new Set(["es", "en"]);
 let uiLang = "es";
 const EN = {
+  "No se pudo descargar «{t}»: {e}": "Couldn't download \"{t}\": {e}",
+  "{n} enlaces pasan del límite de {m} y no se descargan": "{n} links go past the limit of {m} and aren't downloaded",
+  "No hay nada de {a}: ninguna sección ni página lo nombra": "Nothing about {a}: no section or page names it",
+  "producto": "product",
+  "técnico": "technical design",
+  "QA": "QA",
+  "No enlaza ninguna épica de Jira": "It links no Jira epic",
+  "No dice qué repos tiene el proyecto (una sección «Repos» con org/repo)": "It doesn't say which repos the project has (a \"Repos\" section with org/repo)",
+  "{n} enlaces no se descargan (Figma, Google Docs…): Claude solo los ve si tiene un conector": "{n} links aren't downloaded (Figma, Google Docs…): Claude only sees them if it has a connector",
+  "«{t}» parece un borrador o una página antigua": "\"{t}\" looks like a draft or an old page",
+  "{t} está cerrada: ¿sigue haciendo falta?": "{t} is closed: is it still needed?",
+  "Hay {n} páginas con el mismo título, «{t}»: ¿alguna repetida?": "There are {n} pages with the same title, \"{t}\": is one repeated?",
+  "«{t}» está cortada: pasa de {k} k caracteres": "\"{t}\" is cut: it goes past {k} k characters",
+  "«{t}» es muy larga (~{n} k tokens): partirla ayuda a leer solo lo que hace falta": "\"{t}\" is very long (~{n} k tokens): splitting it helps read only what's needed",
+  "«{t}» casi no tiene texto: puede ser un esbozo o contenido que no se pudo leer (macros, incrustados)": "\"{t}\" has almost no text: it may be a stub or content that couldn't be read (macros, embeds)",
+  "El documento enlaza muy poco ({n} páginas o tickets): a Claude le faltará contexto": "The document links very little ({n} pages or tickets): Claude will lack context",
+  "Enlaza {n} ficheros: el mapa que recibe Claude lista unos {m} y el resto está en INDEX.md": "It links {n} files: the map Claude gets lists about {m} and the rest is in INDEX.md",
   "{k} sigue en «{s}», que no está en el flujo del equipo": "{k} stays in \"{s}\", which is not in the team's workflow",
   "{k} sigue en «{s}»: a «{t}» la mueve {q}": "{k} stays in \"{s}\": {q} moves it to \"{t}\"",
   "{k} sigue en «{s}»: a «{t}» la mueve Jira": "{k} stays in \"{s}\": Jira moves it to \"{t}\"",
@@ -1250,7 +1267,7 @@ function startRuntime(chat) {
       });
     });
 
-  const shared = sharedDoc(chat.project) ? projectContext.briefing(chat.project, projectTeams.get(chat.project)?.plugin ? projectTeams.get(chat.project).files : []) : "";
+  const shared = sharedDoc(chat.project) ? projectContext.briefing(chat.project, briefSkip(chat.project)) : "";
   const brief = [qualityBriefing(chat), langBriefing(chat), shared].filter(Boolean).join("\n\n");
   const q = query({
     prompt: input.iter(),
@@ -2005,6 +2022,8 @@ const figmaConfig = () => { const c = readJSON(FIGMA_CONFIG, null); return c?.to
 const CONTEXT_DIR = path.join(DATA, "context");
 const projectContext = createContext({ dir: CONTEXT_DIR, atlassian: () => jiraConfig(), L, onSync: (p) => refreshProjectTeam(p) });
 const sharedDoc = (project) => panelConfig.sharedDoc?.[project] || "";
+// The team's pages that Claude already gets as skills: the map of the shared context leaves them out.
+const briefSkip = (p) => (projectTeams.get(p)?.plugin ? projectTeams.get(p).files : []);
 const sharedInfo = (p) => ({ url: sharedDoc(p), ...projectContext.status(p), missing: missingRepos(p).filter((r) => !r.skipped).map((r) => r.repo) });
 const sharedDocs = () => Object.fromEntries(Object.keys(panelConfig.sharedDoc || {}).map((p) => [p, sharedInfo(p)]));
 // Every few minutes, so what Claude reads is at most that old even in the middle of a task.
@@ -4863,7 +4882,7 @@ const server = http.createServer(async (req, res) => {
     if (!panelConfig.sharedDoc?.[project]) return sendJSON(res, 404, { error: L("Este proyecto no tiene documento compartido") });
     const list = projectContext.files(project);
     if (!list) return sendJSON(res, 404, { error: L("Aún no hay copia local: pulsa Actualizar") });
-    if (url.pathname === "/api/context/files") return sendJSON(res, 200, { ...list, folder: tilde(list.folder), status: projectContext.status(project) });
+    if (url.pathname === "/api/context/files") return sendJSON(res, 200, { ...list, folder: tilde(list.folder), status: projectContext.status(project), review: projectContext.review(project, briefSkip(project)) });
     try { return sendJSON(res, 200, { file: String(body.file || ""), content: projectContext.read(project, String(body.file || "")) }); }
     catch (e) { return sendJSON(res, 404, { error: short(e.message, 300) }); }
   }
