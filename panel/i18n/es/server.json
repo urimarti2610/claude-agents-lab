@@ -497,6 +497,7 @@
     "models_default": "el del modelo",
     "no_backup_model": "sin modelo de reserva",
     "no_spend_cap": "sin límite de gasto",
+    "only_archived_can_be_deleted": "Solo se puede eliminar una tarea archivada.",
     "settings": "Ajustes: ",
     "spend_cap_b_per_session": "límite de gasto: {b} $ por sesión",
     "style_s": "estilo: {s}",

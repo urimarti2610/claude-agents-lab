@@ -43,6 +43,21 @@ export function save(chat) {
   if (saveTimers.has(chat.id)) return;
   saveTimers.set(chat.id, setTimeout(() => { saveTimers.delete(chat.id); writeChat(chat); }, 2000));
 }
+// Forgets an archived task for good: its file in chats/ and what the panel holds of it. Its evidence and attachments
+// go with the next purge (they only stay for tasks that exist).
+export function deleteChat(id) {
+  clearTimeout(saveTimers.get(id)); saveTimers.delete(id);
+  chats.delete(id);
+  try { fs.unlinkSync(path.join(CHATS, id + ".json")); } catch {}
+}
+// Archived more than `days` ago (0: never). The archive date is its last change: touch() stamps it.
+export function purgeOldArchived(days) {
+  if (!(days > 0)) return 0;
+  const limit = Date.now() - days * 86400000;
+  const old = [...chats.values()].filter((c) => c.archived && !runtime.has(c.id) && c.updated < limit);
+  for (const c of old) deleteChat(c.id);
+  return old.length;
+}
 export function flushSaves() {
   for (const [id, t] of saveTimers) { clearTimeout(t); const c = chats.get(id); if (c) writeChat(c); }
   saveTimers.clear();

@@ -497,6 +497,7 @@
     "models_default": "the model's default",
     "no_backup_model": "no backup model",
     "no_spend_cap": "no spend cap",
+    "only_archived_can_be_deleted": "Only an archived task can be deleted.",
     "settings": "Settings: ",
     "spend_cap_b_per_session": "spend cap: ${b} per session",
     "style_s": "style: {s}",

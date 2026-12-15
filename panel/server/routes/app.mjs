@@ -2,7 +2,7 @@
 import { spawn } from "node:child_process";
 import os from "node:os";
 import { runningNow } from "../agents.mjs";
-import { chats, chromeOn, runtime, summary } from "../chats.mjs";
+import { chats, chromeOn, purgeOldArchived, runtime, summary } from "../chats.mjs";
 import { DEV, ROOT_FROM_ENV, panelConfig, saveConfig, tilde } from "../config.mjs";
 import { chatGit } from "../git-state.mjs";
 import { sendJSON } from "../http.mjs";
@@ -28,7 +28,7 @@ export const get = {
     // Archived tasks opened from the right panel, so its rows can still link to them.
     const archivedLinks = [...chats.values()].filter((c) => c.archived && (c.sources?.length || ticketOf(c)))
       .map((c) => ({ id: c.id, title: c.title, project: c.project, repo: c.repo || "", updated: c.updated, archived: true, sources: c.sources || [], jiraKey: ticketOf(c), qa: c.qa || "", qaKind: c.qaKind || "", delivery: c.delivery }));
-    return sendJSON(res, 200, { chats: list, projects: projs, spendToday: spend[today()] || 0, spendTotal: total, chromeDefault: chromeOn({}), archivedCount, archivedLinks, jiraSite: jiraConfig()?.site || "", root: tilde(DEV), rootLocked: ROOT_FROM_ENV, onboarded: !!panelConfig.onboarded, publishLang: panelConfig.publishLang || {}, role: myRole(), roleSet: ROLES.has(panelConfig.role), docRole: docRole(), projectTeams: projectTeamsInfo(), suggestNearLimit: panelConfig.suggestNearLimit === true, team: teamStatus(), teamBoard: teamBoard(), sharedDocs: sharedDocs(), started: BOOT, version, updatePending: update.pending ? { commits: update.pending.commits } : null });
+    return sendJSON(res, 200, { chats: list, projects: projs, spendToday: spend[today()] || 0, spendTotal: total, chromeDefault: chromeOn({}), archivedCount, archivedLinks, jiraSite: jiraConfig()?.site || "", root: tilde(DEV), rootLocked: ROOT_FROM_ENV, onboarded: !!panelConfig.onboarded, publishLang: panelConfig.publishLang || {}, role: myRole(), roleSet: ROLES.has(panelConfig.role), docRole: docRole(), projectTeams: projectTeamsInfo(), suggestNearLimit: panelConfig.suggestNearLimit === true, archiveDays: panelConfig.archiveDays ?? 30, team: teamStatus(), teamBoard: teamBoard(), sharedDocs: sharedDocs(), started: BOOT, version, updatePending: update.pending ? { commits: update.pending.commits } : null });
   },
   async "/api/usage"({ res }) {
     try {
@@ -106,6 +106,13 @@ export const post = {
     try { target = new URL(String(body.url || "")); } catch { return sendJSON(res, 400, { error: L("panel.invalid_link") }); }
     if (!["http:", "https:"].includes(target.protocol)) return sendJSON(res, 400, { error: L("panel.i_only_open_web_links") });
     spawn(process.platform === "darwin" ? "open" : "xdg-open", [target.href], { detached: true, stdio: "ignore" }).on("error", () => {}).unref();
+    return sendJSON(res, 200, { ok: true });
+  },
+  // Days an archived task is kept before it is deleted by itself (0: never). Preferences → Proyectos.
+  async "/api/archive-days"({ res, body }) {
+    if (!Number.isInteger(body.days) || body.days < 0 || body.days > 3650) return sendJSON(res, 400, { error: L("panel.invalid_value") });
+    saveConfig({ archiveDays: body.days });
+    purgeOldArchived(body.days);
     return sendJSON(res, 200, { ok: true });
   },
   // Suggested next messages near the plan's limit: on or off (Preferences → Modelo).

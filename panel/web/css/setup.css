@@ -41,6 +41,10 @@
   .sess { width: 100%; display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 8px 10px; align-items: start; padding: 10px 12px; background: none; border: 0;
     border-top: 1px solid var(--border-muted); font: inherit; color: var(--fg); cursor: pointer; text-align: left; }
   .sess:first-child { border-top: 0; }
+  .sessrow { display: flex; align-items: center; gap: 8px; padding-right: 10px; border-top: 1px solid var(--border-muted); }
+  .sessrow:first-child { border-top: 0; }
+  .sessrow .sess { flex: 1; min-width: 0; border-top: 0; }
+  .sessrow .btn { flex: none; }
   .sess:hover { background: var(--row-hover); }
   .sess .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .sess .m { color: var(--fg-muted); font-size: 12px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }

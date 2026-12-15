@@ -23,6 +23,12 @@ function renderRoleDoc() {
   from.append(" ", b);
 }
 $("#roleSel").onchange = () => saveRole($("#roleSel").value);
+async function saveArchiveDays() {
+  const days = Number($("#pArchiveDays").value);
+  if (days === state.archiveDays) return;
+  try { await api("/api/archive-days", { days }); state.archiveDays = days; await refreshState(); }
+  catch (e) { toast(e.message, 5000, "error"); }
+}
 async function saveSuggest() {
   const on = $("#pSuggest").value === "on";
   if (on === !!state.suggestNearLimit) return;
