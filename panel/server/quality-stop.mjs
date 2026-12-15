@@ -28,7 +28,8 @@ export async function qualityStop(chat, input, signal) {
   const q = chat.quality, t = qualityTally(q.items);
   if (!failed.length) {
     const where = qualityDir(chat) === chat.cwd ? "" : L("quality.d", { d: tilde(qualityDir(chat)) });
-    touch(chat, { t: "system", icon: t.fail || t.untrusted ? "alert" : "checklist", text: (t.fail ? L("quality.quality_p_n_met_what", { p: t.pass, n: t.total })
+    touch(chat, { t: "system", icon: t.fail || t.untrusted ? "alert" : "checklist", text: (q.reused && !t.fail && !t.untrusted ? L("quality.quality_same_code_not_repeated", { p: t.pass, n: t.total })
+      : t.fail ? L("quality.quality_p_n_met_what", { p: t.pass, n: t.total })
       : t.untrusted ? L("quality.quality_p_n_met_untrusted", { p: t.pass, n: t.total, m: t.untrusted })
       : t.todo ? L("quality.quality_p_n_met_m", { p: t.pass, n: t.total, m: t.todo }) : L("quality.quality_p_n_met", { p: t.pass, n: t.total })) + where });
     return {};

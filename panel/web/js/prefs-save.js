@@ -7,12 +7,21 @@ async function saveProjLang() {
   }
   if (changed.length) await refreshState().catch(() => {});
 }
+async function saveProjQualityPr() {
+  const changed = [...document.querySelectorAll("#pProjects select[data-qualpr]")].filter((s) => (s.value === "auto") !== (state.qualityAutoPr?.[s.dataset.qualpr] !== false));
+  for (const s of changed) {
+    try { await api("/api/projects/quality-pr", { project: s.dataset.qualpr, auto: s.value === "auto" }); }
+    catch (e) { toast(`${s.dataset.qualpr}: ${e.message}`, 6000, "error"); }
+  }
+  if (changed.length) { await refreshState().catch(() => {}); if (current) renderQuality(current); }
+}
 $("#pRootBtn").onclick = () => pickRoot();
 $("#pSetup").onclick = () => { $("#prefsDlg").close(); openSetup(); };
 $("#pSave").onclick = async () => {
   await saveSuggest();
   await saveArchiveDays();
   await saveProjLang();
+  await saveProjQualityPr();
   await saveProjDoc();
   prefs = { model: $("#pModel").value, autoModel: $("#pAuto").value, autoAccept: $("#pAutoAccept").value === "auto", effort: $("#pEffort").value, mode: $("#pMode").value, worktree: $("#pWorktree").value, plus: $("#pPlus").value, merge: $("#pMerge").value, mascot: $("#pMascot").value === "on" };
   localStorage.setItem("panelPrefs", JSON.stringify(prefs));

@@ -37,7 +37,11 @@ function renderPrefProjects() {
     const tl = state.projectTeams?.[p.name]?.config?.lang;
     for (const [v, t] of [["", tl ? L("preferences.publishes_teams_language_l", { l: langLabel(tl) }) : L("preferences.publishes_apps_language_l", { l: langLabel(LANG) })], ...Object.keys(I18N).map((c) => [c, L("preferences.publishes_l", { l: langLabel(c) })])]) { const o = el("option", null, t); o.value = v; sel.append(o); }
     sel.value = langs[p.name] || "";
-    head.append(el("b", null, p.name), sel);
+    const rep = el("select", "input"); rep.dataset.qualpr = p.name;
+    rep.setAttribute("aria-label", L("preferences.quality_report_p", { p: p.name }));
+    rep.append(new Option(L("preferences.quality_report_by_itself"), "auto"), new Option(L("preferences.quality_report_by_hand"), "hand"));
+    rep.value = state.qualityAutoPr?.[p.name] === false ? "hand" : "auto";
+    head.append(el("b", null, p.name), sel, rep);
     const line = el("div", "pdocline");
     if (projDocEdit.has(p.name)) {
       line.append(docEditor(p.name, d, (ok) => { projDocEdit.delete(p.name); renderPrefProjects(); if (ok && !d) openContextView(p.name); }));

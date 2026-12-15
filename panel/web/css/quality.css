@@ -18,8 +18,9 @@
   .qi.pass > .oct { color: var(--success); } .qi.fail > .oct { color: var(--danger); } .qi.todo > .oct, .qi.untrusted > .oct { color: var(--attention); }
   .qi.running > .oct, .qi.queued > .oct, .qi.skip > .oct, .qi.stopped > .oct { color: var(--fg-muted); }
   .qi.skip .qn { opacity: .6; text-decoration: line-through; }
-  .qacts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .qacts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 8px; }
   .qacts .qpr { display: inline-flex; align-items: center; gap: 10px; font-size: 12px; }
+  .qacts .qpr .linkbtn { margin: 0; font-size: inherit; line-height: inherit; }
   .qacts .qpr a { color: var(--accent); text-decoration: none; } .qacts .qpr a:hover { text-decoration: underline; }
   .qshots { grid-column: 2 / 4; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
   .qshot { position: relative; width: 64px; height: 48px; padding: 0; border: 1px solid var(--border); border-radius: var(--radius); background: var(--canvas-subtle); overflow: hidden; cursor: zoom-in; display: grid; place-items: center; color: var(--danger); }

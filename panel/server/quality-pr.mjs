@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import * as quality from "../quality.mjs";
 import { touch } from "./chats.mjs";
-import { EVIDENCE } from "./config.mjs";
+import { EVIDENCE, panelConfig } from "./config.mjs";
 import { EVIDENCE_BRANCH, gh, ghInput, ghJSON } from "./gh.mjs";
 import { git } from "./git.mjs";
 import { L, localeOf } from "./i18n.mjs";
@@ -12,12 +12,20 @@ import { homeRepo, qualityRuns, repoDir } from "./quality-state.mjs";
 import { short } from "./util.mjs";
 
 const PR_IMG_MAX = 8 << 20, PR_IMG_COUNT = 40;
-const prAttaching = new Set();
+const prAttaching = new Set(), prAgain = new Set(); // the second: something changed while the report was on its way
 // One report per repo, each on its own PR: the task's own repo in `quality.pr`, the others in `quality.prs`.
 export const qualityPr = (chat, name) => (!name || name === homeRepo(chat) ? chat.quality?.pr : chat.quality?.prs?.[name]);
 export function setQualityPr(chat, name, pr) {
   const own = !name || name === homeRepo(chat), box = own ? chat.quality : (chat.quality.prs ||= {}), key = own ? "pr" : name;
   if (pr) box[key] = pr; else delete box[key];
+}
+// Reports go to the PR on their own unless the project says no (Preferences → Proyectos) or the person did, in this task.
+export const autoPr = (project) => panelConfig.qualityAutoPr?.[project] !== false;
+const offKey = (chat, name) => (!name || name === homeRepo(chat) ? "" : name);
+export function setPrOff(chat, name, off) {
+  const list = new Set(chat.qualityPrOff || []);
+  off ? list.add(offKey(chat, name)) : list.delete(offKey(chat, name));
+  if (list.size) chat.qualityPrOff = [...list]; else delete chat.qualityPrOff;
 }
 // quiet: returns null instead of failing when the branch has no PR yet.
 export async function qualityToPr(chat, name = "", { quiet = false } = {}) {
@@ -78,25 +86,36 @@ export async function qualityToPr(chat, name = "", { quiet = false } = {}) {
     }
     let cm = id ? await ghInput(["api", "-X", "PATCH", `repos/${repo}/issues/comments/${id}`, "--input", "-"], { body }).catch(() => null) : null;
     if (!cm) cm = await ghInput(["api", "-X", "POST", `repos/${repo}/issues/${number}/comments`, "--input", "-"], { body });
-    const done = { repo, number, url: pr.url, commentId: cm.id, commentUrl: cm.html_url, at: Date.now(), sha: head.ok ? head.out.slice(0, 7) : "" };
+    const done = { repo, number, url: pr.url, commentId: cm.id, commentUrl: cm.html_url, at: Date.now(), sha: head.ok ? head.out.slice(0, 7) : "", dirty: status.ok && !!status.out };
     setQualityPr(chat, name, done);
     touch(chat);
     return done;
-  } finally { prAttaching.delete(lock); }
+  } finally {
+    prAttaching.delete(lock);
+    if (prAgain.delete(lock)) autoQualityToPr(chat);
+  }
 }
 
 // After each check, repo by repo: a report already on its PR follows the check; one not attached yet goes on its own
 // once the checks pass (automatic ones pass; manual ones may still wait for a person) and the branch has an open PR.
-export function autoQualityToPr(chat) {
+// `reused`: nothing was checked again, so a comment that already speaks of this commit stays as it is.
+export function autoQualityToPr(chat, { reused = false } = {}) {
   if (qualityRuns.has(chat.id) || !chat.quality?.items?.length) return;
   const home = homeRepo(chat), names = new Set(chat.quality.items.map((i) => (!i.repo || i.repo === home ? "" : i.repo)));
   for (const name of names) {
-    const attached = !!qualityPr(chat, name)?.commentId;
+    const was = qualityPr(chat, name), attached = !!was?.commentId, lock = chat.id + "\n" + (name || home);
+    if (!attached && (!autoPr(chat.project) || chat.qualityPrOff?.includes(name))) continue;
     const mine = chat.quality.items.filter((i) => (i.repo ?? home) === (name || home) && i.state !== "skip");
     const passed = mine.some((i) => i.state === "pass") && mine.every((i) => i.state === "pass" || (i.kind === "manual" && i.state === "todo"));
     if (!attached && !passed) continue;
-    qualityToPr(chat, name, { quiet: !attached })
-      .then((done) => { if (done && !attached) touch(chat, { t: "system", icon: "git-pull-request", text: L("quality.report_attached_pr_n", { n: done.number }) }); })
-      .catch((e) => touch(chat, { t: "error", text: L("quality.couldnt_update_report_pr") + short(e.message, 300) }));
+    if (prAttaching.has(lock)) { if (!reused) prAgain.add(lock); continue; }
+    (async () => {
+      if (reused && attached) {
+        const cwd = repoDir(chat, name), [head, status] = await Promise.all([git(cwd, "rev-parse", "HEAD"), git(cwd, "status", "--porcelain")]);
+        if (head.ok && head.out.slice(0, 7) === was.sha && !!status.out === !!was.dirty) return;
+      }
+      const done = await qualityToPr(chat, name, { quiet: !attached });
+      if (done && !attached) touch(chat, { t: "system", icon: "git-pull-request", text: L("quality.report_attached_pr_n", { n: done.number }) });
+    })().catch((e) => touch(chat, { t: "error", text: L("quality.couldnt_update_report_pr") + short(e.message, 300) }));
   }
 }

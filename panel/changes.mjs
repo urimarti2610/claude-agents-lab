@@ -3,7 +3,9 @@
 // files in the commits made there since then (the reflog tells a commit made there from one that came with a pull), and
 // files not committed yet that were written since then. Nothing has to be remembered from before the turn.
 import { execFile } from "node:child_process";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 
 const git = (cwd, ...args) => new Promise((resolve, reject) => {
@@ -55,6 +57,36 @@ export async function changedSince(root, since) {
     if (t >= since) { files.add(f); at = Math.max(at, t); }
   }
   return { files: [...files].filter((f) => !NOT_WORK.has(f)), at };
+}
+/**
+ * What the code in `dir`'s repo is right now, as one id: the git tree of everything in it, committed or not. Committing,
+ * pushing or switching to a branch with the same content doesn't change it. `touched` (relative to `dir`) adds the ones
+ * git ignores (a .env). "" when git can't say. Works on a copy of the index and throwaway objects: the repo is not written.
+ */
+export async function contentId(dir, touched = []) {
+  let tmp;
+  try {
+    const root = await repoRoot(dir);
+    if (!root) return "";
+    const [index, objects] = (await git(root, "rev-parse", "--path-format=absolute", "--git-path", "index", "--git-path", "objects")).trim().split("\n");
+    tmp = fs.mkdtempSync(path.join(os.tmpdir(), "panel-tree-"));
+    const env = { ...process.env, GIT_INDEX_FILE: path.join(tmp, "index"), GIT_OBJECT_DIRECTORY: path.join(tmp, "objects"), GIT_ALTERNATE_OBJECT_DIRECTORIES: objects };
+    fs.mkdirSync(env.GIT_OBJECT_DIRECTORY);
+    // What git already knows, so only changed files are read. With its own date (down to the second): git reads again the
+    // files written around then, as one changed right after a commit can keep its size and date; a newer copy hides it.
+    if (fs.existsSync(index)) {
+      fs.copyFileSync(index, env.GIT_INDEX_FILE);
+      const t = Math.floor(fs.statSync(index).mtimeMs / 1000);
+      fs.utimesSync(env.GIT_INDEX_FILE, t, t);
+    }
+    const run = (...args) => new Promise((resolve, reject) => execFile("git", ["-C", root, ...args], { encoding: "utf8", timeout: 20_000, maxBuffer: 32 << 20, env }, (err, out) => err ? reject(err) : resolve(out)));
+    await run("add", "-A", "--", ".", ...[...NOT_WORK, ".claude/worktrees"].map((f) => `:(exclude)${f}`));
+    const id = createHash("sha256").update(await run("write-tree"));
+    const ignored = touched.length ? (await git(dir, "-c", "core.quotePath=false", "check-ignore", "--", ...touched).catch(() => "")).split("\n").filter(Boolean).sort() : [];
+    for (const f of ignored) { if (NOT_WORK.has(f)) continue; id.update("\0" + f + "\0"); try { id.update(fs.readFileSync(path.join(dir, f))); } catch {} }
+    return id.digest("hex");
+  } catch { return ""; }
+  finally { if (tmp) fs.rmSync(tmp, { recursive: true, force: true }); }
 }
 // ctime, not mtime: copying or restoring a file can keep an old mtime. For a deleted file, its nearest folder left.
 function changedAt(abs) {

@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { changedSince, copiesOf, findFile, names, workSince } from "./changes.mjs";
+import { changedSince, contentId, copiesOf, findFile, names, workSince } from "./changes.mjs";
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const g = (cwd, ...a) => execFileSync("git", ["-C", cwd, "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "-c", "protocol.file.allow=always", ...a], { encoding: "utf8", stdio: "pipe" });
@@ -85,4 +85,38 @@ test("a file named by the end of its path, or that is only in another copy", asy
   assert.equal((await findFile("index.html", [r])).many.length, 2);
   assert.deepEqual(await findFile("index.html", [r], ["web/index.html"]), at(r, "web/index.html"));
   for (const no of ["erver.mjs", "../nope.txt", "/nope/a.txt"]) assert.deepEqual(await findFile(no, [r]), {});
+});
+
+test("contentId: the same code is the same id, committed or not; any change is another", async (t) => {
+  const { dir, r } = repo(t), put = (f, x) => fs.writeFileSync(path.join(r, f), x);
+  put(".gitignore", ".env\n");
+  const first = await contentId(r);
+  assert.match(first, /^[0-9a-f]{64}$/);
+  put("a.txt", "two"); put("new.txt", "new");
+  const edited = await contentId(r), status = g(r, "status", "--porcelain");
+  assert.notEqual(edited, first);
+  assert.equal(g(r, "status", "--porcelain"), status, "nothing staged");
+  assert.match(g(r, "count-objects"), /^\d+ objects/);
+  const objects = g(r, "count-objects");
+  await contentId(r);
+  assert.equal(g(r, "count-objects"), objects, "nothing written in the repo");
+  g(r, "add", "."); assert.equal(await contentId(r), edited, "staged");
+  g(r, "commit", "-qm", "work"); assert.equal(await contentId(r), edited, "committed");
+  g(r, "switch", "-qc", "other"); assert.equal(await contentId(r), edited, "another branch, same code");
+  put("new.txt", "newer"); assert.notEqual(await contentId(r), edited);
+  put("new.txt", "new"); put(".env", "A=1");
+  const withEnv = await contentId(r, [".env", "a.txt"]);
+  put(".env", "A=2"); assert.notEqual(await contentId(r, [".env", "a.txt"]), withEnv, "an ignored file the task edited");
+  assert.equal(await contentId(dir), "", "outside git");
+});
+
+test("contentId: a change of the same size and date as the commit is seen", async (t) => {
+  const { r } = repo(t), f = path.join(r, "a.txt"), at = new Date(Math.floor(Date.now() / 1000) * 1000 - 60_000);
+  fs.writeFileSync(f, "one"); fs.utimesSync(f, at, at);
+  g(r, "config", "core.trustctime", "false"); // a ctime can't be set: leave only size and date
+  g(r, "add", "."); g(r, "commit", "-qm", "one");
+  fs.utimesSync(path.join(r, ".git/index"), at, at);
+  const before = await contentId(r);
+  fs.writeFileSync(f, "two"); fs.utimesSync(f, at, at);
+  assert.notEqual(await contentId(r), before);
 });

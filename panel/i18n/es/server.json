@@ -293,6 +293,7 @@
     "quality_p_n_met_m": "Calidad: {p} de {n} cumplidos; {m} te toca confirmarlo a ti",
     "quality_p_n_met_untrusted": "Calidad: {p} de {n} cumplidos; {m} sin comprobar hasta que confíes en los comandos del repo",
     "quality_p_n_met_what": "Calidad: {p} de {n} cumplidos (lo que falla no bloquea)",
+    "quality_same_code_not_repeated": "Calidad: el código es el mismo que ya se comprobó ({p} de {n} cumplidos), no se repite",
     "quality_standards": "estándares de calidad",
     "quality_there_changes_d_but": "Calidad: hay cambios en {d}, pero otra tarea trabaja ahí ahora: no sé de quién son y no los compruebo.",
     "quality_x_fails_claude_changed": "Calidad: falla {x}. Claude no ha cambiado nada y explica por qué; decide tú.",
