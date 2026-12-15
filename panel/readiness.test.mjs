@@ -71,6 +71,8 @@ test("parses the panel's quality report on a PR: standards, states, screenshots 
   assert.deepEqual([r.pass, r.fail, r.pending, r.total], [2, 2, 1, 5]);
   assert.equal(r.items[1].warnOnly, true);
   assert.match(r.items[0].result, /pnpm test/);
+  assert.match(body, /\| \*\*Tests\*\* \| `pnpm test` \| 2\.1 s \|/);
+  assert.match(body.trimEnd().split("\n").pop(), /^<sub>🤖 .+<\/sub>$/);
   const caps = r.items.find((i) => i.name === "Capturas").shots;
   assert.deepEqual(caps.map((s) => s.url), ["https://github.com/acme/web/blob/abc123/pr-7/d1/a.png?raw=true", "https://github.com/acme/web/blob/abc123/pr-7/d1/b.png?raw=true"]);
   assert.match(caps[0].label, /375 px/);
