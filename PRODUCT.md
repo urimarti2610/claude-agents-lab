@@ -18,7 +18,7 @@ A local web panel (127.0.0.1 only) to talk to Claude Code per project: start a t
 - New task on any git repo in the projects folder (~/dev by default, or any folder the person picks), optionally on a new branch.
 
 ## Constraints
-- UI copy in Spanish and English (Preferences → Language; defaults to the browser language). Spanish text is the key, English lives in the `EN` maps of index.html and server.mjs.
-- No external assets or network requests: single self-contained index.html served by the local server, strict CSP.
+- UI copy in Spanish and English (Preferences → Language; defaults to the browser language). Texts live in `panel/i18n/<language>/`, under keys such as `left_panel.title`.
+- No external assets or network requests: one self-contained page (index.html plus the pieces in `panel/web/`, put together by the local server), strict CSP.
 - Light and dark, following the OS setting.
 - Visual direction requested by the owner: GitHub-like (binding).

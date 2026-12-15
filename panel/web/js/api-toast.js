@@ -1,0 +1,43 @@
+async function api(url, body) {
+  const r = await fetch(url, body === undefined ? { cache: "no-store", headers: { "X-Panel-Lang": LANG } } : { method: "POST", headers: { "Content-Type": "application/json", "X-Panel-Lang": LANG }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  // A leftover copy in the way of a new task: its error in the bell gets a "Borrar copia" button
+  // (the caller's toast of the same text then just bumps this entry).
+  if (!r.ok && j.purge) inboxAdd({ kind: "error", cat: "error", text: j.error, act: { purge: j.purge } }, false);
+  if (!r.ok) throw new Error(j.error || "Error");
+  return j;
+}
+// While a right-panel box reloads: its refresh button spins and the old content dims.
+function setBusy(btn, box, on) { btn.classList.toggle("busy", on); box.setAttribute("aria-busy", String(on)); }
+const loading = (text) => { const d = el("div", "jnote loading"); d.append(oct("sync", "spin"), document.createTextNode(text)); return d; };
+// Toasts stack in the bottom-right corner, coloured by kind: success (default), info, warning, error.
+// toast(msg), toast(msg, ms), toast(msg, "error") or toast(msg, ms, "error"). Errors stay longer and are announced right away.
+const TOAST_ICON = { success: "check-circle-fill", info: "info", warning: "alert-fill", error: "x-circle-fill" };
+function toast(msg, ms, kind) {
+  if (typeof ms === "string") [ms, kind] = [0, ms];
+  kind = TOAST_ICON[kind] ? kind : "success";
+  // Errors also stay in the bell (before the bell is ready, at load, just the toast).
+  if (kind === "error") try { return inboxAdd({ kind, cat: "error", text: String(msg), ms }); } catch {}
+  showToast(msg, ms, kind);
+}
+function showToast(msg, ms, kind) {
+  ms = Math.max(ms || 0, kind === "error" ? 7000 : kind === "warning" ? 5000 : 2800);
+  const box = $("#toasts");
+  // The same message again (a reconnect loop, a double click) refreshes the one on screen instead of stacking.
+  let t = [...box.children].find((x) => x._msg === msg && x._kind === kind);
+  if (!t) {
+    t = el("div", "toast " + kind); t._msg = msg; t._kind = kind;
+    t.setAttribute("role", kind === "error" ? "alert" : "status");
+    const x = el("button", "tx"); x.type = "button"; x.setAttribute("aria-label", L("common.close")); x.append(oct("x"));
+    t.append(oct(TOAST_ICON[kind]), el("span", "tmsg", msg), x);
+    const close = () => { clearTimeout(t._t); t.classList.add("out"); setTimeout(() => t.remove(), 180); };
+    t._close = close; x.onclick = close;
+    // Hovering keeps it open, to read or copy a long error.
+    t.onmouseenter = () => clearTimeout(t._t);
+    t.onmouseleave = () => { t._t = setTimeout(close, 2000); };
+    box.append(t);
+    while (box.children.length > 4) box.firstElementChild.remove();
+  }
+  clearTimeout(t._t); t._t = setTimeout(t._close, ms);
+}
+

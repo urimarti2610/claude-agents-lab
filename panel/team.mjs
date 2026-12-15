@@ -2,6 +2,7 @@
 // section for everyone and one per role (DEV, QA, EM, PM); each heading inside a section becomes a skill. The panel
 // writes them as a local plugin that only its own tasks load, so Claude sees each skill's name and one-line
 // description and reads the rest only when it applies (creating a ticket, deciding if something is done…).
+import { langOf } from "./i18n/index.mjs";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -78,7 +79,7 @@ export function parseTeamConfig(markdown) {
     const [key, value] = cells ? [cells[0], cells.slice(1).join(" ")] : at < 0 ? [plain, ""] : [plain.slice(0, at), plain.slice(at).replace(/^\s*[:—–-]\s*/, "")];
     if (/^(idioma|lengua|language)/.test(fold(key))) {
       const v = fold(value);
-      out.lang ||= /\b(ingles|english|en)\b/.test(v) ? "en" : /\b(espanol|castellano|spanish|es)\b/.test(v) ? "es" : "";
+      out.lang ||= langOf(v);
       if (!out.lang) out.unknown.push(plain.slice(0, 120));
       continue;
     }

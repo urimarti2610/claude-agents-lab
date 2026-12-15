@@ -8,6 +8,7 @@
 // its text. Three names are special: "Repos" (org/repo lines), "Enlaces"/"Links", and "Contexto" (free text: its links
 // don't count when there is an Enlaces heading). Only one level deep: linked pages' own links are not followed. What
 // can't be downloaded (Figma, Google Docs, PDFs…) stays listed as a link, for Claude to open if it has a connector for it.
+import { sourceL } from "./i18n/index.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
@@ -28,9 +29,9 @@ const LONG_FILE = 40_000; // ~10k tokens: reading it whole is expensive, splitti
 const LEFTOVER_RE = /(^|[\s\[(|·-])(draft|borrador|wip|old|deprecated|obsolet[oe]|archived|archivad[oa])([\s\])|:.,-]|$)/i;
 // What a project's context usually covers, recognised by section names and titles (English and Spanish).
 const AREAS = [
-  { name: "producto", re: /\b(product|producto|requirements?|requisitos?|specs?|specification|especificaci[oó]n|brief|prd)\b/i },
-  { name: "técnico", re: /\b(sdd|technical|t[eé]cnic[oa]s?|tech|architecture|arquitectura|design doc|rfc|adr|spike)\b/i },
-  { name: "QA", re: /\b(qa|test(ing|s)?|pruebas?|uat|acceptance)\b/i },
+  { name: "context.product", re: /\b(product|producto|requirements?|requisitos?|specs?|specification|especificaci[oó]n|brief|prd)\b/i },
+  { name: "context.technical_design", re: /\b(sdd|technical|t[eé]cnic[oa]s?|tech|architecture|arquitectura|design doc|rfc|adr|spike)\b/i },
+  { name: "common.qa", re: /\b(qa|test(ing|s)?|pruebas?|uat|acceptance)\b/i },
 ];
 const JIRA_KEY_RE = /^[A-Z][A-Z0-9_]{0,19}-\d{1,9}$/;
 
@@ -357,14 +358,14 @@ export function classify(url, site) {
 
 // ---------- The store: one folder per project ----------
 
-export function createContext({ dir, atlassian, L = (s, v) => (v ? s.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? "") : s), fetchImpl = (...a) => fetch(...a), ghApi = ghApiDefault, onSync = () => {} }) {
+export function createContext({ dir, atlassian, L = sourceL, fetchImpl = (...a) => fetch(...a), ghApi = ghApiDefault, onSync = () => {} }) {
   const state = new Map(); // project -> { inflight, checkedAt, error }
   const folder = (project) => path.join(dir, String(project).replace(/[^\w.-]/g, "_") + "-" + crypto.createHash("sha1").update(String(project)).digest("hex").slice(0, 6));
   const readIndex = (project) => { try { return JSON.parse(fs.readFileSync(path.join(folder(project), "index.json"), "utf8")); } catch { return null; } };
   const write = (file, text) => {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     const tmp = file + ".tmp";
-    fs.writeFileSync(tmp, text.length > MAX_FILE ? text.slice(0, MAX_FILE) + "\n\n" + L("[Cortado: el original es más largo]") : text);
+    fs.writeFileSync(tmp, text.length > MAX_FILE ? text.slice(0, MAX_FILE) + "\n\n" + L("context.cut_original_longer") : text);
     fs.renameSync(tmp, file);
   };
 
@@ -383,12 +384,12 @@ export function createContext({ dir, atlassian, L = (s, v) => (v ? s.replace(/\{
     if (opts.redirect === "manual") return r;
     if (r.status === 401) throw new Error(apiPath.startsWith("/wiki/")
       // Jira accepted this same account when it was connected: a 401 here means no Confluence on the site, or no access to it.
-      ? L("Confluence no acepta tu cuenta (401): puede que este sitio no tenga Confluence o que tu usuario no tenga acceso")
-      : L("Atlassian rechaza el token: revisa la conexión de Jira (sirve también para Confluence)"));
-    if (r.status === 403) throw new Error(L("Tu cuenta no tiene permiso para leerlo (403)"));
-    if (r.status === 404) throw new Error(L("No existe o tu cuenta no tiene acceso (404)"));
-    if (r.status === 429) throw new Error(L("Demasiadas peticiones (429): se reintentará en la próxima comprobación"));
-    if (!r.ok) throw new Error(L("Respondió {s}", { s: r.status }));
+      ? L("context.confluence_doesnt_accept_account_401")
+      : L("context.atlassian_rejects_token_check_jira"));
+    if (r.status === 403) throw new Error(L("context.account_isnt_allowed_read_403"));
+    if (r.status === 404) throw new Error(L("context.doesnt_exist_account_no_access"));
+    if (r.status === 429) throw new Error(L("context.too_many_requests_429_retried"));
+    if (!r.ok) throw new Error(L("context.answered_s", { s: r.status }));
     return r.json();
   }
   const site = (cfg) => `https://${cfg.site}`;
@@ -426,7 +427,7 @@ export function createContext({ dir, atlassian, L = (s, v) => (v ? s.replace(/\{
     const web = j._links?.webui ? site(cfg) + "/wiki" + j._links.webui : `${site(cfg)}/wiki/pages/viewpage.action?pageId=${id}`;
     return { id: String(j.id || id), title: j.title || id, version: j.version?.number ?? null, when: j.version?.createdAt || "", adf, url: web };
   }
-  const pageMd = (p) => `# ${p.title}\n\n${L("Fuente")}: ${p.url} · ${L("versión {v}", { v: p.version })}${p.when ? " · " + p.when.slice(0, 10) : ""}\n\n${adfToMarkdown(p.adf)}\n`;
+  const pageMd = (p) => `# ${p.title}\n\n${L("common.font")}: ${p.url} · ${L("context.version_v", { v: p.version })}${p.when ? " · " + p.when.slice(0, 10) : ""}\n\n${adfToMarkdown(p.adf)}\n`;
 
   // Jira: the linked issues and their children (an epic's tickets) in a single search.
   async function search(cfg, list) {
@@ -464,11 +465,11 @@ export function createContext({ dir, atlassian, L = (s, v) => (v ? s.replace(/\{
   const jiraSig = ({ issue, children }) => crypto.createHash("sha1").update(JSON.stringify([issue?.fields?.updated, ...children.map((c) => [c.key, c.fields?.updated])])).digest("hex");
   function jiraMd(cfg, { issue, children }) {
     const f = issue.fields || {};
-    const meta = [f.issuetype?.name, f.status?.name && L("Estado: {s}", { s: f.status.name }), f.assignee?.displayName && L("Asignada a {p}", { p: f.assignee.displayName }), f.priority?.name && L("Prioridad: {p}", { p: f.priority.name }), f.duedate && L("Vence: {d}", { d: f.duedate })].filter(Boolean).join(" · ");
+    const meta = [f.issuetype?.name, f.status?.name && L("context.status_s", { s: f.status.name }), f.assignee?.displayName && L("context.assigned_p", { p: f.assignee.displayName }), f.priority?.name && L("context.priority_p", { p: f.priority.name }), f.duedate && L("context.due_d", { d: f.duedate })].filter(Boolean).join(" · ");
     const rows = children.map((c) => `| ${c.key} | ${esc(c.fields?.summary || "")} | ${esc(c.fields?.status?.name || "")} | ${esc(c.fields?.assignee?.displayName || "")} |`);
-    return `# ${issue.key} · ${f.summary || ""}\n\n${meta}\n${L("Fuente")}: ${site(cfg)}/browse/${issue.key}\n\n` +
-      (f.description ? `## ${L("Descripción")}\n\n${adfToMarkdown(f.description)}\n\n` : "") +
-      (children.length ? `## ${L("Tickets ({n})", { n: children.length })}\n\n| ${L("Clave")} | ${L("Título")} | ${L("Estado")} | ${L("Asignada")} |\n| --- | --- | --- | --- |\n${rows.join("\n")}\n` : "");
+    return `# ${issue.key} · ${f.summary || ""}\n\n${meta}\n${L("common.font")}: ${site(cfg)}/browse/${issue.key}\n\n` +
+      (f.description ? `## ${L("common.description")}\n\n${adfToMarkdown(f.description)}\n\n` : "") +
+      (children.length ? `## ${L("context.tickets_n", { n: children.length })}\n\n| ${L("context.key")} | ${L("common.title")} | ${L("context.status")} | ${L("context.assignee")} |\n| --- | --- | --- | --- |\n${rows.join("\n")}\n` : "");
   }
 
   // GitHub: Markdown files through `gh api` (the person's login). The version is the blob sha.
@@ -476,11 +477,11 @@ export function createContext({ dir, atlassian, L = (s, v) => (v ? s.replace(/\{
     try { return await ghApi(apiPath); }
     catch (e) {
       const m = String(e.message || "");
-      if (e.code === "ENOENT") throw new Error(L("Instala GitHub CLI (gh) e inicia sesión para leer ficheros de GitHub"));
-      if (/HTTP 404|Not Found/i.test(m)) throw new Error(L("No existe o tu cuenta no tiene acceso (404)"));
-      if (/HTTP 401|gh auth login|not logged/i.test(m)) throw new Error(L("GitHub no acepta tu sesión: ejecuta gh auth login"));
-      if (/HTTP 403/i.test(m)) throw new Error(L("Tu cuenta no tiene permiso para leerlo (403)"));
-      throw new Error(m || L("GitHub no respondió"));
+      if (e.code === "ENOENT") throw new Error(L("context.install_github_cli_gh_sign"));
+      if (/HTTP 404|Not Found/i.test(m)) throw new Error(L("context.doesnt_exist_account_no_access"));
+      if (/HTTP 401|gh auth login|not logged/i.test(m)) throw new Error(L("context.github_doesnt_accept_session_run"));
+      if (/HTTP 403/i.test(m)) throw new Error(L("context.account_isnt_allowed_read_403"));
+      throw new Error(m || L("context.github_didnt_answer"));
     }
   }
   // The sha of several files with one listing per folder (no contents), to know which ones changed.
@@ -497,15 +498,15 @@ export function createContext({ dir, atlassian, L = (s, v) => (v ? s.replace(/\{
   }
   async function ghFile(f) {
     const j = await ghCall(ghContents(f, f.path));
-    if (!j || Array.isArray(j) || j.type !== "file") throw new Error(L("Ese enlace de GitHub no es un fichero"));
-    if (j.encoding !== "base64" || typeof j.content !== "string") throw new Error(L("El fichero es demasiado grande para leerlo (más de 1 MB)"));
+    if (!j || Array.isArray(j) || j.type !== "file") throw new Error(L("context.github_link_isnt_file"));
+    if (j.encoding !== "base64" || typeof j.content !== "string") throw new Error(L("context.file_too_big_read_over"));
     const text = Buffer.from(j.content, "base64").toString("utf8");
     const name = j.name || f.path.split("/").pop();
     return { ...f, title: markdownTitle(text, name), version: j.sha || null, text, url: ghWeb(f) };
   }
   // The file as it is, with where it comes from under its title.
   const ghMd = (g) => {
-    const src = `${L("Fuente")}: ${g.url} · ${L("versión {v}", { v: String(g.version || "?").slice(0, 7) })}`;
+    const src = `${L("common.font")}: ${g.url} · ${L("context.version_v", { v: String(g.version || "?").slice(0, 7) })}`;
     const m = /^(\uFEFF?\s*# [^\n]*)\n/.exec(g.text);
     return (m ? `${m[1].replace(/^\uFEFF?\s*/, "")}\n\n${src}\n${g.text.slice(m[0].length)}` : `# ${g.title}\n\n${src}\n\n${g.text}`).replace(/\s*$/, "\n");
   };
@@ -529,15 +530,15 @@ export function createContext({ dir, atlassian, L = (s, v) => (v ? s.replace(/\{
   async function mainSource(url, cfg) {
     const g = githubFile(url);
     if (g) {
-      if (!MD_FILE_RE.test(g.path)) throw new Error(L("Ese fichero de GitHub no es Markdown (.md)"));
+      if (!MD_FILE_RE.test(g.path)) throw new Error(L("context.github_file_isnt_markdown_md"));
       return { kind: "github", ...g };
     }
     let host = "";
     try { host = new URL(url).hostname; } catch {}
-    if (!cfg) throw new Error(/(^|\.)atlassian\.net$/.test(host) ? L("Conecta Jira primero: Confluence usa la misma cuenta de Atlassian") : L("Ese enlace no es una página de Confluence ni un fichero Markdown de GitHub"));
+    if (!cfg) throw new Error(/(^|\.)atlassian\.net$/.test(host) ? L("context.connect_jira_first_confluence_uses") : L("context.link_isnt_confluence_page_markdown"));
     const src = classify(url, cfg.site);
     const id = src?.kind === "confluence" ? src.id || await resolveTiny(cfg, src.tiny) : null;
-    if (!id) throw new Error(L("Ese enlace no es una página de Confluence de {s} ni un fichero Markdown de GitHub", { s: cfg.site }));
+    if (!id) throw new Error(L("context.link_isnt_confluence_page_s", { s: cfg.site }));
     return { kind: "confluence", id };
   }
 
@@ -607,7 +608,7 @@ export function createContext({ dir, atlassian, L = (s, v) => (v ? s.replace(/\{
         if (it.kind === "jira") {
           if (jiraErr) throw new Error(jiraErr);
           const d = jiraData.get(it.key);
-          if (!d?.issue) throw new Error(d?.error || L("No existe o tu cuenta no tiene acceso (404)"));
+          if (!d?.issue) throw new Error(d?.error || L("context.doesnt_exist_account_no_access"));
           const file = `jira/${it.key}.md`, sig = jiraSig(d);
           if (was?.file !== file || was.version !== sig || !fs.existsSync(path.join(base, file))) write(path.join(base, file), jiraMd(cfg, d));
           return { kind: "jira", key: it.key, url: it.url, title: `${it.key} · ${d.issue.fields?.summary || ""}`, version: sig, file, children: d.children.length, ...(isEpic(d.issue, doc.about[it.url]?.section) && { epic: true }), ...(d.issue.fields?.status?.statusCategory?.key === "done" && { done: true }) };
@@ -664,8 +665,8 @@ export function createContext({ dir, atlassian, L = (s, v) => (v ? s.replace(/\{
     };
     const groups = bySection(idx.items.filter((i) => i.file)).map(([name, list]) => (name ? `\n### ${name}\n\n` : "") + list.map((i) => entry(i.file, i.title, kind[i.kind] + (i.children ? `, ${i.children} tickets` : ""))).join("\n"));
     const others = idx.items.filter((i) => !i.file).map((i) => `- ${i.title && i.title !== i.url ? `${i.title}: ` : ""}${i.url}${i.section ? ` (${i.section})` : ""}`);
-    return `# ${idx.doc.title}\n\n${L("Fuente")}: ${idx.doc.url}\n` + (idx.doc.repos.length ? `Repos: ${idx.doc.repos.join(", ")}\n` : "") +
-      `\n## ${L("Ficheros")}\n\n${[entry("proyecto.md", idx.doc.title, L("documento del proyecto")), ...groups].join("\n")}\n` + (others.length ? `\n## ${L("Otros enlaces (no descargados)")}\n\n${others.join("\n")}\n` : "");
+    return `# ${idx.doc.title}\n\n${L("common.font")}: ${idx.doc.url}\n` + (idx.doc.repos.length ? `Repos: ${idx.doc.repos.join(", ")}\n` : "") +
+      `\n## ${L("context.files")}\n\n${[entry("proyecto.md", idx.doc.title, L("context.project_document")), ...groups].join("\n")}\n` + (others.length ? `\n## ${L("context.other_links_not_downloaded")}\n\n${others.join("\n")}\n` : "");
   }
 
   // One check at a time per project; callers share the one in flight.
@@ -709,7 +710,7 @@ export function createContext({ dir, atlassian, L = (s, v) => (v ? s.replace(/\{
       const st = state.get(project);
       if (!st?.inflight && st?.checkedAt && Date.now() - st.checkedAt < FRESH_MS && !st.error) return { ok: true };
       let timer;
-      const late = new Promise((r) => (timer = setTimeout(() => r({ ok: false, error: githubFile(url) ? L("GitHub tarda en responder") : L("Confluence tarda en responder") }), wait)));
+      const late = new Promise((r) => (timer = setTimeout(() => r({ ok: false, error: githubFile(url) ? L("context.github_slow_answer") : L("context.confluence_slow_answer") }), wait)));
       return Promise.race([sync(project, url).then(() => ({ ok: true }), (e) => ({ ok: false, error: e.message })), late]).finally(() => clearTimeout(timer));
     },
     clear(project) {
@@ -734,7 +735,7 @@ export function createContext({ dir, atlassian, L = (s, v) => (v ? s.replace(/\{
       const base = folder(project);
       const size = (f) => { try { return fs.statSync(path.join(base, f)).size; } catch { return 0; } };
       const list = [
-        { file: "INDEX.md", title: L("Índice"), kind: "index", url: "", size: size("INDEX.md") },
+        { file: "INDEX.md", title: L("context.index"), kind: "index", url: "", size: size("INDEX.md") },
         { file: "proyecto.md", title: idx.doc.title, kind: idx.doc.kind || "confluence", url: idx.doc.url, size: size("proyecto.md") },
         ...idx.items.filter((i) => i.file).map((i) => ({ file: i.file, title: i.title, kind: i.kind, url: i.url, size: size(i.file), ...(i.children && { children: i.children }), ...(i.section && { section: i.section }) })),
       ];
@@ -756,7 +757,7 @@ export function createContext({ dir, atlassian, L = (s, v) => (v ? s.replace(/\{
     // One file of the local copy, only one that the index lists (never a path from outside).
     read(project, file) {
       const known = this.files(project)?.files.some((f) => f.file === file);
-      if (!known) throw new Error(L("Ese fichero no está en el contexto"));
+      if (!known) throw new Error(L("context.file_not_context"));
       return fs.readFileSync(path.join(folder(project), file), "utf8");
     },
     // What Claude is told when a task starts: where things are, not what they say (a few hundred tokens at most).
@@ -784,7 +785,7 @@ export function createContext({ dir, atlassian, L = (s, v) => (v ? s.replace(/\{
         `Úsalo antes que Confluence, Jira o GitHub por MCP o por la web; para lo que no esté aquí, ve a la fuente.\n\n` +
         (idx.doc.repos.length ? `Repos del proyecto: ${idx.doc.repos.join(", ")}.\n` : "") +
         `Ficheros: proyecto.md (el documento), INDEX.md (el mapa)${list.length ? ",\n" + list.join("\n") : "."}` +
-        (others ? `\n\nEl documento tiene otros enlaces que no se descargan (${others}; Figma, Google Docs…): están en INDEX.md, en «${L("Otros enlaces (no descargados)")}». Si la tarea necesita uno y tienes un conector para leerlo, ábrelo.` : "");
+        (others ? `\n\nEl documento tiene otros enlaces que no se descargan (${others}; Figma, Google Docs…): están en INDEX.md, en «${L("context.other_links_not_downloaded")}». Si la tarea necesita uno y tienes un conector para leerlo, ábrelo.` : "");
     },
     // A review of the local copy for the people who keep the document: what may be missing, what may be left over, and
     // what is too short or too long. Only the index and the files on disk: no requests, no AI.
@@ -800,31 +801,31 @@ export function createContext({ dir, atlassian, L = (s, v) => (v ? s.replace(/\{
       const add = (kind, level, msg, file) => out.push({ kind, level, text: msg, ...(file && { file }) });
 
       // Missing: links that can't be read, what is usual in a project and isn't there, what didn't fit.
-      for (const i of idx.items.filter((x) => x.error)) add("falta", "warn", L("No se pudo descargar «{t}»: {e}", { t: i.title, e: i.error }), i.file);
-      if (idx.omitted) add("falta", "warn", L("{n} enlaces pasan del límite de {m} y no se descargan", { n: idx.omitted, m: MAX_ITEMS }));
+      for (const i of idx.items.filter((x) => x.error)) add("falta", "warn", L("context.couldnt_download_t_e", { t: i.title, e: i.error }), i.file);
+      if (idx.omitted) add("falta", "warn", L("context.n_links_go_past_limit", { n: idx.omitted, m: MAX_ITEMS }));
       const words = [...idx.items.map((i) => `${i.section || ""} ${i.title || ""}`), idx.doc.title].join("\n");
-      for (const a of AREAS) if (!a.re.test(words)) add("falta", "warn", L("No hay nada de {a}: ninguna sección ni página lo nombra", { a: L(a.name) }));
-      if (!idx.items.some((i) => i.kind === "jira" && i.epic)) add("falta", "warn", L("No enlaza ninguna épica de Jira"));
-      if (!(idx.doc.repos || []).length) add("falta", "warn", L("No dice qué repos tiene el proyecto (una sección «Repos» con org/repo)"));
+      for (const a of AREAS) if (!a.re.test(words)) add("falta", "warn", L("context.nothing_about_no_section_page", { a: L(a.name) }));
+      if (!idx.items.some((i) => i.kind === "jira" && i.epic)) add("falta", "warn", L("context.links_no_jira_epic"));
+      if (!(idx.doc.repos || []).length) add("falta", "warn", L("context.doesnt_say_which_repos_project"));
       const listed = idx.items.filter((i) => !i.file && !i.error).length;
-      if (listed) add("falta", "info", L("{n} enlaces no se descargan (Figma, Google Docs…): Claude solo los ve si tiene un conector", { n: listed }));
+      if (listed) add("falta", "info", L("context.n_links_arent_downloaded_figma", { n: listed }));
 
       // Left over: drafts and old pages, closed epics, the same page twice.
-      for (const i of idx.items.filter((x) => x.file && LEFTOVER_RE.test(x.title || ""))) add("sobra", "warn", L("«{t}» parece un borrador o una página antigua", { t: i.title }), i.file);
-      for (const i of idx.items.filter((x) => x.kind === "jira" && x.done && x.file)) add("sobra", "info", L("{t} está cerrada: ¿sigue haciendo falta?", { t: i.title }), i.file);
+      for (const i of idx.items.filter((x) => x.file && LEFTOVER_RE.test(x.title || ""))) add("sobra", "warn", L("context.t_looks_like_draft_old", { t: i.title }), i.file);
+      for (const i of idx.items.filter((x) => x.kind === "jira" && x.done && x.file)) add("sobra", "info", L("context.t_closed_still_needed", { t: i.title }), i.file);
       const byTitle = new Map();
       for (const i of files) { const k = String(i.title || "").trim().toLowerCase(); if (k) byTitle.set(k, [...(byTitle.get(k) || []), i]); }
-      for (const [, same] of byTitle) if (same.length > 1) add("sobra", "warn", L("Hay {n} páginas con el mismo título, «{t}»: ¿alguna repetida?", { t: same[0].title, n: same.length }), same[1].file);
+      for (const [, same] of byTitle) if (same.length > 1) add("sobra", "warn", L("context.there_n_pages_same_title", { t: same[0].title, n: same.length }), same[1].file);
 
       // Size: pages that say almost nothing, pages too long to read whole, pages cut.
       for (const i of files) {
-        if (i.chars > MAX_FILE) add("largo", "warn", L("«{t}» está cortada: pasa de {k} k caracteres", { t: i.title, k: MAX_FILE / 1000 }), i.file);
-        else if (i.chars > LONG_FILE) add("largo", "warn", L("«{t}» es muy larga (~{n} k tokens): partirla ayuda a leer solo lo que hace falta", { t: i.title, n: Math.round(tokens(i.chars) / 1000) }), i.file);
-        else if (i.chars < SHORT_FILE) add("corto", "warn", L("«{t}» casi no tiene texto: puede ser un esbozo o contenido que no se pudo leer (macros, incrustados)", { t: i.title }), i.file);
+        if (i.chars > MAX_FILE) add("largo", "warn", L("context.t_cut_goes_past_k", { t: i.title, k: MAX_FILE / 1000 }), i.file);
+        else if (i.chars > LONG_FILE) add("largo", "warn", L("context.t_very_long_n_k", { t: i.title, n: Math.round(tokens(i.chars) / 1000) }), i.file);
+        else if (i.chars < SHORT_FILE) add("corto", "warn", L("context.t_almost_no_text_may", { t: i.title }), i.file);
       }
       const downloaded = idx.items.filter((i) => i.file).length;
-      if (downloaded < 3) add("corto", "warn", L("El documento enlaza muy poco ({n} páginas o tickets): a Claude le faltará contexto", { n: downloaded }));
-      if (downloaded > BRIEF_FILES) add("largo", "info", L("Enlaza {n} ficheros: el mapa que recibe Claude lista unos {m} y el resto está en INDEX.md", { n: downloaded, m: BRIEF_FILES }));
+      if (downloaded < 3) add("corto", "warn", L("context.document_links_very_little_n", { n: downloaded }));
+      if (downloaded > BRIEF_FILES) add("largo", "info", L("context.links_n_files_map_claude", { n: downloaded, m: BRIEF_FILES }));
 
       const total = files.reduce((s, i) => s + i.chars, 0);
       const biggest = files.reduce((a, b) => (b.chars > a.chars ? b : a), files[0]);

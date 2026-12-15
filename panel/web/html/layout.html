@@ -1,0 +1,146 @@
+<div class="layout">
+  <aside id="side" aria-label="{{common.tasks}}">
+    <div class="colhead tabbar">
+      <div class="filters" role="tablist" id="filters"></div>
+      <span class="colbtns"><button type="button" class="iconbtn sm colmax" id="sideMax" data-col="side" aria-pressed="false" title="{{main.full_screen}}" aria-label="{{main.full_screen}}"><span data-oct="screen-full"></span></button><button type="button" class="iconbtn sm" id="sideHide" aria-label="{{main.hide_task_list}}" title="{{main.hide_task_list}}"><span data-oct="x"></span></button></span>
+    </div>
+    <div id="tasks"></div>
+    <div id="sideFoot" hidden></div>
+    <div class="colgrip" id="sideGrip" data-col="side" role="separator" aria-orientation="vertical" tabindex="0" aria-label="{{main.task_list_width_label}}" title="{{main.drag_change_width_double_click_title}}"></div>
+  </aside>
+
+  <div id="mainWrap">
+    <section id="termPane" hidden aria-label="{{common.console_2}}">
+      <div class="thead"><span data-oct="terminal"></span><span class="path" id="termPath"></span>
+        <button class="btn sm" type="button" id="termRestart" title="{{main.closes_console_opens_new_one_title}}">{{main.restart}}</button>
+        <button class="btn sm" type="button" id="termClose" title="{{main.hide_console_keeps_running_title}}" aria-label="{{main.hide_console_label}}"><span data-oct="x"></span></button></div>
+      <div id="termBox"></div>
+      <div class="colgrip" id="termGrip" data-col="term" role="separator" aria-orientation="vertical" tabindex="0" aria-label="{{main.console_width_label}}" title="{{main.drag_change_width_double_click_title}}"></div>
+    </section>
+    <div id="welcome" class="blank" style="align-self:center">
+      <span data-oct="comment-discussion"></span>
+      <h2>{{main.pick_task_start_new_one}}</h2>
+      <p id="welcomeText">Cada tarea es una sesión de Claude Code dentro de un proyecto de ~/dev.</p>
+      <button class="btn primary" type="button" id="welcomeNew"><span data-oct="plus"></span>{{common.new_task_2}}</button>
+    </div>
+
+    <div id="main" hidden>
+      <div class="pagehead">
+        <div class="crumbs">
+          <span class="identicon" id="heroAvatar"></span>
+          <span id="heroProject"></span><span class="sep">/</span>
+          <input id="title" aria-label="{{common.task_name}}" placeholder="{{main.name_task_placeholder}}">
+        </div>
+        <div class="actions">
+          <button id="stopBtn" class="btn sm danger" type="button" hidden><span data-oct="stop"></span><span class="lbl">{{main.stop}}</span></button>
+          <button id="consoleBtn" class="btn sm" type="button" aria-pressed="false" title="{{common.console_project_folder_alongside_what}}"><span data-oct="terminal"></span><span class="lbl">{{common.console_2}}</span></button>
+          <button id="chatBtn" class="btn sm" type="button" title="{{main.show_session_title}}"><span data-oct="comment-discussion"></span><span class="lbl">{{main.session}}</span></button>
+          <button id="panelBtn" class="btn sm" type="button" aria-pressed="true" title="{{common.show_hide_details_jira_panel}}"><span data-oct="panel-right"></span><span class="lbl">{{main.details}}</span></button>
+          <details class="menu" id="moreMenu"><summary class="btn sm" aria-label="{{main.more_actions}}" title="{{main.more_actions}}"><span data-oct="kebab-horizontal"></span></summary>
+            <div class="pop" role="menu">
+              <button id="sumBtn" type="button" role="menuitem"><span data-oct="history"></span>{{main.where_we}}</button>
+              <button id="termBtn" type="button" role="menuitem"><span data-oct="link-external"></span>{{main.open_session_terminal}}</button>
+              <button id="chromeBtn" type="button" role="menuitemcheckbox" aria-checked="false"><span data-oct="globe"></span><span id="chromeLbl">Claude in Chrome</span></button>
+              <button id="setBtn" type="button" role="menuitem"><span data-oct="gear"></span>{{main.task_settings}}</button>
+              <button id="forkBtn" type="button" role="menuitem"><span data-oct="git-branch"></span>{{main.fork_task}}</button>
+              <button id="toolsBtn" type="button" role="menuitem"><span data-oct="plug"></span>{{main.project_mcp_plugins_skills}}</button>
+              <button id="qualBtn" type="button" role="menuitem"><span data-oct="checklist"></span>{{common.quality_standards}}</button>
+              <hr>
+              <button id="archBtn" type="button" role="menuitem"><span data-oct="archive"></span>{{common.archive}}</button>
+            </div></details>
+        </div>
+        <div class="submeta">
+          <span id="stateLabel" class="state idle"></span>
+          <a class="jtag" id="heroJira" hidden target="_blank" rel="noopener noreferrer"></a>
+          <button class="btn sm" type="button" id="gitInit" hidden title="{{main.folder_not_git_creates_repository_title}}"><span data-oct="git-branch"></span>{{main.create_git_repository}}</button>
+          <span id="activity"></span>
+          <div id="repoBar" class="repobar" role="group" aria-label="{{main.repos_being_worked_label}}" hidden></div>
+        </div>
+      </div>
+      <nav class="tabnav" role="tablist">
+        <button type="button" role="tab" id="tabConv" aria-selected="true"><span data-oct="comment-discussion"></span>{{main.session}} <span class="counter num" id="cntConv">0</span></button>
+        <button type="button" role="tab" id="tabAsks" aria-selected="false"><span data-oct="tasklist"></span>{{main.what_asked}} <span class="counter num" id="cntAsks">0</span></button>
+        <details class="foldmenu" id="foldMenu"><summary title="{{main.which_tools_show_folded_conversation_title}}"><span data-oct="eye"></span>{{main.folding}}</summary>
+          <div class="pop"><b>{{main.folded_default}}</b><div id="foldOpts"></div></div></details>
+        <span class="colbtns"><button type="button" class="iconbtn sm colmax" id="chatMax" data-col="chat" aria-pressed="false" title="{{main.full_screen}}" aria-label="{{main.full_screen}}"><span data-oct="screen-full"></span></button><button type="button" class="iconbtn sm" id="chatHide" aria-label="{{main.hide_session}}" title="{{main.hide_session}}"><span data-oct="x"></span></button></span>
+      </nav>
+      <div class="content" id="scroller">
+        <div>
+          <div id="log"></div>
+          <ol class="asklist" id="askTab" hidden></ol>
+        </div>
+        <aside class="sidebar" id="memory" aria-label="{{main.details}}">
+          <div class="sbtabs tabbar" role="tablist">
+            <button type="button" role="tab" id="sbtDet" aria-selected="true">{{main.details}}</button>
+            <button type="button" role="tab" id="sbtJira" aria-selected="false" hidden>Jira <span class="counter num" id="cntJira" hidden></span></button>
+            <button type="button" role="tab" id="sbtGh" aria-selected="false" disabled title="{{main.open_task_see_github_repo_title}}"><span class="tablbl">GitHub</span> <span class="counter num" id="cntGh" hidden></span></button>
+            <button type="button" role="tab" id="sbtPro" aria-selected="false" hidden>{{common.project}}</button>
+            
+            <span class="colbtns"><button type="button" class="iconbtn sm colmax" id="rightMax" data-col="right" aria-pressed="false" title="{{main.full_screen}}" aria-label="{{main.full_screen}}"><span data-oct="screen-full"></span></button><button type="button" class="iconbtn sm" id="sbClose" aria-label="{{common.hide_panel}}" title="{{common.hide_panel}}"><span data-oct="x"></span></button></span>
+          </div>
+          <div id="sbDetails">
+            <details class="sb" data-k="qual" open><summary><span data-oct="chevron-down"></span><h2>{{common.quality}}</h2><button class="linkbtn" type="button" id="qualManage" title="{{main.standards_panel_checks_before_task_title}}"><span data-oct="checklist"></span>{{main.standards}}</button></summary><div id="sbQual"></div></details>
+            <details class="sb" data-k="ctx" open><summary><span data-oct="chevron-down"></span><h2>{{common.context}}</h2></summary><div id="sbContext"></div></details>
+            <details class="sb" data-k="tok" open><summary><span data-oct="chevron-down"></span><h2>{{main.tokens_session}}</h2></summary><dl id="sbTokens"></dl></details>
+            <details class="sb" data-k="agents" open id="sbAgentsBox" hidden><summary><span data-oct="chevron-down"></span><h2>{{common.subagents}}</h2></summary><ul id="sbAgents"></ul></details>
+            <details class="sb" data-k="ext" open><summary><span data-oct="chevron-down"></span><h2>{{main.mcp_skills}}</h2><button class="linkbtn" type="button" id="extManage" title="{{main.turn_mcp_plugins_skills_off_title}}"><span data-oct="plug"></span>{{main.manage}}</button></summary><ul class="ext" id="sbExt"></ul></details>
+          </div>
+          <div id="jira" hidden>
+            <div class="jbar">
+              <div class="jhead">
+                <div class="jseg" role="group" aria-label="{{main.which_issues_label}}">
+                  <button type="button" class="jscope" data-view="sprint" aria-pressed="false" title="{{main.everything_current_sprint_done_included_title}}">{{common.sprint}}</button>
+                  <button type="button" class="jscope" data-view="open" aria-pressed="true" title="{{main.what_open_whole_project_title}}">{{main.open}}</button>
+                  <button type="button" class="jscope" data-view="done" aria-pressed="false" title="{{main.what_already_done_whole_project_title}}">{{common.done}}</button></div>
+                <button type="button" class="iconbtn sm" id="jiraRefresh" title="{{main.reload_jira_title}}" aria-label="{{main.refresh_jira_label}}"><span data-oct="sync"></span></button>
+                <button type="button" class="iconbtn sm" id="jiraAdd" title="{{main.new_issue}}" aria-label="{{main.new_issue}}" aria-expanded="false" hidden><span data-oct="plus"></span></button></div>
+              <div class="jfilters" id="jiraFilters" hidden>
+                <input type="search" id="jiraQ" class="input" placeholder="{{main.text_key_placeholder}}" aria-label="{{main.search_jira_label}}" autocomplete="off" spellcheck="false">
+                <button type="button" class="jscope jmine" id="jiraMine" aria-pressed="false" title="{{main.only_ones_assigned_me_title}}">{{main.mine}}</button>
+                <select id="jiraEpic" class="input" aria-label="{{main.filter_epic_label}}" hidden><option value="">{{common.epics}}</option></select></div>
+            </div>
+            <div id="jiraBody"><div class="jnote">{{common.open_task_see_jira}}</div></div>
+          </div>
+          <div id="ghPane" hidden>
+            <div id="ghRepos" class="ghrepos" role="group" aria-label="{{common.workspace_repo}}" hidden></div>
+            <div id="ghBody"><div class="jnote">{{main.open_task_see_repo}}</div></div>
+          </div>
+          <div id="proPane" hidden>
+            <div class="prohead"><p id="proSub"></p>
+              <button type="button" class="btn sm" id="proTri" hidden><span data-oct="tasklist"></span>{{common.triage}}</button>
+              <button type="button" class="iconbtn sm" id="proRefresh" title="{{main.read_jira_github_again_title}}" aria-label="{{main.refresh_project_label}}"><span data-oct="sync"></span></button></div>
+            <div id="proBody"></div>
+          </div>
+        </aside>
+        <div class="colgrip" id="rightGrip" data-col="right" role="separator" aria-orientation="vertical" tabindex="0" aria-label="{{main.details_panel_width_label}}" title="{{main.drag_change_width_double_click_title}}"></div>
+      </div>
+      <div id="composer">
+        <button id="toBottom" class="btn sm" type="button" hidden title="{{main.go_end_conversation_title}}"><span data-oct="arrow-down"></span>{{main.go_end}}</button>
+        <div class="composer-inner">
+          <div id="pending"></div>
+          <div id="suggest" hidden></div>
+          <div id="delivery" role="status" hidden></div>
+          <div id="agentDock" hidden></div>
+          <div id="queue" hidden aria-live="polite"></div>
+          <div id="archBar" role="status" hidden><span data-oct="archive"></span><span><b>{{main.archived_task_deactivated}}</b> {{main.can_read_but_not_write}}</span>
+            <button id="unarchBtn" class="btn primary sm" type="button"><span data-oct="play"></span>{{common.turn_back}}</button></div>
+          <div class="editor">
+            <ul id="cmdPop" role="listbox" aria-label="{{main.commands_label}}" hidden></ul>
+            <div id="attach" hidden></div>
+            <textarea id="text" rows="2" placeholder="{{main.write_claude_placeholder}}" aria-label="{{main.message_claude_label}}"></textarea>
+            <footer>
+              <button class="chip clip" id="attachBtn" type="button" title="{{main.attach_files_images_can_also_title}}" aria-label="{{main.attach_files_label}}"><span data-oct="paperclip"></span></button>
+              <input type="file" id="attachInput" multiple hidden>
+              <label class="chip" id="modelChip"><span data-oct="cpu"></span><select id="model" aria-label="{{common.model}}"></select><span data-oct="chevron-down"></span></label>
+              <label class="chip" id="effortChip" title="{{main.how_much_claude_thinks_before_title}}"><span data-oct="pulse"></span><select id="effort" aria-label="{{main.effort_label}}"></select><span data-oct="chevron-down"></span></label>
+              <label class="chip" id="modeChip" title="{{common.how_much_claude_asks_before}}"><span data-oct="shield-check"></span><select id="mode" aria-label="{{main.permission_mode_label}}"></select><span data-oct="chevron-down"></span></label>
+              <span id="hint">{{common.enter_ctrl_enter_sends_shift}}</span>
+              <button id="sendBtn" class="btn primary sm" type="button">{{main.send}}</button>
+            </footer>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+

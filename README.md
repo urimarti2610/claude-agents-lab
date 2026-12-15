@@ -73,16 +73,34 @@ That installs what is missing, starts the server and opens <http://127.0.0.1:477
 your projects folder (`~/dev` by default), checks GitHub and, optionally, connects Jira. Spanish or English, in
 Preferences (it follows your browser).
 
+### As its own app
+
+Prefer an app with its own icon and window to a browser tab? Run this once, from the repo folder:
+
+```sh
+make start-mac      # macOS
+make start-linux    # Linux
+```
+
+| | What you get | For the native window |
+| --- | --- | --- |
+| **macOS** | `Claude Panel.app` in `~/Applications` (open it from Spotlight or keep it in the Dock). It starts the server if it isn't running. | The Command Line Tools: `xcode-select --install` |
+| **Linux** | *Claude Panel* in your apps menu, and the server starts when you log in (a systemd user service). | GTK 4, libadwaita and WebKitGTK 6 (Fedora: `gtk4 libadwaita webkitgtk6.0 python3-gobject`) |
+
+Both open the app when they finish. Without the native window's libraries it opens in a Chrome window of its own. Run the
+command again if you move the repo folder. Not available on Windows.
+
 **Rather let your AI do it?** Paste this into Claude Code:
 
-> Install Claude Panel (https://github.com/urimarti2610/claude-agents-lab) on my computer and get it ready to use with my projects. First check what it needs: Node 18 or later, pnpm, the `claude` command in PATH, python3 and, optionally, `gh` signed in. Clone the repo and start it with `panel/start.sh`. My projects live in the folder I tell you (`~/dev` by default; if it is another one, use `CLAUDE_PANEL_DEV`). On Linux, offer `make start-linux` so it starts at login; on macOS, `make start-mac`. If I use Jira, explain how to connect it from the Jira tab and how to link each folder to its project. Don't change anything in my projects. When you are done, open http://127.0.0.1:4777 and tell me which projects it found.
+> Install Claude Panel (https://github.com/urimarti2610/claude-agents-lab) on my computer and get it ready to use with my projects. First check what it needs: Node 18 or later, pnpm, the `claude` command in PATH, python3 and, optionally, `gh` signed in. Clone the repo and start it with `panel/start.sh`. My projects live in the folder I tell you (`~/dev` by default; if it is another one, use `CLAUDE_PANEL_DEV`). Offer to install it as its own app: `make start-linux` on Linux (it also starts at login), `make start-mac` on macOS. If I use Jira, explain how to connect it from the Jira tab and how to link each folder to its project. Don't change anything in my projects. When you are done, open http://127.0.0.1:4777 and tell me which projects it found.
 
 ### Every day
 
 | I want to… | Do this |
 | --- | --- |
 | Open it | `panel/start.sh` |
-| Have it start at login, in its own window | `make start-linux` or `make start-mac` |
+| Open it as its own app | `make start-mac` or `make start-linux` once, then the *Claude Panel* icon |
+| Have it start at login | Linux: `make start-linux` does it. macOS: [see the reference](docs/panel.md) |
 | Install it as an app from the browser | Chrome/Edge install icon in the address bar |
 | Stop it | `kill $(lsof -ti tcp:4777 -sTCP:LISTEN)` |
 | Change the port | `CLAUDE_PANEL_PORT=4800 panel/start.sh` |

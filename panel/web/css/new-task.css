@@ -1,0 +1,15 @@
+  /* new task dialog */
+  dialog { border: 0; border-radius: 12px; padding: 0; width: min(680px, 94vw); background: var(--canvas); color: var(--fg); box-shadow: var(--shadow-overlay); }
+  .jconn { display: grid; gap: 12px; }
+  .jconn p { margin: 0; color: var(--fg-muted); font-size: 13px; }
+  .jconn a { color: var(--accent); }
+  dialog::backdrop { background: rgb(1 4 9 / .5); }
+  .dlg > header { padding: 16px; border-bottom: 1px solid var(--border); }
+  .dlg > header h2 { margin: 0; font-size: 14px; font-weight: 600; }
+  .dlg .main { padding: 16px; display: grid; gap: 16px; }
+  .ctrow { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; font-size: 13px; }
+  .ctrow label { display: inline-flex; gap: 6px; align-items: center; }
+  .ctrow select.input, .ctrow input.input { width: auto; font-size: 13px; padding: 2px 8px; }
+  .ctrow select.input { padding-right: 28px; }
+  .ctrow input[type=range] { width: 120px; }
+  .ctprev { font-weight: 400; border: 1px solid var(--border-muted); border-radius: var(--radius); padding: 10px 12px; margin-top: 8px; display: grid; gap: 8px; }

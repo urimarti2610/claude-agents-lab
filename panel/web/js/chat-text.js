@@ -1,0 +1,42 @@
+// ---------- chat text: font, size and line height ----------
+// Density sets the space between entries and paragraphs, and a line height that the slider can fine-tune.
+const DENSITY = { compact: { lh: 1.4, gap: 8, par: 0.4 }, comfy: { lh: 1.6, gap: 14, par: 0.6 }, wide: { lh: 1.85, gap: 22, par: 0.9 } };
+const CHAT_TEXT_DEFAULT = { density: "comfy", font: "sans", name: "", size: 14, lh: 1.6, monoMine: true };
+let chatText = { ...CHAT_TEXT_DEFAULT, ...JSON.parse(localStorage.getItem("panelChatText") || "{}") };
+// null: the panel's own font.
+function fontStack(t) {
+  if (t.font === "serif") return 'Georgia, "Noto Serif", "DejaVu Serif", serif';
+  if (t.font === "mono") return "var(--mono)";
+  const name = t.font === "custom" ? t.name.replace(/["';{}()\\]/g, "").trim() : "";
+  return name ? `"${name}", system-ui, sans-serif` : null;
+}
+function applyChatText(t) {
+  const st = document.documentElement.style, f = fontStack(t);
+  f ? st.setProperty("--chat-font", f) : st.removeProperty("--chat-font");
+  st.setProperty("--chat-size", t.size + "px");
+  st.setProperty("--chat-lh", String(t.lh));
+  const d = DENSITY[t.density] || DENSITY.comfy;
+  st.setProperty("--chat-gap", d.gap + "px"); st.setProperty("--chat-par", d.par + "em");
+  st.setProperty("--mine-font", t.monoMine ? "var(--mono)" : "var(--chat-font, inherit)");
+}
+applyChatText(chatText);
+for (let n = 12; n <= 20; n++) { const o = el("option", null, n + " px"); o.value = n; $("#pSize").append(o); }
+function chatTextControls(t) {
+  $("#pFont").value = t.font; $("#pFontName").value = t.name; $("#pFontName").hidden = t.font !== "custom";
+  $("#pSize").value = t.size; $("#pLh").value = t.lh; $("#pLhOut").textContent = Number(t.lh).toFixed(2);
+  $("#pMonoMine").checked = t.monoMine;
+  $("#pDensity").dataset.v = t.density;
+  for (const b of $("#pDensity").children) b.setAttribute("aria-pressed", String(b.dataset.d === t.density));
+}
+const readChatText = () => ({ density: $("#pDensity").dataset.v || "comfy", font: $("#pFont").value, name: $("#pFontName").value, size: +$("#pSize").value, lh: +$("#pLh").value, monoMine: $("#pMonoMine").checked });
+for (const id of ["#pFont", "#pFontName", "#pSize", "#pLh", "#pMonoMine"]) $(id).addEventListener("input", () => {
+  const t = readChatText(); $("#pFontName").hidden = t.font !== "custom"; $("#pLhOut").textContent = t.lh.toFixed(2); applyChatText(t);
+});
+for (const b of $("#pDensity").children) b.onclick = () => {
+  const t = { ...readChatText(), density: b.dataset.d, lh: DENSITY[b.dataset.d].lh };
+  chatTextControls(t); applyChatText(t);
+};
+$("#pTextReset").onclick = () => { chatTextControls(CHAT_TEXT_DEFAULT); applyChatText(CHAT_TEXT_DEFAULT); };
+// Closing without Guardar goes back to what was saved.
+$("#prefsDlg").addEventListener("close", () => applyChatText(chatText));
+

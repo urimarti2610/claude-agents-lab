@@ -1,0 +1,106 @@
+// ---------- several PRs at once: direct actions (gh) or a task for Claude ----------
+const prSel = new Set(); let prSelFor = null, bulkCtx = null, bulkBusy = false;
+const bulkBox = el("div", "gbulk"); bulkBox.setAttribute("role", "region"); bulkBox.setAttribute("aria-label", L("github_bulk.actions_selected_prs"));
+function bulkButton(label, icon, fn, { danger, confirm } = {}) {
+  const b = el("button", "btn sm" + (danger ? " danger" : "")); b.type = "button";
+  if (icon) b.append(oct(icon));
+  b.append(document.createTextNode(label));
+  b.disabled = bulkBusy;
+  let armed = false, t;
+  b.onclick = () => {
+    // Hard to undo (merge, close): first click arms, second runs.
+    if (confirm && !armed) {
+      armed = true; b.lastChild.textContent = confirm; clearTimeout(t);
+      t = setTimeout(() => { armed = false; b.lastChild.textContent = label; }, 5000);
+      return;
+    }
+    clearTimeout(t); fn();
+  };
+  return b;
+}
+// A tab with nothing to show: icon and one line, centered.
+function gempty(icon, text) { const d = el("div", "gempty"); d.append(oct(icon), el("span", null, text)); return d; }
+function renderBulk() {
+  if (!bulkCtx) return;
+  const { g } = bulkCtx;
+  const sel = g.prs.filter((p) => prSel.has(p.number));
+  bulkBox.replaceChildren();
+  bulkBox.classList.toggle("idle", !sel.length);
+  const head = el("div", "gbtns");
+  const all = el("input"); all.type = "checkbox"; all.checked = sel.length === g.prs.length; all.indeterminate = sel.length > 0 && sel.length < g.prs.length;
+  all.setAttribute("aria-label", L("github_bulk.select_all"));
+  all.onchange = () => { all.checked ? g.prs.forEach((p) => prSel.add(p.number)) : prSel.clear(); refreshGh(); };
+  head.append(all, el("b", null, sel.length ? L(sel.length === 1 ? "github_bulk.n_selected" : "github_bulk.n_selected_2", { n: sel.length }) : L("github_bulk.select_several")));
+  bulkBox.append(head);
+  if (!sel.length) return;
+  const n = sel.length, list = sel.map((p) => "#" + p.number).join(" ");
+  const method = g.methods.includes(prefs.merge) ? prefs.merge : g.methods[0];
+  const direct = el("div", "gbtns");
+  if (method) direct.append(bulkButton(L("github_bulk.merge"), "git-merge", () => bulkDirect("merge", sel), { confirm: L("github_bulk.merge_n_m", { n, m: MERGE_LABEL[method].toLowerCase() }) }));
+  direct.append(
+    bulkButton(L("common.update_branch"), "sync", () => bulkDirect("update-branch", sel)),
+    bulkButton(L("common.close"), "x", () => bulkDirect("close", sel), { danger: true, confirm: L("github_bulk.close_n_without_merging", { n }) }),
+  );
+  const claude = el("div", "gbtns");
+  claude.append(el("span", "muted", L("github_bulk.claude")),
+    bulkButton(L("common.review"), "eye", () => bulkClaude("review", sel)),
+    bulkButton(L("github_bulk.merge_sequence"), "sparkle-fill", () => bulkClaude("merge", sel)),
+    bulkButton(L("common.fix"), "tools", () => bulkClaude("fix", sel)));
+  bulkBox.append(direct, claude, el("div", "jnote", L("github_bulk.list_direct_actions_run_panel", { list })));
+}
+// One after another, in list order, so a merge can't race the next one.
+async function bulkDirect(action, sel) {
+  const { g, project, repo } = bulkCtx;
+  const method = g.methods.includes(prefs.merge) ? prefs.merge : g.methods[0];
+  bulkBusy = true; renderBulk();
+  const ok = [], bad = [];
+  for (const p of sel) {
+    toast(`#${p.number}…`, 60_000, "info");
+    try {
+      const body = { project, repo, number: p.number };
+      if (action === "merge") {
+        if (p.draft) throw new Error(L("github_bulk.draft"));
+        if (!MERGEABLE.has(p.state)) throw new Error(STATE_NOTE[p.state] || L("github_bulk.github_wont_merge_right_now"));
+        const r = await api("/api/gh/merge", { ...body, method, deleteBranch: true, jiraKey: p.jiraKey || "" });
+        ok.push(`#${p.number}${r.jiraStatus ? ` (${r.jiraKey} → ${r.jiraStatus})` : r.jiraNote ? ` (${r.jiraNote})` : ""}`);
+      } else {
+        await api(`/api/gh/${action}`, body);
+        ok.push("#" + p.number);
+      }
+      prSel.delete(p.number);
+    } catch (e) { bad.push(`#${p.number}: ${e.message}`); }
+  }
+  bulkBusy = false;
+  const verb = L({ merge: "github_bulk.merged", close: "github_bulk.closed", "update-branch": "github_bulk.updated" }[action]);
+  toast([ok.length && `${verb}: ${ok.join(", ")}`, bad.length && L("github_bulk.failed_x", { x: bad.join(" · ") })].filter(Boolean).join(" — "), bad.length ? 12_000 : 6000, bad.length ? (ok.length ? "warning" : "error") : "success");
+  refreshGh(true); if (action === "merge") refreshJira(true);
+}
+// A new task that works through the selected PRs; you follow it in its own chat.
+async function bulkClaude(kind, sel) {
+  const { g, project, repo } = bulkCtx;
+  const method = g.methods.includes(prefs.merge) ? prefs.merge : g.methods[0] || "squash";
+  const lines = sel.map((p) => `- #${p.number} "${p.title}" (${p.branch} → ${p.base})${p.draft ? L("github_bulk.draft_2") : ""}` +
+    `${p.checks.fail ? L("github_bulk.failing_x", { x: p.checks.failed.join(", ") }) : ""}${STATE_NOTE[p.state] && p.state !== "DRAFT" ? ` [${STATE_NOTE[p.state]}]` : ""}` +
+    `${p.jiraKey ? ` [Jira ${p.jiraKey}]` : ""} ${p.url}`).join("\n");
+  const nums = sel.map((p) => "#" + p.number).join(", ");
+  const T = {
+    review: {
+      title: L("github_bulk.review_nums", { nums }), worktree: false, mode: "default",
+      text: L("github_bulk.review_these_prs_repo_lines", { repo: g.repo, lines }),
+    },
+    merge: {
+      title: L("github_bulk.merge_nums", { nums }), worktree: true, mode: "default",
+      text: L("github_bulk.merge_these_prs_repo_one", { repo: g.repo, method, lines }),
+    },
+    fix: {
+      title: L("github_bulk.fix_nums", { nums }), worktree: true, mode: prefs.mode, ...newModel(),
+      text: L("github_bulk.these_prs_repo_cannot_merged", { repo: g.repo, lines }),
+    },
+  }[kind];
+  try {
+    const { id } = await api("/api/chats", { project, repo: state.projects.find((x) => x.name === project)?.workspace ? repo : "", title: T.title.slice(0, 80), text: T.text, sources: sel.map((p) => ghKey(g, "#" + p.number)), mode: T.mode, worktree: T.worktree });
+    toast(L(kind === "merge" ? "github_bulk.task_created_propose_plan_first" : "common.task_created"), 6000);
+    prSel.clear();
+    await refreshState(); openChat(id); location.hash = id;
+  } catch (e) { toast(e.message, 6000, "error"); }
+}

@@ -1,0 +1,15 @@
+  /* self-update when the app opens: covers the window until the new server is up */
+  .updating { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; background: var(--canvas); }
+  .updating[hidden] { display: none; }
+  .updbar { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 60; display: flex; gap: 10px; align-items: center; max-width: min(760px, 94vw);
+    padding: 8px 8px 8px 14px; border-radius: 999px; background: var(--canvas); border: 1px solid var(--accent); box-shadow: var(--shadow-overlay); font-size: 13px; }
+  .updbar > .oct { color: var(--accent); flex: none; }
+  .updating > div { display: grid; justify-items: center; gap: 10px; text-align: center; }
+  .updating svg { width: 28px; height: 28px; color: var(--accent); }
+  .updating b { font-size: 16px; font-weight: 600; }
+  .updating span { color: var(--fg-muted); font-size: 13px; }
+  .iconbtn.busy svg { animation: spin 1.2s linear infinite; }
+  [aria-busy="true"] { opacity: .55; transition: opacity .15s; }
+  .jnote.loading { display: flex; gap: 6px; align-items: center; }
+  @media (prefers-reduced-motion: reduce) { .spin, .iconbtn.busy svg { animation: none; } }
+  .identicon { width: 20px; height: 20px; border-radius: 4px; display: inline-grid; place-items: center; flex: none; color: #fff; font-size: 11px; font-weight: 700; background: hsl(var(--h) 48% 46%); }

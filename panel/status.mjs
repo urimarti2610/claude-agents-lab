@@ -8,6 +8,7 @@
 // where the files are: the owner's rule is that tasks never get big context inline.
 //
 // Read only: Jira and GitHub are only asked. Whatever goes outward is drafted in the folder, never published.
+import { sourceL } from "./i18n/index.mjs";
 import { stateOf } from "./flow.mjs";
 import fs from "node:fs";
 import path from "node:path";
@@ -34,35 +35,34 @@ const cats = () => ({ new: { issues: 0, points: 0 }, indeterminate: { issues: 0,
 // The Claude actions of the screen, in two groups. PM sees "product" first, EM sees "team" first; both see both.
 // `out`: the draft's file name in the folder. `needs`: extra data gathered only for that action.
 export const ESTADO_ACTIONS = {
-  stakeholders: { group: "product", title: "Informe para stakeholders", out: "informe-stakeholders.md" },
-  release: { group: "product", title: "Notas de la release", out: "notas-release.md", needs: ["merged"] },
-  readiness: { group: "product", title: "Tickets sin criterios de aceptación o sin diseño", out: "tickets-sin-criterios.md", needs: ["tickets"] },
-  docs: { group: "product", title: "Documentación que falta", out: "documentacion-que-falta.md" },
-  sprint: { group: "team", title: "Informe del sprint", out: "informe-sprint.md" },
-  daily: { group: "team", title: "Preparar la daily", out: "daily.md" },
-  retro: { group: "team", title: "Preparar la retro", out: "retro.md" },
-  stuck: { group: "team", title: "Qué lleva días parado y por qué", out: "parado.md" },
-  message: { group: "team", title: "Mensaje al equipo", out: "mensaje-equipo.md" },
+  stakeholders: { group: "product", title: "status.stakeholder_report", out: "informe-stakeholders.md" },
+  release: { group: "product", title: "status.release_notes", out: "notas-release.md", needs: ["merged"] },
+  readiness: { group: "product", title: "status.tickets_without_acceptance_criteria_design", out: "tickets-sin-criterios.md", needs: ["tickets"] },
+  docs: { group: "product", title: "status.missing_documentation", out: "documentacion-que-falta.md" },
+  sprint: { group: "team", title: "status.sprint_report", out: "informe-sprint.md" },
+  daily: { group: "team", title: "status.prepare_daily", out: "daily.md" },
+  retro: { group: "team", title: "status.prepare_retro", out: "retro.md" },
+  stuck: { group: "team", title: "status.what_been_stuck_days_why", out: "parado.md" },
+  message: { group: "team", title: "status.message_team", out: "mensaje-equipo.md" },
 };
 // What each action asks for. Short: the data is in the files.
 export const WHAT = {
-  stakeholders: "Escribe un informe para stakeholders de {p}: avance de las épicas, riesgos y fechas, en lenguaje de negocio.",
-  release: "Redacta las notas de la release de {p} con lo terminado y los PRs fusionados: qué cambia para quien lo usa, agrupado.",
-  readiness: "Revisa los tickets abiertos de {p} sin criterios de aceptación o sin diseño (tickets.json): propón los criterios que faltan o a quién pedir el diseño.",
-  docs: "Busca la documentación que le falta a {p} (épicas que el documento compartido no menciona, enlaces que fallan, huecos) y redacta lo que falta o la petición a quien deba darlo.",
-  sprint: "Escribe el informe del sprint de {p}: avance, alcance añadido, bloqueos y riesgo de no llegar a la fecha.",
-  daily: "Prepara la daily de {p}: por persona, qué se movió desde ayer, en qué está y qué la bloquea, y los temas a hablar.",
-  retro: "Prepara la retro del sprint de {p}: qué fue bien y qué no, con datos (alcance añadido, bloqueos, lo parado) y preguntas para el equipo.",
-  stuck: "Averigua qué lleva días parado en {p} (tickets en curso sin moverse, PRs sin revisión) y por qué, con git y gh; propón cómo desbloquearlo.",
-  message: "Redacta un mensaje al equipo de {p} sobre cómo va el sprint: corto, claro y con lo que necesita cada uno.",
+  stakeholders: "status.write_stakeholder_report_p_epic",
+  release: "status.draft_release_notes_p_what",
+  readiness: "status.review_open_tickets_p_without",
+  docs: "status.find_documentation_p_missing_epics",
+  sprint: "status.write_sprint_report_p_progress",
+  daily: "status.prepare_daily_p_per_person",
+  retro: "status.prepare_sprint_retro_p_what",
+  stuck: "status.find_out_what_been_stuck",
+  message: "status.draft_message_p_team_about",
 };
-export const TAIL = "Los datos ya los ha reunido el panel en {dir}: empieza por ESTADO.md. Deja el borrador en drafts/{out} de esa carpeta. " +
-  "Lo que vaya fuera (Jira, Confluence, mensajes) es solo un borrador: pregúntame antes de publicar nada.";
+export const TAIL = "status.panel_already_gathered_data_dir";
 
 /** The task's first message: what to produce and where the files are, a few hundred characters. */
-export function actionMessage(action, { project, folder, L = (s, v) => s.replace(/\{(\w+)\}/g, (_, k) => v?.[k] ?? "") }) {
+export function actionMessage(action, { project, folder, L = sourceL }) {
   const a = ESTADO_ACTIONS[action];
-  if (!a) throw new Error(L("Acción no válida"));
+  if (!a) throw new Error(L("common.invalid_action"));
   return L(WHAT[action], { p: String(project).slice(0, 60) }) + " " + L(TAIL, { dir: folder, out: a.out });
 }
 
@@ -209,7 +209,7 @@ function descriptionHasCriteria(md) {
  * jira: the jira.mjs client (its `cached`, shared with the Jira tab). gh(args) → stdout, run with execFile.
  * dir: where each action's folder goes.
  */
-export function createStatus({ jira, gh, dir, L = (s, v) => (v ? s.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? "") : s), now = () => Date.now() }) {
+export function createStatus({ jira, gh, dir, L = sourceL, now = () => Date.now() }) {
   const search = (cfg, body, ttl = 60_000) => jira.cached(cfg, "/rest/api/3/search/jql", ttl, body);
 
   async function fields(cfg) {
@@ -224,11 +224,11 @@ export function createStatus({ jira, gh, dir, L = (s, v) => (v ? s.replace(/\{(\
   async function activeSprint(cfg, key) {
     const boards = await jira.cached(cfg, `/rest/agile/1.0/board?projectKeyOrId=${encodeURIComponent(key)}&maxResults=50`, 600_000).catch(() => ({}));
     const board = boards.values?.find((b) => b.location?.projectKey === key) || boards.values?.[0];
-    if (!board) return { none: L("{k} no tiene tablero", { k: key }) };
+    if (!board) return { none: L("status.k_no_board", { k: key }) };
     const r = await jira.cached(cfg, `/rest/agile/1.0/board/${board.id}/sprint?state=active`, 60_000).catch(() => null);
-    if (!r) return { none: L("El tablero de {k} no tiene sprints", { k: key }) };
+    if (!r) return { none: L("common.k_board_no_sprints", { k: key }) };
     const list = (r.values || []).sort((a, b) => String(a.endDate).localeCompare(String(b.endDate)));
-    if (!list.length) return { none: L("No hay ningún sprint en curso.") };
+    if (!list.length) return { none: L("common.no_sprint_running") };
     return { sprint: list[0], others: list.slice(1).map((s) => s.name), board: board.id };
   }
 
@@ -236,7 +236,7 @@ export function createStatus({ jira, gh, dir, L = (s, v) => (v ? s.replace(/\{(\
   async function sprint(cfg, key, blockedKeys = []) {
     const a = await activeSprint(cfg, key);
     if (a.none) return { none: a.none };
-    if (!/^\d{1,12}$/.test(String(a.sprint.id))) throw new Error(L("Sprint no válido"));
+    if (!/^\d{1,12}$/.test(String(a.sprint.id))) throw new Error(L("common.invalid_sprint"));
     const f = await fields(cfg);
     const want = ["summary", "status", "issuetype", "assignee", "created", "updated", "statuscategorychangedate", ...f.sp];
     const issues = [];
@@ -353,7 +353,7 @@ export function createStatus({ jira, gh, dir, L = (s, v) => (v ? s.replace(/\{(\
     /** Writes the gathered data for one action and returns its id, folder and Claude's first message. */
     write(project, action, data) {
       const a = ESTADO_ACTIONS[action];
-      if (!a) throw new Error(L("Acción no válida"));
+      if (!a) throw new Error(L("common.invalid_action"));
       const slug = String(project).replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^[.-]+/, "").slice(0, 40) || "proyecto";
       const id = `${slug}-${crypto.randomBytes(4).toString("hex")}`;
       const folder = path.join(dir, id);

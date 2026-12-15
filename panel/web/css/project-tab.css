@@ -1,0 +1,73 @@
+  /* Proyecto tab: one folding Box per section, ordered by role; without a project document, how to add one */
+  #proPane { display: grid; gap: 12px; min-width: 0; }
+  #proBody { display: grid; gap: 12px; min-width: 0; }
+  #proTri { flex: none; }
+  .proempty { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--border); border-radius: 6px; font-size: 13px; line-height: 1.5; min-width: 0; overflow-wrap: anywhere; }
+  .proempty h3 { margin: 0; font-size: 14px; font-weight: 600; }
+  .proempty p { margin: 0; color: var(--fg-muted); }
+  .proempty ol { margin: 0; padding-left: 20px; display: grid; gap: 12px; }
+  .proempty li > .btn, .proempty li > .plink { margin-top: 8px; }
+  .proempty pre { margin: 8px 0 0; padding: 8px 12px; font: 12px/1.5 var(--mono); background: var(--canvas-subtle); border: 1px solid var(--border-muted); border-radius: 6px; white-space: pre-wrap; }
+  #proTri > .oct { margin-right: 6px; }
+  #proPane .jnote { font-size: 12px; color: var(--fg-muted); }
+  .prohead { display: flex; align-items: center; gap: 4px 8px; min-width: 0; }
+  .prohead > p { margin: 0 auto 0 0; color: var(--fg-muted); min-width: 0; overflow-wrap: anywhere; }
+  .pvbox { border: 1px solid var(--border); border-radius: 6px; min-width: 0; }
+  .pvbox > summary { list-style: none; cursor: pointer; padding: 8px 12px; background: var(--canvas-subtle); border-radius: 6px; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 4px 8px; flex-wrap: wrap; }
+  .pvbox > summary::-webkit-details-marker { display: none; }
+  .pvbox[open] > summary { border-bottom: 1px solid var(--border); border-radius: 6px 6px 0 0; }
+  .pvbox > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .pvbox > summary .oct { color: var(--fg-muted); }
+  .pvbox:not([open]) > summary > .oct:first-child { transform: rotate(-90deg); }
+  .pvbox > summary small { flex-basis: 100%; font-weight: 400; font-size: 12px; color: var(--fg-muted); }
+  .pvbody { padding: 4px 12px 8px; min-width: 0; }
+  .pvbody > .jnote { padding: 8px 0; }
+  .pvbody h4 { margin: 10px 0 0; font-size: 12px; font-weight: 600; color: var(--fg-muted); }
+  .pvbody .jissue:last-child { border-bottom: 0; }
+  .pvbody .jissue .jtop { flex-wrap: wrap; }
+  .pvbody .jissue .jmeta { white-space: normal; }
+  .pvbody .jsum { overflow-wrap: anywhere; }
+  .pvtag { font-size: 11px; font-weight: 500; padding: 0 7px; border-radius: 2em; line-height: 18px; white-space: nowrap; border: 1px solid currentColor; }
+  .pvtag.danger { color: var(--danger); background: var(--danger-subtle); }
+  .pvtag.attention { color: var(--attention); background: var(--attention-subtle); }
+  .pvby { font-size: 12px; color: var(--fg-muted); display: flex; flex-wrap: wrap; gap: 4px 8px; }
+  .pvby a { font-family: var(--mono); color: var(--accent); text-decoration: none; }
+  .pvall { display: grid; gap: 4px; padding: 0 0 10px; font-size: 13px; }
+  .pvprog { display: grid; grid-template-columns: minmax(60px, 1fr) auto; gap: 8px; align-items: center; font-size: 12px; color: var(--fg-muted); }
+  .pvprog .bar > i { background: var(--success); }
+  .pvform { padding: 12px; display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
+  .pvform .field { min-width: 0; }
+  .pvform .input { width: 100%; min-width: 0; max-width: 100%; }
+  .pvform .jbtns { display: flex; gap: 8px; flex-wrap: wrap; }
+  /* Project status: sprint, context health, PRs and the Claude actions (EM / PM) */
+  .esline { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 8px 0 4px; font-size: 13px; min-width: 0; overflow-wrap: anywhere; }
+  .esline .muted { color: var(--fg-muted); font-size: 12px; }
+  .esline .linkbtn { margin: 0; display: inline-flex; gap: 4px; align-items: center; }
+  .esbar { display: flex; gap: 2px; height: 8px; border-radius: 6px; overflow: hidden; background: var(--track); margin: 8px 0 6px; }
+  .esbar i { display: block; height: 100%; }
+  .eslegend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; font-weight: 600; }
+  .eslegend span { display: inline-flex; align-items: center; gap: 6px; }
+  .eslegend span::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+  .eslegend em { font-style: normal; font-weight: 400; color: var(--fg-muted); }
+  .esstats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 12px 0 4px; }
+  .esstat { padding-left: 12px; border-left: 1px solid var(--border-muted); min-width: 0; }
+  .esstat:nth-child(odd) { padding-left: 0; border-left: 0; }
+  .esstat b { display: block; font-size: 20px; line-height: 28px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .esstat.warn b { color: var(--attention); }
+  .esstat.bad b { color: var(--danger); }
+  .esstat span { font-size: 12px; color: var(--fg-muted); }
+  .esmore { margin-top: 8px; border-top: 1px solid var(--border-muted); }
+  .esmore > summary { cursor: pointer; font-size: 12px; font-weight: 600; color: var(--fg-muted); padding: 8px 0 4px; }
+  .esacts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin: 6px 0 8px; }
+  .esact { text-align: left; font: inherit; display: grid; align-content: start; gap: 2px; padding: 8px 12px; border: 1px solid var(--btn-border); border-radius: 6px; background: var(--btn); color: var(--fg); cursor: pointer; min-width: 0; }
+  .esact:hover { background: var(--btn-hover); }
+  .esact:disabled { opacity: .6; cursor: progress; }
+  .esact:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .esact b { font-size: 13px; font-weight: 600; }
+  .esact span { font-size: 12px; color: var(--fg-muted); }
+  /* The team's board only feeds the triage, for EM and PM. */
+  body:not([data-role="em"]):not([data-role="pm"]) #pBoardBox { display: none; }
+  /* EM / PM: what is for developers in Detalles goes below (and starts folded, see estadoRoleDefaults) */
+  body[data-role="em"] #sbDetails:not([hidden]), body[data-role="pm"] #sbDetails:not([hidden]) { display: flex; flex-direction: column; }
+  body[data-role="em"] #sbDetails > [data-k="qual"], body[data-role="pm"] #sbDetails > [data-k="qual"],
+  body[data-role="em"] #sbDetails > [data-k="ext"], body[data-role="pm"] #sbDetails > [data-k="ext"] { order: 1; }

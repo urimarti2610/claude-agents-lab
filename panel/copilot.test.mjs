@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { isCopilot, copilotState, copilotPrompt, requestError, INLINE_MAX } from "./copilot.mjs";
+import { translate } from "./i18n/index.mjs";
 
 const SHA = "a".repeat(40), OLD = "b".repeat(40);
 const pr = (sha = SHA) => ({ head: { sha, ref: "agent/x" }, state: "open", requested_reviewers: [] });
@@ -102,8 +103,8 @@ test("no comments", () => {
 });
 
 test("translated through L", () => {
-  const L = (s, v) => "EN:" + s.replace(/\{(\w+)\}/g, (_, k) => v[k]);
-  assert.match(copilotPrompt({ repo: "o/r", number: 7, branch: "b", comments: [{ path: "a", line: 1, body: "x" }] }, L).text, /^EN:Copilot/);
+  const L = (key, vars) => translate("en", key, vars);
+  assert.match(copilotPrompt({ repo: "o/r", number: 7, branch: "b", comments: [{ path: "a", line: 1, body: "x" }] }, L).text, /^Copilot reviewed PR #7/);
 });
 
 test("errors that mean Copilot can't review here get a clear message", () => {

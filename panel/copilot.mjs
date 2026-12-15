@@ -1,7 +1,7 @@
 // GitHub Copilot code review on a task's PR: where it stands, and the message that hands its comments to Claude.
 // Pure functions over the REST answers (`gh api …`), so they can be tested without GitHub. The server does the calls.
+import { sourceL } from "./i18n/index.mjs";
 
-const plainL = (s, v) => (v ? s.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? "") : s);
 
 // Copilot shows up under several logins: "Copilot" (requested reviewer, inline comments),
 // "copilot-pull-request-reviewer[bot]" (the review itself, REST) and without "[bot]" (GraphQL).
@@ -59,29 +59,28 @@ const clip = (s, n) => (s.length > n ? s.slice(0, n) + "…" : s);
 // The message for Claude. Few, short comments go inline; otherwise `file` (the full list as Markdown) goes in a file
 // the server writes in the panel's data folder and attaches, and the message only says so.
 // Returns { text, file } where file is null or the Markdown to write.
-export function copilotPrompt({ repo, number, branch, comments }, L = plainL) {
+export function copilotPrompt({ repo, number, branch, comments }, L = sourceL) {
   const v = { n: number, b: branch, repo, count: comments.length };
-  const ask = L("Arregla lo que tenga razón. Con lo que no estés de acuerdo, no lo cambies: dime en una línea por qué. " +
-    "Prueba, haz commit y push a {b}. No contestes ni resuelvas los hilos en GitHub. No hagas merge.", v);
-  if (!comments.length) return { text: L("Copilot ha revisado el PR #{n} ({b}) de {repo} y no ha dejado comentarios en el código.", v), file: null };
+  const ask = L("copilot.fix_what_right_about_where", v);
+  if (!comments.length) return { text: L("copilot.copilot_reviewed_pr_n_b", v), file: null };
   const inline = comments.map((c, i) => `${i + 1}. ${where(c)}${c.outdated ? " (outdated)" : ""}\n${c.body.replace(/^/gm, "   ")}`).join("\n\n");
   if (comments.length <= INLINE_MAX && inline.length <= INLINE_CHARS) {
-    return { text: L("Copilot ha revisado el PR #{n} ({b}) de {repo} y ha dejado {count} comentario(s):", v) + "\n\n" + inline + "\n\n" + ask, file: null };
+    return { text: L("copilot.copilot_reviewed_pr_n_b_repo", v) + "\n\n" + inline + "\n\n" + ask, file: null };
   }
   const file = [`# Copilot review: ${repo}#${number} (${branch})`, "",
     ...comments.map((c, i) => `## ${i + 1}. ${where(c)}${c.outdated ? " (outdated)" : ""}\n\n${c.body}\n${c.url ? `\n${c.url}\n` : ""}`)].join("\n");
-  return { text: L("Copilot ha revisado el PR #{n} ({b}) de {repo} y ha dejado {count} comentarios. Están en el archivo adjunto (archivo:línea y texto de cada uno).", v) + "\n\n" + ask, file };
+  return { text: L("copilot.copilot_reviewed_pr_n_b_repo_left", v) + "\n\n" + ask, file };
 }
 
 // What gh says when Copilot can't be asked, turned into something the person can act on; null when it's another error.
-export function requestError(message, L = plainL) {
+export function requestError(message, L = sourceL) {
   const m = String(message || "");
   if (/copilot/i.test(m) && /(not (available|enabled|supported)|not a collaborator|could not (resolve|find)|unknown|does not have|no access|plan|license|subscription|not found)/i.test(m) ||
       /reviews? may only be requested from collaborators/i.test(m) && /copilot/i.test(m)) {
-    return L("Copilot no puede revisar PR en este repo o con tu cuenta (hace falta Copilot con revisión de código activada). Detalle: {m}", { m: clip(m, 200) });
+    return L("copilot.copilot_cant_review_prs_repo", { m: clip(m, 200) });
   }
   if (/unknown flag|@copilot.*not supported|enterprise server/i.test(m)) {
-    return L("Tu versión de gh no sabe pedir revisión a Copilot: actualiza gh (2.80 o más nueva). Detalle: {m}", { m: clip(m, 200) });
+    return L("copilot.gh_version_cant_request_review", { m: clip(m, 200) });
   }
   return null;
 }

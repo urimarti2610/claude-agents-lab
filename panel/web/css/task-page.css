@@ -1,0 +1,77 @@
+  /* ---- task page ---- */
+  #mainWrap { min-height: 0; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
+  #mainWrap.withTerm { grid-template-columns: minmax(0, 1fr) var(--term-w, minmax(min(380px, 50%), 46%)); }
+  #mainWrap > #welcome, #mainWrap > #main { grid-column: 1; grid-row: 1; }
+  /* min-width 0 + overflow hidden: the terminal's own width must never widen the pane (it pushed the close button off-screen);
+     the pane sets the size and xterm's fit follows it. */
+  #termPane { position: relative; grid-column: 2; grid-row: 1; display: grid; grid-template-rows: auto minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); min-height: 0; min-width: 0; overflow: hidden; border-left: 1px solid var(--border); background: #0d1117; }
+  #termPane[hidden] { display: none; }
+  #termBox { min-width: 0; min-height: 0; overflow: hidden; }
+  #termPane .thead > .btn { flex: none; }
+  #termPane .thead { display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: var(--canvas-subtle); border-bottom: 1px solid var(--border); font-size: 12px; color: var(--fg-muted); }
+  #termPane .thead .path { font-family: var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-right: auto; }
+  #termBox { min-height: 0; padding: 6px 0 0 8px; }
+  #main { display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; min-height: 0; }
+  #main.projmode { grid-template-rows: auto minmax(0, 1fr) auto; }
+  .pagehead { padding: 16px 24px 8px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; align-items: start; }
+  .crumbs { display: flex; align-items: center; gap: 8px; font-size: 20px; min-width: 0; }
+  .crumbs .identicon { width: 24px; height: 24px; font-size: 13px; border-radius: 6px; }
+  #heroProject { color: var(--accent); white-space: nowrap; }
+  .crumbs .sep { color: var(--fg-muted); }
+  #title { font: inherit; font-weight: 600; color: var(--fg); border: 1px solid transparent; border-radius: var(--radius); background: transparent; padding: 0 6px; margin-left: -6px; min-width: 0; flex: 1; }
+  #title:hover { border-color: var(--border); }
+  #title:focus { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: -1px; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+  .submeta { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; color: var(--fg-muted); min-width: 0; }
+  button.branch { border: 0; cursor: pointer; }
+  button.branch:hover { filter: brightness(.95); text-decoration: underline; }
+  .gitpop { position: fixed; z-index: 30; width: 320px; background: var(--canvas); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow-overlay); padding: 10px; display: grid; gap: 8px; font-size: 13px; }
+  .gitpop .gst { color: var(--fg-muted); font-size: 12px; display: flex; flex-wrap: wrap; gap: 4px 10px; }
+  .gitpop .gst b { color: var(--fg); font: 600 12px var(--mono); }
+  .gitpop .gchoice { display: grid; gap: 6px; padding: 8px; border: 1px solid var(--attention); border-radius: var(--radius); background: var(--attention-subtle); font-size: 12px; }
+  .gitpop .gacts { display: flex; gap: 6px; flex-wrap: wrap; }
+  .gitpop .glist { max-height: 220px; overflow: auto; display: grid; border: 1px solid var(--border-muted); border-radius: var(--radius); }
+  .gitpop .glist button { font: 12px var(--mono); text-align: left; background: none; border: 0; padding: 5px 8px; cursor: pointer; color: var(--fg); display: flex; gap: 6px; align-items: center; }
+  .gitpop .glist button:hover, .gitpop .glist button:focus-visible { background: var(--row-hover); }
+  .gitpop .glist button[aria-current="true"] { color: var(--accent); font-weight: 600; }
+  .jtag { display: inline-flex; align-items: center; gap: 3px; flex: none; font: 600 11px var(--mono); color: #fff; background: #0c66e4; padding: 1px 6px; border-radius: 2em; text-decoration: none; vertical-align: 1px; margin-right: 6px; }
+  a.jtag:hover { background: #0055cc; }
+  .jtag .oct { width: 12px; height: 12px; }
+  .submeta .jtag { font-size: 12px; padding: 2px 8px; margin-right: 0; }
+  .jowner { display: flex; align-items: center; gap: 6px; width: 100%; margin-top: 6px; padding: 6px 8px; border: 1px solid var(--accent); border-left-width: 3px; border-radius: var(--radius); background: var(--accent-subtle); color: var(--fg); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
+  .jowner:hover { filter: brightness(.97); }
+  .jowner b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .jowner .st { margin-left: auto; color: var(--fg-muted); white-space: nowrap; }
+  .jowner.arch { border-style: dashed; border-left-style: solid; background: var(--canvas-subtle); }
+  .branch { display: inline-flex; align-items: center; gap: 4px; font: 12px var(--mono); color: var(--accent); background: var(--accent-subtle); padding: 2px 6px; border-radius: var(--radius); }
+  #activity { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; display: inline-flex; gap: 6px; align-items: center; font: 12px var(--mono); }
+  .tabnav { display: flex; gap: 8px; padding: 0 24px; border-bottom: 1px solid var(--border); }
+  .tabnav button { font: inherit; background: none; border: 0; padding: 8px 8px 10px; color: var(--fg); cursor: pointer; display: inline-flex; gap: 8px; align-items: center; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+  .tabnav button .oct { color: var(--fg-muted); }
+  .tabnav button:hover { border-bottom-color: var(--border); }
+  .foldmenu { margin-left: auto; align-self: center; position: relative; font-size: 12px; }
+  .foldmenu summary { cursor: pointer; list-style: none; display: inline-flex; gap: 4px; align-items: center; color: var(--fg-muted); padding: 4px 6px; border-radius: var(--radius); }
+  .foldmenu summary::-webkit-details-marker { display: none; }
+  .foldmenu summary:hover { color: var(--fg); background: var(--canvas-subtle); }
+  .foldmenu .pop { position: absolute; right: 0; top: calc(100% + 4px); z-index: 5; background: var(--canvas); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-overlay); padding: 8px 12px; display: grid; gap: 6px; min-width: 220px; }
+  .foldmenu .pop b { font-size: 12px; color: var(--fg-muted); font-weight: 600; }
+  .foldmenu label { display: flex; gap: 8px; align-items: center; white-space: nowrap; cursor: pointer; }
+  .tabnav button[aria-selected="true"] { font-weight: 600; border-bottom-color: #fd8c73; }
+  /* Open folder without a task: only its name and the right panel (GitHub, Jira). */
+  #main.projmode .pagehead .actions > :not(#panelBtn), #main.projmode .submeta > :not(#repoBar), #main.projmode .tabnav,
+  #main.projmode #log, #main.projmode #askTab, #main.projmode #title, #main.projmode .crumbs .sep { display: none !important; }
+  #main.projmode .pagehead { padding-bottom: 12px; border-bottom: 1px solid var(--border-muted); }
+  .task.pempty { color: var(--fg-muted); }
+  .task.pempty .what { font-style: italic; }
+  .content { display: grid; grid-template-columns: minmax(0, 1fr) var(--right-w); gap: 24px; padding: 0 24px; min-height: 0; overflow: auto; }
+  .brand, .meter b, .meter .reset { white-space: nowrap; }
+  /* Narrow: the right panel becomes a drawer over the conversation, opened from its button. */
+  @media (max-width: 1180px) {
+    .content, .content.noside { grid-template-columns: minmax(0, 1fr); column-gap: 24px; }
+    .content > .sidebar { display: none; }
+    .content.drawer > .sidebar { display: block; position: fixed; right: 0; top: var(--sc-top, 120px); bottom: 0; width: min(340px, 90vw); height: auto; padding: 0 16px 16px; background: var(--canvas); border-left: 1px solid var(--border); box-shadow: -8px 0 24px rgb(31 35 40 / .12); z-index: 20; }
+    .content.drawer > .sidebar { transform: none; opacity: 1; visibility: visible; pointer-events: auto; overflow: auto; animation: drawerIn .22s cubic-bezier(.2, .8, .2, 1); }
+    @keyframes drawerIn { from { transform: translateX(100%); } }
+  }
+  @media (max-width: 1360px) { .brand .name { display: none; } }
+

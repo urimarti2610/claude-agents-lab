@@ -1,0 +1,142 @@
+// The panel itself: state, setup, update, usage, ports, role, languages.
+import { spawn } from "node:child_process";
+import os from "node:os";
+import { runningNow } from "../agents.mjs";
+import { chats, chromeOn, runtime, summary } from "../chats.mjs";
+import { DEV, ROOT_FROM_ENV, panelConfig, saveConfig, tilde } from "../config.mjs";
+import { chatGit } from "../git-state.mjs";
+import { sendJSON } from "../http.mjs";
+import { L, LANGS } from "../i18n.mjs";
+import { jiraConfig } from "../jira-core.mjs";
+import { ticketOf } from "../new-chat.mjs";
+import { closePort, localPorts } from "../ports.mjs";
+import { invalidateGit, projectsCache, projectsNow, refreshProjects } from "../projects.mjs";
+import { folderFrom, listDirs, setRoot, setupState } from "../setup.mjs";
+import { history, spend } from "../spend.mjs";
+import { ROLES, buildTeams, docRole, myRole, projectTeamsInfo, teamBoard, teamStatus } from "../teams.mjs";
+import { BOOT, restartSelf, runUpdate, stopSelf, update, updateCheck, version, withVersions } from "../update.mjs";
+import { planUsage } from "../usage-plan.mjs";
+import { short, today } from "../util.mjs";
+import { sharedDocs } from "../workspaces.mjs";
+
+export const get = {
+  async "/api/state"({ res }) {
+    const projs = await projectsNow();
+    const list = await Promise.all([...chats.values()].filter((c) => !c.archived).map(async (c) => ({ ...summary(c), ...(await chatGit(c)) })));
+    const total = Object.values(spend).reduce((a, b) => a + b, 0);
+    const archivedCount = [...chats.values()].filter((c) => c.archived).length;
+    // Archived tasks opened from the right panel, so its rows can still link to them.
+    const archivedLinks = [...chats.values()].filter((c) => c.archived && (c.sources?.length || ticketOf(c)))
+      .map((c) => ({ id: c.id, title: c.title, project: c.project, repo: c.repo || "", updated: c.updated, archived: true, sources: c.sources || [], jiraKey: ticketOf(c), qa: c.qa || "", qaKind: c.qaKind || "", delivery: c.delivery }));
+    return sendJSON(res, 200, { chats: list, projects: projs, spendToday: spend[today()] || 0, spendTotal: total, chromeDefault: chromeOn({}), archivedCount, archivedLinks, jiraSite: jiraConfig()?.site || "", root: tilde(DEV), rootLocked: ROOT_FROM_ENV, onboarded: !!panelConfig.onboarded, publishLang: panelConfig.publishLang || {}, role: myRole(), roleSet: ROLES.has(panelConfig.role), docRole: docRole(), projectTeams: projectTeamsInfo(), suggestNearLimit: panelConfig.suggestNearLimit === true, team: teamStatus(), teamBoard: teamBoard(), sharedDocs: sharedDocs(), started: BOOT, version, updatePending: update.pending ? { commits: update.pending.commits } : null });
+  },
+  async "/api/usage"({ res }) {
+    try {
+      return sendJSON(res, 200, await planUsage());
+    } catch (e) {
+      return sendJSON(res, 200, { available: false, error: short(e.message, 200) });
+    }
+  },
+  async "/api/ports"({ res }) {
+    try { return sendJSON(res, 200, await localPorts()); }
+    catch (e) { return sendJSON(res, 500, { error: L("panel.cant_read_ports") + short(e.message, 200) }); }
+  },
+  async "/api/setup"({ res }) {  return sendJSON(res, 200, await setupState());
+  },
+  async "/api/dirs"({ res, url }) {
+    try { return sendJSON(res, 200, listDirs(folderFrom(url.searchParams.get("path") || DEV))); }
+    catch (e) {
+      // The projects folder may not exist yet: start from home.
+      if (!url.searchParams.get("path")) return sendJSON(res, 200, listDirs(os.homedir()));
+      return sendJSON(res, 400, { error: e.message });
+    }
+  },
+  async "/api/spend"({ res, url }) {
+    const days = [1, 7, 30, 90].includes(Number(url.searchParams.get("days"))) ? Number(url.searchParams.get("days")) : 30;
+    try {
+      return sendJSON(res, 200, await history.report(days));
+    } catch (e) {
+      return sendJSON(res, 500, { error: short(e.message, 300) });
+    }
+  },
+};
+
+export const post = {
+  async "/api/setup/root"({ res, body }) {
+    try { setRoot(body.path); await refreshProjects(); return sendJSON(res, 200, { ok: true, root: tilde(DEV), projects: projectsCache.data.length }); }
+    catch (e) { return sendJSON(res, 400, { error: e.message }); }
+  },
+  async "/api/setup/done"({ res }) {
+    saveConfig({ onboarded: true });
+    return sendJSON(res, 200, { ok: true });
+  },
+  async "/api/stop"({ res, body }) {
+    const busy = [...chats.values()].filter((c) => !c.archived && runtime.has(c.id) && c.status !== "idle");
+    if (busy.length && !body.force) return sendJSON(res, 409, { error: L("panel.n_tasks_working_cut_off", { n: busy.length }), busy: busy.length });
+    sendJSON(res, 200, { ok: true });
+    setTimeout(stopSelf, 300);
+    return;
+  },
+  // Self-update when the app opens. {apply:false}: only look; {apply:true}: pull, then restart.
+  async "/api/update"({ res, body }) {
+    if (update.busy) return sendJSON(res, 409, { error: L("panel.already_updating") });
+    update.busy = true;
+    try {
+      if (!body.apply) return sendJSON(res, 200, { ...(await withVersions(await updateCheck())), version });
+      return sendJSON(res, 200, await runUpdate());
+    } catch (e) {
+      return sendJSON(res, 500, { error: L("panel.could_not_update") + short(e.message, 300) });
+    } finally { update.busy = false; }
+    return;
+  },
+  async "/api/restart"({ res, body }) {
+    // Working tasks get cut: say so first, and only go ahead when asked again (force).
+    const busy = [...chats.values()].filter((c) => !c.archived && runtime.has(c.id) && c.status !== "idle");
+    if (busy.length && !body.force) return sendJSON(res, 409, { error: L("panel.n_tasks_working_cut_off", { n: busy.length }), busy: busy.length });
+    sendJSON(res, 200, { ok: true, started: BOOT });
+    setTimeout(restartSelf, 300);
+    return;
+  },
+  async "/api/ports/close"({ res, body }) {
+    try { return sendJSON(res, 200, await closePort(body)); }
+    catch (e) { return sendJSON(res, 409, { error: e.message }); }
+  },
+  async "/api/open"({ res, body }) {
+    let target;
+    try { target = new URL(String(body.url || "")); } catch { return sendJSON(res, 400, { error: L("panel.invalid_link") }); }
+    if (!["http:", "https:"].includes(target.protocol)) return sendJSON(res, 400, { error: L("panel.i_only_open_web_links") });
+    spawn(process.platform === "darwin" ? "open" : "xdg-open", [target.href], { detached: true, stdio: "ignore" }).on("error", () => {}).unref();
+    return sendJSON(res, 200, { ok: true });
+  },
+  // Suggested next messages near the plan's limit: on or off (Preferences → Modelo).
+  async "/api/suggestions"({ res, body }) {
+    if (typeof body.nearLimit !== "boolean") return sendJSON(res, 400, { error: L("panel.invalid_value") });
+    if (body.nearLimit !== (panelConfig.suggestNearLimit === true)) {
+      saveConfig({ suggestNearLimit: body.nearLimit });
+      // It is set when Claude Code starts: idle tasks start again with their next message; busy ones keep theirs until they close.
+      for (const c of chats.values()) { const rt = runtime.get(c.id); if (rt && c.status === "idle" && !runningNow(c).procs) rt.input.close(); }
+    }
+    return sendJSON(res, 200, { ok: true, nearLimit: body.nearLimit });
+  },
+  // Who uses this panel (the select in the top bar): dev, qa, em or pm. It changes what the page puts first.
+  async "/api/role"({ res, body }) {
+    const role = String(body.role || "");
+    // Empty: whatever the team's document says.
+    if (role && !ROLES.has(role)) return sendJSON(res, 400, { error: L("panel.invalid_role") });
+    saveConfig({ role });
+    // The team's skills follow the role: everyone's plus this role's.
+    try { buildTeams(); } catch {}
+    return sendJSON(res, 200, { ok: true, role: myRole(), team: teamStatus() });
+  },
+  // Figma: the token goes from the form to a 0600 file, checked against Figma first.
+  async "/api/projects/lang"({ res, body }) {
+    const project = String(body.project || ""), lang = String(body.lang || "");
+    const known = async () => (await projectsNow()).some((p) => p.name === project);
+    if (!(await known()) && !(invalidateGit(), await known())) return sendJSON(res, 404, { error: L("common.project_doesnt_exist") });
+    if (lang && !LANGS.has(lang)) return sendJSON(res, 400, { error: L("panel.not_valid_language") });
+    const map = { ...panelConfig.publishLang };
+    if (lang) map[project] = lang; else delete map[project];
+    saveConfig({ publishLang: map });
+    return sendJSON(res, 200, { ok: true });
+  },
+};

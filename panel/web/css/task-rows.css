@@ -1,0 +1,32 @@
+  /* A task on its way (Jira, then its copy): not a button yet, with a bar of how far its checkout is. */
+  .task.pending { cursor: default; color: var(--fg-muted); }
+  .task.pending:hover { background: none; }
+  .pbar { height: 3px; margin-top: 6px; border-radius: 2px; background: var(--border-muted); overflow: hidden; }
+  .pbar > i { display: block; height: 100%; background: var(--accent); transition: width .3s; }
+  .pbar.wait > i { width: 30% !important; animation: pbarSlide 1.2s ease-in-out infinite; }
+  @keyframes pbarSlide { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+  .jissue.making { color: var(--fg-muted); }
+  .jissue.making .jtop { color: var(--fg-muted); }
+  @media (prefers-reduced-motion: reduce) { .pbar.wait > i { animation: none; } }
+  /* A task that just sent a notice pulses until opened. */
+  @keyframes notifyPulse { 0%, 100% { background: var(--attention-subtle); box-shadow: inset 3px 0 0 var(--attention); } 50% { background: transparent; box-shadow: inset 3px 0 0 transparent; } }
+  .task.notify { animation: notifyPulse 1.4s ease-in-out infinite; }
+  .task.notify .what { font-weight: 600; }
+  .phead.notify .name::after { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--attention); margin-left: 6px; vertical-align: middle; animation: notifyDot 1.4s ease-in-out infinite; }
+  @keyframes notifyDot { 50% { opacity: .2; } }
+  @media (prefers-reduced-motion: reduce) { .task.notify, .phead.notify .name::after { animation: none; } .task.notify { background: var(--attention-subtle); box-shadow: inset 3px 0 0 var(--attention); } }
+  .taskrow .arch { position: absolute; right: 8px; top: 8px; opacity: 0; background: var(--canvas); }
+  .taskrow:hover .arch, .taskrow .arch:focus-visible { opacity: 1; }
+  .taskrow:hover .task .meta .mono:last-child { visibility: hidden; }
+  /* The open task has to stand out among rows that blink: a solid accent bar + stronger tint + bold title, and it never blinks. */
+  .task.active, .task.active.notify { background: color-mix(in srgb, var(--accent) 22%, var(--canvas)); box-shadow: inset 4px 0 0 var(--accent); animation: none; }
+  .task.active .what, .task.active .who { font-weight: 700; }
+  .task > .oct { margin-top: 2px; }
+  .task .who { font-weight: 600; display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .task .who span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .task > div { min-width: 0; }
+  .task .what { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .task .meta { color: var(--fg-muted); font-size: 12px; display: flex; gap: 8px; align-items: center; }
+  .task .meta .mono { margin-left: auto; }
+  .st-working { color: var(--accent); } .st-waiting { color: var(--attention); } .st-idle { color: var(--success); } .st-new { color: var(--fg-muted); }
+  .spin { animation: spin 1.2s linear infinite; }

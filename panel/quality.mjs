@@ -48,14 +48,14 @@ export function splitCommand(line) {
 // Validates and normalizes one standard; throws with a short reason (shown to the person).
 export function clean(x, L) {
   const name = String(x?.name || "").trim().slice(0, 80);
-  if (!name) throw new Error(L("Ponle un nombre"));
+  if (!name) throw new Error(L("quality_report.give_name"));
   const kind = ["manual", "screens", "design"].includes(x.kind) ? x.kind : "command";
   const id = ID_RE.test(x.id || "") ? x.id : slug(name);
   const std = { id, name, kind };
   if (kind === "command") {
     const run = String(x.run || "").trim().slice(0, 300);
     try { splitCommand(run); } catch (e) {
-      throw new Error(e.message === "shell" ? L("Sin tuberías, redirecciones ni &&: pon un script (p. ej. pnpm run check) y llámalo") : L("Falta el comando"));
+      throw new Error(e.message === "shell" ? L("quality_report.no_pipes_redirections_put_script") : L("quality_report.command_missing"));
     }
     std.run = run;
     const t = Number(x.timeout);
@@ -77,8 +77,8 @@ export const LOCAL_HOST_RE = /^(localhost|127\.0\.0\.1|\[::1\]|0\.0\.0\.0|[a-z0-
 const VIEW_MIN = 240, VIEW_MAX = 3840;
 function cleanScreens(x, L) {
   let u;
-  try { u = new URL(String(x.url || "").trim()); } catch { throw new Error(L("Pon la dirección de la app, p. ej. http://localhost:5173")); }
-  if (!/^https?:$/.test(u.protocol) || !LOCAL_HOST_RE.test(u.hostname)) throw new Error(L("Solo direcciones de tu equipo (localhost, 127.0.0.1, *.localhost, *.test)"));
+  try { u = new URL(String(x.url || "").trim()); } catch { throw new Error(L("quality_report.enter_apps_address_e_g")); }
+  if (!/^https?:$/.test(u.protocol) || !LOCAL_HOST_RE.test(u.hostname)) throw new Error(L("quality_report.only_addresses_computer_localhost_127"));
   const pages = (Array.isArray(x.pages) ? x.pages : String(x.pages || "").split(/[,\n]/)).map((p) => String(p).trim()).filter(Boolean)
     .map((p) => (p.startsWith("/") ? p : "/" + p)).filter((p) => !/\s/.test(p) && p.length <= 200).slice(0, 12);
   const viewports = [...new Set((Array.isArray(x.viewports) ? x.viewports : String(x.viewports || "").split(/[,\s]+/)).map(Number)
@@ -87,7 +87,7 @@ function cleanScreens(x, L) {
   if (x.dark === true) out.dark = true;
   const start = String(x.start || "").trim().slice(0, 300);
   if (start) {
-    try { splitCommand(start); } catch { throw new Error(L("Sin tuberías, redirecciones ni &&: pon un script (p. ej. pnpm run check) y llámalo")); }
+    try { splitCommand(start); } catch { throw new Error(L("quality_report.no_pipes_redirections_put_script")); }
     out.start = start;
   }
   if (x.errors === false) out.errors = false;
@@ -109,18 +109,18 @@ function cleanRef(ref, L) {
   const r = String(ref || "").trim();
   if (!r) return "";
   if (/^https?:/i.test(r)) {
-    if (!parseFigma(r)) throw new Error(L("Ese enlace de Figma no apunta a un frame: cópialo con clic derecho en el frame → Copiar enlace (lleva node-id)"));
+    if (!parseFigma(r)) throw new Error(L("quality_report.figma_link_doesnt_point_frame"));
     return r.slice(0, 500);
   }
   const rel = path.posix.normalize(r.replace(/\\/g, "/").replace(/^\.\//, ""));
-  if (rel.startsWith("../") || path.posix.isAbsolute(rel) || !/\.png$/i.test(rel)) throw new Error(L("La referencia es un enlace de Figma o un PNG dentro del repo (p. ej. design/checkout-375.png)"));
+  if (rel.startsWith("../") || path.posix.isAbsolute(rel) || !/\.png$/i.test(rel)) throw new Error(L("quality_report.reference_figma_link_png_inside"));
   return rel.slice(0, 300);
 }
 function cleanDesign(x, L) {
   const base = cleanScreens({ ...x, pages: "/", viewports: [375] }, L);
   const frames = (Array.isArray(x.frames) ? x.frames : []).slice(0, 12).map((f) => {
     const vp = Number(f?.vp);
-    if (!Number.isInteger(vp) || vp < VIEW_MIN || vp > VIEW_MAX) throw new Error(L("Cada frame necesita un ancho entre {a} y {b} px", { a: VIEW_MIN, b: VIEW_MAX }));
+    if (!Number.isInteger(vp) || vp < VIEW_MIN || vp > VIEW_MAX) throw new Error(L("quality_report.each_frame_needs_width_between", { a: VIEW_MIN, b: VIEW_MAX }));
     const page = String(f.page || "/").trim();
     return { page: (page.startsWith("/") ? page : "/" + page).slice(0, 200), vp, scheme: f.scheme === "dark" ? "dark" : "light", ref: cleanRef(f.ref, L) };
   }).filter((f) => !/\s/.test(f.page));
@@ -134,8 +134,8 @@ function cleanDesign(x, L) {
 }
 
 export function cleanList(list, L) {
-  if (!Array.isArray(list)) throw new Error(L("Lista no válida"));
-  if (list.length > MAX_STANDARDS) throw new Error(L("Máximo {n} estándares", { n: MAX_STANDARDS }));
+  if (!Array.isArray(list)) throw new Error(L("quality_report.invalid_list"));
+  if (list.length > MAX_STANDARDS) throw new Error(L("quality_report.most_n_standards", { n: MAX_STANDARDS }));
   const out = [], seen = new Set();
   for (const x of list) {
     const s = clean(x, L);
@@ -203,7 +203,7 @@ export function standardsFor(cwd, mine) {
 // It runs in its own process group so a stop (or the timeout) also ends what it started (npm → vitest, make → …).
 export function runCommand(std, cwd, signal, L) {
   let cmd, args;
-  try { [cmd, ...args] = splitCommand(std.run); } catch { return Promise.resolve({ ok: false, code: null, out: L("comando no válido"), ms: 0 }); }
+  try { [cmd, ...args] = splitCommand(std.run); } catch { return Promise.resolve({ ok: false, code: null, out: L("quality_report.invalid_command"), ms: 0 }); }
   const t0 = Date.now(), secs = std.timeout || TIMEOUT_DEFAULT;
   if (signal?.aborted) return Promise.resolve({ ok: false, code: null, out: "", ms: 0 });
   return new Promise((resolve) => {
@@ -220,10 +220,10 @@ export function runCommand(std, cwd, signal, L) {
     };
     // The whole group: what the command left in the background must not outlive the check.
     const kill = () => { try { process.kill(-child.pid, "SIGTERM"); } catch { try { child.kill("SIGTERM"); } catch {} } };
-    const onAbort = () => { why ||= L("parado"); kill(); };
+    const onAbort = () => { why ||= L("quality_report.stopped"); kill(); };
     const timer = setTimeout(() => { why = `timeout ${secs} s`; kill(); }, secs * 1000);
     signal?.addEventListener("abort", onAbort, { once: true });
-    child.on("error", (e) => { why ||= e.code === "ENOENT" ? L("no existe: {c}", { c: cmd }) : e.message; finish(false, null); });
+    child.on("error", (e) => { why ||= e.code === "ENOENT" ? L("quality_report.not_found_c", { c: cmd }) : e.message; finish(false, null); });
     // Once it exits, whatever it left running in the background goes too (it would hold the output open forever).
     child.on("exit", () => { try { process.kill(-child.pid, "SIGTERM"); } catch {} });
     child.on("close", (code) => finish(code === 0 && !why, code));
@@ -256,8 +256,8 @@ async function startApp(std, cwd, signal, L) {
   const child = spawn(cmd, args, { cwd, detached: true, stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, BROWSER: "none", CI: "1", FORCE_COLOR: "0" } });
   const keep = (b) => { log = (log + b).slice(-OUT_MAX); };
   child.stdout.on("data", keep); child.stderr.on("data", keep);
-  child.on("error", (e) => { exited = e.code === "ENOENT" ? L("no existe: {c}", { c: cmd }) : e.message; });
-  child.on("exit", (code) => { exited ??= L("salió con código {c}", { c: code }); });
+  child.on("error", (e) => { exited = e.code === "ENOENT" ? L("quality_report.not_found_c", { c: cmd }) : e.message; });
+  child.on("exit", (code) => { exited ??= L("quality_report.exited_code_c", { c: code }); });
   const stop = () => {
     if (child.exitCode != null || exited) return;
     try { process.kill(-child.pid, "SIGTERM"); } catch {}
@@ -265,13 +265,13 @@ async function startApp(std, cwd, signal, L) {
   };
   const end = Date.now() + START_WAIT * 1000;
   while (Date.now() < end) {
-    if (signal?.aborted) { stop(); throw new Error(L("cancelado")); }
-    if (exited) throw new Error(L("{s} {why} antes de que respondiera {u}", { s: "`" + std.start + "`", why: exited, u: std.url }) + "\n" + tail(log));
+    if (signal?.aborted) { stop(); throw new Error(L("quality_report.cancelled")); }
+    if (exited) throw new Error(L("quality_report.s_why_before_u_answered", { s: "`" + std.start + "`", why: exited, u: std.url }) + "\n" + tail(log));
     if (await answers(std.url, 1500)) return stop;
     await new Promise((r) => setTimeout(r, 700));
   }
   stop();
-  throw new Error(L("{u} no respondió en {n} s tras {s}", { u: std.url, n: START_WAIT, s: "`" + std.start + "`" }) + "\n" + tail(log));
+  throw new Error(L("quality_report.u_didnt_answer_within_n", { u: std.url, n: START_WAIT, s: "`" + std.start + "`" }) + "\n" + tail(log));
 }
 const START_WAIT = 90;
 
@@ -282,11 +282,11 @@ export async function runScreens(std, cwd, outDir, signal, L) {
   const t0 = Date.now();
   const res = (ok, out, shots = []) => ({ ok, code: ok ? 0 : null, out: tail(out), ms: Date.now() - t0, shots });
   const chrome = await findChrome();
-  if (!chrome) return res(false, L("No encuentro Chrome ni Chromium. Instala Google Chrome, o pon su ruta en CLAUDE_PANEL_CHROME."));
+  if (!chrome) return res(false, L("quality_report.cant_find_chrome_chromium_install"));
   let stopApp = null, browser = null;
   try {
     if (!(await answers(std.url))) {
-      if (!std.start) return res(false, L("{u} no responde. Arranca la app (p. ej. con su script dev) o pon un comando de arranque en el estándar.", { u: std.url }));
+      if (!std.start) return res(false, L("quality_report.u_isnt_answering_start_app", { u: std.url }));
       stopApp = await startApp(std, cwd, signal, L);
     }
     const { chromium } = await import("playwright-core");
@@ -298,7 +298,7 @@ export async function runScreens(std, cwd, outDir, signal, L) {
       const ctx = await browser.newContext({ viewport: { width: vp, height: 900 }, colorScheme: scheme, deviceScaleFactor: 1 });
       try {
         for (const pg of std.pages) {
-          if (signal?.aborted) throw new Error(L("cancelado"));
+          if (signal?.aborted) throw new Error(L("quality_report.cancelled"));
           const page = await ctx.newPage();
           const errors = [];
           page.on("pageerror", (e) => errors.push(String(e.message || e).split("\n")[0].slice(0, 300)));
@@ -316,17 +316,17 @@ export async function runScreens(std, cwd, outDir, signal, L) {
             shot.failed = String(e.message || e).split("\n")[0].slice(0, 300);
           }
           await page.close().catch(() => {});
-          const where = L(scheme === "dark" ? "{p} a {w} px (oscuro)" : "{p} a {w} px", { p: pg, w: vp });
-          if (shot.failed) problems.push(`${where}: ${L("no se pudo abrir")}: ${shot.failed}`);
+          const where = L(scheme === "dark" ? "quality_report.p_w_px_dark" : "quality_report.p_w_px", { p: pg, w: vp });
+          if (shot.failed) problems.push(`${where}: ${L("quality_report.couldnt_open")}: ${shot.failed}`);
           else if (shot.status >= 400) problems.push(`${where}: HTTP ${shot.status}`);
-          if (std.errors !== false && errors.length) problems.push(`${where}: ${L("{n} error(es) de JavaScript", { n: errors.length })}: ${errors.slice(0, 3).join(" | ")}`);
-          if (std.overflow !== false && shot.overflow) problems.push(`${where}: ${L("la página se sale de lado (scroll horizontal)")}`);
+          if (std.errors !== false && errors.length) problems.push(`${where}: ${L("quality_report.n_javascript_error_s", { n: errors.length })}: ${errors.slice(0, 3).join(" | ")}`);
+          if (std.overflow !== false && shot.overflow) problems.push(`${where}: ${L("quality_report.page_overflows_sideways_horizontal_scroll")}`);
           shots.push(shot);
         }
       } finally { await ctx.close().catch(() => {}); }
     }
     const n = shots.filter((x) => !x.failed).length;
-    return res(!problems.length, (problems.length ? problems.join("\n") + "\n\n" : "") + L("{n} captura(s) de {t}", { n, t: shots.length }), shots);
+    return res(!problems.length, (problems.length ? problems.join("\n") + "\n\n" : "") + L("quality_report.n_screenshot_s_t", { n, t: shots.length }), shots);
   } catch (e) {
     return res(false, String(e.message || e));
   } finally {
@@ -341,10 +341,10 @@ const FIGMA_API = () => process.env.CLAUDE_PANEL_FIGMA_API || "https://api.figma
 const figmaCache = new Map(); // "key node scale" -> { t, buf }
 async function figmaGet(token, apiPath, signal, L) {
   const r = await fetch(FIGMA_API() + apiPath, { headers: { "X-Figma-Token": token }, signal: AbortSignal.any([AbortSignal.timeout(30_000), ...(signal ? [signal] : [])]) });
-  if (r.status === 403) throw new Error(L("Figma no acepta el token (403): revisa que sea válido y tenga permiso de lectura de archivos"));
-  if (r.status === 404) throw new Error(L("Figma no encuentra ese archivo o frame (404): ¿tu cuenta tiene acceso?"));
-  if (r.status === 429) throw new Error(L("Figma limita las peticiones (429): espera un minuto y vuelve a comprobar"));
-  if (!r.ok) throw new Error(L("Figma respondió {s}", { s: r.status }));
+  if (r.status === 403) throw new Error(L("quality_report.figma_doesnt_accept_token_403"));
+  if (r.status === 404) throw new Error(L("quality_report.figma_cant_find_file_frame"));
+  if (r.status === 429) throw new Error(L("quality_report.figma_rate_limiting_429_wait"));
+  if (!r.ok) throw new Error(L("quality_report.figma_answered_s", { s: r.status }));
   return r.json();
 }
 export async function figmaMe(token, L) { return figmaGet(token, "/v1/me", undefined, L); }
@@ -352,15 +352,15 @@ async function figmaFrame(ref, vp, token, signal, L) {
   const { key, node } = parseFigma(ref);
   const nodes = await figmaGet(token, `/v1/files/${key}/nodes?ids=${encodeURIComponent(node)}&depth=1`, signal, L);
   const box = nodes.nodes?.[node]?.document?.absoluteBoundingBox;
-  if (!box?.width) throw new Error(L("Figma no devuelve el tamaño del frame {n}", { n: node }));
+  if (!box?.width) throw new Error(L("quality_report.figma_doesnt_return_size_frame", { n: node }));
   const scale = Math.min(4, Math.max(0.01, vp / box.width));
   const ck = `${key} ${node} ${scale.toFixed(4)}`, hit = figmaCache.get(ck);
   if (hit && Date.now() - hit.t < 10 * 60_000) return hit.buf;
   const img = await figmaGet(token, `/v1/images/${key}?ids=${encodeURIComponent(node)}&format=png&scale=${scale.toFixed(4)}`, signal, L);
   const url = img.images?.[node];
-  if (!url) throw new Error(img.err || L("Figma no exportó el frame {n}", { n: node }));
+  if (!url) throw new Error(img.err || L("quality_report.figma_didnt_export_frame_n", { n: node }));
   const r = await fetch(url, { signal: AbortSignal.timeout(60_000) });
-  if (!r.ok) throw new Error(L("No se pudo descargar la exportación de Figma ({s})", { s: r.status }));
+  if (!r.ok) throw new Error(L("quality_report.couldnt_download_figma_export_s", { s: r.status }));
   const buf = Buffer.from(await r.arrayBuffer());
   figmaCache.set(ck, { t: Date.now(), buf });
   return buf;
@@ -395,14 +395,14 @@ const toFlat = (img) => { // transparent areas of an export compare as white, as
 export async function runDesign(std, cwd, outDir, signal, opts = {}) {
   const t0 = Date.now(), { L } = opts;
   const res = (ok, out, shots = []) => ({ ok, code: ok ? 0 : null, out: tail(out), ms: Date.now() - t0, shots });
-  if (!std.frames?.length) return { ...res(false, L("Este estándar aún no tiene frames: edítalo y añade los de Figma (o PNG del repo).")), setup: true };
-  if (std.frames.some((f) => parseFigma(f.ref)) && !opts.figmaToken) return { ...res(false, L("Conecta Figma (un token personal) para comparar con sus frames.")), setup: true, figma: true };
+  if (!std.frames?.length) return { ...res(false, L("quality_report.standard_no_frames_yet_edit")), setup: true };
+  if (std.frames.some((f) => parseFigma(f.ref)) && !opts.figmaToken) return { ...res(false, L("quality_report.connect_figma_personal_token_compare")), setup: true, figma: true };
   const chrome = await findChrome();
-  if (!chrome) return res(false, L("No encuentro Chrome ni Chromium. Instala Google Chrome, o pon su ruta en CLAUDE_PANEL_CHROME."));
+  if (!chrome) return res(false, L("quality_report.cant_find_chrome_chromium_install"));
   let stopApp = null, browser = null;
   try {
     if (!(await answers(std.url))) {
-      if (!std.start) return res(false, L("{u} no responde. Arranca la app (p. ej. con su script dev) o pon un comando de arranque en el estándar.", { u: std.url }));
+      if (!std.start) return res(false, L("quality_report.u_isnt_answering_start_app", { u: std.url }));
       stopApp = await startApp(std, cwd, signal, L);
     }
     const { chromium } = await import("playwright-core");
@@ -411,21 +411,21 @@ export async function runDesign(std, cwd, outDir, signal, opts = {}) {
     fs.mkdirSync(outDir, { recursive: true });
     const shots = [], problems = [];
     for (const [i, f] of std.frames.entries()) {
-      if (signal?.aborted) throw new Error(L("cancelado"));
-      const where = L(f.scheme === "dark" ? "{p} a {w} px (oscuro)" : "{p} a {w} px", { p: f.page, w: f.vp });
+      if (signal?.aborted) throw new Error(L("quality_report.cancelled"));
+      const where = L(f.scheme === "dark" ? "quality_report.p_w_px_dark" : "quality_report.p_w_px", { p: f.page, w: f.vp });
       const shot = { page: f.page, vp: f.vp, scheme: f.scheme, file: `frame${i}-app.png`, ref: `frame${i}-design.png`, diff: `frame${i}-diff.png`, status: null, errors: [], overflow: false, source: parseFigma(f.ref) ? "figma" : "png" };
       shots.push(shot);
       // 1. The design, as wide as the page will be.
       let ref;
       try {
-        if (!f.ref) throw new Error(L("falta la referencia"));
+        if (!f.ref) throw new Error(L("quality_report.reference_missing"));
         const buf = shot.source === "figma" ? await figmaFrame(f.ref, f.vp, opts.figmaToken, signal, L) : fs.readFileSync(path.join(cwd, f.ref));
         ref = toFlat(PNG.sync.read(buf));
         if (shot.source === "png" && ref.width === f.vp * 2) ref = halve(ref);
-        if (Math.abs(ref.width - f.vp) > 2) throw new Error(L("la referencia mide {r} px de ancho y el frame {w}: expórtala a 1x o 2x de ese ancho", { r: ref.width, w: f.vp }));
+        if (Math.abs(ref.width - f.vp) > 2) throw new Error(L("quality_report.reference_r_px_wide_frame", { r: ref.width, w: f.vp }));
         fs.writeFileSync(path.join(outDir, shot.ref), PNG.sync.write(ref));
       } catch (e) {
-        shot.failed = `${L("referencia")}: ${String(e.message || e).split("\n")[0].slice(0, 300)}`; shot.ref = null; shot.diff = null;
+        shot.failed = `${L("quality_report.reference")}: ${String(e.message || e).split("\n")[0].slice(0, 300)}`; shot.ref = null; shot.diff = null;
         problems.push(`${where}: ${shot.failed}`);
         continue;
       }
@@ -444,11 +444,11 @@ export async function runDesign(std, cwd, outDir, signal, opts = {}) {
         fs.writeFileSync(path.join(outDir, shot.file), PNG.sync.write(app));
       } catch (e) {
         shot.failed = String(e.message || e).split("\n")[0].slice(0, 300); shot.file = null; shot.diff = null;
-        problems.push(`${where}: ${L("no se pudo abrir")}: ${shot.failed}`);
+        problems.push(`${where}: ${L("quality_report.couldnt_open")}: ${shot.failed}`);
         continue;
       } finally { await ctx.close().catch(() => {}); }
       if (shot.status >= 400) problems.push(`${where}: HTTP ${shot.status}`);
-      if (std.errors !== false && shot.errors.length) problems.push(`${where}: ${L("{n} error(es) de JavaScript", { n: shot.errors.length })}: ${shot.errors.slice(0, 3).join(" | ")}`);
+      if (std.errors !== false && shot.errors.length) problems.push(`${where}: ${L("quality_report.n_javascript_error_s", { n: shot.errors.length })}: ${shot.errors.slice(0, 3).join(" | ")}`);
       // 3. Pixels: over the larger of both; what only one of them has counts as different.
       const w = Math.max(ref.width, app.width), h = Math.max(ref.height, app.height);
       const a = fit(ref, w, h), b = fit(app, w, h), d = new PNG({ width: w, height: h });
@@ -456,19 +456,19 @@ export async function runDesign(std, cwd, outDir, signal, opts = {}) {
       fs.writeFileSync(path.join(outDir, shot.diff), PNG.sync.write(d));
       shot.pct = Math.round((n / (w * h)) * 1000) / 10;
       shot.size = { design: [ref.width, ref.height], app: [app.width, app.height] };
-      if (shot.pct > std.maxDiff) problems.push(`${where}: ` + L("{p} % de píxeles distintos del diseño (máximo {m} %)", { p: shot.pct, m: std.maxDiff }) + (ref.height !== app.height ? "; " + L("alto: diseño {d} px, página {a} px", { d: ref.height, a: app.height }) : ""));
+      if (shot.pct > std.maxDiff) problems.push(`${where}: ` + L("quality_report.p_pixels_differ_design_max", { p: shot.pct, m: std.maxDiff }) + (ref.height !== app.height ? "; " + L("quality_report.height_design_d_px_page", { d: ref.height, a: app.height }) : ""));
       // 4. Someone who looks: an AI reviewer lists the differences a person would notice.
       if (std.review !== false && opts.review) {
         try {
           shot.review = await opts.review(path.join(outDir, shot.ref), path.join(outDir, shot.file), f);
           const bad = (shot.review?.issues || []).filter((x) => x.severity === "alta");
-          if (bad.length) problems.push(`${where}: ${L("el revisor ve diferencias claras")}:\n` + bad.map((x) => `  - ${x.what}${x.where ? ` (${x.where})` : ""}`).join("\n"));
+          if (bad.length) problems.push(`${where}: ${L("common.reviewer_sees_clear_differences")}:\n` + bad.map((x) => `  - ${x.what}${x.where ? ` (${x.where})` : ""}`).join("\n"));
         } catch (e) { shot.review = { error: String(e.message || e).slice(0, 200) }; }
       }
     }
     const done = shots.filter((x) => x.pct != null);
     return res(!problems.length, (problems.length ? problems.join("\n") + "\n\n" : "") +
-      done.map((x) => L(x.scheme === "dark" ? "{p} {w} px oscuro: {pct} % distinto" : "{p} {w} px: {pct} % distinto", { p: x.page, w: x.vp, pct: x.pct }) + (x.review?.issues?.length ? ", " + L("{n} observación(es) del revisor", { n: x.review.issues.length }) : "")).join("\n"), shots);
+      done.map((x) => L(x.scheme === "dark" ? "quality_report.p_w_px_dark_pct" : "quality_report.p_w_px_pct_different", { p: x.page, w: x.vp, pct: x.pct }) + (x.review?.issues?.length ? ", " + L("quality_report.n_reviewer_note_s", { n: x.review.issues.length }) : "")).join("\n"), shots);
   } catch (e) {
     return res(false, String(e.message || e));
   } finally {
@@ -501,14 +501,14 @@ export function briefing(all, others = [], short = false) {
 
 // The message that sends Claude back to work.
 export function failReason(failed, attempt, L, stopped = []) {
-  return L("Todavía no has terminado: no se cumplen los estándares de calidad del proyecto.") + "\n\n" +
+  return L("quality_report.youre_not_done_yet_projects") + "\n\n" +
     failed.map(({ std, res }) => (std.kind === "design"
-      ? `✗ ${std.repo ? std.repo + ": " : ""}${std.name} (${L("comparado con el diseño")}):\n\`\`\`\n${res.out || L("(sin salida)")}\n\`\`\`` + (res.dir && res.shots?.length ? "\n" + L("Imágenes (míralas con Read; en la de diferencias, lo rojo es distinto):") + "\n" + res.shots.filter((x) => x.file && x.ref).map((x) => `- ${x.page} ${x.vp} px: ` + L("diseño {d}, página {p}, diferencias {x}", { d: path.join(res.dir, x.ref), p: path.join(res.dir, x.file), x: path.join(res.dir, x.diff) })).join("\n") : "")
+      ? `✗ ${std.repo ? std.repo + ": " : ""}${std.name} (${L("common.compared_design")}):\n\`\`\`\n${res.out || L("quality_report.no_output")}\n\`\`\`` + (res.dir && res.shots?.length ? "\n" + L("common.images_look_read_differences_one") + "\n" + res.shots.filter((x) => x.file && x.ref).map((x) => `- ${x.page} ${x.vp} px: ` + L("common.design_d_page_p_differences", { d: path.join(res.dir, x.ref), p: path.join(res.dir, x.file), x: path.join(res.dir, x.diff) })).join("\n") : "")
       : std.kind === "screens"
-      ? `✗ ${std.repo ? std.repo + ": " : ""}${std.name} (${L("capturas de {u}", { u: std.url })}):\n\`\`\`\n${res.out || L("(sin salida)")}\n\`\`\`` + (res.dir && res.shots?.length ? "\n" + L("Capturas (míralas con Read):") + " " + res.shots.filter((x) => !x.failed).map((x) => path.join(res.dir, x.file)).join(", ") : "")
-      : `✗ ${std.repo ? std.repo + ": " : ""}${std.name} (${L("{r} salió con código {c}", { r: "`" + std.run + "`", c: res.code ?? "?" })}):\n\`\`\`\n${res.out || L("(sin salida)")}\n\`\`\``) + (std.note ? `\n${L("Nota:")} ${std.note}` : "")).join("\n\n") +
-    (stopped.length ? "\n\n" + L("Sin comprobar todavía (se paró al fallar «{x}»): {l}. Se comprobarán todos cuando termines otra vez.", { x: stopped[0].stoppedBy, l: stopped.map((i) => (i.repo ? `${i.repo}: ` : "") + i.name).join(", ") }) : "") +
-    "\n\n" + L("Arréglalo y termina otra vez; el panel lo volverá a comprobar (intento {a} de {m}). Si no se puede cumplir (p. ej. el fallo no tiene que ver con tu cambio), explícalo y para.", { a: attempt, m: MAX_ATTEMPTS });
+      ? `✗ ${std.repo ? std.repo + ": " : ""}${std.name} (${L("common.screenshots_u", { u: std.url })}):\n\`\`\`\n${res.out || L("quality_report.no_output")}\n\`\`\`` + (res.dir && res.shots?.length ? "\n" + L("common.screenshots_look_read") + " " + res.shots.filter((x) => !x.failed).map((x) => path.join(res.dir, x.file)).join(", ") : "")
+      : `✗ ${std.repo ? std.repo + ": " : ""}${std.name} (${L("quality_report.r_exited_code_c", { r: "`" + std.run + "`", c: res.code ?? "?" })}):\n\`\`\`\n${res.out || L("quality_report.no_output")}\n\`\`\``) + (std.note ? `\n${L("common.note")} ${std.note}` : "")).join("\n\n") +
+    (stopped.length ? "\n\n" + L("quality_report.not_checked_yet_stopped_when", { x: stopped[0].stoppedBy, l: stopped.map((i) => (i.repo ? `${i.repo}: ` : "") + i.name).join(", ") }) : "") +
+    "\n\n" + L("quality_report.fix_finish_again_panel_check", { a: attempt, m: MAX_ATTEMPTS });
 }
 
 // ---------- the report on the PR ----------
@@ -524,38 +524,38 @@ const secs = (ms) => (ms < 1000 ? `${ms} ms` : ms < 60_000 ? `${Math.round(ms / 
 export function prReport(items, { img, sha, prSha, dirty, when, L }) {
   const counted = items.filter((i) => i.state !== "skip");
   const pass = counted.filter((i) => i.state === "pass").length, fail = counted.filter((i) => i.state === "fail").length;
-  const head = fail ? `❌ ${L(fail === 1 ? "Estándares de calidad: 1 falla" : "Estándares de calidad: {n} fallan", { n: fail })}`
-    : pass === counted.length ? `✅ ${L("Estándares de calidad: {p} de {n} cumplidos", { p: pass, n: counted.length })}`
-    : `⏳ ${L("Estándares de calidad: {p} de {n} cumplidos", { p: pass, n: counted.length })}`;
-  const where = [L("Comprobado en {sha}", { sha: "`" + sha + "`" }) + (dirty ? " " + L("con cambios sin commit") : ""),
-    prSha && !prSha.startsWith(sha) ? "⚠️ " + L("la PR va por {sha}: puede no incluir lo comprobado", { sha: "`" + prSha.slice(0, 7) + "`" }) : null,
-    when, L("desde el panel de Claude")].filter(Boolean).join(" · ");
-  const out = [PR_MARKER, `### ${head}`, `<sub>${where}</sub>`, "", `| | ${L("Estándar")} | ${L("Resultado")} |`, "|---|---|---|"];
+  const head = fail ? `❌ ${L(fail === 1 ? "quality_report.quality_standards_1_failing" : "quality_report.quality_standards_n_failing", { n: fail })}`
+    : pass === counted.length ? `✅ ${L("quality_report.quality_standards_p_n_met", { p: pass, n: counted.length })}`
+    : `⏳ ${L("quality_report.quality_standards_p_n_met", { p: pass, n: counted.length })}`;
+  const where = [L("quality_report.checked_sha", { sha: "`" + sha + "`" }) + (dirty ? " " + L("common.uncommitted_changes") : ""),
+    prSha && !prSha.startsWith(sha) ? "⚠️ " + L("quality_report.pr_sha_may_not_include", { sha: "`" + prSha.slice(0, 7) + "`" }) : null,
+    when, L("quality_report.claude_panel")].filter(Boolean).join(" · ");
+  const out = [PR_MARKER, `### ${head}`, `<sub>${where}</sub>`, "", `| | ${L("quality_report.standard")} | ${L("quality_report.result")} |`, "|---|---|---|"];
   for (const it of items) {
     const pcts = (it.shots || []).map((x) => x.pct).filter((x) => x != null);
-    const res = it.state === "skip" ? L("saltado en esta tarea")
-      : it.state === "stopped" ? L("sin comprobar: falló «{x}» antes", { x: it.stoppedBy || "?" })
-      : it.state === "untrusted" ? L("comandos del repo sin aprobar")
-      : it.state === "setup" ? L("falta configurarlo")
-      : it.kind === "manual" ? (it.state === "pass" ? L("confirmado por una persona") : L("pendiente de que lo confirme una persona"))
-      : it.kind === "design" ? [pcts.length && L("hasta {p} % distinto (máx {m} %)", { p: Math.max(...pcts), m: it.maxDiff }), it.ms != null && secs(it.ms)].filter(Boolean).join(" · ")
-      : it.kind === "screens" ? [L("{n} capturas", { n: (it.shots || []).length }), it.ms != null && secs(it.ms)].filter(Boolean).join(" · ")
-      : ["`" + cell(it.run) + "`", it.code != null && it.state === "fail" && L("código {c}", { c: it.code }), it.ms != null && secs(it.ms)].filter(Boolean).join(" · ");
-    out.push(`| ${PR_ICON[it.state] || "⏳"} | ${cell(it.name)}${it.blocking === false && it.kind !== "manual" ? " <sub>(" + L("solo avisa") + ")</sub>" : ""} | ${cell(res)} |`);
+    const res = it.state === "skip" ? L("quality_report.skipped_task")
+      : it.state === "stopped" ? L("quality_report.not_checked_x_failed_first", { x: it.stoppedBy || "?" })
+      : it.state === "untrusted" ? L("quality_report.repo_commands_not_approved")
+      : it.state === "setup" ? L("quality_report.needs_setting_up")
+      : it.kind === "manual" ? (it.state === "pass" ? L("quality_report.confirmed_person") : L("quality_report.waiting_person_confirm"))
+      : it.kind === "design" ? [pcts.length && L("quality_report.up_p_off_max_m", { p: Math.max(...pcts), m: it.maxDiff }), it.ms != null && secs(it.ms)].filter(Boolean).join(" · ")
+      : it.kind === "screens" ? [L("common.n_screenshots", { n: (it.shots || []).length }), it.ms != null && secs(it.ms)].filter(Boolean).join(" · ")
+      : ["`" + cell(it.run) + "`", it.code != null && it.state === "fail" && L("common.exit_code_c", { c: it.code }), it.ms != null && secs(it.ms)].filter(Boolean).join(" · ");
+    out.push(`| ${PR_ICON[it.state] || "⏳"} | ${cell(it.name)}${it.blocking === false && it.kind !== "manual" ? " <sub>(" + L("common.only_warns") + ")</sub>" : ""} | ${cell(res)} |`);
   }
   for (const it of items) {
-    if (it.state === "fail" && it.out) out.push("", `<details><summary>❌ ${cell(it.name)}: ${L("salida")}</summary>`, "", fence(it.out), "", "</details>");
+    if (it.state === "fail" && it.out) out.push("", `<details><summary>❌ ${cell(it.name)}: ${L("quality_report.output")}</summary>`, "", fence(it.out), "", "</details>");
   }
   const pic = (it, f, alt) => { const u = f && img(it, f); return u ? `<a href="${u}"><img src="${u}" width="240" alt="${cell(alt).replace(/"/g, "&quot;")}"></a>` : "—"; };
-  const label = (x) => `${x.page} · ${x.vp} px${x.scheme === "dark" ? " · " + L("oscuro") : ""}`;
+  const label = (x) => `${x.page} · ${x.vp} px${x.scheme === "dark" ? " · " + L("common.dark") : ""}`;
   for (const it of items.filter((i) => i.shots?.length && (i.kind === "design" || i.kind === "screens"))) {
     out.push("", `#### ${PR_ICON[it.state] || ""} ${cell(it.name)}`, "");
     if (it.kind === "design") {
-      out.push(`| | ${L("Diseño")} | ${L("Página")} | ${L("Diferencias")} |`, "|---|---|---|---|");
+      out.push(`| | ${L("common.design")} | ${L("common.page")} | ${L("common.differences")} |`, "|---|---|---|---|");
       for (const x of it.shots) {
         const bad = x.failed || (x.pct != null && x.pct > it.maxDiff) || x.review?.issues?.some((r) => r.severity === "alta");
         const issues = (x.review?.issues || []).filter((r) => r.severity === "alta").slice(0, 4).map((r) => `• ${cell(r.where)}: ${cell(r.what)}`);
-        out.push(`| ${bad ? "❌" : "✅"} ${cell(label(x))}${x.pct != null ? `<br>**${x.pct} %**` : ""}${issues.length ? "<br><sub>" + issues.join("<br>") + "</sub>" : ""} | ${pic(it, x.ref, L("Diseño"))} | ${pic(it, x.file, L("Página"))} | ${pic(it, x.diff, L("Diferencias"))} |`);
+        out.push(`| ${bad ? "❌" : "✅"} ${cell(label(x))}${x.pct != null ? `<br>**${x.pct} %**` : ""}${issues.length ? "<br><sub>" + issues.join("<br>") + "</sub>" : ""} | ${pic(it, x.ref, L("common.design"))} | ${pic(it, x.file, L("common.page"))} | ${pic(it, x.diff, L("common.differences"))} |`);
       }
     } else {
       const shots = it.shots, cols = Math.min(4, shots.length);

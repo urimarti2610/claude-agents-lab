@@ -1,0 +1,58 @@
+  /* Repo bar: one card per repo the task works in, each with its branch, PR and quality. The one in view is outlined. */
+  .repobar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-width: 0; max-width: 100%; }
+  .repobar.multi { flex-basis: 100%; order: 9; }
+  .repocard { display: inline-flex; align-items: stretch; min-width: 0; max-width: 100%; border: 1px solid var(--border); border-radius: var(--radius); background: var(--canvas); overflow: hidden; }
+  .repocard.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  .repocard > * { font: 12px/18px var(--sans); display: inline-flex; align-items: center; gap: 4px; flex: none; padding: 4px 8px; border: 0; background: none; color: var(--fg-muted); white-space: nowrap; }
+  .repocard > * + * { border-left: 1px solid var(--border-muted); }
+  .repocard > button { cursor: pointer; }
+  .repocard > button:hover { background: var(--row-hover); color: var(--fg); }
+  .repocard .oct { width: 14px; height: 14px; }
+  .repocard .rname { font-weight: 600; color: var(--fg); }
+  .repocard.active .rname { background: var(--accent-subtle); color: var(--accent); }
+  .repocard .rbranch { flex: 0 1 auto; min-width: 0; font-family: var(--mono); color: var(--accent); }
+  .repocard .rbranch > .b { min-width: 0; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+  .repocard .rbranch small { font: 11px var(--mono); color: var(--fg-muted); }
+  .repocard .rbranch .chg { color: var(--attention); }
+  .repocard .merged { color: var(--done); }
+  .repocard .live { width: 7px; height: 7px; border-radius: 50%; background: var(--success); animation: repoLive 1.6s ease-in-out infinite; }
+  @keyframes repoLive { 50% { opacity: .3; } }
+  @media (prefers-reduced-motion: reduce) { .repocard .live { animation: none; } }
+  .repoadd { font: 12px/18px var(--sans); display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border: 1px dashed var(--border); border-radius: var(--radius); background: none; color: var(--fg-muted); cursor: pointer; }
+  .repoadd:hover { color: var(--fg); border-color: var(--fg-muted); }
+  .repoadd .oct { width: 14px; height: 14px; }
+  @media (max-width: 600px) { .repobar { flex-basis: 100%; order: 9; } .repocard .qword { display: none; } .repocard > * { padding: 4px 6px; } }
+  .task .meta { flex-wrap: wrap; row-gap: 0; } .task .meta > * { white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  .meta .qbad { color: var(--danger); } .meta .qtodo { color: var(--attention); }
+  .qsec h3 { margin: 0 0 2px; font-size: 13px; display: flex; gap: 8px; align-items: baseline; }
+  .qsec h3 small { font-weight: 400; color: var(--fg-muted); }
+  .qsec > p { margin: 0 0 6px; color: var(--fg-muted); font-size: 12px; }
+  .qsec .trow { align-items: flex-start; }
+  .qsec .trow .tdesc { -webkit-line-clamp: 2; }
+  .qsec .trow .tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+  .qsec .trow .rowacts { display: flex; gap: 4px; flex: none; }
+  .qtrust { border: 1px solid color-mix(in srgb, var(--attention) 45%, transparent); background: var(--attention-subtle); border-radius: var(--radius); padding: 8px 10px; font-size: 12px; display: grid; gap: 6px; margin-bottom: 8px; }
+  .qtrust code { font-family: var(--mono); }
+  .qsugg { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; color: var(--fg-muted); }
+  .qsugg .btn { font-family: var(--mono); }
+  .qform { display: grid; gap: 12px; }
+  .qprops .qform { gap: 6px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border-muted); }
+  .qprops .qform > p { margin: 0; font-size: 12px; }
+  .qform .seg { display: flex; gap: 6px; flex-wrap: wrap; }
+  .qform .seg label { display: inline-flex; gap: 6px; align-items: center; font-weight: 400; border: 1px solid var(--border); border-radius: var(--radius); padding: 6px 10px; cursor: pointer; }
+  .qform .seg label:has(input:checked) { border-color: var(--accent); background: var(--accent-subtle); }
+  .qform .check { display: flex; gap: 8px; align-items: flex-start; font-weight: 400; }
+  .qform .check small { display: block; }
+  .sw { position: relative; width: 32px; height: 18px; flex: none; appearance: none; background: var(--border); border-radius: 999px; cursor: pointer; transition: background .15s; margin: 0; }
+  .sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--canvas); transition: left .15s; }
+  .sw:checked { background: var(--accent); }
+  .sw:checked::after { left: 16px; }
+  .sw:disabled { opacity: .5; cursor: progress; }
+  .pgroup .task { padding-left: 24px; }
+  .task .wt { font: 11px var(--mono); color: var(--accent); }
+  .wtopt { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; margin: 4px 0 8px; }
+  .wtopt small { display: block; color: var(--fg-muted); }
+  .task { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 8px; min-width: 0; padding: 10px 16px; border: 0; border-bottom: 1px solid var(--border-muted);
+    cursor: pointer; text-align: left; width: 100%; background: none; font: inherit; color: inherit; }
+  .task:hover { background: var(--row-hover); }
+  .taskrow { position: relative; }

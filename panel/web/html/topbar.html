@@ -1,0 +1,32 @@
+<header class="topbar">
+  <button id="sideToggle" class="iconbtn" type="button" aria-pressed="true" aria-label="{{topbar.task_list_label}}" title="{{common.show_hide_task_list}}"><span data-oct="panel-left"></span></button>
+  <div class="brand"><img class="mark" src="/icon.svg?v=2" alt="" width="28" height="28"><span class="name">Claude · Panel</span></div>
+  <div class="usage" id="usage" aria-label="{{topbar.plan_usage_label}}"></div>
+  <div class="topTools">
+    <button id="jiraBtn" class="btn sm tbx" type="button" title="{{topbar.jira_connection_title}}"><span class="jdot" id="jiraDot"></span><span id="jiraBtnLabel">{{common.connect_jira}}</span></button>
+    <select id="roleSel" class="input" aria-label="{{common.i_am}}">
+      <option value="dev">DEV</option><option value="qa">{{common.qa}}</option><option value="em">EM</option><option value="pm">PM</option></select>
+    <button id="revBtn" class="iconbtn" type="button" aria-label="{{common.review_requested}}" title="{{common.prs_where_review_requested_any}}"><span data-oct="eye"></span><span class="counter num alert" id="cntRev" hidden></span></button>
+    <button id="portsBtn" class="iconbtn tbx" type="button" aria-label="{{common.open_ports}}" title="{{topbar.what_listens_computer_can_close_title}}"><span data-oct="server"></span><span class="counter num" id="cntPorts" hidden></span></button>
+    <button id="spendBtn" class="iconbtn tbx" type="button" aria-label="{{topbar.usage_label}}" title="{{common.where_credits_go}}"><span data-oct="graph"></span></button>
+    <button id="prefsBtn" class="iconbtn tbx" type="button" aria-label="{{common.preferences}}" title="{{common.preferences}}"><span data-oct="gear"></span></button>
+    <button id="notifBtn" class="btn sm tbx" type="button" aria-label="{{topbar.turn_notifications}}" title="{{topbar.system_notifications_when_window_not_title}}"><span data-oct="bell"></span><span class="lbl">{{topbar.turn_notifications}}</span></button>
+    <!-- Narrow windows: the buttons marked tbx (and the plan meters, narrower still) move into this menu. -->
+    <details class="menu" id="topMore"><summary class="iconbtn" aria-label="{{topbar.more_options}}" title="{{topbar.more_options}}"><span data-oct="kebab-horizontal"></span></summary>
+      <div class="pop" role="menu"></div></details>
+    <span class="sep" aria-hidden="true"></span>
+    <button id="newBtn" class="btn primary sm" type="button" aria-label="{{common.new_task_2}}" title="{{common.new_task_2}}"><span data-oct="plus"></span><span class="lbl">{{common.new_task_2}}</span></button>
+  </div>
+  <div id="mascots" hidden aria-hidden="true"></div>
+  <template id="mascotTpl"><div class="mascot"><svg viewBox="0 0 22 20"><g class="life">
+    <g class="bub"><text x="11" y="-4"></text></g>
+    <g class="flip"><g class="legs"><path class="legA" d="M8 13.5v5"/><path class="legB" d="M14 13.5v5"/></g>
+      <g class="bob"><rect class="bodyc" x="3" y="3" width="16" height="11.5" rx="5"/><rect class="bodyc" x="0" y="8" width="4" height="2.4" rx="1.2"/><rect class="bodyc" x="18" y="8" width="4" height="2.4" rx="1.2"/>
+        <g class="eyes"><rect x="11.5" y="6" width="2" height="3.4" rx="1"/><rect x="15.5" y="6" width="2" height="3.4" rx="1"/></g>
+        <g class="acc a1"><path d="M7 3.6 10.5 -3.2 14 3.6Z" fill="#E9C46A"/><circle cx="10.5" cy="-3.4" r="1.1" fill="#E76F51"/></g>
+        <g class="acc a2"><line x1="11" y1="3" x2="13" y2="-1.5"/><circle cx="13.2" cy="-2" r="1.4" fill="#F4A261"/></g>
+        <g class="acc a3"><path d="M5 1.5 8.5 3.4 5 5.3Z M12 1.5 8.5 3.4 12 5.3Z" fill="#E56B9F"/><circle cx="8.5" cy="3.4" r="1.1" fill="#C2457A"/></g>
+        <g class="acc a4"><path d="M11 3.2C11 1.5 11.3 .5 12 -.5"/><ellipse cx="13.6" cy="-1" rx="2" ry="1.1" transform="rotate(-25 13.6 -1)"/></g></g></g>
+  </g></svg></div></template>
+</header>
+

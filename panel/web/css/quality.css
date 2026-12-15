@@ -1,0 +1,76 @@
+  /* quality standards: details section, header chip and dialog */
+  #qualDlg { width: min(720px, 94vw); }
+  #qualManage { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; font-size: 12px; margin-top: 0; }
+  .qlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+  .sb .qi, .qi { -webkit-line-clamp: unset; overflow: visible; display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 2px 8px; align-items: start; padding: 5px 0; border-top: 1px solid var(--border-muted); }
+  .qi:first-child { border-top: 0; }
+  .qi > .oct { margin-top: 1px; }
+  .qi .qn { font-size: 13px; color: var(--fg); overflow-wrap: anywhere; }
+  .qi .qm { grid-column: 2 / 4; color: var(--fg-muted); font-size: 11px; display: flex; flex-wrap: wrap; gap: 2px 6px; align-items: center; }
+  .qi .qm .mono { font-family: var(--mono); }
+  .qi .qm > span + span::before { content: "·"; margin-right: 6px; }
+  .qi .qa { display: flex; gap: 6px; }
+  .qi .qa .linkbtn { margin: 0; color: var(--fg-muted); }
+  .qi .qa .linkbtn:hover { color: var(--accent); }
+  .qi details { grid-column: 2 / 4; }
+  .qi details > summary { cursor: pointer; color: var(--fg-muted); font-size: 11px; }
+  .qi pre { margin: 4px 0 0; max-height: 220px; overflow: auto; font: 11px/1.45 var(--mono); background: var(--canvas-subtle); border: 1px solid var(--border-muted); border-radius: var(--radius); padding: 6px 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .qi.pass > .oct { color: var(--success); } .qi.fail > .oct { color: var(--danger); } .qi.todo > .oct, .qi.untrusted > .oct { color: var(--attention); }
+  .qi.running > .oct, .qi.queued > .oct, .qi.skip > .oct, .qi.stopped > .oct { color: var(--fg-muted); }
+  .qi.skip .qn { opacity: .6; text-decoration: line-through; }
+  .qacts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .qacts .qpr { display: inline-flex; align-items: center; gap: 10px; font-size: 12px; }
+  .qacts .qpr a { color: var(--accent); text-decoration: none; } .qacts .qpr a:hover { text-decoration: underline; }
+  .qshots { grid-column: 2 / 4; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+  .qshot { position: relative; width: 64px; height: 48px; padding: 0; border: 1px solid var(--border); border-radius: var(--radius); background: var(--canvas-subtle); overflow: hidden; cursor: zoom-in; display: grid; place-items: center; color: var(--danger); }
+  .qshot img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
+  .qshot.bad { border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger); }
+  .qshot .qcap { position: absolute; left: 0; right: 0; bottom: 0; font: 10px/14px var(--mono); color: #fff; background: rgb(0 0 0 / .55); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .qshot:hover, .qshot:focus-visible { border-color: var(--accent); }
+  #shotDlg { width: min(1280px, 96vw); }
+  #shotDlg footer { display: flex; align-items: center; gap: 8px; }
+  #shotDlg footer #shotModes { margin-right: auto; display: flex; gap: 2px; padding: 2px; border: 1px solid var(--border); border-radius: var(--radius); }
+  #shotModes .jscope { font: inherit; font-size: 12px; background: none; border: 0; border-radius: 4px; padding: 4px 10px; color: var(--fg-muted); cursor: pointer; }
+  #shotModes .jscope[aria-pressed="true"] { background: var(--accent-subtle); color: var(--accent); font-weight: 600; }
+  .qfigma { display: flex; gap: 10px; align-items: center; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius); font-size: 13px; }
+  .qfigma > .octicon { color: var(--success); flex: none; }
+  .qfigma.off { align-items: flex-start; background: var(--canvas-subtle); }
+  .qfigma.off > .octicon { color: var(--fg-muted); margin-top: 2px; }
+  .qfigma.off > div { display: grid; gap: 4px; flex: 1; }
+  .qfigma .qacts { justify-content: flex-start; margin: 4px 0 0; }
+  .qfigma .qacts .input { max-width: 320px; }
+  .qframes { display: grid; gap: 6px; margin-bottom: 6px; }
+  .qframe { display: grid; grid-template-columns: minmax(70px, 1fr) 70px 90px minmax(160px, 3fr) 28px; gap: 6px; align-items: center; }
+  .qframe.head { font-size: 12px; color: var(--fg-muted); margin-bottom: 4px; }
+  .qi .qnote { grid-column: 2 / 4; font-size: 12px; color: var(--fg-muted); }
+  .shotinfo .qrev { flex-basis: 100%; margin: 4px 0 0; padding-left: 18px; font-size: 12px; display: grid; gap: 2px; }
+  .shotinfo .qrev .sev-alta { color: var(--danger); } .shotinfo .qrev .sev-baja { color: var(--fg-muted); }
+  .swipe { position: relative; justify-self: start; border: 1px solid var(--border-muted); border-radius: var(--radius); overflow: hidden; background: #fff; }
+  .swipe img { display: block; max-width: none; }
+  .swipe img.top { position: absolute; top: 0; left: 0; }
+  .swipe::after { content: ""; position: absolute; top: 0; bottom: 0; left: var(--x, 50%); width: 2px; background: var(--accent); pointer-events: none; }
+  .shotfig input[type="range"] { width: min(100%, 480px); }
+  #shotDlg .flip { transform: rotate(180deg); }
+  .shotinfo { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .shotinfo .tag { font-size: 11px; color: var(--fg-muted); border: 1px solid var(--border-muted); border-radius: 999px; padding: 0 6px; }
+  .shotinfo .tag.heavy { color: var(--danger); border-color: currentColor; }
+  .shotinfo .qerr { font: 11px var(--mono); color: var(--danger); overflow-wrap: anywhere; flex-basis: 100%; }
+  .shotbody { max-height: 72vh; overflow: auto; display: grid; gap: 12px; }
+  .shotbody.two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  /* Side by side, both at their real size (scrolling inside), so a page that got wider or narrower looks it. */
+  .shotbody.two .shotfig { overflow-x: auto; }
+  .shotbody.two .shotfig img { max-width: none; }
+  .shotfig { margin: 0; display: grid; gap: 4px; align-content: start; }
+  .shotfig figcaption { font-size: 12px; color: var(--fg-muted); }
+  .shotfig img { max-width: 100%; height: auto; border: 1px solid var(--border-muted); border-radius: var(--radius); background: #fff; justify-self: start; }
+  .qempty { color: var(--fg-muted); display: grid; gap: 6px; justify-items: start; }
+  .qrepo { display: inline-flex; align-items: center; gap: 8px; margin: 8px 0 4px; font-size: 13px; font-weight: 600; }
+  .qrepo select { width: auto; max-width: 100%; font: 12px var(--mono); }
+  .qgroup + .qgroup { margin-top: 12px; }
+  .qgroup > h3 { display: flex; align-items: center; gap: 6px; margin: 0 0 4px; padding: 4px 8px; font: 600 12px var(--mono); background: var(--canvas-subtle); border-radius: var(--radius); min-width: 0; }
+  .qgroup > h3 .oct { width: 14px; height: 14px; color: var(--fg-muted); }
+  .qgroup > h3 .rname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .qgroup > h3 .rtally { margin-left: auto; flex: none; font: 12px var(--sans); color: var(--fg-muted); }
+  .qgroup.active > h3 { background: var(--accent-subtle); color: var(--accent); }
+  .qgroup.active > h3 .oct { color: inherit; }
+  .rtally.pass, .repocard .pass { color: var(--success); } .rtally.fail, .repocard .fail { color: var(--danger); } .rtally.todo, .repocard .todo { color: var(--attention); }

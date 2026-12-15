@@ -1,0 +1,28 @@
+  /* Triaje: the team board's backlog, what each ticket lacks, and quick changes */
+  #triDlg { width: min(1000px, 96vw); }
+  #triDlg .dlg > header { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; }
+  #triDlg .dlg > header > div:first-child { margin-right: auto; display: grid; gap: 2px; min-width: 0; }
+  #triDlg .dlg > header p { margin: 0; font-size: 12px; color: var(--fg-muted); overflow-wrap: anywhere; }
+  #triDlg .dlg > header p a { color: var(--accent); }
+  .trichips { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 16px; border-bottom: 1px solid var(--border); }
+  .trichips button { font: inherit; font-size: 12px; border: 1px solid var(--border); background: var(--canvas); color: var(--fg); border-radius: 999px; padding: 2px 10px; cursor: pointer; }
+  .trichips button[aria-pressed="true"] { background: var(--accent-subtle); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  #triDlg .main { max-height: min(66vh, 860px); overflow: auto; padding: 0; display: block; }
+  .tri { padding: 10px 16px; display: grid; gap: 6px; min-width: 0; }
+  .tri + .tri { border-top: 1px solid var(--border-muted); }
+  .tri .trihd { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; min-width: 0; font-size: 13px; }
+  .tri .trihd a { color: var(--accent); font-weight: 600; flex: none; }
+  .tri .trihd .tsum { flex: 1 1 240px; min-width: 0; overflow-wrap: anywhere; }
+  .tri .trihd small { color: var(--fg-muted); font-size: 12px; }
+  .tri .tgaps { display: flex; flex-wrap: wrap; gap: 4px; }
+  .tri .tgap { font-size: 11px; border-radius: 999px; padding: 1px 8px; background: var(--attention-subtle, #fff8c5); color: var(--attention-fg, #9a6700); border: 1px solid transparent; }
+  .tri .tgap.ok { background: var(--success-subtle, #dafbe1); color: var(--success-fg, #1a7f37); }
+  .tri .tgap.new { background: var(--accent-subtle); color: var(--accent); }
+  .tri .tacts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .tri .tacts select { width: auto; max-width: 200px; font-size: 12px; padding-top: 2px; padding-bottom: 2px; }
+  .tri .tacts .linkbtn { font-size: 12px; margin: 0; }
+  .tri textarea { width: 100%; min-height: 80px; font: inherit; font-size: 13px; }
+  .tri .tcomment { display: grid; gap: 6px; }
+  .tri .tcomment > div { display: flex; gap: 6px; flex-wrap: wrap; }
+  #triDlg footer { display: flex; align-items: center; gap: 12px; }
+  #triDlg footer small { margin-right: auto; color: var(--fg-muted); font-size: 12px; min-width: 0; }

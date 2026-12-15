@@ -1,0 +1,13 @@
+<dialog id="toolsDlg" aria-labelledby="toolsTitle">
+  <form class="dlg" method="dialog">
+    <header><h2 id="toolsTitle">{{common.tools}}</h2><p class="muted" id="toolsSub"></p></header>
+    <div class="main">
+      <input id="toolsFilter" class="input" placeholder="{{tools.filter_placeholder}}" autocomplete="off" aria-label="{{tools.filter_tools_label}}">
+      <div id="toolsBody" class="toolsbody"><div class="jnote">{{common.loading}}</div></div>
+    </div>
+    <footer>
+      <button class="btn" type="button" id="toolsRefresh"><span data-oct="sync"></span>{{tools.reload}}</button>
+      <button class="btn primary" value="ok">{{common.done_2}}</button>
+    </footer>
+  </form>
+</dialog>

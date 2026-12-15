@@ -1,0 +1,12 @@
+<dialog id="triDlg" aria-labelledby="triTitle">
+  <form class="dlg" method="dialog">
+    <header>
+      <div><h2 id="triTitle">{{common.triage}}</h2><p id="triSub"></p></div>
+      <button class="btn sm primary" type="button" id="triClaude"><span data-oct="sparkle-fill"></span>{{triage.let_claude_triage}}</button>
+      <button class="iconbtn sm" type="button" id="triRefresh" title="{{triage.read_board_again_title}}" aria-label="{{triage.refresh_triage_label}}"><span data-oct="sync"></span></button>
+    </header>
+    <div class="trichips" id="triChips" role="group" aria-label="{{triage.filter_label}}"></div>
+    <div class="main" id="triBody"><div class="jnote">{{common.loading}}</div></div>
+    <footer><small>{{triage.changes_go_jira_right_away}}</small><button class="btn primary" value="ok">{{common.done_2}}</button></footer>
+  </form>
+</dialog>

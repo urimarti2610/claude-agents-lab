@@ -1,0 +1,69 @@
+// QA: ready to test, the dev's checks and Playwright (see ../qa.mjs and ../readiness.mjs).
+import { parseQaPlan } from "../flow.mjs";
+import { createQa } from "../qa.mjs";
+import { createReadiness, findPlaywright, testingTools } from "../readiness.mjs";
+import { catalogCache } from "./caches.mjs";
+import { QA_DIR } from "./config.mjs";
+import { gh } from "./gh.mjs";
+import { projectRepo } from "./github.mjs";
+import { L } from "./i18n.mjs";
+import { jira, jiraApi, jiraCached, jiraConfig } from "./jira-core.mjs";
+import { projectTarget, projects } from "./projects.mjs";
+import { teamFor } from "./teams.mjs";
+import { toolCatalog } from "./tools.mjs";
+import { short } from "./util.mjs";
+
+// "Probar (QA)": reads (never writes) the issue, its comments and its PRs and writes them as Markdown for a QA task.
+export function qaTools(cfg = jiraConfig()) {
+  return createQa({ dir: QA_DIR, site: cfg?.site || "", L, jira: (apiPath) => jira(cfg, "GET", apiPath), gh: (args) => gh(args) });
+}
+// GitHub repos (owner/name) to search: the task's repo, or every repo of a workspace.
+async function qaRepos(projectName, repo) {
+  const { proj, target } = projectTarget(projectName, repo);
+  const names = target ? [target === proj ? "" : target.name] : (proj.repos || []).map((r) => r.name);
+  return (await Promise.all(names.map((n) => projectRepo(projectName, n).catch(() => null)))).map((r) => r?.repo).filter(Boolean);
+}
+export async function jiraQa(projectName, repo, key, mode = "qa") {
+  const cfg = jiraConfig();
+  if (!cfg) throw new Error(L("common.jira_not_set_up"));
+  // GitHub repos to search when Jira's development panel has no PRs: the task's repo, or every repo of a workspace.
+  const repos = await qaRepos(projectName, repo);
+  // Playwright configs and the person's testing skills, mentioned to Claude (paths inside each repo, never from the page).
+  // "Probar (QA)" doesn't wait for a catalog nobody asked for yet: it uses it only when it's already there.
+  const setup = await qaSetup(projectName, mode === "qa" ? { cachedOnly: true } : { wait: 8000 }).catch(() => ({ playwright: [], skills: [] }));
+  if (mode !== "qa" && !setup.playwright.length) throw new Error(L("qa.project_no_playwright_config"));
+  return qaTools(cfg).gather(key, { repos, mode, playwright: setup.playwright, skills: setup.skills.filter((x) => x.enabled).map((x) => x.name), team: parseQaPlan(teamFor(projectName)?.skills || []) });
+}
+
+// Read only: Jira's search (cached 60 s, like the rest of the tab), its development panel and `gh`.
+const readiness = createReadiness({
+  search: (body) => { const cfg = jiraConfig(); if (!cfg) throw new Error(L("common.jira_not_set_up")); return jiraCached(cfg, "/rest/api/3/search/jql", 60_000, body); },
+  devPrs: (id) => qaTools().linkedPrs(id),
+  flowFor: async (key) => { const cfg = jiraConfig(); return cfg ? jiraApi.flowFor(cfg, key) : null; },
+  gh: (args) => gh(args),
+});
+export async function jiraReady(projectName, keys, fresh) {
+  if (!jiraConfig()) throw new Error(L("common.jira_not_set_up"));
+  const repos = await qaRepos(projectName, "");
+  return readiness.forIssues(keys, { repos, fresh });
+}
+// Where the project's Playwright configs are (its repo, or each repo of a workspace) and its testing skills and plugins.
+// The tool catalog needs an idle Claude Code (no model call), cached 10 min; `wait` caps how long to wait for it.
+export async function qaSetup(projectName, { wait = 0, cachedOnly = false } = {}) {
+  const proj = projects().find((p) => p.name === projectName);
+  if (!proj) throw new Error(L("common.unknown_project"));
+  const dirs = proj.workspace ? proj.repos.filter((r) => !r.worktreeOf).map((r) => ({ name: r.name, path: r.path })) : [{ name: "", path: proj.path }];
+  const playwright = dirs.flatMap((d) => findPlaywright([d.path]).map((x) => ({ repo: d.name, config: x.config })));
+  let cat = null, catError = "";
+  if (cachedOnly && !catalogCache.has(proj.path)) return { playwright, ...testingTools(null) };
+  const p = toolCatalog(proj.name).catch((e) => { catError = short(e.message, 200); return null; });
+  cat = wait ? await Promise.race([p, new Promise((r) => setTimeout(() => r(null), wait))]) : await p;
+  return { playwright, ...testingTools(cat), ...(catError && { toolsError: catError }) };
+}
+// For QA, as the team defines it: its status (jira.mjs) and its PRs (readiness.mjs readyForQa, through `gh`).
+// The rest wait on their PRs. A copy: the overview is cached in jira.mjs. Both the Proyecto tab of QA and the status use it.
+export async function qaByPrs(qa, repos) {
+  if (!qa || qa.error || !qa.issues.length) return qa;
+  try { const { ready, waiting } = await readiness.splitForQa(qa.issues, { repos }); return { ...qa, issues: ready, waiting }; }
+  catch (e) { return { ...qa, prsError: short(e.message, 300) }; }
+}

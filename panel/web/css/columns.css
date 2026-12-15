@@ -1,0 +1,61 @@
+  /* Side panels slide in and out instead of popping: the column shrinks to 0 while the panel moves aside. */
+  .layout { transition: grid-template-columns .24s cubic-bezier(.2, .8, .2, 1); }
+  #side, .content > .sidebar { transition: transform .24s cubic-bezier(.2, .8, .2, 1), opacity .18s ease, visibility 0s; }
+  .layout.noside { grid-template-columns: 0% minmax(0, 1fr); }
+  .layout.noside > #side { transform: translateX(-40px); opacity: 0; visibility: hidden; pointer-events: none; overflow: hidden; border-right-color: transparent;
+    transition: transform .24s cubic-bezier(.2, .8, .2, 1), opacity .18s ease, visibility 0s .24s; }
+  .content { transition: grid-template-columns .24s cubic-bezier(.2, .8, .2, 1), column-gap .24s cubic-bezier(.2, .8, .2, 1); }
+  .content.noside { grid-template-columns: minmax(0, 1fr) 0%; column-gap: 0; }
+  .content.noside > .sidebar { transform: translateX(40px); opacity: 0; visibility: hidden; pointer-events: none; overflow: hidden;
+    transition: transform .24s cubic-bezier(.2, .8, .2, 1), opacity .18s ease, visibility 0s .24s; }
+  @media (prefers-reduced-motion: reduce) { .layout, .content, #side, .content > .sidebar { transition: none !important; } }
+  /* Every column (task list, session, right panel) works the same: a grip on its inner edge to drag its width,
+     and in its header a full-screen button (only that column) and a hide button. Wide screens only; below that
+     the right panel is a drawer. */
+  .colbtns { display: flex; align-items: center; gap: 2px; margin-left: auto; padding-left: 4px; }
+  .colhead > .filters { flex: 1 1 auto; min-width: 0; display: flex; overflow-x: auto; scrollbar-width: none; }
+  .colhead > .filters::-webkit-scrollbar { display: none; }
+  .colhead > .colbtns { padding-right: 4px; }
+  .tabnav > .colbtns { align-self: center; margin-left: 0; }
+  .tabnav .colbtns .iconbtn { padding: 0; margin: 0; border: 1px solid transparent; }
+  .colmax[aria-pressed="true"] { color: var(--accent); }
+  #side { position: relative; }
+  .colgrip { width: 8px; cursor: col-resize; touch-action: none; z-index: 5; }
+  .colgrip::after { content: ""; display: block; width: 2px; height: 100%; margin: 0 auto; background: transparent; transition: background .12s; }
+  .colgrip:hover::after, .colgrip:focus-visible::after, .colgrip.drag::after { background: var(--accent); }
+  .colgrip:focus-visible { outline: none; }
+  #sideGrip { position: absolute; top: 0; bottom: 0; right: -5px; }
+  #termGrip { position: absolute; top: 0; bottom: 0; left: 0; } /* inside: the console clips what sticks out */
+  body.resizing { cursor: col-resize; user-select: none; }
+  body.resizing :is(.layout, .content) { transition: none; }
+  #rightGrip, #chatBtn { display: none; }
+  @media (max-width: 1180px) { .colbtns > :not(#sbClose, #sideHide), #sideGrip, #termGrip { display: none; } }
+  @media (min-width: 1181px) {
+    /* Placed by hand so the grip can share the right column's cell. */
+    .content > :first-child { grid-column: 1; grid-row: 1; }
+    .content > .sidebar { grid-column: 2; grid-row: 1; }
+    #rightGrip { display: block; grid-column: 2; grid-row: 1; justify-self: start; align-self: start; position: sticky; top: 0; height: var(--sc-h, 70vh); margin-left: -16px; }
+    .content.noside > #rightGrip { display: none; }
+    #main.nochat .content { grid-template-columns: 0% minmax(0, 1fr); column-gap: 0; }
+    #main.nochat .content > :first-child, #main.nochat #rightGrip, #main.nochat .tabnav, #main.nochat #composer { display: none; }
+    #main.nochat { grid-template-rows: auto minmax(0, 1fr); }
+    #main.nochat #chatBtn { display: inline-flex; }
+    /* Full screen: one column alone. The task list alone hides the whole page beside it. */
+    .layout.nomain { grid-template-columns: minmax(0, 1fr) 0%; }
+    .layout.nomain > #mainWrap, .layout.nomain #sideGrip { display: none; }
+    .layout.nomain > #side { border-right: 0; }
+    .layout > #mainWrap.noterm { grid-template-columns: minmax(0, 1fr); }
+    .layout > #mainWrap.noterm > #termPane { display: none; }
+  }
+  .meter { display: grid; grid-template-columns: auto 120px auto; gap: 2px 8px; align-items: center; font-size: 12px; }
+  .meter b { font-weight: 600; }
+  .meter .pct { font-weight: 600; font-variant-numeric: tabular-nums; min-width: 4ch; text-align: right; }
+  .meter .reset { grid-column: 1 / -1; color: var(--fg-muted); }
+  .plan { font: 12px var(--mono); color: var(--fg-muted); border: 1px solid var(--border); border-radius: 2em; padding: 0 8px; }
+
+  /* Both side columns (task list, right panel) start with the same width range, so they look alike at any window size.
+     The right one never takes more than 40% of the page (e.g. when the console is open beside it).
+     A width dragged by hand replaces these (set on the root element, see COL_W). */
+  :root { --side-w: clamp(260px, 22vw, 380px); --right-w: min(clamp(260px, 22vw, 380px), 40%); }
+  .layout { display: grid; grid-template-columns: var(--side-w) minmax(0, 1fr); min-height: 0; }
+

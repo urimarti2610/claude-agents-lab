@@ -1,0 +1,70 @@
+  /* Contexto del proyecto: the list of downloaded files on the left, the one open on the right */
+  #ctxDlg { width: min(1100px, 96vw); }
+  #ctxDlg .dlg > header { display: flex; align-items: center; gap: 8px 12px; }
+  #ctxDlg .dlg > header > div:first-child { margin-right: auto; display: grid; gap: 2px; min-width: 0; }
+  #ctxDlg .dlg > header p { margin: 0; font-size: 12px; color: var(--fg-muted); overflow-wrap: anywhere; }
+  #ctxDlg .dlg > header p a { color: var(--accent); }
+  #ctxDlg .main { display: grid; grid-template-columns: minmax(200px, 280px) minmax(0, 1fr); gap: 0; padding: 0; height: min(72vh, 900px); }
+  #ctxList { border-right: 1px solid var(--border); overflow: auto; padding: 8px; display: grid; align-content: start; grid-auto-rows: max-content; gap: 2px; min-width: 0; }
+  #ctxList h3 { font-size: 12px; color: var(--fg-muted); font-weight: 600; margin: 12px 8px 4px; }
+  #ctxList button { font: inherit; font-size: 13px; text-align: left; background: none; border: 0; border-radius: 6px; padding: 6px 8px; color: var(--fg); cursor: pointer; display: grid; gap: 1px; min-width: 0; }
+  #ctxList button:hover { background: var(--btn-hover); }
+  #ctxList button[aria-current="true"] { background: var(--row-active); font-weight: 600; }
+  #ctxList button span, #ctxList .cother { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #ctxList button small, #ctxList .cother small { color: var(--fg-muted); font-size: 11px; font-weight: 400; }
+  #ctxList .cother { font-size: 12px; padding: 4px 8px; display: grid; gap: 1px; }
+  #ctxList .cother a { color: var(--accent); overflow: hidden; text-overflow: ellipsis; }
+  #ctxList .cother .err { color: var(--danger); white-space: normal; }
+  #ctxView { overflow: auto; padding: 16px 20px; min-width: 0; overflow-wrap: anywhere; }
+  #ctxView .ctxsrc { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--fg-muted); margin-bottom: 12px; }
+  #ctxView .ctxsrc a { color: var(--accent); }
+  #ctxList button small.warn { color: var(--attention); }
+  #ctxView .crev-sum { font-size: 13px; color: var(--fg-muted); margin: 0 0 12px; }
+  #ctxView .crev-sum b { color: var(--fg); }
+  #ctxView .crev h3 { font-size: 13px; margin: 16px 0 6px; }
+  #ctxView .crev ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+  #ctxView .crev li { display: flex; gap: 8px; align-items: baseline; font-size: 13px; }
+  #ctxView .crev li::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--fg-muted); transform: translateY(-1px); }
+  #ctxView .crev li.warn::before { background: var(--attention); }
+  #ctxView .crev li > span { min-width: 0; overflow-wrap: anywhere; }
+  #ctxView .crev li button { flex: none; background: none; border: 0; padding: 0; color: var(--accent); font: inherit; font-size: 12px; cursor: pointer; }
+  #ctxView .crev li button:hover { text-decoration: underline; }
+  #ctxView .crev + .crev-sum { margin-top: 16px; font-size: 12px; }
+  #ctxDlg footer { display: flex; align-items: center; gap: 12px; }
+  #ctxDlg footer small { margin-right: auto; color: var(--fg-muted); font-size: 12px; overflow-wrap: anywhere; min-width: 0; }
+  @media (max-width: 720px) {
+    #ctxDlg .main { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); height: 78vh; }
+    #ctxRepos:not([hidden]) + .main { height: 58vh; }
+    #ctxList { border-right: 0; border-bottom: 1px solid var(--border); max-height: 30vh; }
+  }
+  .pproj { display: grid; gap: 6px; padding: 12px 16px; min-width: 0; }
+  .pproj + .pproj { border-top: 1px solid var(--border-muted); }
+  .pproj .pjhead { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
+  .pproj .pjhead > b { flex: 1 1 160px; font-size: 14px; min-width: 0; overflow-wrap: anywhere; }
+  .pproj .pjhead select { width: auto; max-width: 100%; font-size: 12px; }
+  .pproj .pdocline { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; font-size: 12px; color: var(--fg-muted); min-width: 0; }
+  .pproj .pdocline > span { overflow-wrap: anywhere; min-width: 0; }
+  .pproj .pdocline .err { color: var(--danger); flex-basis: 100%; }
+  .pproj .pdocline .linkbtn { font-size: 12px; margin: 0; }
+  .plink { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .plink .input { flex: 1 1 220px; min-width: 0; }
+  .pteam { display: grid; gap: 8px; padding: 12px 16px; min-width: 0; }
+  .pteam + .pteam { border-top: 1px solid var(--border-muted); }
+  .pteam .pteamhd { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; font-size: 12px; color: var(--fg-muted); }
+  .pteam .pteamhd b { font-size: 14px; color: var(--fg); }
+  .pteam .pteamhd a { color: var(--accent); }
+  .pteam .err { color: var(--danger); font-size: 12px; }
+  .pteam h4 { margin: 4px 0 0; font-size: 12px; font-weight: 600; color: var(--fg-muted); }
+  .tskills { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+  .tskills li { min-width: 0; }
+  .tskills details > summary { cursor: pointer; padding: 4px 6px; border-radius: 6px; font-size: 13px; display: flex; gap: 8px; align-items: baseline; list-style: none; min-width: 0; }
+  .tskills details > summary::-webkit-details-marker { display: none; }
+  .tskills details > summary:hover { background: var(--btn-hover); }
+  .tskills details > summary .tname { font-weight: 600; flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tskills details > summary small { color: var(--fg-muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .tskills .tbody { margin: 4px 6px 10px 6px; padding: 8px 12px; border-left: 3px solid var(--border); font-size: 13px; overflow-wrap: anywhere; }
+  .tskills.others summary { opacity: .65; }
+  .pteamtpl { font-size: 13px; }
+  .pteamtpl summary { cursor: pointer; color: var(--accent); }
+  .pteamtpl p { color: var(--fg-muted); font-size: 12px; }
+  .pteamtpl pre { background: var(--canvas-subtle); border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; font-size: 12px; max-height: 240px; overflow: auto; white-space: pre-wrap; }

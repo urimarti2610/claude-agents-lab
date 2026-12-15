@@ -1,0 +1,12 @@
+{
+  "name": "Español",
+  "inText": "español",
+  "english": "Spanish",
+  "locale": "es-ES",
+  "aliases": [
+    "espanol",
+    "castellano",
+    "spanish",
+    "es"
+  ]
+}
