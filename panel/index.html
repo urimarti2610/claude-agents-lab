@@ -237,11 +237,15 @@
   .toolsbody { max-height: min(60vh, 560px); overflow: auto; display: grid; gap: 14px; }
   .toolsbody h3 { margin: 0 0 4px; font-size: 13px; display: flex; gap: 8px; align-items: baseline; }
   .toolsbody h3 small { font-weight: 400; color: var(--fg-muted); }
+  .toolsbody .trichips { padding: 0 0 6px; border-bottom: 0; }
+  .toolsbody .trichips button:disabled { opacity: .55; cursor: default; }
+  .toolsbody .mcpnote { margin: 0 0 6px; font-size: 12px; color: var(--fg-muted); }
   .trow { display: flex; align-items: center; gap: 10px; padding: 6px 4px; border-top: 1px solid var(--border-muted); font-size: 13px; }
   .trow:first-of-type { border-top: 0; }
   .trow .tname { font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }
   .trow .tdesc { color: var(--fg-muted); font-size: 12px; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
   .trow .tmid { min-width: 0; flex: 1; display: grid; gap: 1px; }
+  @media (max-width: 600px) { .toolsbody .trow { flex-wrap: wrap; } .toolsbody .trow .tmid { flex: 1 1 calc(100% - 60px); } }
   .trow .tag { font-size: 11px; color: var(--fg-muted); border: 1px solid var(--border-muted); border-radius: 999px; padding: 0 6px; white-space: nowrap; }
   .trow .tag.heavy { color: var(--attention-fg, #9a6700); border-color: currentColor; }
   .trow.off .tname, .trow.off .tdesc { opacity: .55; text-decoration: line-through; }
@@ -1013,6 +1017,7 @@
   #suggest .sgbtn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #suggest .sgbtn:hover { color: var(--fg); border-color: var(--accent); }
   #suggest .sgbtn .oct { color: var(--accent); flex: none; }
+  #suggest .sgoff { font-size: 12px; color: var(--fg-muted); min-width: 0; }
   #suggest kbd { font: 11px var(--mono); color: var(--fg-muted); border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; }
   #cmdPop { position: absolute; left: 0; right: 0; bottom: calc(100% + 6px); z-index: 5; list-style: none; margin: 0; padding: 4px; background: var(--canvas);
     border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-overlay); max-height: 320px; overflow: auto; }
@@ -1869,6 +1874,11 @@
                   <option value="ask">Preguntarme antes: 10 s para aceptar el cambio</option>
                   <option value="auto">Cambiar sin preguntar</option>
                 </select></div></div>
+            <div class="prow"><div class="plbl"><label for="pSuggest">Respuestas propuestas cerca del límite</label><small>Al terminar, Claude propone tu siguiente mensaje. Cerca del límite de tu plan Claude Code deja de hacerlo para ahorrar; gastan muy poco. Al llegar al límite se paran siempre.</small></div>
+              <div class="pctl"><select id="pSuggest" class="input">
+                <option value="off">Pausarlas para ahorrar</option>
+                <option value="on">Mantenerlas</option>
+              </select></div></div>
           </div>
         </section>
         <section role="tabpanel" id="ppTasks" aria-labelledby="ptTasks" hidden>
@@ -2750,6 +2760,15 @@ const EN = {
   " diferido": " deferred",
   "Tokens que ocupan su nombre y descripción en el contexto de cada tarea; el resto se lee solo al usarla": "Tokens its name and description take in every task's context; the rest is read only when it is used",
   "sin autorizar": "not authorized",
+  "sin usar": "not used",
+  "Autorizados": "Authorized",
+  "Sin autorizar": "Not authorized",
+  "Gastan y no los uso": "Cost tokens, not used",
+  "Filtrar servidores MCP": "Filter MCP servers",
+  "Leyendo el historial de uso…": "Reading the usage history…",
+  "Sin autorizar no cargan herramientas: como mucho, una línea de aviso en el contexto. Apagarlos apenas ahorra.": "Without authorization they load no tools: at most, one line of notice in the context. Turning them off saves next to nothing.",
+  "Conectados pero sin una sola llamada en este proyecto en 30 días. Su lista de herramientas e instrucciones va en cada petición: apaga los que no quieras.": "Connected, but not a single call in this project in 30 days. Their tool list and instructions go with every request: turn off the ones you don't want.",
+  "En este proyecto, últimos 30 días: {n} llamadas y ~{x} solo por estar conectado (a precio de API). En todos los proyectos: {a} llamadas.": "In this project, last 30 days: {n} calls and ~{x} just by being connected (at API prices). In all projects: {a} calls.",
   "falla": "failing",
   "traen skills y a veces MCP": "bring skills and sometimes MCP",
   "apagado global": "off globally",
@@ -2764,6 +2783,13 @@ const EN = {
   "{m} en las tareas rutinarias": "{m} for routine tasks",
   "Preguntarme antes: 10 s para aceptar el cambio": "Ask me first: 10 s to accept the switch",
   "Cambiar sin preguntar": "Switch without asking",
+  "Respuestas propuestas cerca del límite": "Suggested replies near the limit",
+  "Al terminar, Claude propone tu siguiente mensaje. Cerca del límite de tu plan Claude Code deja de hacerlo para ahorrar; gastan muy poco. Al llegar al límite se paran siempre.": "When it finishes, Claude suggests your next message. Near your plan's limit Claude Code stops doing it to save; they cost very little. At the limit they always stop.",
+  "Pausarlas para ahorrar": "Pause them to save",
+  "Mantenerlas": "Keep them",
+  "Respuestas propuestas en pausa: estás cerca del límite de tu plan ({r}).": "Suggested replies paused: you are near your plan's limit ({r}).",
+  "Respuestas propuestas en pausa: has llegado al límite de tu plan ({r}).": "Suggested replies paused: you have reached your plan's limit ({r}).",
+  "Abre Preferencias, donde puedes mantenerlas cerca del límite": "Opens Preferences, where you can keep them on near the limit",
   "Parece trabajo rutinario": "Looks like routine work",
   "¿Lo hace {m}? Es más barato y suele bastar. Si no eliges, sigue con {f}.": "Should {m} do it? It is cheaper and usually enough. If you don't choose, it stays on {f}.",
   "Cambiar a {m}": "Switch to {m}",
@@ -4896,9 +4922,21 @@ function renderAsks() {
 
 // ---------- suggested next message and /commands ----------
 function renderSuggest() {
-  const box = $("#suggest"), sg = current?.status === "idle" && current.suggestion;
-  box.hidden = !sg || !!$("#text").value;
+  const box = $("#suggest"), idle = current?.status === "idle", sg = idle && current.suggestion;
+  // No suggestion because the plan is near its limit: say so, or it looks like they are gone.
+  const lim = current?.planLimit, off = idle && !sg && current.turns && current.mode !== "plan" && lim && lim.until > Date.now() && (lim.full || !state.suggestNearLimit);
+  box.hidden = !(sg || off) || !!$("#text").value;
   if (box.hidden) return;
+  if (off) {
+    const t = el("span", "sgoff", L(lim.full ? "Respuestas propuestas en pausa: has llegado al límite de tu plan ({r})." : "Respuestas propuestas en pausa: estás cerca del límite de tu plan ({r}).", { r: resetText(lim.until) }));
+    if (!lim.full) {
+      const b = el("button", "linkbtn", L("Cambiar")); b.type = "button"; b.title = L("Abre Preferencias, donde puedes mantenerlas cerca del límite");
+      b.onclick = () => { $("#prefsBtn").click(); prefsTab($("#ptModel")); $("#pSuggest").focus(); };
+      t.append(" ", b);
+    }
+    box.replaceChildren(t);
+    return;
+  }
   const b = el("button", "sgbtn"); b.type = "button"; b.title = L("Claude cree que esto es lo siguiente que le pedirás. Pulsa para enviarlo ya (o Tab con el cuadro vacío para escribirlo y cambiarlo antes).");
   b.append(oct("sparkle-fill"), el("span", null, sg), el("kbd", null, "Tab"));
   b.onclick = sendSuggestion;
@@ -5176,17 +5214,36 @@ $("#unarchBtn").onclick = async () => {
 };
 
 // ---------- MCP, plugins and skills per project ----------
-let toolsFor = null, toolsData = null;
+let toolsFor = null, toolsData = null, toolsUse = null, mcpShow = "all"; // toolsUse: each MCP's use in this project (last 30 days), read apart
 const MCP_SOURCE = { claudeai: L("claude.ai · remoto"), user: L("tuyo"), local: L("de este proyecto"), project: ".mcp.json", plugin: L("de un plugin"), dynamic: L("de un plugin") };
 async function openTools(project) {
-  toolsFor = project; toolsData = null;
+  toolsFor = project; toolsData = null; toolsUse = null; mcpShow = "all";
   $("#toolsTitle").textContent = L("Herramientas · {p}", { p: project });
   $("#toolsSub").textContent = "";
   $("#toolsFilter").value = "";
   $("#toolsBody").replaceChildren(loading(L("Leyendo lo que carga Claude Code en este proyecto…")));
   $("#toolsDlg").showModal();
+  loadToolsUse();
   await loadTools(false);
 }
+async function loadToolsUse() {
+  const project = toolsFor;
+  let u;
+  try { u = await api(`/api/mcp/use?project=${encodeURIComponent(project)}`); } catch (e) { u = { error: e.message }; }
+  if (project !== toolsFor) return;
+  toolsUse = u;
+  renderTools();
+}
+// A server waiting for authorization brings no tools; a connected one sends its tool list and instructions with every request.
+const mcpOn = (m) => m.enabled && !["needs-auth", "failed", "disabled"].includes(m.status);
+const mcpUsed = (m) => (toolsUse?.mcp ? toolsUse.mcp[mcpKeyNorm(m.name)] || { calls: 0, fixedCost: 0, allCalls: 0 } : null);
+const MCP_SHOW = {
+  all: [L("Todos"), () => true],
+  auth: [L("Autorizados"), mcpOn],
+  noauth: [L("Sin autorizar"), (m) => m.status === "needs-auth", L("Sin autorizar no cargan herramientas: como mucho, una línea de aviso en el contexto. Apagarlos apenas ahorra.")],
+  idle: [L("Gastan y no los uso"), (m) => mcpOn(m) && mcpUsed(m)?.calls === 0 && !!(m.tools || m.tokens || m.deferred),
+    L("Conectados pero sin una sola llamada en este proyecto en 30 días. Su lista de herramientas e instrucciones va en cada petición: apaga los que no quieras.")],
+};
 async function loadTools(fresh) {
   const project = toolsFor;
   let d;
@@ -5202,9 +5259,10 @@ function renderTools() {
   const d = toolsData; if (!d) return;
   const f = $("#toolsFilter").value.trim().toLowerCase();
   const match = (x) => !f || x.name.toLowerCase().includes(f) || (x.description || "").toLowerCase().includes(f);
-  const section = (title, note, items, row) => {
+  const section = (title, note, items, row, top) => {
     const box = el("section");
     const h = el("h3"); h.append(document.createTextNode(title), el("small", null, note)); box.append(h);
+    if (top) box.append(...top);
     const list = items.filter(match);
     if (!list.length) box.append(el("div", "jnote", L(f ? "Nada coincide." : "Ninguno.")));
     for (const x of list) box.append(row(x));
@@ -5232,21 +5290,40 @@ function renderTools() {
   const heavy = (t) => el("span", "tag heavy", t);
   const tag = (t) => el("span", "tag", t);
   const ctxTag = (n, help, extra = "") => { const t = el("span", "tag num", `≈${ktok(n)} tok${extra}`); t.title = help; return t; };
+  const chips = el("div", "trichips"); chips.setAttribute("role", "group"); chips.setAttribute("aria-label", L("Filtrar servidores MCP"));
+  for (const [k, [label, test]] of Object.entries(MCP_SHOW)) {
+    const wait = k === "idle" && !toolsUse?.mcp;
+    const b = el("button", null, wait ? label : `${label} · ${d.mcp.filter(test).length}`);
+    b.type = "button"; b.disabled = wait; b.setAttribute("aria-pressed", String(k === mcpShow));
+    if (wait) b.title = toolsUse?.error ? L("No se pudo leer el consumo: {e}", { e: toolsUse.error }) : L("Leyendo el historial de uso…");
+    b.onclick = () => { mcpShow = k; renderTools(); $("#toolsBody .trichips [aria-pressed=true]")?.focus(); };
+    chips.append(b);
+  }
+  const [, shown, showNote] = MCP_SHOW[mcpShow];
+  const mcpList = d.mcp.filter(shown);
+  if (mcpShow === "idle") mcpList.sort((a, b) => mcpUsed(b).fixedCost - mcpUsed(a).fixedCost || (b.tokens || 0) - (a.tokens || 0));
+  const useTag = (m) => {
+    const u = mcpUsed(m); if (!u || !mcpOn(m)) return null;
+    const t = tag((u.calls ? L(u.calls === 1 ? "1 uso" : "{n} usos", { n: u.calls }) : L("sin usar")) + (u.fixedCost >= 0.01 ? ` · ${usd(u.fixedCost)}` : ""));
+    t.title = L("En este proyecto, últimos 30 días: {n} llamadas y ~{x} solo por estar conectado (a precio de API). En todos los proyectos: {a} llamadas.", { n: u.calls, x: usd(u.fixedCost), a: u.allCalls });
+    return t;
+  };
   $("#toolsBody").replaceChildren(
-    section(L("Servidores MCP"), L("apagado = no arranca"), d.mcp, (m) => toggleRow("mcp", m, [
+    section(L("Servidores MCP"), L("apagado = no arranca"), mcpList, (m) => toggleRow("mcp", m, [
       m.type === "stdio" ? heavy(L("proceso local")) : tag(MCP_SOURCE[m.source] || m.source || m.type),
       m.tools ? tag(L("{n} herramientas", { n: m.tools })) : null,
       m.tokens ? ctxTag(m.tokens, L("Tokens que ocupa en el contexto de cada tarea (esquemas de sus herramientas e instrucciones)")) : null,
       m.deferred ? ctxTag(m.deferred, L("Herramientas diferidas: solo ocupan contexto cuando Claude las busca y carga"), L(" diferido")) : null,
+      useTag(m),
       m.status === "needs-auth" ? tag(L("sin autorizar")) : m.status === "failed" ? tag(L("falla")) : null,
-    ])),
+    ]), [chips, ...(showNote ? [el("p", "mcpnote", showNote)] : [])]),
     section("Plugins", L("traen skills y a veces MCP"), d.plugins, (p) => toggleRow("plugin", p, [p.global ? null : tag(L("apagado global"))])),
     section(L("Skills y comandos"), L("solo en las tareas del panel"), d.skills, (x) => toggleRow("skill", x, [x.name.includes(":") ? tag("plugin") : null,
       x.tokens ? ctxTag(x.tokens, L("Tokens que ocupan su nombre y descripción en el contexto de cada tarea; el resto se lee solo al usarla")) : null], x.description)),
   );
 }
 $("#toolsFilter").addEventListener("input", renderTools);
-$("#toolsRefresh").onclick = () => { $("#toolsBody").replaceChildren(loading(L("Leyendo…"))); loadTools(true); };
+$("#toolsRefresh").onclick = () => { $("#toolsBody").replaceChildren(loading(L("Leyendo…"))); loadToolsUse(); loadTools(true); };
 // Claude in Chrome for this task: the label says what it is now; clicking flips it (applies from the next message).
 $("#moreMenu").addEventListener("toggle", () => {
   if (!$("#moreMenu").open || !current) return;
@@ -6410,7 +6487,7 @@ $("#spendBtn").onclick = () => { $("#spendDlg").showModal(); loadSpend(); };
 $("#spendDays").onchange = loadSpend;
 $("#prefsBtn").onclick = () => {
   if (!$("#pMode").options.length) for (const [v, label, help] of MODES) { const o = el("option", null, label); o.value = v; o.title = help; $("#pMode").append(o); }
-  fillModels($("#pModel"), prefs.model); fillEfforts($("#pEffort"), prefs.model, prefs.effort); fillAuto($("#pAuto"), prefs.autoModel); $("#pAutoAccept").value = prefs.autoAccept ? "auto" : "ask";
+  fillModels($("#pModel"), prefs.model); fillEfforts($("#pEffort"), prefs.model, prefs.effort); fillAuto($("#pAuto"), prefs.autoModel); $("#pAutoAccept").value = prefs.autoAccept ? "auto" : "ask"; $("#pSuggest").value = state.suggestNearLimit ? "on" : "off";
   $("#pLang").value = LANG; $("#pMode").value = prefs.mode; $("#pWorktree").value = prefs.worktree; $("#pPlus").value = prefs.plus; $("#pMerge").value = prefs.merge; $("#pMascot").value = prefs.mascot === false ? "off" : "on";
   keysDraft = JSON.parse(JSON.stringify(keys)); recording = null; renderKeys();
   chatTextControls(chatText);
@@ -6689,6 +6766,12 @@ $("#pRole").addEventListener("keydown", (e) => {
   if (j === undefined) return;
   e.preventDefault(); roleDraft = order[(j + 4) % 4]; renderRole(); $(`#pRole [data-role="${roleDraft}"]`).focus();
 });
+async function saveSuggest() {
+  const on = $("#pSuggest").value === "on";
+  if (on === !!state.suggestNearLimit) return;
+  try { await api("/api/suggestions", { nearLimit: on }); state.suggestNearLimit = on; renderSuggest(); }
+  catch (e) { toast(e.message, 6000, "error"); }
+}
 async function saveRole() {
   if (roleDraft === (state.role || "dev")) return;
   try {
@@ -6949,6 +7032,7 @@ $("#pRootBtn").onclick = () => pickRoot();
 $("#pSetup").onclick = () => { $("#prefsDlg").close(); openSetup(); };
 $("#pSave").onclick = async () => {
   await saveRole();
+  await saveSuggest();
   await saveProjLang();
   await saveProjDoc();
   prefs = { model: $("#pModel").value, autoModel: $("#pAuto").value, autoAccept: $("#pAutoAccept").value === "auto", effort: $("#pEffort").value, mode: $("#pMode").value, worktree: $("#pWorktree").value, plus: $("#pPlus").value, merge: $("#pMerge").value, mascot: $("#pMascot").value === "on" };
