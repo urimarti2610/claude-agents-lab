@@ -3459,6 +3459,9 @@ const EN = {
   "Borra la lista": "Clears the list",
   "Abrir": "Open",
   "Ver consumo": "See spend",
+  "Borrar copia": "Delete copy",
+  "Copia borrada. Vuelve a crear la tarea.": "Copy deleted. Create the task again.",
+  "Borra la carpeta de la copia. La rama se queda (no se pierde ningún commit) y si tiene cambios sin guardar no se toca.": "Deletes the copy's folder. The branch stays (no commit is lost) and a copy with unsaved changes is left alone.",
   "Nada por aquí. Aquí quedan las tareas en las que Claude te pide algo, los avisos para optimizar MCP, los errores y las versiones nuevas del panel.": "Nothing here. Tasks where Claude asks you something, MCP optimization alerts, errors and new panel versions stay here.",
   "Claude Panel actualizado con {n} cambios nuevos": "Claude Panel updated with {n} new changes",
   "Claude Panel actualizado a una versión nueva": "Claude Panel updated to a new version",
@@ -4156,6 +4159,9 @@ document.addEventListener("click", (e) => {
 async function api(url, body) {
   const r = await fetch(url, body === undefined ? { cache: "no-store", headers: { "X-Panel-Lang": LANG } } : { method: "POST", headers: { "Content-Type": "application/json", "X-Panel-Lang": LANG }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
+  // A leftover copy in the way of a new task: its error in the bell gets a "Borrar copia" button
+  // (the caller's toast of the same text then just bumps this entry).
+  if (!r.ok && j.purge) inboxAdd({ kind: "error", cat: "error", text: j.error, act: { purge: j.purge } }, false);
   if (!r.ok) throw new Error(j.error || "Error");
   return j;
 }
@@ -4222,6 +4228,11 @@ function inboxAct(x) {
   if (x.act?.chat) out.push(sbtn(L("Abrir"), () => { closeInbox(); openChat(x.act.chat); }));
   if (x.act?.mcp) out.push(...mcpGlobalButtons(x.act.mcp));
   if (x.act?.spend) out.push(sbtn(L("Ver consumo"), () => { closeInbox(); $("#spendBtn").click(); }));
+  if (x.act?.purge) out.push(sbtn(L("Borrar copia"), async (e) => {
+    const b = e.currentTarget; b.disabled = true;
+    try { await api("/api/purge-worktrees", x.act.purge); toast(L("Copia borrada. Vuelve a crear la tarea."), "success"); x.act = null; inboxSave(); renderInbox(); }
+    catch (err) { b.disabled = false; toast(err.message, "error"); }
+  }, L("Borra la carpeta de la copia. La rama se queda (no se pierde ningún commit) y si tiene cambios sin guardar no se toca.")));
   return out;
 }
 
