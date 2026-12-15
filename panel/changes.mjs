@@ -80,7 +80,9 @@ export async function contentId(dir, touched = []) {
       fs.utimesSync(env.GIT_INDEX_FILE, t, t);
     }
     const run = (...args) => new Promise((resolve, reject) => execFile("git", ["-C", root, ...args], { encoding: "utf8", timeout: 20_000, maxBuffer: 32 << 20, env }, (err, out) => err ? reject(err) : resolve(out)));
-    await run("add", "-A", "--", ".", ...[...NOT_WORK, ".claude/worktrees"].map((f) => `:(exclude)${f}`));
+    // Taken out afterwards, not with :(exclude): git fails on an exclude that names an ignored path (a gitignored .claude/).
+    await run("add", "-A", "--", ".");
+    await run("rm", "-r", "-q", "--cached", "--ignore-unmatch", "--", ...NOT_WORK, ".claude/worktrees");
     const id = createHash("sha256").update(await run("write-tree"));
     const ignored = touched.length ? (await git(dir, "-c", "core.quotePath=false", "check-ignore", "--", ...touched).catch(() => "")).split("\n").filter(Boolean).sort() : [];
     for (const f of ignored) { if (NOT_WORK.has(f)) continue; id.update("\0" + f + "\0"); try { id.update(fs.readFileSync(path.join(dir, f))); } catch {} }
