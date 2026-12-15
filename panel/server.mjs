@@ -3596,11 +3596,15 @@ async function dependabotFiles({ checks, deploy, dir = "" }) {
   };
 }
 // fetch and push can take a while: async, so the rest of the panel keeps answering meanwhile.
-const gitLong = (cwd, ...args) => new Promise((resolve, reject) => {
+const gitLong = (cwd, ...args) => gitRun(cwd, args);
+// gitLong, with git's stderr as it comes when asked (its progress: "Updating files:  12% (5616/46434)").
+const gitRun = (cwd, args, onStderr) => new Promise((resolve, reject) => {
   // No prompts: a push that needs a password fails with git's message instead of hanging.
-  execFile("git", ["-C", cwd, ...args], { encoding: "utf8", timeout: 120_000, maxBuffer: 8 << 20, env: { ...process.env, GIT_TERMINAL_PROMPT: "0" } }, (err, stdout, stderr) => {
-    if (err) { err.message = String(stderr || err.message).trim(); reject(err); } else resolve(String(stdout).trim());
+  const child = execFile("git", ["-C", cwd, ...args], { encoding: "utf8", timeout: 120_000, maxBuffer: 8 << 20, env: { ...process.env, GIT_TERMINAL_PROMPT: "0" } }, (err, stdout, stderr) => {
+    if (err) { err.message = String(stderr || err.message).split(/[\r\n]+/).filter((l) => !/^(Updating files:|Preparing worktree)/.test(l.trim())).join("\n").trim() || err.message; reject(err); }
+    else resolve(String(stdout).trim());
   });
+  if (onStderr) child.stderr.on("data", onStderr);
 });
 async function dependabotApply(project, repoName, r, { checks, deploy }) {
   const st = await dependabotSetup(r);
@@ -4564,13 +4568,22 @@ const server = http.createServer(async (req, res) => {
       if (!BRANCH_RE.test(branch)) return sendJSON(res, 400, { error: L("Nombre de rama no válido") });
       if (branch === proj.branch) return sendJSON(res, 409, { error: L("{b} ya está en la carpeta principal. Pon otra rama para la copia aparte.", { b: branch }) });
       const dir = path.join(proj.path, ".claude", "worktrees", branch.replace(/[^A-Za-z0-9._-]+/g, "-"));
+      // The page that asked shows how far the checkout is ("Preparando workspace… 12%"), by its own token.
+      const prepare = /^[a-z0-9]{8,32}$/.test(String(body.prepare || "")) ? String(body.prepare) : "";
+      let shown = -1;
+      const progress = prepare ? (chunk) => {
+        for (const m of String(chunk).matchAll(/Updating files:\s+(\d{1,3})%/g)) {
+          const pct = Math.min(100, Number(m[1]));
+          if (pct !== shown) { shown = pct; broadcast({ type: "prepare", token: prepare, pct }); }
+        }
+      } : null;
       // Two `git worktree add` at once in the same repo fight over .git/config.lock and one fails:
       // queue them per repo (several "Que lo arregle Claude" clicks in a row).
       const err = await inRepoQueue(proj.path, async () => {
         if (fs.existsSync(dir)) return L("Ya hay una copia aparte con esa rama");
         const exists = (await git(proj.path, "rev-parse", "--verify", "--quiet", `refs/heads/${branch}`)).ok;
         // gitLong: checking out a big repo takes well over git()'s 4 s, and a killed checkout leaves a half-made copy.
-        try { await gitLong(proj.path, "worktree", "add", "--quiet", ...(exists ? [dir, branch] : ["-b", branch, dir])); return ""; }
+        try { await gitRun(proj.path, ["worktree", "add", ...(prepare ? [] : ["--quiet"]), ...(exists ? [dir, branch] : ["-b", branch, dir])], progress); return ""; }
         catch (e) { return "git: " + short(e.message, 300); }
       });
       if (err) return sendJSON(res, 409, { error: err });
