@@ -59,20 +59,31 @@ test("the repo in view follows Claude only when it changes repo", () => {
   const chat = {}, f = (name, rel) => ({ name, dir: "/w/" + name, rel, file: true });
   assert.equal(noteRepo(chat, "", f("backend", "a.js")), true);
   assert.equal(noteRepo(chat, "", f("backend", "b.js")), false);
-  assert.deepEqual(chat.work.backend.touched, ["a.js", "b.js"]);
+  assert.deepEqual(chat.repoWork.backend.touched, ["a.js", "b.js"]);
   chat.activeRepo = "frontend"; // picked by hand
   noteRepo(chat, "", f("backend", "c.js"));
   assert.equal(chat.activeRepo, "frontend");
   noteRepo(chat, "", f("frontend", "x.css"));
   noteRepo(chat, "", f("backend", "a.js"));
   assert.equal(chat.activeRepo, "backend");
-  assert.deepEqual(Object.keys(chat.work), ["backend", "frontend"]);
+  assert.deepEqual(Object.keys(chat.repoWork), ["backend", "frontend"]);
+});
+
+test("another copy starts its own list; a commit elsewhere or an older change doesn't move the view", () => {
+  const chat = {}, at = (name, dir, rel) => ({ name, dir, rel, file: !!rel });
+  noteRepo(chat, "", at("web", "/copy", "a.js"));
+  noteRepo(chat, "", at("web", "/w/web"));
+  assert.deepEqual(chat.repoWork.web, { dir: "/copy", touched: ["a.js"] });
+  noteRepo(chat, "", at("api", "/w/api", "b.js"), false);
+  assert.equal(chat.activeRepo, "web");
+  noteRepo(chat, "", at("web", "/w/web", "c.js"));
+  assert.deepEqual(chat.repoWork.web, { dir: "/w/web", touched: ["c.js"] });
 });
 
 test("the repo a task lives in is not listed apart", () => {
   const chat = {};
   noteRepo(chat, "backend", { name: "backend", dir: "/w/backend", rel: "a", file: true });
-  assert.equal(chat.work, undefined);
+  assert.equal(chat.repoWork, undefined);
   assert.equal(chat.activeRepo, "backend");
 });
 

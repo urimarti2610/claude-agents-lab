@@ -2618,7 +2618,12 @@ const EN = {
   "Quitar {k}": "Remove {k}",
   "Pulsa la combinación… (Esc cancela)": "Press the combination… (Esc cancels)",
   "Añadir un atajo para «{a}»": "Add a shortcut for “{a}”",
-  "{k} no vale: usa Ctrl, Alt o Cmd con otra tecla (o Shift con Tab, flechas o F1…F12).": "{k} won't do: use Ctrl, Alt or Cmd with another key (or Shift with Tab, arrows or F1…F12).",
+  "{k} no vale: usa Ctrl o Alt con otra tecla (o Shift con Tab, flechas o F1…F12).": "{k} won't do: use Ctrl or Alt with another key (or Shift with Tab, arrows or F1…F12).",
+  "{k} no vale: usa ⌘ (Command), ⌥ (Option) o ⌃ (Control) con otra tecla (o ⇧ con Tab, flechas o F1…F12).": "{k} won't do: use ⌘ (Command), ⌥ (Option) or ⌃ (Control) with another key (or ⇧ with Tab, arrows or F1…F12).",
+  "nuevas: {l}": "new: {l}",
+  "quitadas: {l}": "removed: {l}",
+  "cambiadas: {l}": "changed: {l}",
+  "Las tareas abiertas las tienen con su próximo mensaje.": "Open tasks get them with their next message.",
   "{k} ya no es «{a}»": "{k} is no longer “{a}”",
   "Mostrar u ocultar el panel de detalles y Jira": "Show or hide the details and Jira panel",
   "Ocultar panel": "Hide panel",
@@ -3929,15 +3934,19 @@ const EN = {
   "Si leyera todo ({f} ficheros) serían ~{t} tokens; INDEX.md, ~{i}; el más grande, «{b}», ~{bt}.": "Reading everything ({f} files) would be ~{t} tokens; INDEX.md, ~{i}; the biggest, \"{b}\", ~{bt}.",
   "Se calcula con la copia local, sin IA: son pistas para quien mantiene el documento, no errores.": "Worked out from the local copy, without AI: hints for whoever keeps the document, not errors.",
 };
+// Keys are written the Linux way (Ctrl, Alt); on a Mac they are shown with its symbols, and Ctrl in a text means ⌘ there.
+const IS_MAC = /^Mac/i.test(navigator.userAgentData?.platform || navigator.platform || "");
+const macKeys = (s) => s.replace(/\b(?:(?:Ctrl|Shift|Alt)\+)+/g, (m) => (/Alt/.test(m) ? "⌥" : "") + (/Shift/.test(m) ? "⇧" : "") + (/Ctrl/.test(m) ? "⌘" : ""));
 function L(es, vars) {
-  const s = LANG === "en" ? EN[es] ?? es : es;
+  let s = LANG === "en" ? EN[es] ?? es : es;
+  if (IS_MAC) s = macKeys(s);
   return vars ? s.replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? "") : s;
 }
 // Static markup: text nodes and title / placeholder / aria-label.
-if (LANG !== "es") {
+if (LANG !== "es" || IS_MAC) {
   const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-  for (let n; (n = w.nextNode());) { const k = n.nodeValue.trim(); if (EN[k]) n.nodeValue = n.nodeValue.replace(k, EN[k]); }
-  for (const a of ["title", "placeholder", "aria-label"]) document.querySelectorAll(`[${a}]`).forEach((e) => { const k = e.getAttribute(a); if (EN[k]) e.setAttribute(a, EN[k]); });
+  for (let n; (n = w.nextNode());) { if (n.parentElement.closest("script, style")) continue; const k = n.nodeValue.trim(), t = L(k); if (t !== k) n.nodeValue = n.nodeValue.replace(k, () => t); }
+  for (const a of ["title", "placeholder", "aria-label"]) document.querySelectorAll(`[${a}]`).forEach((e) => { const k = e.getAttribute(a), t = L(k); if (t !== k) e.setAttribute(a, t); });
 }
 const PREFS_DEFAULT = { model: "", autoModel: "", autoAccept: false, effort: "", mode: localStorage.getItem("panelMode") || "default", worktree: "busy", plus: "direct", merge: "squash", mascot: true };
 let prefs = { ...PREFS_DEFAULT, ...JSON.parse(localStorage.getItem("panelPrefs") || "{}") };
@@ -4799,7 +4808,7 @@ const lastRepo = (project) => localStorage.getItem("panelGhRepo:" + project) || 
 const projectOf = (name) => state.projects.find((p) => p.name === name);
 const homeOf = (c) => c.repo || "";
 // The repos a task works in: its own and the others it has changed.
-const reposOf = (c) => [homeOf(c), ...(Array.isArray(c.work) ? c.work : Object.keys(c.work || {}))].filter((n, i, all) => n && all.indexOf(n) === i);
+const reposOf = (c) => [homeOf(c), ...(Array.isArray(c.repoWork) ? c.repoWork : Object.keys(c.repoWork || {}))].filter((n, i, all) => n && all.indexOf(n) === i);
 function repoInView(c) {
   const names = projectOf(c.project)?.repos?.map((r) => r.name);
   if (!names) return "";
@@ -7057,7 +7066,7 @@ $("#prefsBtn").onclick = () => {
   keysDraft = JSON.parse(JSON.stringify(keys)); recording = null; renderKeys();
   chatTextControls(chatText);
   renderVersion(); $("#pUpdMsg").textContent = "";
-  renderPrefProjects(); renderRoleDoc(); renderTeam(); loadBoards();
+  ctxNews.clear(); renderPrefProjects(); renderRoleDoc(); renderTeam(); loadBoards();
   $("#prefsDlg").showModal();
 };
 // Preferences tabs: click, or arrows / Home / End on the list (vertical, and horizontal when the window is narrow).
@@ -7089,6 +7098,16 @@ function docStatus(d) {
   return [ok, bad];
 }
 // "Faltan 2 repos del documento": opens the context view, where each one can be added.
+// What a check of the context says: that it was done, and the skills that came, went or changed with it.
+function contextToast(project, r) {
+  const s = r.skills || {}, list = (a) => a.slice(0, 5).join(", ") + (a.length > 5 ? "…" : "");
+  const bits = [["nuevas: {l}", s.added], ["quitadas: {l}", s.removed], ["cambiadas: {l}", s.changed]].filter(([, a]) => a?.length).map(([t, a]) => L(t, { l: list(a) }));
+  const done = L("Contexto de {p} comprobado", { p: project });
+  const news = bits.length ? `Skills · ${bits.join(" · ")}. ${L("Las tareas abiertas las tienen con su próximo mensaje.")}` : "";
+  ctxNews.clear(); if (news) ctxNews.set(project, news);
+  toast(news ? `${done}. ${news}` : done, news ? 9000 : 3000, "success");
+}
+const ctxNews = new Map(); // project -> that line, also in its row of Preferences (the window covers the toast)
 function missingLink(project, d) {
   if (!d?.missing?.length) return null;
   const b = el("button", "linkbtn"); b.type = "button"; b.title = d.missing.join(", ");
@@ -7121,17 +7140,18 @@ function renderPrefProjects() {
       const lb = (label, fn) => { const b = el("button", "linkbtn", label); b.type = "button"; b.onclick = () => fn(b); return b; };
       const act = (action, done) => async (b) => {
         b.disabled = true;
-        try { const r = await api("/api/context", { project: p.name, action }); state.sharedDocs = { ...state.sharedDocs }; if (r.shared) state.sharedDocs[p.name] = r.shared; toast(done, 3000, "success"); }
+        try { const r = await api("/api/context", { project: p.name, action }); state.sharedDocs = { ...state.sharedDocs }; if (r.shared) state.sharedDocs[p.name] = r.shared; if (action === "sync") contextToast(p.name, r); else toast(done, 3000, "success"); }
         catch (e) { toast(e.message, 8000, "error"); }
-        await refreshState().catch(() => {}); renderPrefProjects();
+        await refreshState().catch(() => {}); renderPrefProjects(); renderTeam();
       };
       line.append(el("span", null, text),
         lb(L("Ver contexto"), () => openContextView(p.name)),
-        lb(L("Actualizar"), act("sync", L("Contexto de {p} comprobado", { p: p.name }))),
+        lb(L("Actualizar"), act("sync")),
         lb(L("Cambiar"), () => { projDocEdit.add(p.name); renderPrefProjects(); }),
         lb(L("Borrar caché"), act("clear", L("Copia local de {p} borrada: se descargará de nuevo en la próxima tarea", { p: p.name }))));
       const miss = missingLink(p.name, d); if (miss) line.append(miss);
       if (bad) line.append(el("small", "err", bad));
+      if (ctxNews.has(p.name)) { const n = el("small", null, ctxNews.get(p.name)); n.setAttribute("role", "status"); line.append(n); }
     }
     row.append(head, line);
     return row;
@@ -7400,7 +7420,7 @@ async function showContextFile(f) {
 }
 $("#ctxRefresh").onclick = async () => {
   const b = $("#ctxRefresh"); b.disabled = true;
-  try { await api("/api/context", { project: ctxProject, action: "sync" }); toast(L("Contexto de {p} comprobado", { p: ctxProject }), 3000, "success"); }
+  try { const p = ctxProject; contextToast(p, await api("/api/context", { project: p, action: "sync" })); }
   catch (e) { toast(e.message, 8000, "error"); }
   b.disabled = false;
   await refreshState().catch(() => {});
@@ -10075,23 +10095,32 @@ for (const g of document.querySelectorAll(".colgrip")) {
 
 // ---------- keyboard shortcuts (editable in Preferences) ----------
 // Ctrl+N, Ctrl+Tab and Ctrl+1…9 reach the page in the desktop app; a browser keeps them for itself,
-// so Alt+↑/↓ also move between tasks.
+// so Alt+↑/↓ also move between tasks. On a Mac they use Command and Option: the last list, where the first one
+// would not do (⌘Tab and ⌘` belong to macOS, and ⌘. is its "cancel").
 const KEY_ACTIONS = [
-  ["newTask", "Nueva tarea", ["Ctrl+N"], () => openNew()],
-  ["nextTask", "Siguiente tarea de la lista", ["Ctrl+Tab", "Alt+ArrowDown"], () => stepTask(1)],
-  ["prevTask", "Tarea anterior", ["Ctrl+Shift+Tab", "Alt+ArrowUp"], () => stepTask(-1)],
+  ["newTask", "Nueva tarea", ["Ctrl+N"], () => openNew(), ["Cmd+N"]],
+  ["nextTask", "Siguiente tarea de la lista", ["Ctrl+Tab", "Alt+ArrowDown"], () => stepTask(1), ["Alt+ArrowDown", "Ctrl+Tab"]],
+  ["prevTask", "Tarea anterior", ["Ctrl+Shift+Tab", "Alt+ArrowUp"], () => stepTask(-1), ["Alt+ArrowUp", "Ctrl+Shift+Tab"]],
   ["mode", "Cambiar de modo", ["Shift+Tab"], () => cycleMode()],
   ["model", "Cambiar de modelo", [], () => cycleSelect($("#model"))],
   ["effort", "Cambiar de esfuerzo", [], () => !$("#effort").hidden && cycleSelect($("#effort"))],
-  ["side", "Mostrar u ocultar la lista de tareas", ["Ctrl+B"], () => $("#sideToggle").click()],
-  ["details", "Mostrar u ocultar el panel de detalles", ["Ctrl+."], () => $("#panelBtn").click()],
-  ["console", "Consola", ["Ctrl+`"], () => setConsole(!termUI.open)],
-  ["prefs", "Preferencias", ["Ctrl+,"], () => $("#prefsBtn").click()],
-  ["keys", "Ver y cambiar los atajos", ["Ctrl+/"], () => openKeys()],
+  ["side", "Mostrar u ocultar la lista de tareas", ["Ctrl+B"], () => $("#sideToggle").click(), ["Cmd+B"]],
+  ["details", "Mostrar u ocultar el panel de detalles", ["Ctrl+."], () => $("#panelBtn").click(), ["Alt+Cmd+B"]],
+  ["console", "Consola", ["Ctrl+`"], () => setConsole(!termUI.open), ["Cmd+J"]],
+  ["prefs", "Preferencias", ["Ctrl+,"], () => $("#prefsBtn").click(), ["Cmd+,"]],
+  ["keys", "Ver y cambiar los atajos", ["Ctrl+/"], () => openKeys(), ["Cmd+/"]],
 ];
-const GO_MODS = [["Ctrl", "Ctrl+1 … 9"], ["Alt", "Alt+1 … 9"], ["Ctrl+Alt", "Ctrl+Alt+1 … 9"], ["", "Desactivado"]];
-const keysDefault = () => ({ ...Object.fromEntries(KEY_ACTIONS.map(([id, , d]) => [id, [...d]])), goTask: "Ctrl" });
+const GO_MODS = IS_MAC ? [["Cmd", "⌘1 … 9"], ["Alt", "⌥1 … 9"], ["Alt+Cmd", "⌥⌘1 … 9"], ["Ctrl", "⌃1 … 9"], ["Ctrl+Alt", "⌃⌥1 … 9"], ["", "Desactivado"]]
+  : [["Ctrl", "Ctrl+1 … 9"], ["Alt", "Alt+1 … 9"], ["Ctrl+Alt", "Ctrl+Alt+1 … 9"], ["", "Desactivado"]];
+const keysDefault = (mac = IS_MAC) => ({ ...Object.fromEntries(KEY_ACTIONS.map(([id, , d, , m]) => [id, [...((mac && m) || d)]])), goTask: mac ? "Cmd" : "Ctrl" });
 let keys = { ...keysDefault(), ...JSON.parse(localStorage.getItem("panelKeys") || "{}") };
+// Once, on a Mac that saved the shortcuts when they were Linux's: the ones nobody changed become the Mac's.
+if (IS_MAC && !localStorage.getItem("panelKeysMac")) {
+  const old = keysDefault(false), mac = keysDefault(), same = (id) => JSON.stringify(keys[id]) === JSON.stringify(old[id]);
+  const ids = Object.keys(old), mine = new Set(ids.filter((id) => !same(id)).flatMap((id) => keys[id]));
+  for (const id of ids.filter(same)) keys[id] = Array.isArray(mac[id]) ? mac[id].filter((c) => !mine.has(c)) : mac[id];
+  localStorage.setItem("panelKeys", JSON.stringify(keys)); localStorage.setItem("panelKeysMac", "1");
+}
 let keysDraft = null, recording = null;
 
 // "Ctrl+Shift+Tab": modifiers in a fixed order, then the key. A symbol already says whether Shift was
@@ -10106,7 +10135,11 @@ function comboOf(e) {
   return [e.ctrlKey && "Ctrl", e.altKey && "Alt", e.shiftKey && !sym && "Shift", e.metaKey && "Cmd", k].filter(Boolean).join("+");
 }
 const ARROWS = { ArrowUp: "↑", ArrowDown: "↓", ArrowLeft: "←", ArrowRight: "→" };
-const showCombo = (c) => c.replace(/Arrow(Up|Down|Left|Right)/, (a) => ARROWS[a]);
+const MAC_MODS = { Ctrl: "⌃", Alt: "⌥", Shift: "⇧", Cmd: "⌘" };
+const showCombo = (c) => {
+  c = c.replace(/Arrow(Up|Down|Left|Right)/, (a) => ARROWS[a]);
+  return IS_MAC ? c.replace(/(Ctrl|Alt|Shift|Cmd)\+/g, (_, m) => MAC_MODS[m]) : c.replace(/(^|\+)Cmd\+/, "$1Super+");
+};
 // A shortcut needs Ctrl, Alt or Cmd; Shift is enough only with a key that does not type (Shift+Tab, Shift+F2); F-keys alone are fine.
 const plain = (c) => !/(^|\+)(Ctrl|Alt|Cmd)\+/.test(c);
 const comboOk = (c) => !plain(c) || /^Shift\+(Tab|F\d+|Arrow\w+|Page\w+|Home|End|Insert|Delete)$/.test(c) || /^F\d+$/.test(c);
@@ -10155,6 +10188,19 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
+// On a Mac, an Esc the page doesn't use takes the window out of full screen. So the page always uses it: whoever
+// wanted it has had it by now (this listener is the last one), and an open dialog is closed here as the browser would.
+if (IS_MAC) {
+  const opened = [], show = HTMLDialogElement.prototype.showModal; // in the order they opened: the last one is on top
+  HTMLDialogElement.prototype.showModal = function () { show.call(this); opened.splice(0, opened.length, ...opened.filter((d) => d !== this && d.open), this); };
+  window.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || e.defaultPrevented || e.isComposing || document.fullscreenElement) return;
+    e.preventDefault();
+    const dlg = opened.filter((d) => d.open).pop();
+    if (dlg && !e.repeat && dlg.dispatchEvent(new Event("cancel", { cancelable: true }))) dlg.close();
+  });
+}
+
 // The editor in Preferences works on a copy; Guardar keeps it, Cancelar drops it.
 function renderKeys() {
   const dl = $("#pKeys"); dl.replaceChildren();
@@ -10177,7 +10223,7 @@ function renderKeys() {
   go.value = keysDraft.goTask; go.onchange = () => { keysDraft.goTask = go.value; };
   const ddGo = el("dd"); ddGo.append(go);
   dl.append(el("dt", null, L("Ir a la tarea 1 a 9 de la lista")), ddGo);
-  const ddFix = el("dd", "fixed"); ddFix.append(el("kbd", null, "Enter"), " / ", el("kbd", null, "Ctrl+Enter"), " · ", el("kbd", null, "Shift+Enter"));
+  const ddFix = el("dd", "fixed"); ddFix.append(el("kbd", null, "Enter"), " / ", el("kbd", null, showCombo(IS_MAC ? "Cmd+Enter" : "Ctrl+Enter")), " · ", el("kbd", null, showCombo("Shift+Enter")));
   dl.append(el("dt", "fixed", L("Enviar · nueva línea")), ddFix);
 }
 window.addEventListener("keydown", (e) => {
@@ -10185,7 +10231,7 @@ window.addEventListener("keydown", (e) => {
   e.preventDefault(); e.stopPropagation();
   if (e.key === "Escape") { recording = null; return renderKeys(); }
   const c = comboOf(e); if (!c) return; // just a modifier so far
-  if (!comboOk(c)) return toast(L("{k} no vale: usa Ctrl, Alt o Cmd con otra tecla (o Shift con Tab, flechas o F1…F12).", { k: showCombo(c) }), 5000, "warning");
+  if (!comboOk(c)) return toast(L(IS_MAC ? "{k} no vale: usa ⌘ (Command), ⌥ (Option) o ⌃ (Control) con otra tecla (o ⇧ con Tab, flechas o F1…F12)." : "{k} no vale: usa Ctrl o Alt con otra tecla (o Shift con Tab, flechas o F1…F12).", { k: showCombo(c) }), 5000, "warning");
   const id = recording; recording = null;
   for (const [other, label] of KEY_ACTIONS) if (other !== id && keysDraft[other].includes(c)) {
     keysDraft[other] = keysDraft[other].filter((k) => k !== c);

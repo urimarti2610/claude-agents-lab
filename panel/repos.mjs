@@ -65,19 +65,20 @@ export function shellWork(command, cwd) {
 
 const MAX_TOUCHED = 500;
 /**
- * Notes that a task works in a repo. `chat.work` keeps the repos apart from the one it lives in (`home`, "" at the root):
+ * Notes that a task works in a repo. `chat.repoWork` keeps the repos apart from the one it lives in (`home`, "" at the root):
  * { name: { dir, touched } }. The repo in view (`activeRepo`) follows Claude only when it moves to another repo,
- * so looking at a different one by hand lasts until then. Returns true when there is something new to show.
+ * so looking at a different one by hand lasts until then (`follow` false: it doesn't move). Returns true when there is something new to show.
  */
-export function noteRepo(chat, home, hit) {
+export function noteRepo(chat, home, hit, follow = true) {
   let news = false;
   if (hit.name !== home) {
-    const work = (chat.work ||= {});
+    const work = (chat.repoWork ||= {});
     const w = Object.hasOwn(work, hit.name) ? work[hit.name] : (news = true, work[hit.name] = { dir: hit.dir, touched: [] });
-    if (w.dir !== hit.dir) { w.dir = hit.dir; news = true; }
+    // Another copy of it: what was changed in the one before is not there. A commit or push alone doesn't move it.
+    if (w.dir !== hit.dir && (hit.file || !w.touched.length)) { w.dir = hit.dir; w.touched = []; news = true; }
     if (hit.file && !w.touched.includes(hit.rel)) { w.touched.push(hit.rel); if (w.touched.length > MAX_TOUCHED) w.touched.shift(); }
   }
-  if (chat.workRepo !== hit.name) { chat.workRepo = chat.activeRepo = hit.name; news = true; }
+  if (follow && chat.workRepo !== hit.name) { chat.workRepo = chat.activeRepo = hit.name; news = true; }
   return news;
 }
 

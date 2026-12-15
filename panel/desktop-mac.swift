@@ -86,6 +86,12 @@ func placeholder(_ text: String) -> String {
   """
 }
 
+// Esc takes a plain window out of full screen. Here Esc belongs to the page (close a menu, a dialog…), so the window
+// ignores it; ⌃⌘F and the green button still leave full screen.
+class PanelWindow: NSWindow {
+  override func cancelOperation(_ sender: Any?) {}
+}
+
 class Panel: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate,
   WKScriptMessageHandler, WKDownloadDelegate, UNUserNotificationCenterDelegate
 {
@@ -114,7 +120,7 @@ class Panel: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigationDele
     web.navigationDelegate = self
     web.uiDelegate = self
 
-    window = NSWindow(
+    window = PanelWindow(
       contentRect: NSRect(x: 0, y: 0, width: 1500, height: 950),
       styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
     window.title = "Claude Panel"
