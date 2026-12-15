@@ -199,15 +199,54 @@
   .content.noside > .sidebar { transform: translateX(40px); opacity: 0; visibility: hidden; pointer-events: none; overflow: hidden;
     transition: transform .24s cubic-bezier(.2, .8, .2, 1), opacity .18s ease, visibility 0s .24s; }
   @media (prefers-reduced-motion: reduce) { .layout, .content, #side, .content > .sidebar { transition: none !important; } }
+  /* Every column (task list, session, right panel) works the same: a grip on its inner edge to drag its width,
+     and in its header a full-screen button (only that column) and a hide button. Wide screens only; below that
+     the right panel is a drawer. */
+  .colbtns { display: flex; align-items: center; gap: 2px; margin-left: auto; padding-left: 4px; }
+  .colhead > .filters { flex: 1 1 auto; min-width: 0; display: flex; overflow-x: auto; scrollbar-width: none; }
+  .colhead > .filters::-webkit-scrollbar { display: none; }
+  .colhead > .colbtns { padding-right: 4px; }
+  .tabnav > .colbtns { align-self: center; margin-left: 0; }
+  .tabnav .colbtns .iconbtn { padding: 0; margin: 0; border: 1px solid transparent; }
+  .colmax[aria-pressed="true"] { color: var(--accent); }
+  #side { position: relative; }
+  .colgrip { width: 8px; cursor: col-resize; touch-action: none; z-index: 5; }
+  .colgrip::after { content: ""; display: block; width: 2px; height: 100%; margin: 0 auto; background: transparent; transition: background .12s; }
+  .colgrip:hover::after, .colgrip:focus-visible::after, .colgrip.drag::after { background: var(--accent); }
+  .colgrip:focus-visible { outline: none; }
+  #sideGrip { position: absolute; top: 0; bottom: 0; right: -5px; }
+  #termGrip { position: absolute; top: 0; bottom: 0; left: 0; } /* inside: the console clips what sticks out */
+  body.resizing { cursor: col-resize; user-select: none; }
+  body.resizing :is(.layout, .content) { transition: none; }
+  #rightGrip, #chatBtn { display: none; }
+  @media (max-width: 1180px) { .colbtns > :not(#sbClose, #sideHide), #sideGrip, #termGrip { display: none; } }
+  @media (min-width: 1181px) {
+    /* Placed by hand so the grip can share the right column's cell. */
+    .content > :first-child { grid-column: 1; grid-row: 1; }
+    .content > .sidebar { grid-column: 2; grid-row: 1; }
+    #rightGrip { display: block; grid-column: 2; grid-row: 1; justify-self: start; align-self: start; position: sticky; top: 0; height: var(--sc-h, 70vh); margin-left: -16px; }
+    .content.noside > #rightGrip { display: none; }
+    #main.nochat .content { grid-template-columns: 0% minmax(0, 1fr); column-gap: 0; }
+    #main.nochat .content > :first-child, #main.nochat #rightGrip, #main.nochat .tabnav, #main.nochat #composer { display: none; }
+    #main.nochat { grid-template-rows: auto minmax(0, 1fr); }
+    #main.nochat #chatBtn { display: inline-flex; }
+    /* Full screen: one column alone. The task list alone hides the whole page beside it. */
+    .layout.nomain { grid-template-columns: minmax(0, 1fr) 0%; }
+    .layout.nomain > #mainWrap, .layout.nomain #sideGrip { display: none; }
+    .layout.nomain > #side { border-right: 0; }
+    .layout > #mainWrap.noterm { grid-template-columns: minmax(0, 1fr); }
+    .layout > #mainWrap.noterm > #termPane { display: none; }
+  }
   .meter { display: grid; grid-template-columns: auto 120px auto; gap: 2px 8px; align-items: center; font-size: 12px; }
   .meter b { font-weight: 600; }
   .meter .pct { font-weight: 600; font-variant-numeric: tabular-nums; min-width: 4ch; text-align: right; }
   .meter .reset { grid-column: 1 / -1; color: var(--fg-muted); }
   .plan { font: 12px var(--mono); color: var(--fg-muted); border: 1px solid var(--border); border-radius: 2em; padding: 0 8px; }
 
-  /* Both side columns (task list, right panel) share one width range, so they look alike at any window size.
-     The right one never takes more than 40% of the page (e.g. when the console is open beside it). */
-  :root { --side-w: clamp(260px, 22vw, 380px); --right-w: min(var(--side-w), 40%); }
+  /* Both side columns (task list, right panel) start with the same width range, so they look alike at any window size.
+     The right one never takes more than 40% of the page (e.g. when the console is open beside it).
+     A width dragged by hand replaces these (set on the root element, see COL_W). */
+  :root { --side-w: clamp(260px, 22vw, 380px); --right-w: min(clamp(260px, 22vw, 380px), 40%); }
   .layout { display: grid; grid-template-columns: var(--side-w) minmax(0, 1fr); min-height: 0; }
 
   /* ---- task list ---- */
@@ -693,11 +732,11 @@
 
   /* ---- task page ---- */
   #mainWrap { min-height: 0; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
-  #mainWrap.withTerm { grid-template-columns: minmax(0, 1fr) minmax(min(380px, 50%), 46%); }
+  #mainWrap.withTerm { grid-template-columns: minmax(0, 1fr) var(--term-w, minmax(min(380px, 50%), 46%)); }
   #mainWrap > #welcome, #mainWrap > #main { grid-column: 1; grid-row: 1; }
   /* min-width 0 + overflow hidden: the terminal's own width must never widen the pane (it pushed the close button off-screen);
      the pane sets the size and xterm's fit follows it. */
-  #termPane { grid-column: 2; grid-row: 1; display: grid; grid-template-rows: auto minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); min-height: 0; min-width: 0; overflow: hidden; border-left: 1px solid var(--border); background: #0d1117; }
+  #termPane { position: relative; grid-column: 2; grid-row: 1; display: grid; grid-template-rows: auto minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); min-height: 0; min-width: 0; overflow: hidden; border-left: 1px solid var(--border); background: #0d1117; }
   #termPane[hidden] { display: none; }
   #termBox { min-width: 0; min-height: 0; overflow: hidden; }
   #termPane .thead > .btn { flex: none; }
@@ -895,7 +934,7 @@
   .sbtabs .iconbtn + .iconbtn { margin-left: 0; }
   /* Four tabs (QA / EM / PM) fit closer together; if they still don't, the close button stays in view. */
   body:not([data-role="dev"]) .sbtabs [role="tab"] { padding-left: 4px; padding-right: 4px; }
-  #sbClose { position: sticky; right: 0; background: var(--canvas); }
+  .tabbar > .colbtns { position: sticky; right: 0; background: var(--canvas); }
   .sb:last-child { border-bottom: 0; }
   .sb h2 { font-size: 12px; font-weight: 600; color: var(--fg-muted); margin: 0 0 8px; }
   .sb .val { font-size: 14px; display: flex; align-items: center; gap: 6px; }
@@ -1563,9 +1602,13 @@
 
 <div class="layout">
   <aside id="side" aria-label="Tareas">
-    <div class="filters tabbar" role="tablist" id="filters"></div>
+    <div class="colhead tabbar">
+      <div class="filters" role="tablist" id="filters"></div>
+      <span class="colbtns"><button type="button" class="iconbtn sm colmax" id="sideMax" data-col="side" aria-pressed="false" title="Pantalla completa" aria-label="Pantalla completa"><span data-oct="screen-full"></span></button><button type="button" class="iconbtn sm" id="sideHide" aria-label="Ocultar la lista de tareas" title="Ocultar la lista de tareas"><span data-oct="x"></span></button></span>
+    </div>
     <div id="tasks"></div>
     <div id="sideFoot" hidden></div>
+    <div class="colgrip" id="sideGrip" data-col="side" role="separator" aria-orientation="vertical" tabindex="0" aria-label="Ancho de la lista de tareas" title="Arrastra para cambiar el ancho. Doble clic: ancho por defecto"></div>
   </aside>
 
   <div id="mainWrap">
@@ -1574,6 +1617,7 @@
         <button class="btn sm" type="button" id="termRestart" title="Cierra esta consola y abre otra">Reiniciar</button>
         <button class="btn sm" type="button" id="termClose" title="Ocultar (la consola sigue viva)" aria-label="Ocultar consola"><span data-oct="x"></span></button></div>
       <div id="termBox"></div>
+      <div class="colgrip" id="termGrip" data-col="term" role="separator" aria-orientation="vertical" tabindex="0" aria-label="Ancho de la consola" title="Arrastra para cambiar el ancho. Doble clic: ancho por defecto"></div>
     </section>
     <div id="welcome" class="blank" style="align-self:center">
       <span data-oct="comment-discussion"></span>
@@ -1592,6 +1636,7 @@
         <div class="actions">
           <button id="stopBtn" class="btn sm danger" type="button" hidden><span data-oct="stop"></span><span class="lbl">Parar</span></button>
           <button id="consoleBtn" class="btn sm" type="button" aria-pressed="false" title="Consola en la carpeta del proyecto, al lado. Lo que escribas ahí no pasa por Claude."><span data-oct="terminal"></span><span class="lbl">Consola</span></button>
+          <button id="chatBtn" class="btn sm" type="button" title="Mostrar la sesión"><span data-oct="comment-discussion"></span><span class="lbl">Sesión</span></button>
           <button id="panelBtn" class="btn sm" type="button" aria-pressed="true" title="Mostrar u ocultar el panel de detalles y Jira"><span data-oct="panel-right"></span><span class="lbl">Detalles</span></button>
           <details class="menu" id="moreMenu"><summary class="btn sm" aria-label="Más acciones" title="Más acciones"><span data-oct="kebab-horizontal"></span></summary>
             <div class="pop" role="menu">
@@ -1620,6 +1665,7 @@
         <button type="button" role="tab" id="tabAsks" aria-selected="false"><span data-oct="tasklist"></span>Lo que le has pedido <span class="counter num" id="cntAsks">0</span></button>
         <details class="foldmenu" id="foldMenu"><summary title="Qué herramientas salen plegadas en la conversación"><span data-oct="eye"></span>Plegado</summary>
           <div class="pop"><b>Salen plegadas por defecto</b><div id="foldOpts"></div></div></details>
+        <span class="colbtns"><button type="button" class="iconbtn sm colmax" id="chatMax" data-col="chat" aria-pressed="false" title="Pantalla completa" aria-label="Pantalla completa"><span data-oct="screen-full"></span></button><button type="button" class="iconbtn sm" id="chatHide" aria-label="Ocultar la sesión" title="Ocultar la sesión"><span data-oct="x"></span></button></span>
       </nav>
       <div class="content" id="scroller">
         <div>
@@ -1634,7 +1680,7 @@
             <button type="button" role="tab" id="sbtPro" aria-selected="false" hidden>Proyecto</button>
             <a class="sbext" id="ghExt" target="_blank" rel="noopener noreferrer" hidden><span data-oct="link-external"></span></a>
             
-            <button type="button" class="iconbtn sm" id="sbClose" aria-label="Ocultar panel" title="Ocultar panel"><span data-oct="x"></span></button>
+            <span class="colbtns"><button type="button" class="iconbtn sm colmax" id="rightMax" data-col="right" aria-pressed="false" title="Pantalla completa" aria-label="Pantalla completa"><span data-oct="screen-full"></span></button><button type="button" class="iconbtn sm" id="sbClose" aria-label="Ocultar panel" title="Ocultar panel"><span data-oct="x"></span></button></span>
           </div>
           <div id="sbDetails">
             <details class="sb" data-k="qual" open><summary><span data-oct="chevron-down"></span><h2>Calidad</h2><button class="linkbtn" type="button" id="qualManage" title="Estándares que el panel comprueba antes de dar una tarea por terminada"><span data-oct="checklist"></span>Estándares</button></summary><div id="sbQual"></div></details>
@@ -1670,6 +1716,7 @@
             <div id="proBody"></div>
           </div>
         </aside>
+        <div class="colgrip" id="rightGrip" data-col="right" role="separator" aria-orientation="vertical" tabindex="0" aria-label="Ancho del panel de detalles" title="Arrastra para cambiar el ancho. Doble clic: ancho por defecto"></div>
       </div>
       <div id="composer">
         <button id="toBottom" class="btn sm" type="button" hidden title="Ir al final de la conversación"><span data-oct="arrow-down"></span>Ir al final</button>
@@ -2490,6 +2537,15 @@ const EN = {
   "{k} ya no es «{a}»": "{k} is no longer “{a}”",
   "Mostrar u ocultar el panel de detalles y Jira": "Show or hide the details and Jira panel",
   "Ocultar panel": "Hide panel",
+  "Pantalla completa": "Full screen",
+  "Salir de pantalla completa": "Exit full screen",
+  "Ocultar la lista de tareas": "Hide the task list",
+  "Ocultar la sesión": "Hide the session",
+  "Mostrar la sesión": "Show the session",
+  "Ancho de la lista de tareas": "Task list width",
+  "Ancho del panel de detalles": "Details panel width",
+  "Ancho de la consola": "Console width",
+  "Arrastra para cambiar el ancho. Doble clic: ancho por defecto": "Drag to change the width. Double click: default width",
   "Consola en la carpeta del proyecto, al lado. Lo que escribas ahí no pasa por Claude.": "Console in the project folder, alongside. What you type there does not go through Claude.",
   "Cuánto te pregunta Claude antes de actuar": "How much Claude asks you before acting",
   "Enviar · nueva línea": "Send · new line",
@@ -9391,13 +9447,37 @@ $("#gitInit").onclick = async () => {
 renderFoldOpts();
 
 // ---------- layout: what can be hidden or folded (remembered in this browser) ----------
+// Three columns: the task list ("side"), the session ("chat") and the right panel ("right"). Each one is shown or
+// hidden (remembered), can be the only one on screen (full screen, not remembered) and, on wide screens, has the
+// width you drag it to (remembered; the session takes what is left). The console beside the session has a grip too.
 const pref = (k, d) => (localStorage.getItem(k) ?? d) === "1";
-function setSide(open) {
-  localStorage.setItem("panelSide", open ? "1" : "0");
-  $(".layout").classList.toggle("noside", !open);
-  $("#sideToggle").setAttribute("aria-pressed", String(open));
-}
 const narrow = matchMedia("(max-width: 1180px)");
+let colMax = null; // "side" | "chat" | "right" while one column is full screen
+function applyCols() {
+  const wide = !narrow.matches, max = wide ? colMax : null;
+  const shown = (c, k) => (max ? max === c : pref(k, "1"));
+  $(".layout").classList.toggle("noside", !shown("side", "panelSide"));
+  $(".layout").classList.toggle("nomain", max === "side");
+  $("#mainWrap").classList.toggle("noterm", !!max);
+  $("#main").classList.toggle("nochat", wide && !shown("chat", "panelChat"));
+  if (wide) $("#scroller").classList.toggle("noside", !shown("right", "panelRight"));
+  $("#sideToggle").setAttribute("aria-pressed", String(shown("side", "panelSide")));
+  if (wide) $("#panelBtn").setAttribute("aria-pressed", String(shown("right", "panelRight")));
+  for (const b of document.querySelectorAll(".colmax")) {
+    const on = max === b.dataset.col, t = L(on ? "Salir de pantalla completa" : "Pantalla completa");
+    b.setAttribute("aria-pressed", String(on)); b.title = t; b.setAttribute("aria-label", t);
+    b.replaceChildren(oct(on ? "screen-normal" : "screen-full"));
+  }
+}
+// Showing or hiding a column leaves full screen. The session and the right panel never both hide: hiding one shows the other.
+function setCol(k, open) {
+  colMax = null;
+  localStorage.setItem(k, open ? "1" : "0");
+  const other = { panelChat: "panelRight", panelRight: "panelChat" }[k];
+  if (!open && other) localStorage.setItem(other, "1");
+  applyCols();
+}
+const setSide = (open) => setCol("panelSide", open);
 function setRight(open) {
   if (narrow.matches) {
     $("#scroller").classList.toggle("drawer", open);
@@ -9405,14 +9485,53 @@ function setRight(open) {
     $("#panelBtn").setAttribute("aria-pressed", String(open));
     return;
   }
-  localStorage.setItem("panelRight", open ? "1" : "0");
-  $("#scroller").classList.toggle("noside", !open);
-  $("#panelBtn").setAttribute("aria-pressed", String(open));
+  setCol("panelRight", open);
 }
-$("#sideToggle").onclick = () => setSide(!pref("panelSide", "1"));
-$("#panelBtn").onclick = () => setRight(narrow.matches ? !$("#scroller").classList.contains("drawer") : !pref("panelRight", "1"));
-narrow.addEventListener("change", () => { $("#scroller").classList.remove("drawer"); setRight(narrow.matches ? false : pref("panelRight", "1")); });
+$("#sideToggle").onclick = () => setSide(!(colMax ? colMax === "side" : pref("panelSide", "1")));
+$("#panelBtn").onclick = () => setRight(narrow.matches ? !$("#scroller").classList.contains("drawer") : !(colMax ? colMax === "right" : pref("panelRight", "1")));
+narrow.addEventListener("change", () => { $("#scroller").classList.remove("drawer"); colMax = null; if (narrow.matches) setRight(false); applyCols(); });
 $("#sbClose").onclick = () => setRight(false);
+$("#sideHide").onclick = () => setSide(false);
+$("#chatHide").onclick = () => setCol("panelChat", false);
+$("#chatBtn").onclick = () => setCol("panelChat", true);
+for (const b of document.querySelectorAll(".colmax")) b.onclick = () => { colMax = colMax === b.dataset.col ? null : b.dataset.col; applyCols(); };
+
+// Widths: the grip sits on the column's inner edge. Arrows move it, double click goes back to the default width.
+// The cap in CSS (a share of the page) keeps a saved width from crushing the session when the window shrinks.
+const COL_W = { side: { key: "panelSideW", v: "--side-w", min: 180, cap: "50%", el: () => $("#side"), dir: 1 },
+  right: { key: "panelRightW", v: "--right-w", min: 240, cap: "70%", el: () => $("#memory"), dir: -1 },
+  term: { key: "panelTermW", v: "--term-w", min: 280, cap: "70%", el: () => $("#termPane"), dir: -1 } };
+const CHAT_MIN = 320;
+function setColW(c, px) {
+  const o = COL_W[c], root = document.documentElement.style;
+  if (px == null) { localStorage.removeItem(o.key); root.removeProperty(o.v); return; }
+  localStorage.setItem(o.key, String(Math.round(px))); root.setProperty(o.v, `min(${Math.round(px)}px, ${o.cap})`);
+}
+for (const c of Object.keys(COL_W)) { const w = +localStorage.getItem(COL_W[c].key); if (w) setColW(c, w); }
+// What the column may take: whatever the column that stretches (the session, or the other panel) has above its minimum.
+function colRoom(c) {
+  const chat = $("#scroller > :first-child");
+  const flex = !$("#main").hidden ? (chat.offsetWidth || $("#memory").offsetWidth) : $("#welcome").offsetWidth;
+  return COL_W[c].el().offsetWidth + Math.max(0, flex - CHAT_MIN);
+}
+const clampW = (c, w, room) => Math.max(COL_W[c].min, Math.min(room, w));
+for (const g of document.querySelectorAll(".colgrip")) {
+  const c = g.dataset.col, o = COL_W[c];
+  g.onpointerdown = (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault(); g.setPointerCapture(e.pointerId);
+    const x0 = e.clientX, w0 = o.el().offsetWidth, room = colRoom(c);
+    document.body.classList.add("resizing"); g.classList.add("drag");
+    g.onpointermove = (m) => setColW(c, clampW(c, w0 + (m.clientX - x0) * o.dir, room));
+    g.onpointerup = g.onpointercancel = () => { g.onpointermove = g.onpointerup = g.onpointercancel = null; document.body.classList.remove("resizing"); g.classList.remove("drag"); };
+  };
+  g.ondblclick = () => setColW(c, null);
+  g.onkeydown = (e) => {
+    const d = { ArrowLeft: -16, ArrowRight: 16 }[e.key];
+    if (!d) return;
+    e.preventDefault(); setColW(c, clampW(c, o.el().offsetWidth + d * o.dir, colRoom(c)));
+  };
+}
 
 // ---------- keyboard shortcuts (editable in Preferences) ----------
 // Ctrl+N, Ctrl+Tab and Ctrl+1…9 reach the page in the desktop app; a browser keeps them for itself,
@@ -9424,7 +9543,7 @@ const KEY_ACTIONS = [
   ["mode", "Cambiar de modo", ["Shift+Tab"], () => cycleMode()],
   ["model", "Cambiar de modelo", [], () => cycleSelect($("#model"))],
   ["effort", "Cambiar de esfuerzo", [], () => !$("#effort").hidden && cycleSelect($("#effort"))],
-  ["side", "Mostrar u ocultar la lista de tareas", ["Ctrl+B"], () => setSide(!pref("panelSide", "1"))],
+  ["side", "Mostrar u ocultar la lista de tareas", ["Ctrl+B"], () => $("#sideToggle").click()],
   ["details", "Mostrar u ocultar el panel de detalles", ["Ctrl+."], () => $("#panelBtn").click()],
   ["console", "Consola", ["Ctrl+`"], () => setConsole(!termUI.open)],
   ["prefs", "Preferencias", ["Ctrl+,"], () => $("#prefsBtn").click()],
@@ -9538,7 +9657,7 @@ window.addEventListener("keydown", (e) => {
 $("#prefsDlg").addEventListener("cancel", (e) => { if (recording) { e.preventDefault(); recording = null; renderKeys(); } });
 $("#prefsDlg").addEventListener("close", () => { recording = null; });
 $("#pKeysReset").onclick = () => { keysDraft = keysDefault(); renderKeys(); };
-setSide(pref("panelSide", "1")); setRight(narrow.matches ? false : pref("panelRight", "1"));
+applyCols(); if (narrow.matches) setRight(false);
 
 const sbClosed = new Set(JSON.parse(localStorage.getItem("panelSbClosed") || "[]"));
 document.querySelectorAll("details.sb[data-k]").forEach((d) => {
