@@ -345,6 +345,9 @@ const EN = {
   "Nombre de rama no válido": "Invalid branch name",
   "{b} ya está en la carpeta principal. Pon otra rama para la copia aparte.": "{b} is already in the main folder. Use another branch for the separate copy.",
   "Ya hay una copia aparte con esa rama": "There is already a separate copy with that branch",
+  "Ya hay una copia aparte con esa rama, pero ninguna tarea abierta la usa. Bórrala desde los avisos (campana) y vuelve a intentarlo.": "There is already a separate copy with that branch, but no open task uses it. Delete it from the notifications (bell) and try again.",
+  "Una tarea abierta usa esa copia": "An open task uses that copy",
+  "No se borró: ": "Not deleted: ",
   "Hay otra tarea abierta en {p}. Cambiar de rama le movería los archivos. Termínala o usa la rama actual ({b}).": "Another task is open in {p}. Switching branch would move its files. Finish it or use the current branch ({b}).",
   "Enlace no válido": "Invalid link",
   "Solo abro enlaces web": "I only open web links",
@@ -1046,21 +1049,36 @@ function inRepoQueue(key, fn) {
   tail.then(() => { if (repoQueues.get(key) === tail) repoQueues.delete(key); });
   return run;
 }
+// Removes one copy the panel made (<repo>/.claude/worktrees/<name>) and returns its repo; throws why it stays.
+// A copy whose checkout was cut halfway (git already forgot it: its .git points nowhere) can hold no commit,
+// so its folder just goes.
+async function removeCopy(dir) {
+  const repo = path.dirname(path.dirname(path.dirname(dir)));
+  let link = "";
+  try { link = fs.readFileSync(path.join(dir, ".git"), "utf8").match(/^gitdir:\s*(.+)$/m)?.[1].trim() || ""; } catch {}
+  if (link && !fs.existsSync(path.resolve(dir, link))) {
+    fs.rmSync(dir, { recursive: true, force: true });
+    await git(repo, "worktree", "prune");
+    return repo;
+  }
+  const common = await git(dir, "rev-parse", "--path-format=absolute", "--git-common-dir");
+  if (!common.ok || path.dirname(common.out) === dir) throw new Error(L("no es una copia de git"));
+  const dirty = await git(dir, "status", "--porcelain");
+  if (!dirty.ok || dirty.out) throw new Error(dirty.ok ? L("tiene cambios sin guardar") : short(dirty.out, 160));
+  // Detached HEAD: its commits may be in no branch, and removing the copy would lose them.
+  const head = await git(dir, "symbolic-ref", "-q", "HEAD");
+  const inBranch = head.ok || await git(dir, "branch", "-a", "--contains", "HEAD").then((r) => r.ok && !!r.out);
+  if (!inBranch) throw new Error(L("tiene commits que no están en ninguna rama"));
+  await gitLong(path.dirname(common.out), "worktree", "remove", dir);
+  return path.dirname(common.out);
+}
 async function purgeWorktrees({ only, closing } = {}) {
   const removed = [], kept = [];
   for (const w of archivedWorktrees(closing)) {
     if (only && w.path !== only) continue;
     const info = { path: w.path, branch: w.branch, project: w.project };
-    const common = await git(w.path, "rev-parse", "--path-format=absolute", "--git-common-dir");
-    const repo = common.ok ? path.dirname(common.out) : null;
-    if (!repo || repo === w.path) { kept.push({ ...info, reason: L("no es una copia de git") }); continue; }
-    const dirty = await git(w.path, "status", "--porcelain");
-    if (!dirty.ok || dirty.out) { kept.push({ ...info, reason: dirty.ok ? L("tiene cambios sin guardar") : short(dirty.out, 160) }); continue; }
-    // Detached HEAD: its commits may be in no branch, and removing the copy would lose them.
-    const head = await git(w.path, "symbolic-ref", "-q", "HEAD");
-    const inBranch = head.ok || await git(w.path, "branch", "-a", "--contains", "HEAD").then((r) => r.ok && !!r.out);
-    if (!inBranch) { kept.push({ ...info, reason: L("tiene commits que no están en ninguna rama") }); continue; }
-    try { await gitLong(repo, "worktree", "remove", w.path); }
+    let repo;
+    try { repo = await removeCopy(w.path); }
     catch (e) { kept.push({ ...info, reason: short(e.message, 160) }); continue; }
     for (const c of w.chats) { c.worktree = { ...c.worktree, repo, removed: true }; save(c); }
     removed.push(info);
@@ -1068,6 +1086,10 @@ async function purgeWorktrees({ only, closing } = {}) {
   if (removed.length) invalidateGit();
   return { removed, kept };
 }
+// Where a new task's copy for this branch goes.
+const copyDir = (repoPath, branch) => path.join(repoPath, ".claude", "worktrees", branch.replace(/[^A-Za-z0-9._-]+/g, "-"));
+// Open tasks working in (or inside) a folder.
+const openIn = (dir) => [...chats.values()].some((c) => !c.archived && [c.cwd, c.worktree?.path].some((d) => d && (d === dir || d.startsWith(dir + path.sep))));
 // Upload folders (one per attached file) that no open task mentions. One no task mentions at all (attached but
 // never sent) waits a day, in case it is about to be sent.
 function purgeUploads() {
@@ -4535,6 +4557,24 @@ const server = http.createServer(async (req, res) => {
     return;
   }
   if (url.pathname === "/api/purge-worktrees") {
+    // One copy in the way of a new task ({project, repo, branch}): only when no open task uses it.
+    if (body.branch) {
+      let proj;
+      try { ({ target: proj } = projectTarget(String(body.project || ""), String(body.repo || ""))); }
+      catch (e) { return sendJSON(res, 400, { error: e.message }); }
+      const branch = String(body.branch);
+      if (!proj || !BRANCH_RE.test(branch)) return sendJSON(res, 400, { error: L("Nombre de rama no válido") });
+      const dir = copyDir(proj.path, branch);
+      const err = await inRepoQueue(proj.path, async () => {
+        if (!fs.existsSync(dir)) return "";
+        if (openIn(dir)) return L("Una tarea abierta usa esa copia");
+        try { await removeCopy(dir); } catch (e) { return L("No se borró: ") + short(e.message, 160); }
+        for (const c of chats.values()) if (c.worktree?.path === dir) { c.worktree = { ...c.worktree, repo: proj.path, removed: true }; save(c); }
+        return "";
+      });
+      invalidateGit();
+      return err ? sendJSON(res, 409, { error: err }) : sendJSON(res, 200, { ok: true });
+    }
     try { return sendJSON(res, 200, await purgeWorktrees()); }
     catch (e) { return sendJSON(res, 500, { error: short(e.message, 300) }); }
   }
@@ -4567,7 +4607,7 @@ const server = http.createServer(async (req, res) => {
       if (!branch) branch = `agent/${new Date().toISOString().slice(5, 10)}-${crypto.randomBytes(2).toString("hex")}`;
       if (!BRANCH_RE.test(branch)) return sendJSON(res, 400, { error: L("Nombre de rama no válido") });
       if (branch === proj.branch) return sendJSON(res, 409, { error: L("{b} ya está en la carpeta principal. Pon otra rama para la copia aparte.", { b: branch }) });
-      const dir = path.join(proj.path, ".claude", "worktrees", branch.replace(/[^A-Za-z0-9._-]+/g, "-"));
+      const dir = copyDir(proj.path, branch);
       // The page that asked shows how far the checkout is ("Preparando workspace… 12%"), by its own token.
       const prepare = /^[a-z0-9]{8,32}$/.test(String(body.prepare || "")) ? String(body.prepare) : "";
       let shown = -1;
@@ -4580,13 +4620,14 @@ const server = http.createServer(async (req, res) => {
       // Two `git worktree add` at once in the same repo fight over .git/config.lock and one fails:
       // queue them per repo (several "Que lo arregle Claude" clicks in a row).
       const err = await inRepoQueue(proj.path, async () => {
-        if (fs.existsSync(dir)) return L("Ya hay una copia aparte con esa rama");
+        if (fs.existsSync(dir)) return openIn(dir) ? L("Ya hay una copia aparte con esa rama")
+          : { error: L("Ya hay una copia aparte con esa rama, pero ninguna tarea abierta la usa. Bórrala desde los avisos (campana) y vuelve a intentarlo."), purge: { project: ws.name, repo: proj.name, branch } };
         const exists = (await git(proj.path, "rev-parse", "--verify", "--quiet", `refs/heads/${branch}`)).ok;
         // gitLong: checking out a big repo takes well over git()'s 4 s, and a killed checkout leaves a half-made copy.
         try { await gitRun(proj.path, ["worktree", "add", ...(prepare ? [] : ["--quiet"]), ...(exists ? [dir, branch] : ["-b", branch, dir])], progress); return ""; }
         catch (e) { return "git: " + short(e.message, 300); }
       });
-      if (err) return sendJSON(res, 409, { error: err });
+      if (err) return sendJSON(res, 409, typeof err === "string" ? { error: err } : err);
       try {
         const local = path.join(proj.path, ".claude", "settings.local.json");
         if (fs.existsSync(local)) { fs.mkdirSync(path.join(dir, ".claude"), { recursive: true }); fs.copyFileSync(local, path.join(dir, ".claude", "settings.local.json")); }
