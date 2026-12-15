@@ -11,7 +11,8 @@ const jiraFold = JSON.parse(localStorage.getItem("panelJiraFold") || "{}"); // s
 let jiraOpenKey = ""; // the ticket whose actions are in sight, kept when the list is read again
 let jiraForm = null; // { project, el }: the new ticket being written, too
 const jiraMaking = new Map(); // token -> { project, summary }: tickets being created, at the top of the list
-const jiraEpics = new Map(); // panel project -> epic key
+const jiraEpics = new Map(); // panel project -> epic key, or "all": the whole Jira project, not only the document's epics
+let jiraFromDoc = false; // the project's document lists its epics: the list shows only their tickets
 let jiraOrder = []; // the project's statuses as its board shows them, left to right
 // Where a status goes: its place in the board; one it doesn't know, after those, by category.
 const statusRank = (name, category) => { const n = jiraOrder.findIndex((x) => flowKey(x) === flowKey(name)); return n >= 0 ? n : jiraOrder.length + ({ new: 0, indeterminate: 1, done: 2 }[category] ?? 0); };
@@ -37,9 +38,10 @@ async function refreshJira(fresh) {
   $("#jiraFilters").hidden = $("#jiraAdd").hidden = !j.linked;
   if (j.linked) {
     const sel = $("#jiraEpic"), epics = j.epics || [];
-    sel.replaceChildren(new Option(L(epic ? "jira.all_epics" : "common.epics"), ""), ...epics.map((e) => new Option(`${e.key} · ${e.summary}`, e.key)));
+    sel.replaceChildren(new Option(L(j.fromDoc ? "jira.project_epics" : epic ? "jira.all_epics" : "common.epics"), ""), ...epics.map((e) => new Option(`${e.key} · ${e.summary}`, e.key)), ...(j.fromDoc ? [new Option(L("jira.everything_k", { k: j.linked }), "all")] : []));
+    jiraFromDoc = !!j.fromDoc;
     // An epic that was closed or moved meanwhile: the filter goes away with it.
-    if (epic && !epics.some((e) => e.key === epic)) { jiraEpics.delete(project); return refreshJira(); }
+    if (epic && !(epic === "all" && j.fromDoc) && !epics.some((e) => e.key === epic)) { jiraEpics.delete(project); return refreshJira(); }
     sel.value = jiraEpics.get(project) || ""; sel.hidden = !epics.length; sel.classList.toggle("on", !!sel.value);
   }
   $("#cntJira").hidden = !j.linked || !!j.error; $("#cntJira").textContent = String(j.issues?.length ?? 0);
@@ -177,6 +179,7 @@ function newIssueForm(project, linked) {
       const made = await api("/api/jira/create", { project, summary, description: desc.value.trim() });
       toast(L("common.x_created", { x: made.key }));
       jiraForm = null; jiraMaking.delete(token);
+      if (jiraFromDoc && jiraFor === project && !jiraEpics.get(project)) jiraEpics.set(project, "all"); // it has no epic yet: keep it in sight
       refreshJira(true);
       if (thenGive) { pendingSet(token, { key: made.key }); await giveToClaude({ key: made.key, summary, status: "", url: made.url }, null, token); }
     } catch (e) {

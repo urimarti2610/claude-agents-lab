@@ -18,11 +18,12 @@ const estadoCache = new Map(); // project (with "dev:" before for the light one)
 async function gatherStatus(project, light) {
   const cfg = jiraConfig(), key = cfg ? jiraLinks[project] || null : null;
   const part = (p) => p.then((data) => ({ data }), (e) => ({ error: short(e.message, 300) }));
-  const ovP = cfg && key ? part(jiraApi.overview(cfg, key, { docEpics: docEpics(project) })) : Promise.resolve({ data: null });
+  const listed = docEpics(project);
+  const ovP = cfg && key ? part(jiraApi.overview(cfg, key, { docEpics: listed })) : Promise.resolve({ data: null });
   const reposP = light ? Promise.resolve([]) : projectRepos(project);
   const [ov, sp, pr] = await Promise.all([
     ovP,
-    cfg && key ? part(statusApi.sprint(cfg, key, ovP.then((r) => (r.data?.blocked?.issues || []).map((i) => i.key)))) : Promise.resolve({ data: null }),
+    cfg && key ? part(statusApi.sprint(cfg, key, ovP.then((r) => (r.data?.blocked?.issues || []).map((i) => i.key)), listed)) : Promise.resolve({ data: null }),
     part(reposP.then((repos) => statusApi.prs(repos))),
   ]);
   const qa = light ? null : await qaByPrs(ov.data?.qa || null, await reposP);
@@ -32,8 +33,8 @@ async function gatherStatus(project, light) {
     linked: !!url, url, title: st?.title || "", checkedAt: st?.checkedAt || 0, error: st?.error || "", failing: st?.failing || [],
     folder: url ? projectContext.folder(project) : "",
     // Only once there is a local copy and the epics could be read.
-    // With epics of its own, the document says which count: the rest of the open ones are the missing ones.
-    missingEpics: url && st?.checkedAt && !ov.data?.epics?.error ? ov.data?.epics?.fromDoc ? ov.data.epics.outside : epicsNotInDoc(epics, statusApi.contextText(projectContext.folder(project))) : null,
+    // With epics of its own, the document says which count: the rest of the open ones are other projects'.
+    missingEpics: url && st?.checkedAt && !ov.data?.epics?.error ? ov.data?.epics?.fromDoc ? [] : epicsNotInDoc(epics, statusApi.contextText(projectContext.folder(project))) : null,
     epicsChecked: epics.length,
   };
   const o = ov.data;
@@ -64,7 +65,7 @@ export async function prepareStatus(project, action) {
   const cfg = jiraConfig(), key = d.jira.linked;
   const ov = d.overview;
   const extra = {};
-  if (a.needs?.includes("tickets") && cfg && key) extra.tickets = await statusApi.tickets(cfg, key, d.sprint?.id).catch((e) => ({ error: short(e.message, 300) }));
+  if (a.needs?.includes("tickets") && cfg && key) extra.tickets = await statusApi.tickets(cfg, key, d.sprint?.id, docEpics(project)).catch((e) => ({ error: short(e.message, 300) }));
   if (a.needs?.includes("merged")) extra.merged = await statusApi.merged(d.prs?.repos || []).catch(() => []);
   const w = statusApi.write(project, action, {
     jiraKey: key, sprint: d.sprint, blocked: ov?.blocked?.issues || [], epics: ov?.epics?.items || [], qa: ov?.qa || null,

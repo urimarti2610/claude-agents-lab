@@ -155,7 +155,10 @@ test("sprint and prs against a fake Jira client and a fake gh", async () => {
   assert.equal(s.issues, 2);
   assert.equal(s.blockers, 1);
   assert.equal(s.totals.done.points, 3);
-  assert.ok(calls.some((c) => c.includes("sprint = 42")));
+  assert.ok(calls.some((c) => c.includes("sprint = 42 ORDER")));
+  // With epics in the project's document, only their tickets of the sprint.
+  await api.sprint({ site: "acme.atlassian.net" }, "UM", [], ["UM-1", "PLAY-7"]);
+  assert.ok(calls.some((c) => c.includes("sprint = 42 AND parent in (UM-1, PLAY-7) ORDER")));
   const pr = await api.prs(["o/r", "o/broken", "o/r", "bad repo"]);
   assert.equal(ghCalls.length, 2, "one gh call per valid repo, no duplicates");
   assert.ok(ghCalls.every((a) => a[0] === "pr" && a[1] === "list"));

@@ -141,12 +141,12 @@ test("overview: the document's epics rule, from any Jira project and closed ones
   const o = await J.overview(CFG, "UM", { docEpics: ["UM-1", "UM-9", "PLAY-7", "bad key"] });
   assert.equal(o.epics.fromDoc, true);
   assert.deepEqual(o.epics.items.map((e) => [e.key, e.category, e.warn]), [["UM-1", "indeterminate", "late"], ["UM-9", "done", ""], ["PLAY-7", "indeterminate", ""]]);
-  assert.deepEqual(o.epics.outside.map((e) => e.key), ["UM-2", "UM-3"]);
-  // New tickets still go under the linked project's open epics.
-  assert.deepEqual(o.create.epics.map((e) => e.key), ["UM-1", "UM-2", "UM-3"]);
-  // Blockers and QA take in the other project's epics, with that project's own statuses.
+  // The Jira project's other epics (UM-2, UM-3) are other projects': not asked for, nor offered for a new ticket.
+  assert.ok(!f.calls.some((c) => /issuetype = Epic/.test(c.body?.jql || "")));
+  assert.deepEqual(o.create.epics.map((e) => e.key), ["UM-1"]);
+  // Blockers and QA: only those epics' tickets, with the statuses of each Jira project.
   const jql = (re) => f.calls.find((c) => re.test(c.body?.jql || "")).body.jql;
-  assert.match(jql(/flagged/), /^\(project = "UM" OR parent in \(PLAY-7\)\) AND/);
-  assert.match(jql(/statusCategoryChangedDate/), /^\(project = "UM" OR parent in \(PLAY-7\)\) AND \(status in \(11, 13, 77\)/);
+  assert.match(jql(/flagged/), /^parent in \(UM-1, UM-9, PLAY-7\) AND/);
+  assert.match(jql(/statusCategoryChangedDate/), /^parent in \(UM-1, UM-9, PLAY-7\) AND \(status in \(11, 13, 77\)/);
   assert.ok(!f.calls.some((c) => /bad key/.test(c.body?.jql || "")));
 });

@@ -20,6 +20,11 @@ const MAX_CHILD_PAGES = 20; // epic children: 100 per page
 const short = (s, n) => (s = String(s ?? "").replace(/\s+/g, " ").trim()).length > n ? s.slice(0, n - 1) + "…" : s;
 const day = (d) => (d ? String(d).slice(0, 10) : null);
 
+// What a project covers in Jira: the tickets of the epics its shared document lists (from any Jira project), since a Jira
+// project can hold several projects' epics in one sprint. With no epics listed, the whole Jira project.
+export const cleanEpics = (epics = []) => [...new Set(epics)].filter((k) => JIRA_ISSUE_RE.test(k)).slice(0, 100);
+export const projectScope = (key, epics) => { const list = cleanEpics(epics); return list.length ? `parent in (${list.join(", ")})` : `project = "${key}"`; };
+
 export function createJira({ L = sourceL, configPath = "jira.json", fetchImpl = (...a) => fetch(...a), now = () => Date.now(), teamFlow = () => null } = {}) {
   const cache = new Map(); // apiPath + body -> { t, data }
 
@@ -274,16 +279,18 @@ export function createJira({ L = sourceL, configPath = "jira.json", fetchImpl = 
   }
 
   // Epics with progress: their children in one search (paged), counted here. `docEpics`: the ones the project's shared
-  // document lists, which rule when there are any (from any Jira project, closed ones too, in the document's order);
-  // the Jira project's other open epics come marked as `outside`. Without them, the Jira project's open epics.
+  // document lists, the only ones when there are any (from any Jira project, closed ones too, in the document's order).
+  // Without them, the Jira project's open epics.
   async function epics(cfg, key, ids, docEpics = []) {
     const fields = ["summary", "status", "duedate", ...(ids.target ? [ids.target] : [])];
-    const r = await search(cfg, { jql: `project = "${key}" AND issuetype = Epic AND statusCategory != Done ORDER BY rank ASC`, maxResults: 50, fields });
-    let list = (r.issues || []).filter((i) => JIRA_ISSUE_RE.test(i.key));
+    let list;
     if (docEpics.length) {
       const d = await search(cfg, { jql: `key in (${docEpics.join(", ")})`, maxResults: 100, fields });
       const by = new Map((d.issues || []).map((i) => [i.key, i]));
-      list = [...docEpics.map((k) => by.get(k)).filter(Boolean), ...list.filter((i) => !docEpics.includes(i.key)).map((i) => ({ ...i, outside: true }))];
+      list = docEpics.map((k) => by.get(k)).filter(Boolean);
+    } else {
+      const r = await search(cfg, { jql: `project = "${key}" AND issuetype = Epic AND statusCategory != Done ORDER BY rank ASC`, maxResults: 50, fields });
+      list = (r.issues || []).filter((i) => JIRA_ISSUE_RE.test(i.key));
     }
     const count = Object.fromEntries(list.map((i) => [i.key, { done: 0, total: 0 }]));
     if (list.length) {
@@ -308,7 +315,7 @@ export function createJira({ L = sourceL, configPath = "jira.json", fetchImpl = 
       const pct = total ? done / total : 0;
       // late: due date gone and not finished; risk: due soon with less than half done.
       const warn = days == null || f.status?.statusCategory?.key === "done" ? "" : days < 0 ? "late" : days <= SOON_DAYS && pct < 0.5 ? "risk" : "";
-      return { ...row(cfg, i), ...(i.outside && { outside: true }), done, total, due, dueKind: f.duedate ? "due" : due ? "target" : "", days, warn };
+      return { ...row(cfg, i), done, total, due, dueKind: f.duedate ? "due" : due ? "target" : "", days, warn };
     });
   }
 
@@ -350,16 +357,14 @@ export function createJira({ L = sourceL, configPath = "jira.json", fetchImpl = 
     if (!JIRA_KEY_RE.test(key)) throw new Error(L("jira.invalid_jira_project_key"));
     const ids = await fieldIds(cfg);
     const part = (p) => p.then((data) => ({ data }), (e) => ({ error: short(e.message, 300) }));
-    docEpics = [...new Set(docEpics)].filter((k) => JIRA_ISSUE_RE.test(k)).slice(0, 100);
-    // Epics of other Jira projects bring their tickets along, for the blockers and QA.
-    const away = docEpics.filter((k) => projectOf(k) !== key);
-    const scope = away.length ? `(project = "${key}" OR parent in (${away.join(", ")}))` : `project = "${key}"`;
+    docEpics = cleanEpics(docEpics);
+    // The blockers and QA are the project's too: its epics' tickets, with the statuses of every Jira project they are in.
+    const away = docEpics.filter((k) => projectOf(k) !== key), scope = projectScope(key, docEpics);
     const [b, e, q, t] = await Promise.all([part(blockers(cfg, scope, ids)), part(epics(cfg, key, ids, docEpics)), part(qa(cfg, [key, ...new Set(away.map(projectOf))], scope)), part(issueTypes(cfg, key))]);
-    const outside = (e.data || []).filter((x) => x.outside), listed = (e.data || []).filter((x) => !x.outside);
     return {
       linked: key, site: cfg.site, projectUrl: `https://${cfg.site}/browse/${key}`,
       blocked: b.error ? { error: b.error, issues: [] } : { issues: b.data },
-      epics: e.error ? { error: e.error, items: [] } : { items: listed, ...(docEpics.length && { fromDoc: true, outside }) },
+      epics: e.error ? { error: e.error, items: [] } : { items: e.data, ...(docEpics.length && { fromDoc: true }) },
       qa: q.error ? { error: q.error, statuses: [], issues: [], done: [] } : q.data,
       create: { types: t.data || [], epics: (e.data || []).filter((x) => projectOf(x.key) === key && x.category !== "done").map((x) => ({ key: x.key, summary: x.summary })), error: t.error || null },
     };

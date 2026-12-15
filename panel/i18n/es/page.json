@@ -662,6 +662,8 @@
   },
   "jira": {
     "all_epics": "Todas las épicas",
+    "project_epics": "Proyecto",
+    "everything_k": "Todo {k}",
     "api_token": "Token de API",
     "atlassian_account_email": "Email de tu cuenta Atlassian",
     "board": "Tablero",
@@ -1103,7 +1105,6 @@
     "nothing_waiting_qa": "Nada esperando QA.",
     "one_section_per_topic_links": "Un apartado por tema, con sus enlaces debajo. Puedes partir de este ejemplo y añadir los apartados que quieras. Si tu equipo ya tiene la página, salta este paso.",
     "open": "abierto",
-    "open_k_but_not_document": "Abiertas en {k} que el documento no lista ({n})",
     "open_task_see_project": "Abre una tarea para ver su proyecto.",
     "open_their_progress": "abiertas, con su avance",
     "overdue": "Vencida",

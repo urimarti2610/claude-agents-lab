@@ -178,7 +178,6 @@ const pvSections = {
     body.append(...open.slice(0, 5).map(epicRow));
     if (open.length > 5) body.append(esMore(L("project_tab.n_more_epics", { n: open.length - 5 }), open.slice(5).map(epicRow)));
     if (closed.length) body.append(esMore(L("project_tab.closed_n", { n: closed.length }), closed.map(epicRow)));
-    if (e.outside?.length) body.append(esMore(L("project_tab.open_k_but_not_document", { k: d.linked, n: e.outside.length }), e.outside.map(epicRow)));
     return box;
   },
   qa(d) {
