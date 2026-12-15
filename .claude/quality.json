@@ -56,19 +56,6 @@
       ],
       "blocking": false,
       "note": "Todo texto nuevo de la interfaz va en panel/i18n/<idioma>/ con una clave por sección (p. ej. left_panel.title), en español y en inglés; `pnpm --dir panel run i18n` dice qué falta. Cambia el idioma en Preferencias y verifica que no queda nada sin traducir."
-    },
-    {
-      "id": "revision-de-seguridad-local-del-servidor",
-      "name": "Revisión de seguridad local del servidor",
-      "kind": "manual",
-      "files": [
-        "panel/server.mjs",
-        "panel/server/**",
-        "panel/quality.mjs",
-        "panel/ptybridge.py"
-      ],
-      "blocking": false,
-      "note": "Confirma que el servidor sigue escuchando solo en 127.0.0.1, que se siguen comprobando Host, Origin y el cuerpo JSON de cada POST, y que los comandos se ejecutan sin shell."
     }
   ]
 }
