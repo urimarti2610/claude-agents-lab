@@ -2,7 +2,7 @@
 // short cache, issue creation, and the project overview (blockers, epics, QA) that the Proyecto tab
 // shows to QA, product and engineering managers. Kept apart from server.mjs so it can be tested with a fake fetch.
 
-import { AFTER_MERGE, kindOf, matchFlow, mergedState, reviewState, skipped, startState, stateIndex, stateOf, statusOrder } from "./flow.mjs";
+import { AFTER_MERGE, kindOf, matchFlow, mergedState, reviewState, skipped, startState, stateIndex, stateOf, statusIn, statusOrder, testedState } from "./flow.mjs";
 
 export const JIRA_KEY_RE = /^[A-Z][A-Z0-9_]{0,19}$/;
 export const JIRA_ISSUE_RE = /^[A-Z][A-Z0-9_]{0,19}-\d{1,9}$/;
@@ -187,6 +187,31 @@ export function createJira({ L = (s, v) => (v ? s.replace(/\{(\w+)\}/g, (_, k) =
     return { status: t ? await go(cfg, issueKey, t) : null };
   }
 
+  // Where a ticket goes when QA is done, with the project's own status names. `plan`: parseQaPlan (flow.mjs), or null.
+  // ok / fail: { to }, { unknown } when this Jira has no such status, or null when nothing says it.
+  async function qaPlan(cfg, key, plan) {
+    const all = await statuses(cfg, key), flow = teamFlow(key) ? matchFlow(teamFlow(key), all) : null;
+    const of = (text) => { if (!text) return null; const to = statusIn(text, all.map((s) => s.name)); return to ? { to } : { unknown: text.split(/[.;,(]/)[0].trim().slice(0, 60) }; };
+    const next = flow && testedState(flow);
+    return { title: plan?.title || "", steps: plan?.steps || [], fail: of(plan?.fail), ok: of(plan?.ok) || (next ? { to: next.name, by: next.by || "jira", who: next.who || "" } : null) };
+  }
+  // The person says how the test went: moves the ticket there. A ticket still in "Ready for QA" goes through "In QA" on
+  // its way (that is what was just done); any other status in between is not skipped: it stays, and `note` says why.
+  async function tested(cfg, issueKey, to) {
+    const [cur, flow] = await Promise.all([issueStatus(cfg, issueKey), flowFor(cfg, projectOf(issueKey))]);
+    const stay = (note = "") => ({ from: cur.name, status: cur.name, moved: false, note });
+    if (stateIndex({ states: [{ name: to }] }, cur.name) === 0) return stay();
+    const over = flow ? skipped(flow, cur.name, to).map((n) => stateOf(flow, n)) : [];
+    if (over.some((s) => s.kind !== "qa")) return stay(L("{k} sigue en «{s}»: pasarla a «{t}» se saltaría {x}", { k: issueKey, s: cur.name, t: to, x: over.map((s) => s.name).join(", ") }));
+    let at = cur.name;
+    for (const s of [...over, { name: to }]) {
+      const t = toState(await transitionsOf(cfg, issueKey), s);
+      if (!t) return { ...stay(L("{k} sigue en «{s}»: Jira no deja pasarla a «{t}» desde ahí", { k: issueKey, s: at, t: s.name })), status: at };
+      at = await go(cfg, issueKey, t);
+    }
+    return { from: cur.name, status: at, moved: true, note: "" };
+  }
+
   // Where an issue can go from here, with what the team's workflow says of each status and what the move would skip.
   async function transitions(cfg, issueKey) {
     const list = (await transitionsOf(cfg, issueKey)).map((t) => ({ id: String(t.id), name: t.name, to: t.to?.name || t.name, category: t.to?.statusCategory?.key || "new" }));
@@ -339,5 +364,5 @@ export function createJira({ L = (s, v) => (v ? s.replace(/\{(\w+)\}/g, (_, k) =
     };
   }
 
-  return { request, cached, cache, issueTypes, openEpics, create, overview, statuses, order, flowFor, start, reviewPlan: async (cfg, key) => (await reviewPlan(cfg, key)).plan, reviewed, issueStatus, merged, transitions };
+  return { request, cached, cache, issueTypes, openEpics, create, overview, statuses, order, flowFor, start, reviewPlan: async (cfg, key) => (await reviewPlan(cfg, key)).plan, reviewed, issueStatus, merged, qaPlan, tested, transitions };
 }

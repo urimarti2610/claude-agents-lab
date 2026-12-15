@@ -2,7 +2,7 @@
 // with a ticket when it's started or its PR is merged, against a fake Jira (no real tickets are moved).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseFlow, matchFlow, kindOf, mergedState, startState, skipped, flowSteps, statusOrder } from "./flow.mjs";
+import { parseFlow, matchFlow, kindOf, mergedState, startState, skipped, flowSteps, statusOrder, parseQaPlan, statusIn } from "./flow.mjs";
 import { createJira } from "./jira.mjs";
 import { parseTeamDoc, TEMPLATE } from "./team.mjs";
 import { computeSprint } from "./status.mjs";
@@ -171,4 +171,45 @@ test("statuses in the order of the board's columns, with the ones it leaves out 
   const o = await createJira({ fetchImpl: f }).order(CFG, "UM", [5, 6, 7, 8]);
   assert.deepEqual(o.slice(0, 6), names); assert.equal(o.at(-1), "Done");
   assert.ok(!asked.some((p) => p.includes("/board/8/")));
+});
+
+test("how the team tests: the steps and where the ticket goes, however it is written", () => {
+  const plan = (body, title = "Cómo probamos un ticket", role = "qa") => { const p = parseQaPlan([{ role, title, name: "x", body }]); return p && [p.steps, p.ok, p.fail]; };
+  assert.deepEqual(plan("- probar A, B, C\n- dejar pruebas\n- ok? -> pasar a Ready for Deployment\n- error? -> pasar a ToDo"), [["probar A, B, C", "dejar pruebas"], "Ready for Deployment", "ToDo"]);
+  for (const [ok, fail] of [["OK → Ready for Deployment", "Error → To Do"], ["**Si va bien**: pasar a «Ready for Deployment»", "Si falla, devolverlo a To Do"], ["✅ OK: Ready for Deployment", "❌ KO: To Do"],
+    ["Si funciona pasarlo a Ready for Deployment", "Si no funciona pasarlo a To Do"], ["| OK | Ready for Deployment |", "| Error | To Do |"], ["If it passes, move it to Ready for Deployment", "If it fails, move it back to To Do"], ["OK -&gt; Ready for Deployment", "Error -&gt; To Do"]]) {
+    const [, o, f] = plan(`${ok}\n${fail}`);
+    assert.equal(statusIn(o, STATUSES.map((s) => s.name)), "Ready for Deployment", ok);
+    assert.equal(statusIn(f, STATUSES.map((s) => s.name)), "To Do", fail);
+  }
+  // Not an outcome: it says how, not where.
+  assert.deepEqual(plan("- Fallos: cómo se reportan\n- Errores: con captura"), [["Fallos: cómo se reportan", "Errores: con captura"], "", ""]);
+  // Each step as a skill of its own.
+  const many = parseQaPlan([{ role: "qa", title: "Probar el login", body: "Con dos usuarios." }, { role: "qa", title: "Dejar pruebas", body: "En el ticket." }, { role: "qa", title: "Resultado", body: "OK → Ready for Deployment" }, { role: "dev", title: "Tests", body: "- x" }]);
+  assert.deepEqual([many.steps, many.ok], [["Probar el login", "Dejar pruebas"], "Ready for Deployment"]);
+  assert.equal(parseQaPlan([{ role: "all", title: "Flujo de Jira", body: PLAIN }, { role: "dev", title: "Cómo probamos", body: "OK → Done" }]), null);
+  const tpl = parseQaPlan(parseTeamDoc(TEMPLATE));
+  assert.deepEqual([tpl.steps.length, tpl.ok, tpl.fail], [2, "Ready for Deployment", "To Do"]);
+});
+
+test("qaPlan: this Jira's names, what it lacks, and the workflow when the document says nothing", async () => {
+  const of = (statuses, flow, plan) => createJira({ fetchImpl: fake(statuses, "To Do").fetch, teamFlow: () => flow }).qaPlan(CFG, "UM", plan);
+  const doc = { title: "QA", steps: ["a"], ok: "ready for deployment y avisar", fail: "ToDo" };
+  let p = await of(STATUSES, flowOf(PLAIN), doc);
+  assert.deepEqual([p.ok, p.fail, p.steps], [{ to: "Ready for Deployment" }, { to: "To Do" }, ["a"]]);
+  p = await of(SIMPLE, null, doc);
+  assert.deepEqual([p.ok, p.fail], [{ unknown: "ready for deployment y avisar" }, { to: "To Do" }]);
+  p = await of(STATUSES, flowOf(PLAIN), null);
+  assert.equal(p.ok.to, "Ready for deployment"); assert.equal(p.ok.by, "jira"); assert.equal(p.fail, null);
+});
+
+test("tested: moves the ticket where QA says, through In QA and over nothing else", async () => {
+  const go = async (at, to, statuses = STATUSES) => { const f = fake(statuses, at); const r = await createJira({ fetchImpl: f.fetch, teamFlow: () => flowOf(PLAIN) }).tested(CFG, "UM-1", to); return { ...r, moves: f.moves }; };
+  assert.deepEqual((await go("In QA", "Ready for Deployment")).moves, ["Ready for Deployment"]);
+  assert.deepEqual((await go("Ready for QA", "Ready for Deployment")).moves, ["In QA", "Ready for Deployment"]);
+  assert.deepEqual((await go("In QA", "To Do")).moves, ["To Do"]);
+  const early = await go("In Code Review", "Ready for Deployment");
+  assert.deepEqual([early.moved, early.moves], [false, []]); assert.match(early.note, /Ready for QA/i);
+  const there = await go("To Do", "To Do");
+  assert.deepEqual([there.moved, there.note, there.moves], [false, "", []]);
 });

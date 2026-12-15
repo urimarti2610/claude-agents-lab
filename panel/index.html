@@ -460,6 +460,8 @@
   #delivery .dvrow.wrap { align-items: flex-start; }
   #delivery .dvrow.wrap > .oct { margin-top: 4px; }
   #delivery .dvrow.wrap .dvtext { white-space: normal; overflow-wrap: anywhere; }
+  #delivery .dvacts { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 0 6px; margin-bottom: -6px; position: sticky; bottom: -6px; background: var(--canvas-subtle); } /* in sight with many steps */
+  #delivery .dvacts .btn { max-width: 100%; white-space: normal; text-align: left; }
   #delivery .dvst { margin-left: auto; flex: none; font-size: 12px; color: var(--fg-muted); }
   .jdeliv { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 12px; color: var(--fg-muted); }
   .jdeliv a { color: var(--accent); }
@@ -2688,6 +2690,18 @@ const EN = {
   "Ver": "View",
   "Tarea reactivada": "Task reactivated",
   "Al terminar": "When done",
+  "Al terminar QA": "When QA is done",
+  "QA terminado": "QA done",
+  "OK → {t}": "OK → {t}",
+  "Error → {t}": "Error → {t}",
+  "Pasa {k} a «{t}» en Jira": "Moves {k} to \"{t}\" in Jira",
+  "Si va bien": "If it passes",
+  "Si falla": "If it fails",
+  "{r}: «{s}» no existe en este Jira": "{r}: \"{s}\" doesn't exist in this Jira",
+  "{r}: a «{t}» la pasa Jira": "{r}: Jira moves it to \"{t}\"",
+  "{r}: el documento del equipo no dice a dónde va": "{r}: the team document doesn't say where it goes",
+  "Se define en el apartado QA del": "Set in the QA section of the",
+  "documento del equipo": "team document",
   "Abrir un PR": "Open a PR",
   "Ha creado 1 PR": "Created 1 PR",
   "Ha creado {n} PR": "Created {n} PRs",
@@ -4951,6 +4965,7 @@ const mover = (plan) => (plan.by === "panel" ? L("lo mueve el panel") : plan.by 
 function renderDelivery() {
   const box = $("#delivery"), d = current?.delivery, t = d?.ticket, prs = d?.prs || [];
   // A task archived without PRs has nothing left to announce.
+  const qa = !current?.archived && t?.plan?.qa;
   box.hidden = !prs.length && (!t?.plan || !!current?.archived);
   if (box.hidden) return box.replaceChildren();
   const row = (cls, icon, ...kids) => { const r = el("div", "dvrow " + cls); r.append(oct(icon), ...kids); return r; };
@@ -4958,8 +4973,14 @@ function renderDelivery() {
   const key = () => (state.jiraSite ? extLink(`https://${state.jiraSite}/browse/${t.key}`, t.key) : el("b", null, t.key));
   const rows = prs.map((p) => row(p.state === "merged" ? "merged" : p.state === "open" ? "ok" : "", p.state === "merged" ? "git-merge" : "git-pull-request",
     extLink(p.url, `#${p.number}`), text(p.title || p.repo), el("span", "dvst", L(PR_STATE[p.state] || PR_STATE.open))));
+  if (qa) {
+    const done = !!t.moved && t.status === t.moved;
+    rows.push(...qaRows(qa, t, done, row, text, key));
+    box.classList.toggle("done", done);
+    return box.replaceChildren(el("div", "dvhead", L(done ? "QA terminado" : "Al terminar QA")), ...rows);
+  }
   if (!prs.length) rows.push(row("", "git-pull-request", text(L("Abrir un PR"))));
-  if (t) {
+  if (t && !t.plan?.qa) {
     const to = t.plan?.to, acted = !!t.acted?.length;
     if (t.error) rows.push(row("bad wrap", "alert", key(), text(L("No se pudo mover: {e}", { e: t.error }))));
     else if (t.moved && (!t.status || t.status === t.moved)) rows.push(row("ok", "check-circle-fill", key(), text(`${t.from} → ${t.moved}`)));
@@ -4969,6 +4990,34 @@ function renderDelivery() {
   }
   box.classList.toggle("done", !!prs.length);
   box.replaceChildren(el("div", "dvhead", prs.length ? L(prs.length === 1 ? "Ha creado 1 PR" : "Ha creado {n} PR", { n: prs.length }) : L("Al terminar")), ...rows);
+}
+// A QA task: the team's steps, and one button per result that moves the ticket (the person decides, not Claude).
+function qaRows(qa, t, done, row, text, key) {
+  if (done) return [row(t.result === "fail" ? "bad" : "ok", t.result === "fail" ? "x-circle-fill" : "check-circle-fill", key(), text(`${t.from} → ${t.moved}`))];
+  const rows = qa.steps.map((s) => row("wrap", "circle", text(s))), acts = el("div", "dvacts"), id = current.id;
+  rows.push(row(t.note ? "wrap" : "", t.note ? "info" : "issue-opened", key(), text(t.note || L("Está en «{s}»", { s: t.status }))));
+  let undefinedOne = false;
+  for (const [result, name] of [["ok", "Si va bien"], ["fail", "Si falla"]]) {
+    const o = qa[result];
+    if (o?.to && o.by !== "jira") {
+      const b = el("button", "btn sm" + (result === "ok" ? " primary" : ""), L(result === "ok" ? "OK → {t}" : "Error → {t}", { t: o.to }));
+      b.type = "button"; b.title = L("Pasa {k} a «{t}» en Jira", { k: t.key, t: o.to });
+      b.onclick = async () => {
+        for (const x of acts.children) x.disabled = true;
+        try { const r = await api(`/api/chats/${id}/qa-result`, { result }); toast(r.note || `${t.key} → ${r.status}`, r.note ? 8000 : 4000, r.note ? "warning" : undefined); refreshJira(true); }
+        catch (e) { toast(e.message, 6000, "error"); }
+        finally { for (const x of acts.children) x.disabled = false; }
+      };
+      acts.append(b);
+      continue;
+    }
+    undefinedOne ||= !o?.to;
+    const r = L(name);
+    rows.push(row("wrap", "info", text(o?.to ? L("{r}: a «{t}» la pasa Jira", { r, t: o.to }) : o?.unknown ? L("{r}: «{s}» no existe en este Jira", { r, s: o.unknown }) : L("{r}: el documento del equipo no dice a dónde va", { r }))));
+  }
+  if (acts.children.length) rows.push(acts);
+  if (undefinedOne && qa.url) { const p = el("div", "dvhead", L("Se define en el apartado QA del") + " "); p.append(extLink(qa.url, L("documento del equipo"))); rows.push(p); }
+  return rows;
 }
 // The same on its ticket in the Jira tab, in one line.
 function deliveryLine(t) {
@@ -7374,6 +7423,11 @@ Ramas, título, descripción, quién revisa, cuándo se hace merge.
 
 ### Cómo probamos un ticket
 Qué se prueba, en qué entorno, cómo se reportan los fallos.
+
+- Probar cada criterio de aceptación en el entorno del PR
+- Dejar las pruebas (capturas, vídeo) en el ticket
+- OK → Ready for Deployment
+- Error → To Do
 
 ## EM
 
