@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { changedSince, copiesOf, names, workSince } from "./changes.mjs";
+import { changedSince, copiesOf, findFile, names, workSince } from "./changes.mjs";
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const g = (cwd, ...a) => execFileSync("git", ["-C", cwd, "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "-c", "protocol.file.allow=always", ...a], { encoding: "utf8", stdio: "pipe" });
@@ -70,4 +70,19 @@ test("outside git there is nothing to ask; a copy's name is a whole word", async
   assert.deepEqual(await workSince({ repos: [dir], since: 0, text: "" }), []);
   assert.ok(names("cd /w/fix-a && ls", "/w/fix-a") && names("x=fix-a; y", "/w/fix-a"));
   assert.ok(!names("cd /w/fix-a-2", "/w/fix-a") && !names("/w/prefix-a", "/w/fix-a"));
+});
+
+test("a file named by the end of its path, or that is only in another copy", async (t) => {
+  const { dir, r } = repo(t), copy = path.join(dir, "my-copy"), put = (d, f) => { fs.mkdirSync(path.dirname(path.join(d, f)), { recursive: true }); fs.writeFileSync(path.join(d, f), f); };
+  put(r, "panel/server.mjs"); put(r, ".gitignore"); fs.writeFileSync(path.join(r, ".gitignore"), "node_modules\n"); put(r, "node_modules/x/server.mjs");
+  put(r, "web/index.html"); put(r, "docs/index.html");
+  g(r, "worktree", "add", "-q", "-b", "x", copy); put(copy, "panel/new.mjs");
+  const at = (d, f) => ({ abs: path.join(d, f) });
+  assert.deepEqual(await findFile("server.mjs", [r]), at(r, "panel/server.mjs"));
+  assert.deepEqual(await findFile("a.txt", [r, copy]), at(r, "a.txt"));
+  assert.deepEqual(await findFile("panel/new.mjs", [r, copy]), at(copy, "panel/new.mjs"));
+  assert.deepEqual(await findFile("new.mjs", [r, copy]), at(copy, "panel/new.mjs"));
+  assert.equal((await findFile("index.html", [r])).many.length, 2);
+  assert.deepEqual(await findFile("index.html", [r], ["web/index.html"]), at(r, "web/index.html"));
+  for (const no of ["erver.mjs", "../nope.txt", "/nope/a.txt"]) assert.deepEqual(await findFile(no, [r]), {});
 });
