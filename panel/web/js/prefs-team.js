@@ -29,17 +29,37 @@ function renderProjectTeams() {
     det.ontoggle = async () => {
       if (!det.open || det.dataset.loaded) return;
       det.dataset.loaded = "1"; list.replaceChildren(el("div", "jnote", L("common.loading")));
-      try { const r = await api("/api/team", { action: "project", project: projects[0] }); list.replaceChildren(teamSkillList(r.skills.filter((x) => x.mine), "", projects[0])); }
+      try { const r = await api("/api/team", { action: "project", project: projects[0] }); list.replaceChildren(teamSkillsView(r.skills, projects[0])); }
       catch (e) { delete det.dataset.loaded; list.replaceChildren(el("div", "err", e.message)); }
     };
     row.append(det);
     return row;
   }));
 }
-function teamSkillList(items, cls, project = "") {
-  const ul = el("ul", "tskills" + (cls ? " " + cls : ""));
+// A team's skills, two views: yours (what Claude uses in your tasks) or all of them, the other roles' greyed. The choice is remembered.
+let teamSkillsAll = localStorage.getItem("panelTeamSkills") === "all";
+function teamSkillsView(skills, project = "") {
+  const mine = skills.filter((x) => x.mine), r = L(TEAM_ROLE_LABEL[state.role || "dev"]);
+  const wrap = el("div", "tskillsview"), seg = el("span", "tseg"), list = el("div");
+  seg.setAttribute("role", "group"); seg.setAttribute("aria-label", L("team.which_skills"));
+  const show = () => {
+    seg.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String((b.dataset.v === "all") === teamSkillsAll)));
+    const items = teamSkillsAll ? [...mine, ...skills.filter((x) => !x.mine)] : mine;
+    list.replaceChildren(items.length ? teamSkillList(items, project) : el("small", null, L("team.document_nothing_everyone_role")));
+  };
+  for (const [v, label] of [["mine", L("team.yours_r_n", { r, n: mine.length })], ["all", L("team.all_n", { n: skills.length })]]) {
+    const b = el("button", "jscope", label); b.type = "button"; b.dataset.v = v;
+    b.onclick = () => { teamSkillsAll = v === "all"; localStorage.setItem("panelTeamSkills", v); show(); };
+    seg.append(b);
+  }
+  wrap.append(seg, list); show();
+  return wrap;
+}
+function teamSkillList(items, project = "") {
+  const ul = el("ul", "tskills");
   for (const sk of items) {
     const li = el("li"), det = el("details"), sum = el("summary");
+    if (!sk.mine) { li.className = "other"; sum.title = L("team.other_role_claude_doesnt_use"); }
     sum.append(el("span", "tname", sk.title), el("small", null, `${L(TEAM_ROLE_LABEL[sk.role])} · ${sk.description || sk.name}`));
     const body = el("div", "tbody", el("div", "jnote", L("common.loading")));
     det.append(sum, body);
@@ -82,13 +102,10 @@ function renderTeam() {
   row.append(hd);
   if (t.error) row.append(el("div", "err", L("common.couldnt_check_e", { e: t.error })));
   if (t.config) row.append(...teamConfigLine(t.config));
-  const role = state.role || "dev", mine = t.skills.filter((x) => x.mine), others = t.skills.filter((x) => !x.mine);
   row.append(el("h4", null, L("common.jira_workflow")));
   if (t.flow) row.append(el("small", null, L("team.s_panel_moves_tickets_only", { s: t.flow.title })), flowList(t.flow.states));
   else row.append(el("small", null, L("team.document_no_flujo_de_jira")));
-  row.append(el("h4", null, L(mine.length === 1 ? "team.skill_r_1" : "team.skills_r_n", { r: L(TEAM_ROLE_LABEL[role]), n: mine.length })));
-  row.append(mine.length ? teamSkillList(mine) : el("small", null, L("team.document_nothing_everyone_role")));
-  if (others.length) row.append(el("h4", null, L("team.other_roles_n_claude_doesnt", { n: others.length })), teamSkillList(others, "others"));
+  row.append(el("h4", null, "Skills"), teamSkillsView(t.skills));
   box.replaceChildren(row);
 }
 $("#pTeamCopy").onclick = async () => {

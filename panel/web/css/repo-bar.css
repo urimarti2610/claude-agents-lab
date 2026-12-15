@@ -1,6 +1,6 @@
   /* Repo bar: one card per repo the task works in, each with its branch, PR and quality. The one in view is outlined. */
-  .repobar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-width: 0; max-width: 100%; }
-  .repobar.multi { flex-basis: 100%; order: 9; }
+  /* Its own line under the state, so the activity text next to it (it changes all the time) never moves its buttons. */
+  .repobar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-width: 0; max-width: 100%; flex-basis: 100%; order: 9; }
   .repocard { display: inline-flex; align-items: stretch; min-width: 0; max-width: 100%; border: 1px solid var(--border); border-radius: var(--radius); background: var(--canvas); overflow: hidden; }
   .repocard.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
   .repocard > * { font: 12px/18px var(--sans); display: inline-flex; align-items: center; gap: 4px; flex: none; padding: 4px 8px; border: 0; background: none; color: var(--fg-muted); white-space: nowrap; }
@@ -21,7 +21,7 @@
   .repoadd { font: 12px/18px var(--sans); display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border: 1px dashed var(--border); border-radius: var(--radius); background: none; color: var(--fg-muted); cursor: pointer; }
   .repoadd:hover { color: var(--fg); border-color: var(--fg-muted); }
   .repoadd .oct { width: 14px; height: 14px; }
-  @media (max-width: 600px) { .repobar { flex-basis: 100%; order: 9; } .repocard .qword { display: none; } .repocard > * { padding: 4px 6px; } }
+  @media (max-width: 600px) { .repocard .qword { display: none; } .repocard > * { padding: 4px 6px; } }
   .task .meta { flex-wrap: wrap; row-gap: 0; } .task .meta > * { white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
   .meta .qbad { color: var(--danger); } .meta .qtodo { color: var(--attention); }
   .qsec h3 { margin: 0 0 2px; font-size: 13px; display: flex; gap: 8px; align-items: baseline; }

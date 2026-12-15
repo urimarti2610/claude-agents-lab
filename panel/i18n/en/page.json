@@ -514,8 +514,10 @@
     "dependabot_set_up_platform_template": "Dependabot set up with the platform template.",
     "dependabot_setup_pr_open": "Dependabot setup PR open: ",
     "deploy_after_merge_deploy_yml": "Deploy after the merge (deploy.yml)",
+    "everyone": "Everyone",
     "exposed_secret_t": "Exposed secret: {t}",
     "files_n": "Files ({n})",
+    "filter_prs_person": "Filter PRs by person",
     "first_one": "It is the first one.",
     "fix_pkg_sev": "Fix {pkg} ({sev})",
     "fix_pr_n_t": "Fix PR #{n}: {t}",
@@ -560,6 +562,7 @@
     "no_open_issues": "No open issues.",
     "no_open_prs": "No open PRs.",
     "no_patch_yet": "no patch yet",
+    "no_prs_match": "No PR matches the search",
     "no_releases_yet": "No releases yet.",
     "no_repo_matching_q": "No repo matching “{q}”",
     "no_secrets_found_repo": "No secrets found in the repo.",
@@ -593,6 +596,7 @@
     "repo_r": "It is in the repo {r}.",
     "reviews": "Reviews: ",
     "same_style_previous_one_gh": ", in the same style as the previous one (`gh release view {t}`)",
+    "search_prs": "Search PRs: number, title, branch, ticket",
     "search_repos": "Search repos…",
     "secret_scanning": "Secret scanning on",
     "secret_scanning_not_available": "Secret scanning is not available.",
@@ -731,6 +735,12 @@
     "x_new_agent": "{x}: new agent",
     "x_new_agent_branch_b": "{x}: new agent on its branch {b}",
     "x_qa_task_n_pr": "{x}: QA task with {n} PR(s)"
+  },
+  "jira_prs": {
+    "1_comment": "1 comment",
+    "conflicts": "conflicts",
+    "n_comments": "{n} comments",
+    "waiting_review": "waiting for review"
   },
   "left_panel": {
     "all": "All",
@@ -1591,6 +1601,7 @@
   },
   "team": {
     "1_skill": "1 skill for you",
+    "all_n": "All ({n})",
     "board_b": "board {b}",
     "comes_team_section_shared_document": "It comes from the “Team” section of the shared document and is updated with it. In those projects it takes precedence over the rest of this tab.",
     "couldnt_copy_select_text_copy": "Couldn't copy: select the text and copy it",
@@ -1608,19 +1619,19 @@
     "not_list_roles_n_people": "you are not in the list of roles ({n} people)",
     "not_understood_x": "Not understood: {x}",
     "only_needed_projects_whose_document": "Only needed for projects whose document doesn't link a team.",
-    "other_roles_n_claude_doesnt": "Other roles' ({n}): Claude doesn't use them in your tasks",
+    "other_role_claude_doesnt_use": "Another role's: Claude doesn't use it in your tasks",
     "p_s_team": "{p}'s team",
     "publishes_l": "publishes in {l}",
     "role_r": "your role: {r}",
     "s_panel_moves_tickets_only": "From \"{s}\". The panel moves tickets only as it says here, and Claude reads it before touching Jira.",
     "settings": "Settings",
-    "skill_r_1": "Your skill as {r} (1)",
-    "skills_r_n": "Your skills as {r} ({n})",
     "team_document": "Team document",
     "team_document_checked": "Team document checked",
     "team_document_linked_n_skills": "Team document linked: {n} skills",
     "teams_confluence_page_github_md": "The team's Confluence page (or a GitHub .md file)",
-    "template_copied": "Template copied"
+    "template_copied": "Template copied",
+    "which_skills": "Which skills to show",
+    "yours_r_n": "Yours as {r} ({n})"
   },
   "terminal": {
     "console_check_press_enter": "In the console. Check it and press Enter.",

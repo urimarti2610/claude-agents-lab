@@ -195,6 +195,10 @@ export function verdict({ status = "", category = "", stage = "", past = false, 
   return { level, label, reasons };
 }
 
+// People's comments on a PR: its conversation (without the panel's quality report) and the reviews that say something.
+export const prComments = (v) => (v?.comments || []).filter((c) => !String(c.body || "").trimStart().startsWith(QUALITY_MARKER)).length
+  + (v?.reviews || []).filter((r) => String(r.body || "").trim()).length;
+
 // ---------- gathering the signals, batched ----------
 const prState = (s) => ({ DECLINED: "CLOSED" })[String(s || "").toUpperCase()] || String(s || "").toUpperCase() || "?";
 const keyIn = (key, ...texts) => new RegExp(`(^|[^A-Za-z0-9])${key}([^0-9]|$)`).test(texts.join("\n"));
@@ -223,7 +227,7 @@ export function createReadiness({ search, devPrs = async () => ({ prs: [] }), fl
   const repoPrs = (repo) => cached("list:" + repo, async () => JSON.parse(await gh(["pr", "list", "--repo", repo, "--state", "all", "--limit", "100",
     "--json", "number,title,state,url,headRefName,body,isDraft,updatedAt"]) || "[]"));
   // One PR's head, CI and comments (where the dev's report is).
-  const prView = (url) => cached("view:" + url, async () => JSON.parse(await gh(["pr", "view", url, "--json", "number,state,isDraft,headRefOid,mergedAt,statusCheckRollup,comments"]) || "null"));
+  const prView = (url) => cached("view:" + url, async () => JSON.parse(await gh(["pr", "view", url, "--json", "number,state,isDraft,headRefOid,mergedAt,statusCheckRollup,comments,reviews,reviewDecision,mergeable"]) || "null"));
 
   async function load(keys, repos) {
     const r = await search({ jql: `key in (${keys.join(", ")})`, maxResults: keys.length, fields: ["status", "comment"], expand: "changelog" });
@@ -253,6 +257,9 @@ export function createReadiness({ search, devPrs = async () => ({ prs: [] }), fl
           p.state = prState(v?.state) || p.state; p.draft = !!v?.isDraft; p.head = v?.headRefOid || ""; p.mergedAt = v?.mergedAt || "";
           p.ci = ciSummary(v?.statusCheckRollup);
           p.checks = devChecks(v?.comments, p.head);
+          // For the dev's view: what reviewers said and whether it merges cleanly.
+          p.review = v?.reviewDecision || ""; p.conflicts = v?.mergeable === "CONFLICTING";
+          p.comments = prComments(v);
         } catch (e) { p.error = String(e.message || e).slice(0, 200); }
       }));
       // With the team's workflow, its own statuses say whether it's QA's turn; else the name does.
@@ -261,7 +268,7 @@ export function createReadiness({ search, devPrs = async () => ({ prs: [] }), fl
       out.set(key, {
         key, status, category, stage: open && FOR_QA.has(kind) ? kind : "", past: open && ["qa", "deploy", "verify"].includes(kind), inQa: open && kind === "qa", statusSince: since,
         comment: readyComment(f.comment?.comments, since),
-        prs: prs.map(({ repo, number, title, state, url, branch, draft, head, mergedAt, ci, checks, error }) => ({ repo, number, title, state, url, branch, draft, head, mergedAt, ci, checks: checks || null, error })),
+        prs: prs.map(({ repo, number, title, state, url, branch, draft, head, mergedAt, ci, checks, review, conflicts, comments, error }) => ({ repo, number, title, state, url, branch, draft, head, mergedAt, ci, checks: checks || null, review, conflicts, comments, error })),
       });
     });
     return out;

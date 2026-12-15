@@ -46,7 +46,8 @@ export async function removeCopy(dir) {
     return repo;
   }
   const common = await git(dir, "rev-parse", "--path-format=absolute", "--git-common-dir");
-  if (!common.ok || path.dirname(common.out) === dir) throw new Error(L("copies.isnt_git_worktree"));
+  // git answers with the real path (macOS: /var is /private/var), so the folder is compared by its real path too.
+  if (!common.ok || path.dirname(common.out) === fs.realpathSync(dir)) throw new Error(L("copies.isnt_git_worktree"));
   const dirty = await git(dir, "status", "--porcelain");
   if (!dirty.ok || dirty.out) throw new Error(dirty.ok ? L("copies.unsaved_changes") : short(dirty.out, 160));
   // Detached HEAD: its commits may be in no branch, and removing the copy would lose them.

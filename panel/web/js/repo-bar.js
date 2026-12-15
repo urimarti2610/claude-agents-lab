@@ -81,7 +81,6 @@ function renderRepoBar() {
   renderTrust(c, d);
   const list = (d?.repos || []).filter((x) => x.isRepo);
   box.hidden = !list.length;
-  box.classList.toggle("multi", list.length > 1);
   if (!list.length) { box.replaceChildren(); return; }
   // Redrawn while a menu hangs from a button of the bar or it has the focus: give it back to the same button.
   const focus = box.contains(document.activeElement) ? document.activeElement.dataset.f : "";
