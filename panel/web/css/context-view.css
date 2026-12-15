@@ -63,7 +63,9 @@
   .tskills details > summary .tname { font-weight: 600; flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tskills details > summary small { color: var(--fg-muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
   .tskills .tbody { margin: 4px 6px 10px 6px; padding: 8px 12px; border-left: 3px solid var(--border); font-size: 13px; overflow-wrap: anywhere; }
-  .tskills.others summary { opacity: .65; }
+  .tskills .other summary { opacity: .65; }
+  .tskillsview { display: grid; gap: 6px; justify-items: start; }
+  .tskillsview > div { justify-self: stretch; min-width: 0; }
   .pteamtpl { font-size: 13px; }
   .pteamtpl summary { cursor: pointer; color: var(--accent); }
   .pteamtpl p { color: var(--fg-muted); font-size: 12px; }

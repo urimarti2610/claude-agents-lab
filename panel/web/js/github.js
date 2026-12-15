@@ -47,8 +47,10 @@ async function refreshGh(fresh) {
   const multi = g.prs.length > 1; // selecting only makes sense with two or more
   const inView = repoData?.repos.find((x) => x.name && x.working && ghParent(project, x.name) === ghRepoName);
   const myBranch = inView && repoDataFor === cur.id ? inView.branch : !ghRepoName || ghRepoOf(cur) === ghRepoName ? cur.worktree?.branch || cur.branch : "";
+  const prRows = [];
   for (const p of g.prs) {
     const row = el("div", "gpr" + (multi ? " pick" : ""));
+    row.dataset.by = p.author || ""; row.dataset.find = ghFold(["#" + p.number, p.title, p.branch, p.jiraKey, p.author].join(" ")); prRows.push([row, p]);
     const top = el("div", "gtop");
     const pick = el("input", "prsel"); pick.hidden = !multi; pick.type = "checkbox"; pick.checked = prSel.has(p.number);
     pick.setAttribute("aria-label", L("github.select_n", { n: p.number }));
@@ -221,7 +223,9 @@ async function refreshGh(fresh) {
     prBox.unshift(...(depOwn ? [depOwn] : []), wrap);
   }
   if (multi) prBox.unshift(bulkBox);
-  renderBulk();
+  if (multi) { ghPrFilterFill(g.prs); prBox.unshift(ghPrBar); }
+  ghPrRows = { rows: prRows, g: multi ? g : null };
+  ghPrFilter();
 
   // Issues: each one can become its own Claude task on its own branch; the PR it opens closes the issue on merge.
   const issueBox = [];
@@ -487,6 +491,7 @@ async function refreshGh(fresh) {
     repoBox.push(row);
   }
   const runsFailing = g.runs.filter((x) => x.status === "completed" && !["success", "skipped", "neutral"].includes(x.conclusion)).length;
+  const typing = ghPrBar.contains(document.activeElement) && document.activeElement; // a refresh must not take the cursor out of the search
   box.replaceChildren(ghTabs([
     { k: "prs", title: "PRs", count: g.prs.length, alert: failing, children: prBox },
     ...(g.issues === null ? [] : [{ k: "issues", title: "Issues", count: g.issues.length, children: issueBox }]),
@@ -494,6 +499,36 @@ async function refreshGh(fresh) {
     { k: "repo", title: "Repo", count: stale.length || null, children: repoBox },
     { k: "sec", title: "Security", count: secCount || null, alert: secCount, children: secBox },
   ]));
+  if (typing) typing.focus();
+}
+// PRs: a search (number, title, branch, Jira key) and whose they are. Kept while the page is open; filtering only hides rows,
+// GitHub isn't read again. Selecting several (pr-bulk.js) works on the ones in sight.
+const ghFold = (s) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+let ghPrQ = "", ghPrBy = "", ghPrRows = { rows: [], g: null };
+const ghPrBar = el("div", "gprfilter"), ghPrQIn = el("input", "input"), ghPrBySel = el("select", "input"), ghPrNone = gempty("search", L("github.no_prs_match"));
+ghPrQIn.type = "search"; ghPrQIn.placeholder = L("github.search_prs"); ghPrQIn.setAttribute("aria-label", L("github.search_prs")); ghPrQIn.autocomplete = "off"; ghPrQIn.spellcheck = false;
+ghPrBySel.setAttribute("aria-label", L("github.filter_prs_person"));
+ghPrBar.append(ghPrQIn, ghPrBySel);
+ghPrQIn.oninput = () => { ghPrQ = ghPrQIn.value; ghPrFilter(); };
+ghPrBySel.onchange = () => { ghPrBy = ghPrBySel.value; ghPrFilter(); };
+function ghPrFilterFill(prs) {
+  const people = [...new Set(prs.map((p) => p.author).filter(Boolean))].sort((a, b) => a.localeCompare(b, LANG, { sensitivity: "base" }));
+  if (ghPrBy && !people.includes(ghPrBy)) ghPrBy = "";
+  ghPrBySel.replaceChildren(new Option(L("github.everyone"), ""), ...people.map((x) => new Option(x, x)));
+  ghPrBySel.value = ghPrBy; ghPrBySel.classList.toggle("on", !!ghPrBy);
+}
+function ghPrFilter() {
+  const q = ghFold(ghPrQ.trim()), seen = [];
+  for (const [row, p] of ghPrRows.rows) {
+    row.hidden = !!ghPrRows.g && ((ghPrBy && row.dataset.by !== ghPrBy) || (q && !row.dataset.find.includes(q)));
+    if (row.hidden) { prSel.delete(p.number); row.querySelector(".prsel").checked = false; } else seen.push(p);
+  }
+  ghPrBySel.classList.toggle("on", !!ghPrBy);
+  const last = ghPrRows.rows.at(-1)?.[0];
+  if (seen.length || !ghPrRows.g) ghPrNone.remove(); else last?.after(ghPrNone);
+  if (ghPrRows.g) bulkCtx = { ...bulkCtx, g: { ...ghPrRows.g, prs: seen } };
+  bulkBox.hidden = seen.length < 2;
+  renderBulk();
 }
 // Right panel bars that stay on top while it scrolls: each one sticks under the one above.
 const stickyBars = new ResizeObserver((entries) => {

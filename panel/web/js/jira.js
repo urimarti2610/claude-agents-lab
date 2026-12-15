@@ -104,10 +104,12 @@ async function refreshJira(fresh) {
   box.replaceChildren(jiraForm.el, tools, list, foot);
   if (typing) typing.focus();
   qaAfterJira(list, project, fresh);
+  devPrsAfterJira(list, project, fresh); // the other roles: how each open ticket's PRs are doing (jira-prs.js)
 }
 // A ticket: its title and one line about it. The main action is at hand; the rest (and moving it) opens with a click.
 function issueRow(i, project) {
   const row = el("div", "jissue"), step = flowStep(project, i.status);
+  row.dataset.key = i.key; row.dataset.cat = i.category;
   const sum = el("button", "jsum", i.summary); sum.type = "button";
   const top = el("div", "jtop");
   const key = el("a", "jkey", i.key); key.href = i.url; key.target = "_blank"; key.rel = "noopener noreferrer"; key.title = L("jira.open_jira");
