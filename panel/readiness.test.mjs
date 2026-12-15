@@ -7,7 +7,7 @@ import path from "node:path";
 import * as quality from "./quality.mjs";
 import {
   QUALITY_MARKER, isReadyText, lastStatusChange, readyComment, ciSummary, parseQualityComment, devChecks, verdict,
-  createReadiness, compact, findPlaywright, testingTools,
+  createReadiness, allMerged, compact, findPlaywright, testingTools,
 } from "./readiness.mjs";
 
 const t = (text) => ({ type: "text", text });
@@ -121,26 +121,31 @@ test("verdict: green, yellow and grey with their reasons", () => {
   assert.ok(grey.reasons.some((r) => r.t === "Sin PR enlazado"));
   assert.equal(verdict({ status: "QA", qa: true, prs: [pr({ state: "CLOSED" })] }).level, "grey");
 
-  assert.equal(verdict({ status: "QA", qa: true, prs: [pr({ state: "MERGED" })] }).level, "green");
-  const byComment = verdict({ status: "In Progress", prs: [pr()], comment: { author: "Bo", text: "listo para QA" } });
-  assert.equal(byComment.level, "green");
-  assert.equal(byComment.label, "Listo para probar");
-  assert.ok(byComment.reasons.some((r) => r.t === "{a} comentó «{x}»" && r.v.a === "Bo"));
-  assert.equal(verdict({ status: "QA", qa: true, prs: [pr({ ci: { state: "none", failed: [] } })] }).level, "green", "no CI at all doesn't block");
+  // As the team defines it: a status for QA and every PR merged.
+  const M = (o) => pr({ state: "MERGED", ...o });
+  const ok = verdict({ status: "In Code Review", qa: true, prs: [M()] });
+  assert.equal(ok.level, "green");
+  assert.equal(ok.label, "Listo para probar");
+  assert.equal(verdict({ status: "Ready for QA", qa: true, prs: [M(), pr({ state: "CLOSED" })] }).level, "green", "a closed PR doesn't count");
+  assert.equal(verdict({ status: "QA", qa: true, prs: [M({ ci: { state: "failure", failed: ["e2e"], fail: 1 } })] }).level, "green", "red CI after the merge is said, not blocking");
 
+  const open = verdict({ status: "Ready for QA", qa: true, prs: [M({ number: 6 }), pr()] });
+  assert.equal(open.level, "yellow");
+  assert.equal(open.label, "Casi");
+  assert.ok(open.reasons.some((r) => r.t === "Para QA hacen falta todos sus PR fusionados"));
+  assert.equal(verdict({ status: "QA", qa: true, prs: [pr()] }).level, "yellow", "an open PR, even with green CI");
   const red = verdict({ status: "QA", qa: true, prs: [pr({ ci: { state: "failure", failed: ["e2e"], fail: 1 } })] });
-  assert.equal(red.level, "yellow");
-  assert.equal(red.label, "Casi");
   assert.ok(red.reasons.some((r) => r.t === "{p} abierto, CI en rojo: {f}" && r.v.p === "web#7" && r.v.f === "e2e"));
-  assert.equal(verdict({ status: "QA", qa: true, prs: [pr({ ci: { state: "pending", failed: [] } })] }).level, "yellow");
-  assert.equal(verdict({ status: "QA", qa: true, prs: [pr({ draft: true })] }).level, "yellow");
-  assert.equal(verdict({ status: "In Progress", prs: [pr()] }).level, "yellow", "no QA status nor ready comment");
+  assert.equal(verdict({ status: "In Progress", prs: [M()] }).level, "yellow", "merged, but not in a status for QA");
+  const byComment = verdict({ status: "In Progress", prs: [M()], comment: { author: "Bo", text: "listo para QA" } });
+  assert.equal(byComment.level, "yellow", "a comment is said, it doesn't make it green");
+  assert.ok(byComment.reasons.some((r) => r.t === "{a} comentó «{x}»" && r.v.a === "Bo"));
 
   // The dev's checks: failing ones hold it back; stale ones are said.
-  const failing = verdict({ status: "QA", qa: true, prs: [pr({ checks: { pass: 1, fail: 1, total: 2, sha: "abc1234", head: "abc1234ff", stale: false } })] });
+  const failing = verdict({ status: "QA", qa: true, prs: [pr({ state: "MERGED", checks: { pass: 1, fail: 1, total: 2, sha: "abc1234", head: "abc1234ff", stale: false } })] });
   assert.equal(failing.level, "yellow");
   assert.ok(failing.reasons.some((r) => r.t === "Comprobaciones del dev: {f} de {n} fallan"));
-  const stale = verdict({ status: "QA", qa: true, prs: [pr({ checks: { pass: 2, fail: 0, total: 2, sha: "abc1234", head: "fff0000aaa", stale: true } })] });
+  const stale = verdict({ status: "QA", qa: true, prs: [pr({ state: "MERGED", checks: { pass: 2, fail: 0, total: 2, sha: "abc1234", head: "fff0000aaa", stale: true } })] });
   assert.equal(stale.level, "green");
   assert.ok(stale.reasons.some((r) => r.t === "Las comprobaciones son de {a}; la PR va por {b}" && r.v.b === "fff0000"));
   assert.ok(verdict({ status: "QA", qa: true, prs: [pr()] }).reasons.some((r) => r.t === "El dev no ha adjuntado comprobaciones"));
@@ -260,4 +265,18 @@ test("testing skills and plugins, by name or description", () => {
   assert.deepEqual(r.skills.map((s) => [s.name, s.enabled]), [["webapp-testing", false], ["e2e-runner", true], ["qa-helper", true], ["pw", true]]);
   assert.deepEqual(r.plugins, [{ name: "playwright@official", enabled: false }]);
   assert.deepEqual(testingTools(null), { skills: [], plugins: [] });
+});
+
+test("for QA, every PR merged: at least one and none open; a closed one doesn't count", async () => {
+  const pr = (state) => ({ state });
+  assert.equal(allMerged([pr("MERGED")]), true);
+  assert.equal(allMerged([pr("MERGED"), pr("CLOSED")]), true);
+  assert.equal(allMerged([pr("MERGED"), pr("OPEN")]), false);
+  assert.equal(allMerged([pr("CLOSED")]), false);
+  assert.equal(allMerged([]), false);
+  const f = fakes();
+  const rd = createReadiness({ search: f.search, gh: f.gh, devPrs: f.devPrs });
+  const { ready, waiting } = await rd.splitMerged([{ key: "UM-1", summary: "a" }, { key: "UM-2", summary: "b" }, { key: "UM-9", summary: "c" }], { repos: ["acme/web"] });
+  assert.deepEqual(ready.map((i) => [i.key, i.prs.map((p) => p.number)]), [["UM-1", [7]]]);
+  assert.deepEqual(waiting.map((i) => [i.key, i.prs.map((p) => p.state)]), [["UM-2", ["OPEN"]], ["UM-9", []]]);
 });

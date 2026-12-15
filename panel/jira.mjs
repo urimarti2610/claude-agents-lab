@@ -8,6 +8,8 @@ export const JIRA_KEY_RE = /^[A-Z][A-Z0-9_]{0,19}$/;
 export const JIRA_ISSUE_RE = /^[A-Z][A-Z0-9_]{0,19}-\d{1,9}$/;
 // Status names that look like QA, testing or review, in Spanish and English ("QA", "In Review", "Testing",
 // "En revisión", "Pruebas", "Validación", "UAT"…). Only statuses that are not done count.
+// The statuses of a ticket for QA, as the team defines it (with all its PRs merged, which the server checks).
+export const FOR_QA = new Set(["review", "ready"]);
 export const QA_STATUS_RE = /(^|[^a-z])(qa|q\.a\.|uat|test|tests|testing|tested|review|reviewing|revisi[oó]n|revisar|pruebas?|probando|probar|verif\w*|validaci[oó]n|validation|validar|validating)([^a-z]|$)/i;
 const TTL = 60_000; // overview searches: one minute, like the rest of the tab
 const RECENT_DAYS = 14; // "recently done" for QA
@@ -246,7 +248,8 @@ export function createJira({ L = (s, v) => (v ? s.replace(/\{(\w+)\}/g, (_, k) =
     });
   }
 
-  // QA: issues in a status that looks like QA / testing / review, and what was done lately. One search.
+  // For QA, as the team defines it: in "Ready for QA" or "In code review" (the server then keeps those whose PRs are all
+  // merged), and what was done lately. One search.
   // `keys`: the linked Jira project and any other the document's epics belong to, each with its own statuses.
   async function qa(cfg, keys, scope) {
     const seen = new Map();
@@ -255,10 +258,10 @@ export function createJira({ L = (s, v) => (v ? s.replace(/\{(\w+)\}/g, (_, k) =
       let st;
       try { st = await statuses(cfg, key); } catch (e) { if (!n) throw e; continue; }
       const flow = teamFlow(key) ? matchFlow(teamFlow(key), st) : null;
-      // With the team's workflow: what waits for QA, what QA has and what is to be verified once deployed. Not code review.
-      const of = flow?.states.filter((s) => s.id && s.category !== "done" && ["ready", "qa", "verify"].includes(s.kind));
+      // With the team's workflow its own statuses, else the name says it: code review or ready for QA.
+      const of = flow?.states.filter((s) => s.id && s.category !== "done" && FOR_QA.has(s.kind));
       if (!n) mine = of || null;
-      for (const s of of || st) if (/^\d{1,12}$/.test(s.id) && (of || (s.category !== "done" && QA_STATUS_RE.test(s.name)))) seen.set(s.id, s.name);
+      for (const s of of || st) if (/^\d{1,12}$/.test(s.id) && (of || (s.category !== "done" && FOR_QA.has(kindOf(s.name))))) seen.set(s.id, s.name);
     }
     const ids = [...seen.keys()];
     const recent = `(statusCategory = Done AND statusCategoryChangedDate >= -${RECENT_DAYS}d)`;
