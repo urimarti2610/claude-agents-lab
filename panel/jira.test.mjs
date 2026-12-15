@@ -29,8 +29,8 @@ function fakeJira() {
       { id: "customfield_10021", name: "Flagged", clauseNames: ["Flagged", "cf[10021]"] },
       { id: "customfield_10023", name: "Target end", clauseNames: ["Target end"], schema: { custom: "com.atlassian.jpo:jpo-custom-field-baseline-end" } },
     ]);
-    if (u.pathname === "/rest/api/3/project/UM/statuses") return json([{ statuses: [st("To Do", "new", "10"), st("In Review", "indeterminate", "11"), st("QA", "indeterminate", "12"), st("En pruebas", "indeterminate", "13"), st("Tested", "done", "14"), st("Done", "done", "15")] }]);
-    if (u.pathname === "/rest/api/3/project/PLAY/statuses") return json([{ statuses: [st("UAT", "indeterminate", "77")] }]);
+    if (u.pathname === "/rest/api/3/project/UM/statuses") return json([{ statuses: [st("To Do", "new", "10"), st("In Review", "indeterminate", "11"), st("QA", "indeterminate", "12"), st("Listo para QA", "indeterminate", "13"), st("Tested", "done", "14"), st("Done", "done", "15")] }]);
+    if (u.pathname === "/rest/api/3/project/PLAY/statuses") return json([{ statuses: [st("Ready for UAT", "indeterminate", "77")] }]);
     if (u.pathname === "/rest/api/3/search/jql") {
       const q = body.jql;
       if (/issuetype = Epic/.test(q)) return json({ isLast: true, issues: [
@@ -113,7 +113,8 @@ test("overview: blockers, epics with progress and warnings, QA", async () => {
   assert.deepEqual([e["UM-2"].done, e["UM-2"].total, e["UM-2"].warn, e["UM-2"].dueKind, e["UM-2"].due], [0, 1, "risk", "target", "2026-12-20"]);
   assert.deepEqual([e["UM-3"].total, e["UM-3"].warn], [0, ""]);
 
-  assert.deepEqual(o.qa.statuses, ["In Review", "QA", "En pruebas"]);
+  // For QA, as the team defines it: code review or ready for QA; "QA" itself is QA already on it.
+  assert.deepEqual(o.qa.statuses, ["In Review", "Listo para QA"]);
   assert.deepEqual(o.qa.issues.map((i) => i.key), ["UM-40"]);
   assert.deepEqual(o.qa.done.map((i) => i.key), ["UM-41"]);
   assert.deepEqual(o.create.types.map((t) => t.name), ["Task", "Bug"]);
@@ -121,7 +122,7 @@ test("overview: blockers, epics with progress and warnings, QA", async () => {
 
   // QA JQL is built from status ids only; the blocker search asks for the changelog.
   const qaJql = f.calls.find((c) => /statusCategoryChangedDate/.test(c.body?.jql || "")).body.jql;
-  assert.match(qaJql, /status in \(11, 12, 13\)/);
+  assert.match(qaJql, /status in \(11, 13\)/);
   assert.equal(f.calls.find((c) => /flagged/.test(c.body?.jql || "")).body.expand, "changelog");
 
   // Cached: a second overview within a minute asks Jira nothing.
@@ -146,6 +147,6 @@ test("overview: the document's epics rule, from any Jira project and closed ones
   // Blockers and QA take in the other project's epics, with that project's own statuses.
   const jql = (re) => f.calls.find((c) => re.test(c.body?.jql || "")).body.jql;
   assert.match(jql(/flagged/), /^\(project = "UM" OR parent in \(PLAY-7\)\) AND/);
-  assert.match(jql(/statusCategoryChangedDate/), /^\(project = "UM" OR parent in \(PLAY-7\)\) AND \(status in \(11, 12, 13, 77\)/);
+  assert.match(jql(/statusCategoryChangedDate/), /^\(project = "UM" OR parent in \(PLAY-7\)\) AND \(status in \(11, 13, 77\)/);
   assert.ok(!f.calls.some((c) => /bad key/.test(c.body?.jql || "")));
 });

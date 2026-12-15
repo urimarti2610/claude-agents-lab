@@ -3170,11 +3170,19 @@ async function gatherStatus(project) {
   const cfg = jiraConfig(), key = cfg ? jiraLinks[project] || null : null;
   const part = (p) => p.then((data) => ({ data }), (e) => ({ error: short(e.message, 300) }));
   const ovP = cfg && key ? part(jiraApi.overview(cfg, key, { docEpics: docEpics(project) })) : Promise.resolve({ data: null });
+  const reposP = projectRepos(project);
   const [ov, sp, pr] = await Promise.all([
     ovP,
     cfg && key ? part(statusApi.sprint(cfg, key, ovP.then((r) => (r.data?.blocked?.issues || []).map((i) => i.key)))) : Promise.resolve({ data: null }),
-    part(projectRepos(project).then((repos) => statusApi.prs(repos))),
+    part(reposP.then((repos) => statusApi.prs(repos))),
   ]);
+  // For QA, as the team defines it: its status (jira.mjs) and every PR merged (readiness.mjs, through `gh`).
+  // A copy: the overview is cached in jira.mjs.
+  let qa = ov.data?.qa || null;
+  if (qa && !qa.error && qa.issues.length) {
+    try { const { ready, waiting } = await readiness.splitMerged(qa.issues, { repos: await reposP }); qa = { ...qa, issues: ready, waiting }; }
+    catch (e) { qa = { ...qa, prsError: short(e.message, 300) }; }
+  }
   const url = sharedDoc(project), st = url ? projectContext.status(project) : null;
   const epics = ov.data?.epics?.items || [];
   const context = {
@@ -3190,7 +3198,7 @@ async function gatherStatus(project) {
     project, at: Date.now(),
     jira: { configured: !!cfg, linked: key, site: cfg?.site || "", projectUrl: o?.projectUrl || "", error: ov.error || "" },
     sprint: sp.error ? { error: sp.error } : sp.data,
-    overview: o ? { linked: o.linked, site: o.site, blocked: o.blocked, epics: o.epics, qa: o.qa, create: o.create } : null,
+    overview: o ? { linked: o.linked, site: o.site, blocked: o.blocked, epics: o.epics, qa, create: o.create } : null,
     context, prs: pr.error ? { error: pr.error, flagged: [], all: [], open: 0 } : pr.data,
   };
 }

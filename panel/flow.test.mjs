@@ -99,7 +99,7 @@ test("start: to in progress, not to the first status Jira offers, and never back
   }
 });
 
-test("the QA queue follows the workflow: not code review, with the day it got to its status", async () => {
+test("for QA, with the workflow: code review and ready for QA, not in QA nor after the deploy; with the day it got to its status", async () => {
   const bodies = [], f = async (url, o) => {
     const p = new URL(url).pathname;
     if (p.endsWith("/UM/statuses")) return new Response(JSON.stringify([{ statuses: STATUSES.map((x) => ({ id: x.id, name: x.name, statusCategory: { key: x.category } })) }]));
@@ -107,8 +107,8 @@ test("the QA queue follows the workflow: not code review, with the day it got to
     return new Response("[]");
   };
   const o = await createJira({ fetchImpl: f, teamFlow: () => flowOf(PLAIN) }).overview(CFG, "UM");
-  assert.deepEqual(o.qa.groups.map((g) => g.kind), ["ready", "qa", "verify"]);
-  assert.match(bodies.find((b) => /statusCategoryChangedDate/.test(b.jql)).jql, /status in \(4, 5, 7\)/);
+  assert.deepEqual(o.qa.groups.map((g) => g.kind), ["review", "ready"]);
+  assert.match(bodies.find((b) => /statusCategoryChangedDate/.test(b.jql)).jql, /status in \(3, 4\)/);
   assert.equal(o.qa.issues[0].since, "2026-12-13T10:00:00Z");
 });
 
