@@ -2828,7 +2828,7 @@ async function jiraCreate(projectName, summary, description, { typeId = "", epic
   return jiraApi.create(cfg, key, { summary, description, typeId, epic });
 }
 
-// "Vista del proyecto": blockers, epics with progress and QA of the linked Jira project, for QA, product and EMs.
+// Proyecto tab: blockers, epics with progress and QA of the linked Jira project, for QA, product and EMs.
 async function jiraOverview(projectName, fresh) {
   const cfg = jiraConfig();
   if (!cfg) return { configured: false };
@@ -2950,7 +2950,7 @@ async function gatherStatus(project) {
     project, at: Date.now(),
     jira: { configured: !!cfg, linked: key, site: cfg?.site || "", projectUrl: o?.projectUrl || "", error: ov.error || "" },
     sprint: sp.error ? { error: sp.error } : sp.data,
-    overview: o ? { linked: o.linked, site: o.site, blocked: o.blocked, epics: o.epics, qa: o.qa } : null,
+    overview: o ? { linked: o.linked, site: o.site, blocked: o.blocked, epics: o.epics, qa: o.qa, create: o.create } : null,
     context, prs: pr.error ? { error: pr.error, flagged: [], all: [], open: 0 } : pr.data,
   };
 }
