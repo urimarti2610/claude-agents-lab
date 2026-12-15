@@ -21,6 +21,7 @@ import { query, listSessions, getSessionMessages, forkSession } from "@anthropic
 import { createUsage } from "./usage.mjs";
 import * as quality from "./quality.mjs";
 import { createContext } from "./context.mjs";
+import { real, repoRoot, workSince } from "./changes.mjs";
 import { GUIDE_SKILL, guideBriefing, writeGuide } from "./guide.mjs";
 import { pageSkill, parseTeamConfig, parseTeamDoc, roleInTeam, skillChanges, skillsFor, writePlugin } from "./team.mjs";
 import { AFTER_MERGE, flowSteps, kindOf, parseFlow, parseQaPlan } from "./flow.mjs";
@@ -441,6 +442,11 @@ const EN = {
   "Calidad: falla {x}. Claude no ha cambiado nada y explica por qué; decide tú.": "Quality: {x} fails. Claude changed nothing and explains why; your call.",
   "Calidad: falla {x}. Claude sigue para arreglarlo ({a} de {n}).": "Quality: {x} fails. Claude keeps going to fix it ({a} of {n}).",
   "Calidad: {p} de {n} cumplidos": "Quality: {p} of {n} met",
+  " · en {d}": " · in {d}",
+  "Calidad: no pude ver con git qué ha cambiado ({e}). Solo cuento lo que Claude editó con sus herramientas.": "Quality: I couldn't ask git what changed ({e}). Only what Claude edited with its tools counts.",
+  "Calidad: hay cambios en {d}, pero otra tarea trabaja ahí ahora: no sé de quién son y no los compruebo.": "Quality: there are changes in {d}, but another task is working there now: I can't tell whose they are, so they are not checked.",
+  "Calidad: compruebo {d}, donde se trabajó lo último. También hay cambios en {o}, sin comprobar.": "Quality: checking {d}, the last folder worked in. There are changes in {o} too, not checked.",
+  "Calidad: {d} no tiene los estándares del repo ({f}), así que no se comprueban ahí.": "Quality: {d} doesn't have the repo's standards ({f}), so they are not checked there.",
   "Calidad: {p} de {n} cumplidos (lo que falla no bloquea)": "Quality: {p} of {n} met (what fails doesn't block)",
   "Calidad: {p} de {n} cumplidos; {m} te toca confirmarlo a ti": "Quality: {p} of {n} met; {m} for you to confirm",
   "Calidad: sigue fallando {x} tras {n} intentos. Revísalo tú.": "Quality: {x} still fails after {n} tries. Please check it.",
@@ -1157,7 +1163,7 @@ function purgeEstado() {
 }
 
 function summary(c) {
-  const { log, agents, draft, touched, ...rest } = c; // the draft can be long: only the open task (GET /api/chats/:id) carries it
+  const { log, agents, draft, touched, work, ...rest } = c; // the draft can be long: only the open task (GET /api/chats/:id) carries it
   if (rest.quality?.blockedSig) rest.quality = { ...rest.quality, blockedSig: undefined };
   return { ...rest, agents: agentsLite(agents), running: runtime.has(c.id), chromeOn: chromeOn(c), extIdle: extIdle(c), hasDraft: !!draft };
 }
@@ -1881,23 +1887,70 @@ const commandLanes = (n) => {
   return Math.max(1, Math.min(n, Math.ceil(cores / 8), byMemory));
 };
 
-// Files the task changed (its own edits and its subagents'), relative to its folder: what decides which standards apply.
-// Edits made through Bash are not seen; the hook still runs whenever an Edit/Write happened in the turn.
+// Files the task changed (its own edits and its subagents'), relative to the folder checked: what decides which standards
+// apply. Edit and Write say so themselves; what a command changed, and in which copy of the repo, is asked to git when the
+// turn ends (lookAtWork, changes.mjs).
 const EDIT_TOOLS = /^(Edit|MultiEdit|Write|NotebookEdit)$/;
+// The folder whose files are checked: the task's, or the copy (worktree) of its repo where it last worked.
+const qualityDir = (chat) => (chat.workdir && fs.existsSync(chat.workdir) ? chat.workdir : chat.cwd);
+const workText = new Map(); // chat id -> this turn's commands and edited paths, to know which copies it names
 function noteTouched(chat, name, inp) {
-  if (!EDIT_TOOLS.test(name)) return;
-  const abs = inp?.file_path || inp?.notebook_path;
-  if (typeof abs !== "string" || !abs) return;
-  const rel = path.relative(chat.cwd, path.resolve(chat.cwd, abs)).split(path.sep).join("/");
+  const abs = EDIT_TOOLS.test(name) ? inp?.file_path || inp?.notebook_path : "", said = abs || (name === "Bash" ? inp?.command : "");
+  if (typeof said !== "string" || !said) return;
+  (chat.work ||= {}).pending = true;
+  workText.set(chat.id, ((workText.get(chat.id) || "") + "\n" + said).slice(-200_000));
+  if (!abs) return;
+  const dir = qualityDir(chat), full = path.resolve(chat.cwd, abs), rel = path.relative(dir, full).split(path.sep).join("/");
   if (!rel || rel.startsWith("../") || path.isAbsolute(rel)) return;
+  // Inside a copy that hangs from this folder (.claude/worktrees/x): git says it, as that copy's.
+  for (let d = path.dirname(full); d !== dir && d.startsWith(dir); d = path.dirname(d)) { try { if (fs.statSync(path.join(d, ".git")).isFile()) return; } catch {} }
+  addTouched(chat, [rel]);
+}
+function addTouched(chat, files) {
   chat.qualityDirty = true;
   chat.qualityEdited = true; // changed something since it was last sent back
-  const list = (chat.touched ||= []);
-  if (!list.includes(rel)) { list.push(rel); if (list.length > 500) list.shift(); }
+  chat.touched = [...new Set([...(chat.touched || []), ...files])].slice(-500);
+}
+// The turn is ending: what did it change, and where? Since the message that started it, or the last time this looked.
+async function lookAtWork(chat) {
+  if (!chat.work?.pending) return;
+  const text = workText.get(chat.id) || "", say = (t, v) => touch(chat, { t: "system", icon: "alert", text: L(t, v) });
+  let found;
+  const top = await repoRoot(chat.cwd);
+  try {
+    const proj = projects().find((p) => p.name === chat.project);
+    found = await workSince({
+      repos: top ? [chat.cwd] : proj?.workspace ? proj.repos.filter((r) => !r.worktreeOf).map((r) => r.path) : [],
+      since: chat.work.since || chat.asks.at(-1)?.ts || Date.now(), text, known: chat.work.copies || [],
+      busy: [...chats.values()].filter((c) => c.id !== chat.id && !c.archived && c.status !== "idle").flatMap((c) => [c.cwd, c.workdir].filter(Boolean)),
+    });
+  } catch (e) { return say("Calidad: no pude ver con git qué ha cambiado ({e}). Solo cuento lo que Claude editó con sus herramientas.", { e: short(e.message, 200) }); }
+  workText.delete(chat.id);
+  chat.work.pending = false;
+  // Each one as the folder to check and the files in it: a task may work in a folder of the repo, or above several repos.
+  const places = new Map();
+  for (const w of found) {
+    if (w.shared) { say("Calidad: hay cambios en {d}, pero otra tarea trabaja ahí ahora: no sé de quién son y no los compruebo.", { d: tilde(w.root) }); continue; }
+    const under = top ? path.relative(top, real(chat.cwd)) : "", sub = path.join(w.root, under);
+    const dir = w.home ? chat.cwd : fs.existsSync(sub) ? sub : w.root;
+    const prefix = top && dir !== w.root && under ? under.split(path.sep).join("/") + "/" : "", into = !top && w.home ? path.relative(chat.cwd, w.repo) + "/" : "";
+    const files = w.files.filter((f) => f.startsWith(prefix)).map((f) => into + f.slice(prefix.length));
+    if (files.length) places.set(dir, [...(places.get(dir) || []), ...files]);
+    if (!w.home) chat.work.copies = [...new Set([w.root, ...(chat.work.copies || [])])].slice(0, 10);
+  }
+  if (!places.size) return;
+  const [[dir, files], ...others] = places;
+  if (dir !== qualityDir(chat)) {
+    chat.touched = [];
+    if (dir === chat.cwd) delete chat.workdir; else chat.workdir = dir;
+  }
+  addTouched(chat, files);
+  if (others.length) say("Calidad: compruebo {d}, donde se trabajó lo último. También hay cambios en {o}, sin comprobar.", { d: tilde(dir), o: others.map(([d]) => tilde(d)).join(", ") });
+  if (dir !== chat.cwd && quality.readRepo(chat.cwd).exists && !quality.readRepo(dir).exists) say("Calidad: {d} no tiene los estándares del repo ({f}), así que no se comprueban ahí.", { d: tilde(dir), f: quality.REPO_FILE });
 }
 
 function qualityState(chat) {
-  const { repo, all } = quality.standardsFor(chat.cwd, qualityPrefs.standards);
+  const { repo, all } = quality.standardsFor(qualityDir(chat), qualityPrefs.standards);
   const hasCommands = repo.standards.some((s) => s.kind !== "manual"); // commands, and screenshots (they start the app)
   const trusted = !hasCommands || qualityPrefs.trusted.includes(repo.hash);
   return { repo, all, trusted, hasCommands, applies: all.filter((s) => quality.matches(s, chat.touched || [])) };
@@ -1912,7 +1965,7 @@ function qualityBriefing(chat) {
 async function runQuality(chat, { force = false, signal } = {}) {
   if (!force && !chat.qualityDirty) return null;
   if (qualityRuns.has(chat.id)) return null;
-  const st = qualityState(chat);
+  const st = qualityState(chat), cwd = qualityDir(chat);
   const prev = new Map((chat.quality?.items || []).map((i) => [i.key, i]));
   const off = new Set(chat.qualityOff || []);
   const fresh = chat.qualityDirty;
@@ -1954,13 +2007,13 @@ async function runQuality(chat, { force = false, signal } = {}) {
     try {
       if (std.kind === "screens" || std.kind === "design") {
         const dir = `${Date.now().toString(36)}-${std.id}`, out = path.join(EVIDENCE, chat.id, dir);
-        res = std.kind === "screens" ? await quality.runScreens(std, chat.cwd, out, stop.signal, L)
-          : await quality.runDesign(std, chat.cwd, out, stop.signal, { figmaToken: figmaConfig()?.token, review: designReview, L });
+        res = std.kind === "screens" ? await quality.runScreens(std, cwd, out, stop.signal, L)
+          : await quality.runDesign(std, cwd, out, stop.signal, { figmaToken: figmaConfig()?.token, review: designReview, L });
         res.dir = out;
         Object.assign(it, { dir, shots: res.shots.map(({ page, vp, scheme, file, ref, diff, pct, size, review, source, status, errors, overflow, failed }) =>
           std.kind === "screens" ? { page, vp, scheme, file: failed ? null : file, status, errors: errors.slice(0, 5), overflow, failed }
             : { page, vp, scheme, file, ref, diff, pct, size, review, source, status, errors: errors.slice(0, 5), failed }) });
-      } else res = await quality.runCommand(std, chat.cwd, stop.signal, L);
+      } else res = await quality.runCommand(std, cwd, stop.signal, L);
     } catch (e) { res = { ok: false, code: null, out: short(String(e?.message || e), 2000), ms: 0 }; }
     finally { running.delete(it.name); showActivity(); }
     // Cut short: by the person (it stays to check) or by another standard's blocking failure.
@@ -2025,12 +2078,12 @@ async function qualityToPr(chat) {
   prAttaching.add(chat.id);
   try {
     let pr;
-    try { pr = await ghJSON(["pr", "view", "--json", "number,url,state,headRefOid"], { cwd: chat.cwd }); }
+    try { pr = await ghJSON(["pr", "view", "--json", "number,url,state,headRefOid"], { cwd: qualityDir(chat) }); }
     catch (e) { throw new Error(/no pull requests? found/i.test(e.message) ? L("Esta rama aún no tiene PR: ábrela y vuelve a intentarlo") : e.message); }
     const m = /github\.com\/([^/]+\/[^/]+)\/pull\/(\d+)/.exec(pr?.url || "");
     if (!m) throw new Error(L("Esta rama aún no tiene PR: ábrela y vuelve a intentarlo"));
     const repo = m[1], number = Number(m[2]);
-    const [head, status] = await Promise.all([git(chat.cwd, "rev-parse", "HEAD"), git(chat.cwd, "status", "--porcelain")]);
+    const [head, status] = await Promise.all([git(qualityDir(chat), "rev-parse", "HEAD"), git(qualityDir(chat), "status", "--porcelain")]);
     // Upload this check's images (not the previous check's), each once.
     const seen = new Map();
     for (const [it, f] of quality.reportFiles(items)) {
@@ -2094,9 +2147,9 @@ async function qualityRoot(cwd) {
 }
 // Resolves once the upload has started (so the answer to the save already says "running"); the result comes as a chat event.
 async function qualityPublish(chat) {
-  const where = await qualityRoot(chat.cwd);
+  const where = await qualityRoot(qualityDir(chat));
   if (!where) return;
-  rootOf.set(chat.cwd, where.root);
+  rootOf.set(qualityDir(chat), where.root);
   const cur = publishing.get(where.root);
   if (cur) { cur.again = true; return; }
   const job = { again: false };
@@ -2118,10 +2171,10 @@ async function qualityPublish(chat) {
 // Standards saved before this existed (or by hand) and never committed: opening the dialog uploads them too, once per run.
 const caughtUp = new Set();
 async function qualityCatchUp(chat) {
-  if (caughtUp.has(chat.cwd) || rootOf.has(chat.cwd)) return;
-  caughtUp.add(chat.cwd);
-  if (!quality.readRepo(chat.cwd).exists) return;
-  const where = await qualityRoot(chat.cwd);
+  if (caughtUp.has(qualityDir(chat)) || rootOf.has(qualityDir(chat))) return;
+  caughtUp.add(qualityDir(chat));
+  if (!quality.readRepo(qualityDir(chat)).exists) return;
+  const where = await qualityRoot(qualityDir(chat));
   if (where && !(await git(where.root, "ls-files", "--error-unmatch", "--", where.file)).ok) await qualityPublish(chat).catch(() => {});
 }
 async function publishOnce(chat, { root, file }) {
@@ -2139,7 +2192,7 @@ async function publishOnce(chat, { root, file }) {
   try { info = await ghJSON(["repo", "view", "--json", "nameWithOwner,defaultBranchRef"], { cwd: root }); } catch { return { state: "local" }; }
   const repo = info?.nameWithOwner, base = info?.defaultBranchRef?.name;
   if (!REPO_RE.test(repo || "") || !base) return { state: "local" };
-  const content = fs.readFileSync(path.join(chat.cwd, quality.REPO_FILE), "utf8");
+  const content = fs.readFileSync(path.join(qualityDir(chat), quality.REPO_FILE), "utf8");
   const url = `repos/${repo}/contents/${file.split("/").map(encodeURIComponent).join("/")}`;
   const open = (await ghJSON(["pr", "list", "--repo", repo, "--head", QUALITY_BRANCH, "--state", "open", "--json", "number,url"]))?.[0];
   if ((await ghFile(repo, file, base)) === content) {
@@ -2499,13 +2552,18 @@ async function qualityStop(chat, input, signal) {
   // A dev server or monitor left running does not count: the check may even need it.
   if ((input?.background_tasks || []).some((t) => !/^(shell|monitor|local_bash)$/.test(t.type))) return {};
   let failed;
-  try { failed = await runQuality(chat, { signal }); }
+  try {
+    await lookAtWork(chat);
+    failed = await runQuality(chat, { signal });
+    (chat.work ||= {}).since = Date.now(); // after the checks: what they write is not Claude's
+  }
   catch (e) { touch(chat, { t: "error", text: L("No se pudo comprobar la calidad: ") + short(e.message, 300) }); return {}; }
   if (!failed || !chat.quality) return {};
   const q = chat.quality, t = qualityTally(q.items);
   if (!failed.length) {
-    touch(chat, { t: "system", icon: t.fail ? "alert" : "checklist", text: t.fail ? L("Calidad: {p} de {n} cumplidos (lo que falla no bloquea)", { p: t.pass, n: t.total })
-      : t.todo ? L("Calidad: {p} de {n} cumplidos; {m} te toca confirmarlo a ti", { p: t.pass, n: t.total, m: t.todo }) : L("Calidad: {p} de {n} cumplidos", { p: t.pass, n: t.total }) });
+    const where = qualityDir(chat) === chat.cwd ? "" : L(" · en {d}", { d: tilde(qualityDir(chat)) });
+    touch(chat, { t: "system", icon: t.fail ? "alert" : "checklist", text: (t.fail ? L("Calidad: {p} de {n} cumplidos (lo que falla no bloquea)", { p: t.pass, n: t.total })
+      : t.todo ? L("Calidad: {p} de {n} cumplidos; {m} te toca confirmarlo a ti", { p: t.pass, n: t.total, m: t.todo }) : L("Calidad: {p} de {n} cumplidos", { p: t.pass, n: t.total })) + where });
     return {};
   }
   // Sent back, it changed nothing and the failure is the same: it has explained why it won't fix it. Your call, not another loop.
@@ -2643,8 +2701,8 @@ function qualityPayload(chat) {
     running: qualityRuns.has(chat.id),
     figma: figmaConfig() ? { configured: true, handle: figmaConfig().handle || "" } : { configured: false },
     busy: chat.status !== "idle",
-    suggestions: qualitySuggestions(chat.cwd),
-    publish: published.get(rootOf.get(chat.cwd)) || null,
+    suggestions: qualitySuggestions(qualityDir(chat)),
+    publish: published.get(rootOf.get(qualityDir(chat))) || null,
   };
 }
 
@@ -2662,14 +2720,14 @@ async function qualityAction(chat, what, body) {
     const list = quality.cleanList(body.standards, L);
     if (body.scope === "repo") {
       // Saved from the panel by the person: those commands are theirs, so trusted.
-      const hash = quality.writeRepo(chat.cwd, list);
+      const hash = quality.writeRepo(qualityDir(chat), list);
       qualityPrefs.trusted = [...new Set([...qualityPrefs.trusted, hash])].slice(-200);
       await qualityPublish(chat).catch(() => {});
     } else if (body.scope === "me") qualityPrefs.standards = list;
     else throw new Error(L("Tipo no válido"));
     saveQualityPrefs();
   } else if (what === "publish") {
-    if (!quality.readRepo(chat.cwd).exists) throw new Error(L("Este repo aún no tiene estándares."));
+    if (!quality.readRepo(qualityDir(chat)).exists) throw new Error(L("Este repo aún no tiene estándares."));
     await qualityPublish(chat);
   } else if (what === "propose") {
     return { proposals: await qualityPropose(chat, body.about) };
@@ -2865,6 +2923,8 @@ function send(chat, text, files = []) {
   }
   // Sent while Claude works: it waits in Claude Code's queue, and can still be taken back (POST …/unsend) until Claude reads it.
   const queued = chat.status !== "idle";
+  // From here on, what changes is this turn's; a turn cut short before its check keeps its own start.
+  if (!queued && !chat.work?.pending) (chat.work ||= {}).since = Date.now();
   const uuid = crypto.randomUUID();
   chat.asks.push({ ts: Date.now(), text, uuid });
   // A new message from the person: Claude gets its full number of tries at the quality standards again.
