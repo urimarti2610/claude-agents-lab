@@ -110,6 +110,16 @@ test("contentId: the same code is the same id, committed or not; any change is a
   assert.equal(await contentId(dir), "", "outside git");
 });
 
+test("contentId: works with .claude/ in .gitignore, and leaves its worktrees out", async (t) => {
+  const { r } = repo(t);
+  fs.writeFileSync(path.join(r, ".gitignore"), ".claude/\n");
+  const before = await contentId(r);
+  assert.match(before, /^[0-9a-f]{64}$/);
+  fs.mkdirSync(path.join(r, ".claude/worktrees/x"), { recursive: true });
+  fs.writeFileSync(path.join(r, ".claude/worktrees/x/f.txt"), "copy");
+  assert.equal(await contentId(r), before);
+});
+
 test("contentId: a change of the same size and date as the commit is seen", async (t) => {
   const { r } = repo(t), f = path.join(r, "a.txt"), at = new Date(Math.floor(Date.now() / 1000) * 1000 - 60_000);
   fs.writeFileSync(f, "one"); fs.utimesSync(f, at, at);
