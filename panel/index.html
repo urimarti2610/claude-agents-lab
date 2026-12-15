@@ -254,10 +254,10 @@
   #side > * { min-width: 0; }
   /* Tab bar shared by the task list (left) and the right panel. Too many tabs: it scrolls sideways, never up and down.
      The bottom line is an inset shadow so the selected tab's underline covers it without sticking out of the bar. */
-  .tabbar { display: flex; align-items: center; gap: 0; box-shadow: inset 0 -1px var(--border); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+  .tabbar { display: flex; align-items: center; gap: 6px; box-shadow: inset 0 -1px var(--border); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
   .tabbar::-webkit-scrollbar { display: none; }
   .tabbar > * { flex: none; }
-  .tabbar [role="tab"] { font: inherit; font-size: 13px; background: none; border: 0; padding: 10px 6px 8px; color: var(--fg-muted); cursor: pointer;
+  .tabbar [role="tab"] { font: inherit; font-size: 13px; background: none; border: 0; padding: 10px 8px 8px; color: var(--fg-muted); cursor: pointer;
     display: inline-flex; gap: 6px; align-items: center; border-bottom: 2px solid transparent; white-space: nowrap; }
   .tabbar [role="tab"]:hover { color: var(--fg); }
   .tabbar [role="tab"][aria-selected="true"] { color: var(--fg); font-weight: 600; border-bottom-color: #fd8c73; }
@@ -939,7 +939,7 @@
   .sbtabs .iconbtn { margin-left: auto; }
   .sbtabs .iconbtn + .iconbtn { margin-left: 0; }
   /* Four tabs (QA / EM / PM) fit closer together; if they still don't, the close button stays in view. */
-  body:not([data-role="dev"]) .sbtabs [role="tab"] { padding-left: 4px; padding-right: 4px; }
+  body:not([data-role="dev"]) .sbtabs [role="tab"] { padding-left: 6px; padding-right: 6px; }
   .tabbar > .colbtns { position: sticky; right: 0; background: var(--canvas); }
   .sb:last-child { border-bottom: 0; }
   .sb h2 { font-size: 12px; font-weight: 600; color: var(--fg-muted); margin: 0 0 8px; }
