@@ -393,6 +393,16 @@
     cursor: pointer; text-align: left; width: 100%; background: none; font: inherit; color: inherit; }
   .task:hover { background: var(--row-hover); }
   .taskrow { position: relative; }
+  /* A task on its way (Jira, then its copy): not a button yet, with a bar of how far its checkout is. */
+  .task.pending { cursor: default; color: var(--fg-muted); }
+  .task.pending:hover { background: none; }
+  .pbar { height: 3px; margin-top: 6px; border-radius: 2px; background: var(--border-muted); overflow: hidden; }
+  .pbar > i { display: block; height: 100%; background: var(--accent); transition: width .3s; }
+  .pbar.wait > i { width: 30% !important; animation: pbarSlide 1.2s ease-in-out infinite; }
+  @keyframes pbarSlide { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+  .jissue.making { color: var(--fg-muted); }
+  .jissue.making .jtop { color: var(--fg-muted); }
+  @media (prefers-reduced-motion: reduce) { .pbar.wait > i { animation: none; } }
   /* A task that just sent a notice pulses until opened. */
   @keyframes notifyPulse { 0%, 100% { background: var(--attention-subtle); box-shadow: inset 3px 0 0 var(--attention); } 50% { background: transparent; box-shadow: inset 3px 0 0 transparent; } }
   .task.notify { animation: notifyPulse 1.4s ease-in-out infinite; }
@@ -450,6 +460,8 @@
   #delivery .dvrow.wrap { align-items: flex-start; }
   #delivery .dvrow.wrap > .oct { margin-top: 4px; }
   #delivery .dvrow.wrap .dvtext { white-space: normal; overflow-wrap: anywhere; }
+  #delivery .dvacts { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 0 6px; margin-bottom: -6px; position: sticky; bottom: -6px; background: var(--canvas-subtle); } /* in sight with many steps */
+  #delivery .dvacts .btn { max-width: 100%; white-space: normal; text-align: left; }
   #delivery .dvst { margin-left: auto; flex: none; font-size: 12px; color: var(--fg-muted); }
   .jdeliv { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 12px; color: var(--fg-muted); }
   .jdeliv a { color: var(--accent); }
@@ -657,7 +669,7 @@
   .gbulk.idle b { font-weight: 400; }
   .gbulk.idle input { margin: 0 8px 0 2px; }
   .gpr .gbtns { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 3px; }
-  .gpr .gcop { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: 12px; color: var(--fg-muted); min-width: 0; }
+  .gpr .gcop { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: 12px; color: var(--fg-muted); min-width: 0; margin-top: 3px; }
   .gpr .gcop a { color: var(--accent); overflow-wrap: anywhere; }
   .gpr .gcop .gst { white-space: normal; }
   .gpr select.input { width: auto; font-size: 12px; padding: 2px 28px 2px 10px; height: 26px; line-height: 20px; }
@@ -1046,6 +1058,7 @@
   #queue { display: grid; gap: 6px; }
   #queue[hidden] { display: none; }
   #queue .qhead { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--fg-muted); }
+  #queue .qhead .linkbtn { margin: 0 0 0 auto; flex: none; display: inline-flex; gap: 4px; align-items: center; }
   #queue .qmsg { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: start; padding: 6px 10px;
     border: 1px dashed var(--border); border-radius: var(--radius); background: var(--canvas-subtle); }
   #queue .qmsg > .oct { color: var(--fg-muted); margin-top: 3px; }
@@ -2478,6 +2491,8 @@ const EN = {
   "Cancelado: Claude no lo leerá.": "Cancelled: Claude will not read it.",
   "Claude no lo leerá. Si cambias de idea, recupera el texto desde la conversación.": "Claude will not read it. If you change your mind, recover the text from the conversation.",
   "{n} en cola: Claude los leerá cuando acabe el paso en curso": "{n} queued: Claude will read them when the current step ends",
+  "Enviar ya": "Send now",
+  "Corta lo que Claude está haciendo y le pasa ya todos los mensajes en cola. Lo que ya ha hecho se queda.": "Interrupts what Claude is doing and gives it all the queued messages now. What it has already done stays.",
   "{n} adjunto(s)": "{n} attachment(s)",
   "En cola · sin enviar": "Queued · not sent yet",
   "Claude no lo leerá. El texto vuelve al cuadro de mensaje para cambiarlo o enviarlo luego.": "Claude won't read it. The text goes back to the message box to change it or send it later.",
@@ -2675,6 +2690,18 @@ const EN = {
   "Ver": "View",
   "Tarea reactivada": "Task reactivated",
   "Al terminar": "When done",
+  "Al terminar QA": "When QA is done",
+  "QA terminado": "QA done",
+  "OK → {t}": "OK → {t}",
+  "Error → {t}": "Error → {t}",
+  "Pasa {k} a «{t}» en Jira": "Moves {k} to \"{t}\" in Jira",
+  "Si va bien": "If it passes",
+  "Si falla": "If it fails",
+  "{r}: «{s}» no existe en este Jira": "{r}: \"{s}\" doesn't exist in this Jira",
+  "{r}: a «{t}» la pasa Jira": "{r}: Jira moves it to \"{t}\"",
+  "{r}: el documento del equipo no dice a dónde va": "{r}: the team document doesn't say where it goes",
+  "Se define en el apartado QA del": "Set in the QA section of the",
+  "documento del equipo": "team document",
   "Abrir un PR": "Open a PR",
   "Ha creado 1 PR": "Created 1 PR",
   "Ha creado {n} PR": "Created {n} PRs",
@@ -2712,6 +2739,9 @@ const EN = {
   "Activar y abrir PR": "Turn on and open PR",
   "Activando…": "Turning on…",
   "Creando tarea…": "Creating task…",
+  "Creando…": "Creating…",
+  "Creando en Jira…": "Creating in Jira…",
+  "Preparando workspace… {n}%": "Preparing workspace… {n}%",
   "Dependabot ya estaba al día.": "Dependabot was already up to date.",
   "PR de Dependabot abierto.": "Dependabot PR opened.",
   "Activa alertas y parches de seguridad, deja a Actions aprobar PR, crea la etiqueta needs-review y abre un PR con .github/dependabot.yml y el flujo de auto-merge.": "Turns on security alerts and updates, lets Actions approve PRs, creates the needs-review label and opens a PR with .github/dependabot.yml and the auto-merge workflow.",
@@ -2808,6 +2838,7 @@ const EN = {
   "Volver a leer": "Reload",
   "Hecho": "Done",
   "Trabajando": "Working",
+  "En segundo plano": "In the background",
   "Te necesita": "Needs you",
   "Lista": "Ready",
   "ahora": "now",
@@ -3446,6 +3477,9 @@ const EN = {
   "Borra la lista": "Clears the list",
   "Abrir": "Open",
   "Ver consumo": "See spend",
+  "Borrar copia": "Delete copy",
+  "Copia borrada. Vuelve a crear la tarea.": "Copy deleted. Create the task again.",
+  "Borra la carpeta de la copia. La rama se queda (no se pierde ningún commit) y si tiene cambios sin guardar no se toca.": "Deletes the copy's folder. The branch stays (no commit is lost) and a copy with unsaved changes is left alone.",
   "Nada por aquí. Aquí quedan las tareas en las que Claude te pide algo, los avisos para optimizar MCP, los errores y las versiones nuevas del panel.": "Nothing here. Tasks where Claude asks you something, MCP optimization alerts, errors and new panel versions stay here.",
   "Claude Panel actualizado con {n} cambios nuevos": "Claude Panel updated with {n} new changes",
   "Claude Panel actualizado a una versión nueva": "Claude Panel updated to a new version",
@@ -3950,6 +3984,8 @@ const initial = (s) => (s || "?").replace(/^www\./, "")[0].toUpperCase();
 const noEmoji = (s) => String(s || "").replace(/^[\p{Extended_Pictographic}️‍]+\s*/u, "");
 const ktok = (n) => n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1000 ? (n / 1000).toFixed(n >= 1e5 ? 0 : 1) + "k" : String(n || 0);
 const STATUS = { working: L("Trabajando"), waiting: L("Te necesita"), idle: L("Lista") };
+// Claude has ended its turn and only what it left running in the background remains.
+const statusText = (c) => c.status === "working" && c.awaitingAgents ? L("En segundo plano") : STATUS[c.status];
 const STATUS_ICON = { working: "sync", waiting: "alert-fill", idle: "check-circle-fill" };
 const TOOL_ICON = { pencil: "pencil", file: "file", terminal: "terminal", search: "search", globe: "globe", agent: "person", checklist: "checklist",
   question: "question", cpu: "cpu", plug: "plug", gear: "gear", lock: "lock", check: "check", x: "x", stop: "stop", comment: "comment", sync: "sync", history: "history", "git-branch": "git-branch", zap: "zap", issue: "issue-opened" };
@@ -4143,6 +4179,9 @@ document.addEventListener("click", (e) => {
 async function api(url, body) {
   const r = await fetch(url, body === undefined ? { cache: "no-store", headers: { "X-Panel-Lang": LANG } } : { method: "POST", headers: { "Content-Type": "application/json", "X-Panel-Lang": LANG }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
+  // A leftover copy in the way of a new task: its error in the bell gets a "Borrar copia" button
+  // (the caller's toast of the same text then just bumps this entry).
+  if (!r.ok && j.purge) inboxAdd({ kind: "error", cat: "error", text: j.error, act: { purge: j.purge } }, false);
   if (!r.ok) throw new Error(j.error || "Error");
   return j;
 }
@@ -4209,6 +4248,11 @@ function inboxAct(x) {
   if (x.act?.chat) out.push(sbtn(L("Abrir"), () => { closeInbox(); openChat(x.act.chat); }));
   if (x.act?.mcp) out.push(...mcpGlobalButtons(x.act.mcp));
   if (x.act?.spend) out.push(sbtn(L("Ver consumo"), () => { closeInbox(); $("#spendBtn").click(); }));
+  if (x.act?.purge) out.push(sbtn(L("Borrar copia"), async (e) => {
+    const b = e.currentTarget; b.disabled = true;
+    try { await api("/api/purge-worktrees", x.act.purge); toast(L("Copia borrada. Vuelve a crear la tarea."), "success"); x.act = null; inboxSave(); renderInbox(); }
+    catch (err) { b.disabled = false; toast(err.message, "error"); }
+  }, L("Borra la carpeta de la copia. La rama se queda (no se pierde ningún commit) y si tiene cambios sin guardar no se toca.")));
   return out;
 }
 
@@ -4366,6 +4410,23 @@ async function refreshUsage() {
 }
 
 // ---------- task list ----------
+// Tasks on their way, shown until the server has them: "Creando…" (Jira), then "Preparando workspace… N%" (its copy).
+// token -> { project, title, key, pct }; pct comes from the server's "prepare" events.
+const pendingTasks = new Map();
+function pendingSet(token, v) {
+  if (v) pendingTasks.set(token, { ...pendingTasks.get(token), ...v }); else pendingTasks.delete(token);
+  renderSide();
+}
+function pendingRow(t) {
+  const row = el("div", "task pending"); row.setAttribute("role", "status"); row.setAttribute("aria-busy", "true");
+  const what = el("div", "what");
+  if (t.key) what.append(jiraTag(t.key));
+  what.append(document.createTextNode(t.title));
+  const bar = el("div", "pbar" + (t.pct == null ? " wait" : "")), fill = el("i"); fill.style.width = (t.pct || 0) + "%"; bar.append(fill);
+  const mid = el("div"); mid.append(what, el("div", "meta", t.pct == null ? L("Creando…") : L("Preparando workspace… {n}%", { n: t.pct })), bar);
+  row.append(oct("sync", "spin"), mid);
+  return row;
+}
 const FILTERS = [["all", L("Todas"), null], ["waiting", L("Esperan"), "waiting"], ["working", L("En curso"), "working"], ["idle", L("Listas"), "idle"]];
 const openFolders = new Set(JSON.parse(localStorage.getItem("panelOpenFolders") || "[]"));
 function renderSide() {
@@ -4391,6 +4452,7 @@ function renderSide() {
   // Group by project: the group with someone waiting first, then the most recently active.
   const groups = new Map();
   for (const c of list) { if (!groups.has(c.project)) groups.set(c.project, []); groups.get(c.project).push(c); }
+  for (const t of pendingTasks.values()) if (!groups.has(t.project)) groups.set(t.project, []);
   // A folder that had tasks stays in the list after archiving them all, until closed by hand.
   const known = new Set(state.projects.map((p) => p.name));
   let changed = false;
@@ -4418,7 +4480,9 @@ function renderSide() {
       head.append(fold, add, x);
     } else head.append(fold, add);
     g.append(head);
-    if (!isFolded && !cs.length) {
+    const coming = [...pendingTasks.values()].filter((t) => t.project === project);
+    if (!isFolded) g.append(...coming.map(pendingRow));
+    if (!isFolded && !cs.length && !coming.length) {
       const e = el("button", "task pempty" + (projView === project ? " active" : "")); e.type = "button";
       e.title = L("Tarea vacía: escribe para empezar. A la derecha, sus PR, Actions y Jira");
       e.append(oct("circle"), el("div", "what", L("Tarea nueva")));
@@ -4426,10 +4490,10 @@ function renderSide() {
       g.append(e);
     }
     if (!isFolded) for (const c of cs) {
-      const row = el("button", "task" + (current?.id === c.id ? " active" : "") + (attention.has(c.id) ? " notify" : "")); row.type = "button"; row.title = STATUS[c.status];
+      const row = el("button", "task" + (current?.id === c.id ? " active" : "") + (attention.has(c.id) ? " notify" : "")); row.type = "button"; row.title = statusText(c);
       if (current?.id === c.id) row.setAttribute("aria-current", "true");
       const mid = el("div");
-      const meta = el("div", "meta"); meta.append(document.createTextNode(STATUS[c.status] + " · "), timeEl(c.updated));
+      const meta = el("div", "meta"); meta.append(document.createTextNode(statusText(c) + " · "), timeEl(c.updated));
       if (c.repo) meta.append(el("span", "mono", c.repo));
       if (c.worktree) meta.append(el("span", "wt", c.worktree.branch));
       if (c.context) meta.append(el("span", "mono", `ctx ${c.context.pct}%`));
@@ -4703,7 +4767,7 @@ function renderHeader() {
   const arch = !!c.archived;
   $("#stateLabel").className = "state " + (arch ? "archived" : c.status);
   $("#stateLabel").replaceChildren(...(arch ? [oct("archive"), document.createTextNode(L("Archivada"))]
-    : [oct(STATUS_ICON[c.status], c.status === "working" ? "spin" : ""), document.createTextNode(STATUS[c.status])]));
+    : [oct(STATUS_ICON[c.status], c.status === "working" ? "spin" : ""), document.createTextNode(statusText(c))]));
   // Archived: read only. The message box gives way to a bar that reactivates (unarchives) it.
   $("#composer").classList.toggle("archived", arch); $("#archBar").hidden = !arch;
   $("#archBtn").hidden = $("#sumBtn").hidden = arch;
@@ -4901,6 +4965,7 @@ const mover = (plan) => (plan.by === "panel" ? L("lo mueve el panel") : plan.by 
 function renderDelivery() {
   const box = $("#delivery"), d = current?.delivery, t = d?.ticket, prs = d?.prs || [];
   // A task archived without PRs has nothing left to announce.
+  const qa = !current?.archived && t?.plan?.qa;
   box.hidden = !prs.length && (!t?.plan || !!current?.archived);
   if (box.hidden) return box.replaceChildren();
   const row = (cls, icon, ...kids) => { const r = el("div", "dvrow " + cls); r.append(oct(icon), ...kids); return r; };
@@ -4908,8 +4973,14 @@ function renderDelivery() {
   const key = () => (state.jiraSite ? extLink(`https://${state.jiraSite}/browse/${t.key}`, t.key) : el("b", null, t.key));
   const rows = prs.map((p) => row(p.state === "merged" ? "merged" : p.state === "open" ? "ok" : "", p.state === "merged" ? "git-merge" : "git-pull-request",
     extLink(p.url, `#${p.number}`), text(p.title || p.repo), el("span", "dvst", L(PR_STATE[p.state] || PR_STATE.open))));
+  if (qa) {
+    const done = !!t.moved && t.status === t.moved;
+    rows.push(...qaRows(qa, t, done, row, text, key));
+    box.classList.toggle("done", done);
+    return box.replaceChildren(el("div", "dvhead", L(done ? "QA terminado" : "Al terminar QA")), ...rows);
+  }
   if (!prs.length) rows.push(row("", "git-pull-request", text(L("Abrir un PR"))));
-  if (t) {
+  if (t && !t.plan?.qa) {
     const to = t.plan?.to, acted = !!t.acted?.length;
     if (t.error) rows.push(row("bad wrap", "alert", key(), text(L("No se pudo mover: {e}", { e: t.error }))));
     else if (t.moved && (!t.status || t.status === t.moved)) rows.push(row("ok", "check-circle-fill", key(), text(`${t.from} → ${t.moved}`)));
@@ -4919,6 +4990,34 @@ function renderDelivery() {
   }
   box.classList.toggle("done", !!prs.length);
   box.replaceChildren(el("div", "dvhead", prs.length ? L(prs.length === 1 ? "Ha creado 1 PR" : "Ha creado {n} PR", { n: prs.length }) : L("Al terminar")), ...rows);
+}
+// A QA task: the team's steps, and one button per result that moves the ticket (the person decides, not Claude).
+function qaRows(qa, t, done, row, text, key) {
+  if (done) return [row(t.result === "fail" ? "bad" : "ok", t.result === "fail" ? "x-circle-fill" : "check-circle-fill", key(), text(`${t.from} → ${t.moved}`))];
+  const rows = qa.steps.map((s) => row("wrap", "circle", text(s))), acts = el("div", "dvacts"), id = current.id;
+  rows.push(row(t.note ? "wrap" : "", t.note ? "info" : "issue-opened", key(), text(t.note || L("Está en «{s}»", { s: t.status }))));
+  let undefinedOne = false;
+  for (const [result, name] of [["ok", "Si va bien"], ["fail", "Si falla"]]) {
+    const o = qa[result];
+    if (o?.to && o.by !== "jira") {
+      const b = el("button", "btn sm" + (result === "ok" ? " primary" : ""), L(result === "ok" ? "OK → {t}" : "Error → {t}", { t: o.to }));
+      b.type = "button"; b.title = L("Pasa {k} a «{t}» en Jira", { k: t.key, t: o.to });
+      b.onclick = async () => {
+        for (const x of acts.children) x.disabled = true;
+        try { const r = await api(`/api/chats/${id}/qa-result`, { result }); toast(r.note || `${t.key} → ${r.status}`, r.note ? 8000 : 4000, r.note ? "warning" : undefined); refreshJira(true); }
+        catch (e) { toast(e.message, 6000, "error"); }
+        finally { for (const x of acts.children) x.disabled = false; }
+      };
+      acts.append(b);
+      continue;
+    }
+    undefinedOne ||= !o?.to;
+    const r = L(name);
+    rows.push(row("wrap", "info", text(o?.to ? L("{r}: a «{t}» la pasa Jira", { r, t: o.to }) : o?.unknown ? L("{r}: «{s}» no existe en este Jira", { r, s: o.unknown }) : L("{r}: el documento del equipo no dice a dónde va", { r }))));
+  }
+  if (acts.children.length) rows.push(acts);
+  if (undefinedOne && qa.url) { const p = el("div", "dvhead", L("Se define en el apartado QA del") + " "); p.append(extLink(qa.url, L("documento del equipo"))); rows.push(p); }
+  return rows;
 }
 // The same on its ticket in the Jira tab, in one line.
 function deliveryLine(t) {
@@ -5104,12 +5203,17 @@ function queuedActs(e) {
     msgBtn("pencil", L("Editar"), L("Claude no lo leerá. El texto vuelve al cuadro de mensaje para cambiarlo o enviarlo luego."), (ev) => unsendMsg(e, ev.currentTarget)),
     msgBtn("x", L("Cancelar"), L("Claude no lo leerá. Si cambias de idea, recupera el texto desde la conversación."), (ev) => unsendMsg(e, ev.currentTarget, false))];
 }
+async function sendQueueNow(btn) {
+  btn.disabled = true;
+  try { await api(`/api/chats/${current.id}/sendnow`, {}); } catch (err) { btn.disabled = false; toast(err.message, 6000, "error"); }
+}
 // The messages waiting for Claude, stacked above the message box in the order they will be read.
 function renderQueue() {
   const box = $("#queue"), q = (current?.log || []).filter((e) => e.t === "user" && e.queued);
   box.hidden = !q.length;
   if (!q.length) return box.replaceChildren();
-  const head = el("div", "qhead"); head.append(oct("clock"), el("span", null, L("{n} en cola: Claude los leerá cuando acabe el paso en curso", { n: q.length })));
+  const head = el("div", "qhead"); head.append(oct("clock"), el("span", null, L("{n} en cola: Claude los leerá cuando acabe el paso en curso", { n: q.length })),
+    msgBtn("zap", L("Enviar ya"), L("Corta lo que Claude está haciendo y le pasa ya todos los mensajes en cola. Lo que ya ha hecho se queda."), (ev) => sendQueueNow(ev.currentTarget)));
   box.replaceChildren(head, ...q.map((e) => {
     const r = el("div", "qmsg"), t = el("div", "qtxt", e.text);
     if (e.files?.length) t.append(el("small", null, L("{n} adjunto(s)", { n: e.files.length })));
@@ -7320,6 +7424,11 @@ Ramas, título, descripción, quién revisa, cuándo se hace merge.
 ### Cómo probamos un ticket
 Qué se prueba, en qué entorno, cómo se reportan los fallos.
 
+- Probar cada criterio de aceptación en el entorno del PR
+- Dejar las pruebas (capturas, vídeo) en el ticket
+- OK → Ready for Deployment
+- Error → To Do
+
 ## EM
 
 ### Cómo preparamos la daily
@@ -7678,6 +7787,7 @@ const jiraView = () => (jiraSprint ? "sprint" : jiraOpenCat || "open");
 const jiraFold = JSON.parse(localStorage.getItem("panelJiraFold") || "{}"); // status -> open, once you fold or unfold it
 let jiraOpenKey = ""; // the ticket whose actions are in sight, kept when the list is read again
 let jiraForm = null; // { project, el }: the new ticket being written, too
+const jiraMaking = new Map(); // token -> { project, summary }: tickets being created, at the top of the list
 const jiraEpics = new Map(); // panel project -> epic key
 let jiraOrder = []; // the project's statuses as its board shows them, left to right
 // Where a status goes: its place in the board; one it doesn't know, after those, by category.
@@ -7757,6 +7867,7 @@ async function refreshJira(fresh) {
     }
   }
   if (j.more) list.append(note(L("Hay más de las que caben aquí: busca o filtra para encontrarlas.")));
+  list.prepend(...[...jiraMaking.values()].filter((m) => m.project === project).map((m) => makingRow(m.summary)));
 
   const foot = el("div", "jfoot", L("Proyecto de Jira: {k}", { k: j.linked }) + " · ");
   const unlink = el("button", "linkbtn", L("Cambiar")); unlink.type = "button"; unlink.style.margin = "0";
@@ -7817,6 +7928,13 @@ function issueRow(i, project) {
   show(jiraOpenKey === i.key);
   return row;
 }
+// A ticket being created: a row at the top of the Jira list until Jira answers.
+function makingRow(summary) {
+  const row = el("div", "jissue making"); row.setAttribute("role", "status"); row.setAttribute("aria-busy", "true");
+  const top = el("div", "jtop"); top.append(oct("sync", "spin"), document.createTextNode(L("Creando en Jira…")));
+  row.append(top, el("div", "jsum", summary));
+  return row;
+}
 function newIssueForm(project, linked) {
   const form = el("div", "jnew"); form.hidden = true;
   const sum = el("input", "input"); sum.placeholder = L("Título"); sum.setAttribute("aria-label", L("Título de la incidencia"));
@@ -7825,13 +7943,20 @@ function newIssueForm(project, linked) {
   const create = async (thenGive) => {
     if (!sum.value.trim()) return toast(L("Ponle un título"), "warning");
     const all = form.querySelectorAll("button"); all.forEach((b) => (b.disabled = true));
+    // In sight while Jira answers: the ticket in the list and, to give it to Claude, its task on the left.
+    const summary = sum.value.trim(), token = crypto.randomUUID().replace(/-/g, "");
+    jiraMaking.set(token, { project, summary }); form.hidden = true;
+    $("#jiraBody .jlist")?.prepend(makingRow(summary));
+    if (thenGive) pendingSet(token, { project, title: summary });
     try {
-      const made = await api("/api/jira/create", { project, summary: sum.value.trim(), description: desc.value.trim() });
+      const made = await api("/api/jira/create", { project, summary, description: desc.value.trim() });
       toast(L("{x} creada", { x: made.key }));
-      jiraForm = null;
-      if (thenGive) await giveToClaude({ key: made.key, summary: sum.value.trim(), status: "", url: made.url });
+      jiraForm = null; jiraMaking.delete(token);
       refreshJira(true);
-    } catch (e) { toast(e.message, 6000, "error"); all.forEach((b) => (b.disabled = false)); }
+      if (thenGive) { pendingSet(token, { key: made.key }); await giveToClaude({ key: made.key, summary, status: "", url: made.url }, null, token); }
+    } catch (e) {
+      toast(e.message, 6000, "error"); jiraMaking.delete(token); form.hidden = false; all.forEach((b) => (b.disabled = false)); refreshJira();
+    } finally { if (pendingTasks.has(token)) pendingSet(token, null); }
   };
   const btns = el("div", "jbtns");
   btns.append(btn(L("Crear en ") + linked, " primary", () => create(false)), btn(L("Crear y dar a Claude"), "", () => create(true)), btn(L("Cancelar"), "", () => { jiraForm = null; refreshJira(); $("#jiraAdd").focus(); }));
@@ -7977,7 +8102,8 @@ async function qaIssue(i, btn) {
   refreshJira(true);
 }
 // Jira -> its own agent on its own branch (git worktree) -> PR. The merge stays a human click in the GitHub tab.
-async function giveToClaude(i, btn) {
+// `pending`: the token of a task already on the left ("Crear y dar a Claude"), which then shows how far its copy is.
+async function giveToClaude(i, btn, pending) {
   const cur = sideChat();
   if (!cur) return;
   let review;
@@ -7995,9 +8121,11 @@ async function giveToClaude(i, btn) {
     + (flowStep(project, i.status) ? "\n" + (teamFlowSkill(project) ? L("4. No muevas el ticket en Jira: el equipo tiene su flujo (skill {k}).", { k: teamFlowSkill(project) }) : L("4. No muevas el ticket en Jira: cada estado lo mueve quien dice el flujo del equipo.")) : "\n" + L("4. No muevas el ticket en Jira."))
     + (review?.to && review.by === "panel" ? " " + L("Cuando termines, el panel lo pasa a «{t}» al ver tu PR.", { t: review.to }) : "")
     + "\n" + L("5. Al terminar, dime qué PR has creado, con su enlace, y qué queda pendiente.");
+  if (pending) pendingSet(pending, { pct: 0 });
   try {
-    const { id } = await api("/api/chats", { project, repo, title: `${i.key} · ${i.summary}`.slice(0, 80), jiraKey: i.key, text, mode: prefs.mode, ...newModel(), worktree: isRepo, branch: isRepo ? issueBranch(i) : "" });
+    const { id } = await api("/api/chats", { project, repo, title: `${i.key} · ${i.summary}`.slice(0, 80), jiraKey: i.key, text, mode: prefs.mode, ...newModel(), worktree: isRepo, branch: isRepo ? issueBranch(i) : "", ...(pending && { prepare: pending }) });
     toast(isRepo ? L("{x}: agente nuevo en su rama {b}", { x: i.key, b: issueBranch(i) }) : L("{x}: agente nuevo", { x: i.key }));
+    pendingTasks.delete(pending); // the real one takes its place in the redraw
     await refreshState(); openChat(id); location.hash = id;
   } catch (e) { toast(e.message, 6000, "error"); }
   refreshJira(true);
@@ -8710,7 +8838,7 @@ function openLinked(t) { openChat(t.id); location.hash = t.id; }
 function ownerButton(t, fallback, what) {
   const own = el("button", "jowner" + (t.archived ? " arch" : "")); own.type = "button";
   own.append(t.archived ? oct("archive") : statusIcon(t), el("span", null, L("Claude:")), el("b", null, (t.title || "").replace(JIRA_IN_TITLE, "") || fallback),
-    el("span", "st", t.archived ? L("Archivada") : STATUS[t.status]));
+    el("span", "st", t.archived ? L("Archivada") : statusText(t)));
   own.title = t.archived ? L("Abrir la tarea archivada de Claude que trabajó en {k}", { k: what }) : L("Abrir la tarea de Claude que trabaja en {k}", { k: what });
   own.onclick = () => openLinked(t);
   return own;
@@ -9226,9 +9354,10 @@ async function refreshGh(fresh) {
       detail.hidden ? ghOpen.delete(p.number) : (ghOpen.add(p.number), loadDetail());
     };
     // Copilot review: only on this task's PR, where its comments have a task to go to.
+    // It loads later than the rest, so it goes under the buttons: showing up must not move them.
     const copTask = p.branch === myBranch && chatForBranch(p.branch);
     const cop = copTask ? copilotBlock(project, repo, g, p, copTask) : null;
-    row.append(top, title, meta, ...(note ? [note] : []), ...(prOwn ? [prOwn] : []), ...(cop ? [cop] : []), btns, ...(claude.childElementCount ? [claude] : []), detail);
+    row.append(top, title, meta, ...(note ? [note] : []), ...(prOwn ? [prOwn] : []), btns, ...(claude.childElementCount ? [claude] : []), ...(cop ? [cop] : []), detail);
     prBox.push(row);
   }
   // A branch with work but no PR yet: one click asks its agent to open it.
@@ -10034,6 +10163,7 @@ es.onmessage = (ev) => {
     loadReviews();
     return;
   }
+  if (msg.type === "prepare") { if (pendingTasks.has(msg.token)) pendingSet(msg.token, { pct: msg.pct }); return; }
   if (msg.type === "agentStep") {
     const a = current?.id === msg.chatId && current.agents?.[msg.agentId];
     if (a) { (a.steps ||= []).push(msg.step); changedRows.add(msg.agentId); queueChatPaint(); }

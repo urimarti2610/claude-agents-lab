@@ -21,15 +21,17 @@ import { query, listSessions, getSessionMessages, forkSession } from "@anthropic
 import { createUsage } from "./usage.mjs";
 import * as quality from "./quality.mjs";
 import { createContext } from "./context.mjs";
+import { GUIDE_SKILL, guideBriefing, writeGuide } from "./guide.mjs";
 import { pageSkill, parseTeamConfig, parseTeamDoc, roleInTeam, skillsFor, writePlugin } from "./team.mjs";
-import { AFTER_MERGE, flowSteps, kindOf, parseFlow } from "./flow.mjs";
+import { AFTER_MERGE, flowSteps, kindOf, parseFlow, parseQaPlan } from "./flow.mjs";
 import { createTriage, BOARD_ID_RE } from "./triage.mjs";
 import { createJira, JIRA_KEY_RE, JIRA_ISSUE_RE } from "./jira.mjs";
 import { createQa, QA_MODES } from "./qa.mjs";
 import { createReadiness, compact as readyCompact, findPlaywright, testingTools } from "./readiness.mjs";
 import { createStatus, epicsNotInDoc, ESTADO_ACTIONS } from "./status.mjs";
 import * as copilot from "./copilot.mjs";
-import { readUuids } from "./queue.mjs";
+import { cutTurn, readUuids } from "./queue.mjs";
+import { isAgentEvent, settledStatus, stillRunning } from "./background.mjs";
 import { addPrs, createsPr, deliveryBriefing, pendingPrs, prsIn, prState } from "./delivery.mjs";
 import { createAccount } from "./account.mjs";
 
@@ -108,6 +110,10 @@ const EN = {
   "{k} sigue en «{s}»: a «{t}» la mueve {q}": "{k} stays in \"{s}\": {q} moves it to \"{t}\"",
   "{k} sigue en «{s}»: a «{t}» la mueve Jira": "{k} stays in \"{s}\": Jira moves it to \"{t}\"",
   "{k} sigue en «{s}»: pasarla a «{t}» se saltaría {x}": "{k} stays in \"{s}\": moving it to \"{t}\" would skip {x}",
+  "{k}: {a} → {b}, QA OK": "{k}: {a} → {b}, QA passed",
+  "{k}: {a} → {b}, QA con errores": "{k}: {a} → {b}, QA found errors",
+  "El documento del equipo no dice a qué estado pasa": "The team document doesn't say which status it goes to",
+  "INDEX.md trae también cómo prueba el equipo: eso manda sobre estos pasos.": "INDEX.md also has how the team tests: that comes before these steps.",
   "{k}: {a} → {b}, al abrir el PR": "{k}: {a} → {b}, as its PR was opened",
   "La rama {b} ya no existía: la copia se ha vuelto a crear desde {r}.": "Branch {b} no longer existed: the copy was made again from {r}.",
   "Claude Code ya no guarda esta conversación: aquí la sigues leyendo, pero Claude no la recuerda. Cuéntale lo que necesite en el próximo mensaje.": "Claude Code no longer keeps this conversation: you can still read it here, but Claude doesn't remember it. Tell it what it needs in your next message.",
@@ -345,6 +351,9 @@ const EN = {
   "Nombre de rama no válido": "Invalid branch name",
   "{b} ya está en la carpeta principal. Pon otra rama para la copia aparte.": "{b} is already in the main folder. Use another branch for the separate copy.",
   "Ya hay una copia aparte con esa rama": "There is already a separate copy with that branch",
+  "Ya hay una copia aparte con esa rama, pero ninguna tarea abierta la usa. Bórrala desde los avisos (campana) y vuelve a intentarlo.": "There is already a separate copy with that branch, but no open task uses it. Delete it from the notifications (bell) and try again.",
+  "Una tarea abierta usa esa copia": "An open task uses that copy",
+  "No se borró: ": "Not deleted: ",
   "Hay otra tarea abierta en {p}. Cambiar de rama le movería los archivos. Termínala o usa la rama actual ({b}).": "Another task is open in {p}. Switching branch would move its files. Finish it or use the current branch ({b}).",
   "Enlace no válido": "Invalid link",
   "Solo abro enlaces web": "I only open web links",
@@ -382,6 +391,11 @@ const EN = {
   "Parado por ti": "Stopped by you",
   "Parado por ti. {n} mensaje(s) en cola sin enviar.": "Stopped by you. {n} queued message(s) not sent.",
   "Mensaje no encontrado": "Message not found",
+  "Cortado por ti para enviar ya {n} mensaje(s) en cola": "Cut short by you to send {n} queued message(s) now",
+  "No hay mensajes en cola: Claude ya los ha leído.": "There are no queued messages: Claude has already read them.",
+  "Claude ya está recibiendo los mensajes en cola.": "Claude is already getting the queued messages.",
+  "La tarea está arrancando: los mensajes salen en cuanto esté lista.": "The task is starting: the messages go out as soon as it is ready.",
+  "No se pudo cortar lo que Claude está haciendo. Los mensajes siguen en cola.": "Couldn't interrupt what Claude is doing. The messages are still queued.",
   "Claude ya lo ha leído. Si no quieres que siga con ello, pulsa Parar.": "Claude has already read it. If you don't want it to go on with it, press Stop.",
   "Modo no válido": "Invalid mode",
   "Archivo no válido": "Invalid file",
@@ -1046,21 +1060,36 @@ function inRepoQueue(key, fn) {
   tail.then(() => { if (repoQueues.get(key) === tail) repoQueues.delete(key); });
   return run;
 }
+// Removes one copy the panel made (<repo>/.claude/worktrees/<name>) and returns its repo; throws why it stays.
+// A copy whose checkout was cut halfway (git already forgot it: its .git points nowhere) can hold no commit,
+// so its folder just goes.
+async function removeCopy(dir) {
+  const repo = path.dirname(path.dirname(path.dirname(dir)));
+  let link = "";
+  try { link = fs.readFileSync(path.join(dir, ".git"), "utf8").match(/^gitdir:\s*(.+)$/m)?.[1].trim() || ""; } catch {}
+  if (link && !fs.existsSync(path.resolve(dir, link))) {
+    fs.rmSync(dir, { recursive: true, force: true });
+    await git(repo, "worktree", "prune");
+    return repo;
+  }
+  const common = await git(dir, "rev-parse", "--path-format=absolute", "--git-common-dir");
+  if (!common.ok || path.dirname(common.out) === dir) throw new Error(L("no es una copia de git"));
+  const dirty = await git(dir, "status", "--porcelain");
+  if (!dirty.ok || dirty.out) throw new Error(dirty.ok ? L("tiene cambios sin guardar") : short(dirty.out, 160));
+  // Detached HEAD: its commits may be in no branch, and removing the copy would lose them.
+  const head = await git(dir, "symbolic-ref", "-q", "HEAD");
+  const inBranch = head.ok || await git(dir, "branch", "-a", "--contains", "HEAD").then((r) => r.ok && !!r.out);
+  if (!inBranch) throw new Error(L("tiene commits que no están en ninguna rama"));
+  await gitLong(path.dirname(common.out), "worktree", "remove", dir);
+  return path.dirname(common.out);
+}
 async function purgeWorktrees({ only, closing } = {}) {
   const removed = [], kept = [];
   for (const w of archivedWorktrees(closing)) {
     if (only && w.path !== only) continue;
     const info = { path: w.path, branch: w.branch, project: w.project };
-    const common = await git(w.path, "rev-parse", "--path-format=absolute", "--git-common-dir");
-    const repo = common.ok ? path.dirname(common.out) : null;
-    if (!repo || repo === w.path) { kept.push({ ...info, reason: L("no es una copia de git") }); continue; }
-    const dirty = await git(w.path, "status", "--porcelain");
-    if (!dirty.ok || dirty.out) { kept.push({ ...info, reason: dirty.ok ? L("tiene cambios sin guardar") : short(dirty.out, 160) }); continue; }
-    // Detached HEAD: its commits may be in no branch, and removing the copy would lose them.
-    const head = await git(w.path, "symbolic-ref", "-q", "HEAD");
-    const inBranch = head.ok || await git(w.path, "branch", "-a", "--contains", "HEAD").then((r) => r.ok && !!r.out);
-    if (!inBranch) { kept.push({ ...info, reason: L("tiene commits que no están en ninguna rama") }); continue; }
-    try { await gitLong(repo, "worktree", "remove", w.path); }
+    let repo;
+    try { repo = await removeCopy(w.path); }
     catch (e) { kept.push({ ...info, reason: short(e.message, 160) }); continue; }
     for (const c of w.chats) { c.worktree = { ...c.worktree, repo, removed: true }; save(c); }
     removed.push(info);
@@ -1068,6 +1097,10 @@ async function purgeWorktrees({ only, closing } = {}) {
   if (removed.length) invalidateGit();
   return { removed, kept };
 }
+// Where a new task's copy for this branch goes.
+const copyDir = (repoPath, branch) => path.join(repoPath, ".claude", "worktrees", branch.replace(/[^A-Za-z0-9._-]+/g, "-"));
+// Open tasks working in (or inside) a folder.
+const openIn = (dir) => [...chats.values()].some((c) => !c.archived && [c.cwd, c.worktree?.path].some((d) => d && (d === dir || d.startsWith(dir + path.sep))));
 // Upload folders (one per attached file) that no open task mentions. One no task mentions at all (attached but
 // never sent) waits a day, in case it is about to be sent.
 function purgeUploads() {
@@ -1156,16 +1189,24 @@ function agentEnd(a, status) {
   if (a.status !== "running") return;
   a.status = status; a.ended = Date.now();
 }
-const busyAgents = (chat) => Object.values(chat.agents || {}).filter((a) => a.status === "running").length;
-// When Claude ends its turn, the task stays "En curso" while subagents it left in the background are still working.
+const runningNow = (chat) => stillRunning(chat.agents, runtime.get(chat.id)?.live);
+// When Claude ends its turn, the task stays "En segundo plano" while subagents or commands it left there are still running.
 function settleChat(chat) {
-  const n = busyAgents(chat);
-  const m = runtime.get(chat.id)?.bg.length || 0; // shell commands / monitors still running in the background
-  chat.status = n || m ? "working" : "idle";
+  const now = runningNow(chat), { agents: n, procs: m } = now;
+  chat.status = settledStatus(now, chat.pending);
   chat.activity = n ? (n === 1 ? L("Esperando a 1 subagente") : L("Esperando a {n} subagentes", { n }))
     : m ? (m === 1 ? L("Esperando a 1 proceso en segundo plano") : L("Esperando a {n} procesos en segundo plano", { n: m })) : "";
   if (n || m) chat.activityIcon = n ? "agent" : "terminal";
+  // Nothing is left: a subagent whose end never came is not shown working forever.
+  else for (const a of Object.values(chat.agents || {})) agentEnd(a, "stopped");
   chat.awaitingAgents = !!(n || m);
+}
+// The last background task is done: Claude usually picks up its result in a new turn (which ends with its own
+// "result"); if it doesn't within a few seconds, the task is ready.
+function settleSoon(chat, rt) {
+  chat.activity = L("Pensando"); chat.activityIcon = "sync";
+  clearTimeout(rt.settleTimer);
+  rt.settleTimer = setTimeout(() => { if (!chat.awaitingAgents) return; settleChat(chat); touch(chat); armIdle(chat); }, 8000);
 }
 
 // Server-sent events
@@ -1221,7 +1262,7 @@ function makeInput() {
 }
 
 function armIdle(chat) {
-  if (chat.status === "idle") handOver(chat, { move: true });
+  if (chat.status === "idle") { handOver(chat, { move: true }); planQa(chat); }
   const rt = runtime.get(chat.id);
   if (!rt) return;
   clearTimeout(rt.idleTimer);
@@ -1244,7 +1285,7 @@ function retireStale(chat) {
 function startRuntime(chat) {
   const input = makeInput();
   account.check();
-  const rt = { account: account.key(), input, pending: new Map(), idleTimer: null, q: null, tools: new Map(), bg: [], prCalls: new Map() };
+  const rt = { account: account.key(), input, pending: new Map(), idleTimer: null, q: null, tools: new Map(), live: null, prCalls: new Map() };
   runtime.set(chat.id, rt);
 
   const canUseTool = (toolName, toolInput, { signal, suggestions }) =>
@@ -1266,7 +1307,11 @@ function startRuntime(chat) {
       touch(chat, isQuestion ? { t: "tool", icon: "question", text: L("Te ha hecho una pregunta") } : { t: "tool", icon: "lock", text: L("Pide permiso: {x}", { x: describeTool(toolName, toolInput).text }) });
       signal?.addEventListener("abort", () => {
         if (rt.pending.delete(pid)) {
-          chat.pending = null;
+          if (chat.pending?.id === pid) {
+            chat.pending = null;
+            // Nothing left to answer: back to what it was doing.
+            if (chat.status === "waiting") { if (chat.awaitingAgents) settleChat(chat); else chat.status = "working"; }
+          }
           resolve({ behavior: "deny", message: "Cancelado" });
           touch(chat);
         }
@@ -1274,7 +1319,7 @@ function startRuntime(chat) {
     });
 
   const shared = sharedDoc(chat.project) ? projectContext.briefing(chat.project, briefSkip(chat.project)) : "";
-  const brief = [qualityBriefing(chat), langBriefing(chat), deliveryBriefing(chat.delivery), shared].filter(Boolean).join("\n\n");
+  const brief = [qualityBriefing(chat), langBriefing(chat), deliveryBriefing(chat.delivery), guideOn(chat.project) && guideBriefing(), shared].filter(Boolean).join("\n\n");
   const q = query({
     prompt: input.iter(),
     options: {
@@ -1310,9 +1355,9 @@ function startRuntime(chat) {
       // Claude in Chrome: SDK sessions only get it with the CLI's --chrome flag.
       extraArgs: { "replay-user-messages": null, ...(chromeOn(chat) && { chrome: null }) },
       // Skills switched off for this project in the panel (panel chats only; the terminal has no per-project switch).
-      skills: toolPrefs[chat.project]?.skillsOff?.length && toolPrefs[chat.project].skillsOn ? [...toolPrefs[chat.project].skillsOn, ...teamSkillNames(chat.project)] : undefined,
-      // The team's skills (Preferences → Equipo), for everyone and for this person's role.
-      plugins: teamPlugins(chat.project),
+      skills: toolPrefs[chat.project]?.skillsOff?.length && toolPrefs[chat.project].skillsOn ? [...toolPrefs[chat.project].skillsOn, ...teamSkillNames(chat.project), ...(guideOn(chat.project) ? [GUIDE_SKILL] : [])] : undefined,
+      // The panel's own guide, and the team's skills (Preferences → Equipo), for everyone and for this person's role.
+      plugins: sessionPlugins(chat.project),
     },
   });
   rt.q = q;
@@ -1354,41 +1399,30 @@ function handleMessage(chat, msg) {
     return;
   }
   if (msg.type === "system" && msg.subtype === "background_tasks_changed") {
-    // Subagents are tracked on their own (task_* below); here, what else keeps Claude waiting: background commands and monitors.
     const rt = runtime.get(chat.id);
     if (!rt) return;
-    rt.bg = (msg.tasks || []).filter((t) => !t.ambient && t.task_type !== "local_agent");
-    // Mid-turn nothing changes: the turn's own "result" settles the task. Once it has ended, follow the background set.
+    rt.live = msg.tasks || [];
+    // Mid-turn nothing changes: the turn's own "result" settles the task. Once it has ended, follow the list.
     if (chat.status === "idle" || chat.awaitingAgents) {
       clearTimeout(rt.settleTimer);
-      if (rt.bg.length || busyAgents(chat)) { settleChat(chat); touch(chat); }
-      else if (chat.awaitingAgents) {
-        // The last one is done: Claude usually picks up its result in a new turn; if it doesn't, the task is ready.
-        chat.activity = L("Pensando"); chat.activityIcon = "sync";
-        rt.settleTimer = setTimeout(() => { if (!chat.awaitingAgents) return; settleChat(chat); touch(chat); armIdle(chat); }, 8000);
-        touch(chat);
-      }
+      const now = runningNow(chat);
+      if (now.agents || now.procs) { settleChat(chat); touch(chat); }
+      else if (chat.awaitingAgents) { settleSoon(chat, rt); touch(chat); }
     }
     return;
   }
-  if (msg.type === "system" && /^task_(started|progress|notification)$/.test(msg.subtype) && msg.tool_use_id && (!msg.task_type || msg.task_type === "local_agent")) {
+  if (msg.type === "system" && /^task_(started|progress|notification)$/.test(msg.subtype) && isAgentEvent(msg, chat.agents)) {
     const a = agentOf(chat, msg.tool_use_id);
     if (msg.description && !a.desc) a.desc = msg.description;
     if (msg.subagent_type) a.type = msg.subagent_type;
     if (msg.task_id) a.taskId = msg.task_id;
-    if (msg.is_backgrounded) a.bg = true;
+    if (typeof msg.is_backgrounded === "boolean") a.bg = msg.is_backgrounded;
     if (msg.usage) { a.tokens = msg.usage.total_tokens || a.tokens; a.tools = msg.usage.tool_uses ?? a.tools; a.ms = msg.usage.duration_ms; }
     if (msg.summary) a.summary = short(msg.summary, 300);
     if (msg.subtype === "task_notification") {
       agentEnd(a, msg.status === "completed" ? "done" : msg.status === "failed" ? "failed" : "stopped");
-      // The last background subagent is done: Claude usually picks up its result in a new turn (which ends
-      // with its own "result"); if it doesn't within a few seconds, the task is ready.
-      const rt = runtime.get(chat.id);
-      if (chat.awaitingAgents && !busyAgents(chat) && rt) {
-        chat.activity = L("Pensando"); chat.activityIcon = "sync";
-        clearTimeout(rt.settleTimer);
-        rt.settleTimer = setTimeout(() => { if (!chat.awaitingAgents) return; settleChat(chat); touch(chat); armIdle(chat); }, 8000);
-      }
+      const rt = runtime.get(chat.id), now = runningNow(chat);
+      if (chat.awaitingAgents && rt && !now.agents && !now.procs) settleSoon(chat, rt);
     }
     touch(chat);
     return;
@@ -1447,6 +1481,16 @@ function handleMessage(chat, msg) {
     return;
   }
   if (msg.type === "user" && Array.isArray(msg.message?.content)) notePrResults(chat, msg.message.content);
+  // A subagent's own subagents: their end comes inside its messages.
+  if (msg.type === "user" && msg.parent_tool_use_id && Array.isArray(msg.message?.content)) {
+    let ended = false;
+    for (const b of msg.message.content) {
+      const a = b.type === "tool_result" && chat.agents?.[b.tool_use_id];
+      if (a && !a.bg && a.status === "running") { agentEnd(a, b.is_error ? "failed" : "done"); ended = true; }
+    }
+    if (ended) touch(chat);
+    return;
+  }
   if (msg.type === "user" && !msg.parent_tool_use_id && Array.isArray(msg.message?.content)) {
     const tools = runtime.get(chat.id)?.tools;
     for (const b of msg.message.content) {
@@ -1501,7 +1545,13 @@ function handleMessage(chat, msg) {
     clearTimeout(rtc?.settleTimer);
     settleChat(chat);
     chat.turns = (chat.turns || 0) + 1;
-    if (msg.is_error || msg.subtype !== "success") {
+    // Cut short by "Enviar ya": Claude goes straight on with the queued messages, so the task neither failed nor is ready.
+    const cut = rtc?.cutting && cutTurn(msg);
+    if (rtc) rtc.cutting = false;
+    if (cut) {
+      if (chat.log.some((e) => e.queued)) { chat.awaitingAgents = false; chat.status = "working"; chat.activity = L("Pensando"); chat.activityIcon = "sync"; }
+      touch(chat);
+    } else if (msg.is_error || msg.subtype !== "success") {
       touch(chat, { t: "error", text: L("La tarea se cortó: ") + (msg.subtype || "error") });
     } else {
       touch(chat, { t: "done", text: L("Terminado en {n} s", { n: Math.round((msg.duration_ms || 0) / 1000) }), turnTokens: (msg.usage?.input_tokens || 0) + (msg.usage?.output_tokens || 0) + (msg.usage?.cache_read_input_tokens || 0) + (msg.usage?.cache_creation_input_tokens || 0) });
@@ -1545,6 +1595,34 @@ async function planTicket(chat) {
     save(chat);
     broadcast({ type: "chat", chat: summary(chat) });
   } catch (e) { console.log("Plan del ticket:", short(e.message, 200)); }
+}
+// The same for a "Probar (QA)" task: the team document's steps, and where the ticket goes if it passes or fails. The person
+// says which with a button (qaResult). Read again as the task goes on: the document and the ticket change meanwhile.
+const qaTask = (chat) => !!chat.jiraKey && !!chat.qa && !chat.qaKind;
+async function planQa(chat) {
+  const cfg = jiraConfig(), team = teamFor(chat.project);
+  if (!cfg || !team || !qaTask(chat)) return;
+  const before = JSON.stringify({ ...chat.delivery?.ticket, t: 0 });
+  try {
+    const [plan, now] = await Promise.all([jiraApi.qaPlan(cfg, chat.jiraKey.replace(/-\d+$/, ""), parseQaPlan(team.skills || [])), jiraApi.issueStatus(cfg, chat.jiraKey)]);
+    const t = ((chat.delivery ||= {}).ticket ||= { key: chat.jiraKey });
+    if (t.status !== now.name) t.note = "";
+    Object.assign(t, { plan: { qa: { ...plan, url: team.url } }, status: now.name, t: Date.now() });
+    if (JSON.stringify({ ...t, t: 0 }) === before) return;
+    save(chat);
+    broadcast({ type: "chat", chat: summary(chat) });
+  } catch (e) { console.log("Plan de QA:", short(e.message, 200)); }
+}
+async function qaResult(chat, result) {
+  const cfg = jiraConfig();
+  if (!cfg) throw new Error(L("Jira no está configurado"));
+  const t = chat.delivery?.ticket, to = t?.plan?.qa?.[result]?.to;
+  if (!to) throw new Error(L("El documento del equipo no dice a qué estado pasa"));
+  const r = await jiraApi.tested(cfg, chat.jiraKey, to);
+  jiraCache.clear();
+  Object.assign(t, { status: r.status, note: r.note, ...(r.moved && { from: r.from, moved: r.status, result }) });
+  touch(chat, r.moved ? { t: "system", icon: "issue", text: L(result === "ok" ? "{k}: {a} → {b}, QA OK" : "{k}: {a} → {b}, QA con errores", { k: chat.jiraKey, a: r.from, b: r.status }) } : undefined);
+  return { status: r.status, moved: r.moved, note: r.note };
 }
 const delivering = new Set();
 async function handOver(chat, { move = false } = {}) {
@@ -1602,7 +1680,7 @@ async function withProbe(cwd, fn) {
   const ac = new AbortController();
   let wake;
   const never = { async *[Symbol.asyncIterator]() { await new Promise((r) => (wake = r)); } };
-  const q = query({ prompt: never, options: { cwd, settingSources: ["user", "project", "local"], plugins: teamPlugins(locate(cwd).project), pathToClaudeCodeExecutable: CLAUDE, abortController: ac, persistSession: false } });
+  const q = query({ prompt: never, options: { cwd, settingSources: ["user", "project", "local"], plugins: sessionPlugins(locate(cwd).project), pathToClaudeCodeExecutable: CLAUDE, abortController: ac, persistSession: false } });
   try {
     await q.initializationResult();
     return await fn(q);
@@ -2241,6 +2319,21 @@ const projectTeamsInfo = () => Object.fromEntries([...projectTeams].map(([p, t])
 // The plugin for a session, and its skills' full names (plugin:skill) for a project that only allows some skills.
 const teamPlugins = (project) => { const t = teamFor(project), dir = t?.dir ? path.join(t.dir, "plugin") : TEAM_PLUGIN; return t?.plugin && fs.existsSync(dir) ? [{ type: "local", path: dir }] : undefined; };
 const teamSkillNames = (project) => { const t = teamFor(project); return t?.plugin ? skillsFor(t.skills, myRole()).map((x) => `${t.plugin}:${x.name}`) : []; };
+// What every task knows about the panel (guide.mjs), with this project's facts as they are when its session starts.
+const guideOn = (project) => !toolPrefs[project]?.skillsOff?.includes(GUIDE_SKILL);
+function guidePlugin(project) {
+  const url = sharedDoc(project), t = teamFor(project), key = jiraLinks[project];
+  try {
+    return [{ type: "local", path: writeGuide(path.join(DATA, "guide", crypto.createHash("sha1").update(String(project)).digest("hex").slice(0, 12)), {
+      project, role: myRole(), lang: publishLang(project),
+      doc: url ? { url, title: projectContext.status(project).title, folder: projectContext.folder(project) } : null,
+      // A project's Team pages without a team document among them have no document of their own to name.
+      team: t && t.url !== url ? { url: t.url, title: t.title } : null,
+      jira: key ? { key, site: jiraConfig()?.site || "" } : null,
+    }) }];
+  } catch (e) { console.error("guide:", e.message); return []; } // a full disk must not stop the task
+}
+const sessionPlugins = (project) => [...guidePlugin(project), ...(teamPlugins(project) || [])];
 
 const CONTEXT_EVERY = 5 * 60_000;
 async function contextSweep() {
@@ -2822,6 +2915,7 @@ function startWith(chat, body) {
   if (text || files.length) send(chat, text, files);
   else touch(chat);
   planTicket(chat);
+  planQa(chat);
 }
 
 // Claude in Chrome per task; a task that never chose follows Claude Code's own default (/chrome in the terminal).
@@ -3213,7 +3307,7 @@ async function jiraQa(projectName, repo, key, mode = "qa") {
   // "Probar (QA)" doesn't wait for a catalog nobody asked for yet: it uses it only when it's already there.
   const setup = await qaSetup(projectName, mode === "qa" ? { cachedOnly: true } : { wait: 8000 }).catch(() => ({ playwright: [], skills: [] }));
   if (mode !== "qa" && !setup.playwright.length) throw new Error(L("Este proyecto no tiene configuración de Playwright"));
-  return qaTools(cfg).gather(key, { repos, mode, playwright: setup.playwright, skills: setup.skills.filter((x) => x.enabled).map((x) => x.name) });
+  return qaTools(cfg).gather(key, { repos, mode, playwright: setup.playwright, skills: setup.skills.filter((x) => x.enabled).map((x) => x.name), team: parseQaPlan(teamFor(projectName)?.skills || []) });
 }
 
 // ---------- "Listo para probar" and Playwright for QA (readiness.mjs) ----------
@@ -3596,11 +3690,15 @@ async function dependabotFiles({ checks, deploy, dir = "" }) {
   };
 }
 // fetch and push can take a while: async, so the rest of the panel keeps answering meanwhile.
-const gitLong = (cwd, ...args) => new Promise((resolve, reject) => {
+const gitLong = (cwd, ...args) => gitRun(cwd, args);
+// gitLong, with git's stderr as it comes when asked (its progress: "Updating files:  12% (5616/46434)").
+const gitRun = (cwd, args, onStderr) => new Promise((resolve, reject) => {
   // No prompts: a push that needs a password fails with git's message instead of hanging.
-  execFile("git", ["-C", cwd, ...args], { encoding: "utf8", timeout: 120_000, maxBuffer: 8 << 20, env: { ...process.env, GIT_TERMINAL_PROMPT: "0" } }, (err, stdout, stderr) => {
-    if (err) { err.message = String(stderr || err.message).trim(); reject(err); } else resolve(String(stdout).trim());
+  const child = execFile("git", ["-C", cwd, ...args], { encoding: "utf8", timeout: 120_000, maxBuffer: 8 << 20, env: { ...process.env, GIT_TERMINAL_PROMPT: "0" } }, (err, stdout, stderr) => {
+    if (err) { err.message = String(stderr || err.message).split(/[\r\n]+/).filter((l) => !/^(Updating files:|Preparing worktree)/.test(l.trim())).join("\n").trim() || err.message; reject(err); }
+    else resolve(String(stdout).trim());
   });
+  if (onStderr) child.stderr.on("data", onStderr);
 });
 async function dependabotApply(project, repoName, r, { checks, deploy }) {
   const st = await dependabotSetup(r);
@@ -4222,6 +4320,7 @@ const server = http.createServer(async (req, res) => {
       // logTotal and msgCount describe the whole log; the page asks for the rest when you want it.
       const tail = Number(url.searchParams.get("tail")) || 0;
       if (c.delivery?.prs?.length && Date.now() - (c.delivery.t || 0) > 60_000) handOver(c); // merged meanwhile? (answers later, as an event)
+      if (qaTask(c) && !c.archived && Date.now() - (c.delivery?.ticket?.t || 0) > 60_000) planQa(c);
       const log = tail > 0 ? c.log.slice(-tail) : c.log;
       const msgCount = c.log.reduce((n, e) => n + (e.t === "user" || e.t === "claude" ? 1 : 0), 0);
       return sendJSON(res, 200, { ...summary(c), draft: c.draft || null, agents: c.agents, ...(await chatGit(c)), log, logTotal: c.log.length, msgCount });
@@ -4531,6 +4630,24 @@ const server = http.createServer(async (req, res) => {
     return;
   }
   if (url.pathname === "/api/purge-worktrees") {
+    // One copy in the way of a new task ({project, repo, branch}): only when no open task uses it.
+    if (body.branch) {
+      let proj;
+      try { ({ target: proj } = projectTarget(String(body.project || ""), String(body.repo || ""))); }
+      catch (e) { return sendJSON(res, 400, { error: e.message }); }
+      const branch = String(body.branch);
+      if (!proj || !BRANCH_RE.test(branch)) return sendJSON(res, 400, { error: L("Nombre de rama no válido") });
+      const dir = copyDir(proj.path, branch);
+      const err = await inRepoQueue(proj.path, async () => {
+        if (!fs.existsSync(dir)) return "";
+        if (openIn(dir)) return L("Una tarea abierta usa esa copia");
+        try { await removeCopy(dir); } catch (e) { return L("No se borró: ") + short(e.message, 160); }
+        for (const c of chats.values()) if (c.worktree?.path === dir) { c.worktree = { ...c.worktree, repo: proj.path, removed: true }; save(c); }
+        return "";
+      });
+      invalidateGit();
+      return err ? sendJSON(res, 409, { error: err }) : sendJSON(res, 200, { ok: true });
+    }
     try { return sendJSON(res, 200, await purgeWorktrees()); }
     catch (e) { return sendJSON(res, 500, { error: short(e.message, 300) }); }
   }
@@ -4563,17 +4680,27 @@ const server = http.createServer(async (req, res) => {
       if (!branch) branch = `agent/${new Date().toISOString().slice(5, 10)}-${crypto.randomBytes(2).toString("hex")}`;
       if (!BRANCH_RE.test(branch)) return sendJSON(res, 400, { error: L("Nombre de rama no válido") });
       if (branch === proj.branch) return sendJSON(res, 409, { error: L("{b} ya está en la carpeta principal. Pon otra rama para la copia aparte.", { b: branch }) });
-      const dir = path.join(proj.path, ".claude", "worktrees", branch.replace(/[^A-Za-z0-9._-]+/g, "-"));
+      const dir = copyDir(proj.path, branch);
+      // The page that asked shows how far the checkout is ("Preparando workspace… 12%"), by its own token.
+      const prepare = /^[a-z0-9]{8,32}$/.test(String(body.prepare || "")) ? String(body.prepare) : "";
+      let shown = -1;
+      const progress = prepare ? (chunk) => {
+        for (const m of String(chunk).matchAll(/Updating files:\s+(\d{1,3})%/g)) {
+          const pct = Math.min(100, Number(m[1]));
+          if (pct !== shown) { shown = pct; broadcast({ type: "prepare", token: prepare, pct }); }
+        }
+      } : null;
       // Two `git worktree add` at once in the same repo fight over .git/config.lock and one fails:
       // queue them per repo (several "Que lo arregle Claude" clicks in a row).
       const err = await inRepoQueue(proj.path, async () => {
-        if (fs.existsSync(dir)) return L("Ya hay una copia aparte con esa rama");
+        if (fs.existsSync(dir)) return openIn(dir) ? L("Ya hay una copia aparte con esa rama")
+          : { error: L("Ya hay una copia aparte con esa rama, pero ninguna tarea abierta la usa. Bórrala desde los avisos (campana) y vuelve a intentarlo."), purge: { project: ws.name, repo: proj.name, branch } };
         const exists = (await git(proj.path, "rev-parse", "--verify", "--quiet", `refs/heads/${branch}`)).ok;
         // gitLong: checking out a big repo takes well over git()'s 4 s, and a killed checkout leaves a half-made copy.
-        try { await gitLong(proj.path, "worktree", "add", "--quiet", ...(exists ? [dir, branch] : ["-b", branch, dir])); return ""; }
+        try { await gitRun(proj.path, ["worktree", "add", ...(prepare ? [] : ["--quiet"]), ...(exists ? [dir, branch] : ["-b", branch, dir])], progress); return ""; }
         catch (e) { return "git: " + short(e.message, 300); }
       });
-      if (err) return sendJSON(res, 409, { error: err });
+      if (err) return sendJSON(res, 409, typeof err === "string" ? { error: err } : err);
       try {
         const local = path.join(proj.path, ".claude", "settings.local.json");
         if (fs.existsSync(local)) { fs.mkdirSync(path.join(dir, ".claude"), { recursive: true }); fs.copyFileSync(local, path.join(dir, ".claude", "settings.local.json")); }
@@ -4868,7 +4995,7 @@ const server = http.createServer(async (req, res) => {
     if (body.nearLimit !== (panelConfig.suggestNearLimit === true)) {
       saveConfig({ suggestNearLimit: body.nearLimit });
       // It is set when Claude Code starts: idle tasks start again with their next message; busy ones keep theirs until they close.
-      for (const c of chats.values()) { const rt = runtime.get(c.id); if (rt && c.status === "idle" && !rt.bg.length) rt.input.close(); }
+      for (const c of chats.values()) { const rt = runtime.get(c.id); if (rt && c.status === "idle" && !runningNow(c).procs) rt.input.close(); }
     }
     return sendJSON(res, 200, { ok: true, nearLimit: body.nearLimit });
   }
@@ -5129,6 +5256,13 @@ const server = http.createServer(async (req, res) => {
     return sendJSON(res, 200, { ok: true });
   }
 
+  // A QA task's verdict, from its two buttons: the ticket goes where the team document says.
+  if (action === "qa-result") {
+    if (!qaTask(chat) || !["ok", "fail"].includes(body.result)) return sendJSON(res, 400, { error: "bad request" });
+    try { return sendJSON(res, 200, await qaResult(chat, body.result)); }
+    catch (e) { return sendJSON(res, 502, { error: short(e.message, 300) }); }
+  }
+
   if (action === "quality" && parts.length === 5) {
     try { return sendJSON(res, 200, await qualityAction(chat, parts[4], body)); }
     catch (e) { return sendJSON(res, e.message === "not found" ? 404 : 400, { error: short(e.message, 300) }); }
@@ -5179,16 +5313,45 @@ const server = http.createServer(async (req, res) => {
   if (action === "stop") {
     // Stop means stop: the messages still queued behind the turn are dropped too, instead of running next.
     const rt = runtime.get(chat.id);
+    if (rt) rt.cutting = false;
     const gone = new Set(rt?.input.dropAll());
     for (const [u, id] of held) if (id === chat.id) { held.delete(u); gone.add(u); }
     if (rt) {
+      const turnOver = chat.awaitingAgents;
       const r = await rt.q.interrupt({ cancelQueued: true }).catch(() => null);
       for (const u of r?.cancelled || []) gone.add(u);
+      // The turn had already ended and only background work was left: that is what there is to stop.
+      if (turnOver && chat.awaitingAgents) {
+        const ids = (rt.live || Object.values(chat.agents || {}).filter((a) => a.status === "running" && a.taskId).map((a) => ({ task_id: a.taskId }))).filter((t) => !t.ambient).map((t) => t.task_id);
+        const stopped = new Set();
+        await Promise.all(ids.map((id) => rt.q.stopTask(id).then(() => stopped.add(id), () => {})));
+        if (rt.live) rt.live = rt.live.filter((t) => !stopped.has(t.task_id));
+        for (const a of Object.values(chat.agents || {})) if (stopped.has(a.taskId)) agentEnd(a, "stopped");
+        // Claude may have started a turn meanwhile: then its own end settles the task.
+        if (chat.awaitingAgents && runtime.get(chat.id) === rt) { clearTimeout(rt.settleTimer); settleChat(chat); armIdle(chat); }
+      }
     }
     let n = 0;
     for (const e of chat.log) if (e.queued && gone.has(e.uuid)) { unsent(chat, e); n++; }
     touch(chat, { t: "system", icon: "stop", text: n ? L("Parado por ti. {n} mensaje(s) en cola sin enviar.", { n }) : L("Parado por ti") });
     return sendJSON(res, 200, { ok: true, unsent: n });
+  }
+
+  // "Enviar ya": cuts what Claude is doing so it reads every queued message now, in order.
+  if (action === "sendnow") {
+    const rt = runtime.get(chat.id), waiting = chat.log.filter((e) => e.queued);
+    if (!waiting.length) return sendJSON(res, 409, { error: L("No hay mensajes en cola: Claude ya los ha leído.") });
+    if (!rt || rt.retired || waiting.some((e) => held.has(e.uuid))) return sendJSON(res, 409, { error: L("La tarea está arrancando: los mensajes salen en cuanto esté lista.") });
+    // A second click must not cut the turn that is about to read them.
+    if (rt.cutting || waiting.some((e) => rt.forced?.has(e.uuid))) return sendJSON(res, 409, { error: L("Claude ya está recibiendo los mensajes en cola.") });
+    rt.cutting = true;
+    rt.forced = new Set(waiting.map((e) => e.uuid));
+    try { await rt.q.interrupt(); } catch {
+      rt.cutting = false; rt.forced = null;
+      return sendJSON(res, 502, { error: L("No se pudo cortar lo que Claude está haciendo. Los mensajes siguen en cola.") });
+    }
+    touch(chat, { t: "system", icon: "zap", text: L("Cortado por ti para enviar ya {n} mensaje(s) en cola", { n: waiting.length }) });
+    return sendJSON(res, 200, { ok: true });
   }
 
   // A message sent while Claude works, taken back before Claude reads it. Its text goes back to the message box.

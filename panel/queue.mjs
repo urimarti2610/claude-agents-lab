@@ -10,3 +10,7 @@ export function readUuids(msg) {
   if (msg.type !== "assistant" && msg.type !== "result") return [];
   return msg.user_message_uuids || (msg.user_message_uuid ? [msg.user_message_uuid] : []);
 }
+
+// "Enviar ya" interrupts the turn so Claude reads the queue at once. The interrupted turn ends with an error of its own,
+// which is not a failed task: the next turn, with the queued messages, starts right after it.
+export const cutTurn = (msg) => msg.type === "result" && msg.subtype === "error_during_execution";

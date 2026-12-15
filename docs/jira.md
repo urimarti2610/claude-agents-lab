@@ -157,6 +157,36 @@ real emails), doesn't comment on or move the issue or the PRs unless you ask, an
 To test an open PR's code, Claude fetches its branch into the copy (`git fetch origin <branch>`, `git switch --detach FETCH_HEAD`).
 Archiving the task deletes its folder; one gathered but never started is deleted a day later.
 
+### The team's steps and the result
+
+The team document says how QA works, under its **QA** section (the template in Preferences → Equipo has it):
+
+```markdown
+## QA
+
+### Cómo probamos un ticket
+- Probar A, B y C
+- Dejar las pruebas en el ticket
+- OK → Ready for Deployment
+- Error → To Do
+```
+
+The bullets are the steps. The two results can also be written as *ok? -> pasar a …*, *Si falla, devolverlo a …*, *If it
+passes, move it to …* or table rows. Every heading in the QA section is also a Claude skill for whoever has the QA role;
+if the one with the results has no bullets, the other headings are the steps.
+
+A *Test (QA)* task then shows, above the message box:
+
+- **When QA is done**: the steps, the ticket's status now and a button per result (*OK → Ready for Deployment*, *Error → To Do*).
+- The button moves the ticket in Jira. The person decides: Claude only says in its report whether the result is OK or Error.
+- A ticket still in *Ready for QA* goes through *In QA* on its way. Any other status in between is not skipped: the ticket
+  stays and the panel says why.
+- Without an *OK → …* line, the status after QA in the team's workflow is used (no button if Jira moves it there). Without
+  an *Error → …* line, or with a status this Jira doesn't have, the strip says so and links the document.
+
+Claude gets the section's text in `INDEX.md`, and it comes before the steps above. The strip needs a team document; e2e
+tasks don't have it.
+
 ## Triage of the team's board (EM, PM)
 
 Choose the team's board in Preferences → Equipo. The **Triaje** button in the Proyecto tab lists what's pending on it: the backlog when the board has sprints (Jira Agile `/board/{id}/backlog`), otherwise every open issue on the board. Epics are left out.

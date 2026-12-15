@@ -231,6 +231,11 @@ Ramas, título, descripción, quién revisa, cuándo se hace merge.
 ### Cómo probamos un ticket
 Qué se prueba, en qué entorno, cómo se reportan los fallos.
 
+- Probar cada criterio de aceptación en el entorno del PR
+- Dejar las pruebas (capturas, vídeo) en el ticket
+- OK → Ready for Deployment
+- Error → To Do
+
 ## EM
 
 ### Cómo preparamos la daily

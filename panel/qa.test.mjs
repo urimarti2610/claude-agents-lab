@@ -221,3 +221,13 @@ test("e2e tasks: same files, their own steps, a short message with the Playwrigh
   assert.equal(qa.modeOf("../x"), null);
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test("with the team's way of testing: its words in INDEX.md, and the message says it comes first", async () => {
+  const team = { title: "Cómo probamos", body: "- probar A\n- OK → Ready for Deployment", steps: ["probar A"], ok: "Ready for Deployment", fail: "" };
+  const qa = createQa({ dir: tmp(), site: SITE, jira: fakeJira().jira, gh: fakeGh().gh });
+  const r = await qa.gather("UM-7", { repos: ["acme/um-web"], team }), index = fs.readFileSync(path.join(r.folder, "INDEX.md"), "utf8");
+  assert.match(index, /## Cómo prueba el equipo: Cómo probamos/); assert.match(index, /OK → Ready for Deployment/); assert.match(index, /No muevas el ticket/);
+  assert.match(r.text, /cómo prueba el equipo/);
+  const plain = await qa.gather("UM-7", { repos: ["acme/um-web"] });
+  assert.doesNotMatch(plain.text + fs.readFileSync(path.join(plain.folder, "INDEX.md"), "utf8"), /prueba el equipo/);
+});
