@@ -1,7 +1,8 @@
 // What runs by itself: saving before closing, self-update, syncing documents, watching GitHub and the Claude account.
 // Importing a module never starts anything; server.mjs calls these.
 import { readJSON, short } from "./util.mjs";
-import { flushSaves } from "./chats.mjs";
+import { flushSaves, purgeOldArchived } from "./chats.mjs";
+import { panelConfig } from "./config.mjs";
 import { busyChats, loadVersion, restartSelf, runUpdate, update } from "./update.mjs";
 import { CONTEXT_EVERY, contextSweep, loadMe, refreshProjectTeams } from "./teams.mjs";
 import { ACCOUNT_FILE, account, forgetAccount } from "./usage-plan.mjs";
@@ -31,6 +32,10 @@ export function startJobs() {
 
   if (readJSON(ACCOUNT_FILE, {}).key !== account.key()) forgetAccount(); // switched while the panel was closed
   setInterval(() => account.check(), 3000).unref();
+
+  const oldArchived = () => { const n = purgeOldArchived(panelConfig.archiveDays ?? 30); if (n) console.log(`Archivadas viejas: ${n} borradas`); };
+  setTimeout(oldArchived, 10_000);
+  setInterval(oldArchived, 6 * 3600_000).unref();
 
   setTimeout(() => reviewSweep().catch(() => {}), 45_000);
   setInterval(() => reviewSweep().catch(() => {}), 5 * 60_000);

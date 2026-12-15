@@ -2,7 +2,7 @@
 import fs from "node:fs";
 import { offerWaits } from "../auto-model.mjs";
 import { modelsCache } from "../caches.mjs";
-import { runtime, touch } from "../chats.mjs";
+import { deleteChat, runtime, touch } from "../chats.mjs";
 import { listStyles } from "../claude-info.mjs";
 import { purgeWorktrees } from "../copies.mjs";
 import { handOver, sessionKept } from "../delivery-flow.mjs";
@@ -134,6 +134,16 @@ export const actions = {
     }
     purgeUploads();
     return sendJSON(res, 200, { ok: true, kept });
+  },
+  // Only an archived task. Its copy goes first (one with changes stays on disk: the task is no longer there to open it).
+  async delete({ res, chat }) {
+    if (!chat.archived) return sendJSON(res, 409, { error: L("task_settings.only_archived_can_be_deleted") });
+    if (chat.worktree?.path && !chat.worktree.removed) {
+      try { await purgeWorktrees({ only: chat.worktree.path, closing: chat.id }); } catch {}
+    }
+    deleteChat(chat.id);
+    purgeUploads();
+    return sendJSON(res, 200, { ok: true });
   },
   async unarchive({ res, chat }) {
     // Its copy was removed with "Borrar copias": make it again from its branch, at the same place.

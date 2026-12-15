@@ -11,6 +11,7 @@ $("#pRootBtn").onclick = () => pickRoot();
 $("#pSetup").onclick = () => { $("#prefsDlg").close(); openSetup(); };
 $("#pSave").onclick = async () => {
   await saveSuggest();
+  await saveArchiveDays();
   await saveProjLang();
   await saveProjDoc();
   prefs = { model: $("#pModel").value, autoModel: $("#pAuto").value, autoAccept: $("#pAutoAccept").value === "auto", effort: $("#pEffort").value, mode: $("#pMode").value, worktree: $("#pWorktree").value, plus: $("#pPlus").value, merge: $("#pMerge").value, mascot: $("#pMascot").value === "on" };

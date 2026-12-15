@@ -61,6 +61,7 @@ async function loadArchived() {
   box.replaceChildren();
   if (!list.length) box.append(el("div", "blank", L("new_task.no_archived_tasks")));
   for (const x of list) {
+    const row = el("div", "sessrow");
     const b = el("button", "sess"); b.type = "button";
     const ic = el("span", "identicon"); identicon(ic, x.project);
     const mid = el("div");
@@ -70,7 +71,23 @@ async function loadArchived() {
     b.append(ic, mid, el("span", "go", L("common.view")));
     // Opens it read only; the "Reactivar" bar where the message box goes unarchives it.
     b.onclick = () => { $("#dlg").close(); openChat(x.id); };
-    box.append(b);
+    // Two clicks, like "Borrar copias": it deletes the conversation for good.
+    const del = el("button", "btn sm danger"); del.type = "button"; del.append(oct("x"), document.createTextNode(L("new_task.delete")));
+    del.title = L("new_task.delete_task");
+    del.onclick = async () => {
+      if (del.dataset.armed !== "1") {
+        del.dataset.armed = "1"; del.lastChild.textContent = L("new_task.delete_task_click_again");
+        clearTimeout(del._t); del._t = setTimeout(() => { del.dataset.armed = ""; del.lastChild.textContent = L("new_task.delete"); }, 6000);
+        return;
+      }
+      clearTimeout(del._t); del.disabled = true;
+      try { await api(`/api/chats/${x.id}/delete`, {}); }
+      catch (e) { del.disabled = false; del.dataset.armed = ""; del.lastChild.textContent = L("new_task.delete"); return toast(e.message, 5000, "error"); }
+      toast(L("new_task.task_deleted"));
+      await refreshState(); loadArchived();
+    };
+    row.append(b, del);
+    box.append(row);
   }
 }
 // Copies (worktrees) archiving couldn't delete (changes not committed): remove them in one go once they're clean.
