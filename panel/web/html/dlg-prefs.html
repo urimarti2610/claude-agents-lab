@@ -76,6 +76,7 @@
         <section role="tabpanel" id="ppProjects" aria-labelledby="ptProjects" hidden>
           <div class="psec"><h3>{{common.projects}}</h3><p>{{preferences.per_project_language_claude_publishes}}</p></div>
           <div class="pmount"><button class="btn sm" type="button" id="pMount">{{preferences.set_up_project_document}}</button><small>{{preferences.someone_joining_team_looks_repos}}</small></div>
+          <div class="pmount"><button class="btn sm" type="button" id="pNewDoc">{{newdoc.create_project_document_button}}</button><small>{{newdoc.new_project_no_document}}</small></div>
           <div class="pcard" id="pProjects"></div>
         </section>
         <section role="tabpanel" id="ppTeam" aria-labelledby="ptTeam" hidden>
@@ -115,6 +116,11 @@
                 <div class="md"><p>{{preferences.done_i_added}} <code>{{preferences.export_csv}}</code> {{preferences.button_above_table_respects_filters}}</p><p>{{preferences.tests_pass_ive_opened_pr}}</p></div>
               </div>
               <button class="linkbtn" type="button" id="pTextReset" style="justify-self:start">{{preferences.back_usual_text}}</button></div>
+            <div class="prow"><div class="plbl"><b>{{preferences.panel_spacing}}</b><small>{{preferences.panel_spacing_hint}}</small></div>
+              <div class="pctl"><span class="jseg" role="group" aria-label="{{preferences.panel_spacing}}" id="pPane">
+                <button type="button" class="jscope" data-d="compact" aria-pressed="false">{{preferences.compact}}</button>
+                <button type="button" class="jscope" data-d="comfy" aria-pressed="false">{{preferences.comfortable}}</button>
+                <button type="button" class="jscope" data-d="wide" aria-pressed="false">{{preferences.spacious}}</button></span></div></div>
           </div>
           <div class="pcard">
             <div class="prow"><div class="plbl"><label for="pArchiveDays">{{preferences.delete_archived_after}}</label><small>{{preferences.archived_deleted_by_itself_hint}}</small></div>

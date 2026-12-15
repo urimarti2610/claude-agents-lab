@@ -1,0 +1,28 @@
+  /* writing a new project's document: one question per step */
+  #newDocDlg h3 { margin: 0; font-size: 16px; }
+  #newDocDlg .main > p { margin: 0; font-size: 13px; color: var(--fg-muted); }
+  #newDocDlg .main { align-content: start; min-height: 300px; }
+  #newDocDlg .main > * { min-width: 0; }
+  #newDocDlg textarea { width: 100%; resize: vertical; min-height: 64px; }
+  #newDocDlg .ndrows { display: grid; gap: 10px; }
+  #newDocDlg .ndrow { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
+  #newDocDlg .ndrow input { flex: 3 1 200px; min-width: 0; width: auto; }
+  #newDocDlg .ndrow input.ndname { flex: 2 1 130px; }
+  #newDocDlg .ndrow select { flex: 0 1 150px; width: auto; }
+  #newDocDlg .ndrow small { flex: 1 0 100%; font-size: 12px; color: var(--fg-muted); overflow-wrap: anywhere; }
+  #newDocDlg .ndrow small:empty { display: none; }
+  #newDocDlg .ndrow small.ok { color: var(--success); }
+  #newDocDlg .ndrow small.err, #newDocDlg .ndout { color: var(--danger); }
+  #newDocDlg .ndout { margin: 0; padding: 0 16px 12px; font-size: 13px; overflow-wrap: anywhere; }
+  #newDocDlg .main > .btn { justify-self: start; }
+  #newDocDlg .ndepics { border: 1px solid var(--border); border-radius: 6px; max-height: 220px; overflow: auto; padding: 4px 12px; font-size: 13px; }
+  #newDocDlg .ndepics label { display: flex; gap: 8px; align-items: baseline; padding: 5px 0; overflow-wrap: anywhere; }
+  #newDocDlg .ndepics .jnote { padding: 6px 0; }
+  #newDocDlg .ndpick { display: flex; flex-wrap: wrap; gap: 6px; }
+  #newDocDlg .ndpick button { display: inline-flex; gap: 6px; align-items: center; max-width: 100%; }
+  #newDocDlg pre { margin: 0; padding: 12px; max-height: 260px; overflow: auto; border: 1px solid var(--border); border-radius: 6px; background: var(--canvas-subtle); font: 12px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+  @media (max-width: 720px) {
+    #newDocDlg .steps li { flex: none; }
+    #newDocDlg .steps li[aria-current="step"] { flex: 1; }
+    #newDocDlg .steps li:not([aria-current="step"]) span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  }

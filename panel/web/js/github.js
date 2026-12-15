@@ -39,7 +39,7 @@ async function refreshGh(fresh) {
   $("#cntGh").title = L("github.n_open_prs", { n: g.prs.length }) + (failing ? L("github.n_red_checks", { n: failing }) : "") + (g.issues?.length ? L("github.n_open_issues", { n: g.issues.length }) : "") + (g.security?.code?.alerts?.length || g.security?.secrets?.alerts?.length || alerts.length ? L("github.n_security_alerts", { n: alerts.length + (g.security?.code?.alerts?.length || 0) + (g.security?.secrets?.alerts?.length || 0) }) : "");
 
   // Pull requests
-  if (prSelFor !== ghFor) { prSel.clear(); prSelFor = ghFor; }
+  if (prSelFor !== ghFor) { prSel.clear(); prSelFor = ghFor; prPicking = false; }
   for (const n of [...prSel]) if (!g.prs.some((p) => p.number === n)) prSel.delete(n);
   bulkCtx = { g, project, repo };
   const prBox = [];
@@ -49,10 +49,10 @@ async function refreshGh(fresh) {
   const myBranch = inView && repoDataFor === cur.id ? inView.branch : !ghRepoName || ghRepoOf(cur) === ghRepoName ? cur.worktree?.branch || cur.branch : "";
   const prRows = [];
   for (const p of g.prs) {
-    const row = el("div", "gpr" + (multi ? " pick" : ""));
+    const row = el("div", "gpr" + (multi && prPicking ? " pick" : ""));
     row.dataset.by = p.author || ""; row.dataset.find = ghFold(["#" + p.number, p.title, p.branch, p.jiraKey, p.author].join(" ")); prRows.push([row, p]);
     const top = el("div", "gtop");
-    const pick = el("input", "prsel"); pick.hidden = !multi; pick.type = "checkbox"; pick.checked = prSel.has(p.number);
+    const pick = el("input", "prsel"); pick.hidden = !(multi && prPicking); pick.type = "checkbox"; pick.checked = prSel.has(p.number);
     pick.setAttribute("aria-label", L("github.select_n", { n: p.number }));
     pick.onchange = () => { pick.checked ? prSel.add(p.number) : prSel.delete(p.number); renderBulk(); };
     top.append(pick, gchip(p.draft ? "muted" : "ok", p.draft ? "pencil" : "git-pull-request", L(p.draft ? "common.draft_2" : "common.open")), extLink(p.url, "#" + p.number));
@@ -70,9 +70,8 @@ async function refreshGh(fresh) {
       ci: { ...c, state: !c.total ? "none" : c.fail ? "failure" : c.pending ? "pending" : "success" }, conflicts: p.state === "DIRTY" }));
     const note = STATE_NOTE[p.state] && p.state !== "DRAFT" && p.state !== "DIRTY" ? el("div", "jnote", STATE_NOTE[p.state]) : null;
 
-    // Two fixed rows, so the buttons don't land wherever the width lets them: what GitHub does now
-    // (merge, update branch; "Ver cambios" always at its right end), then what a Claude task does.
-    const btns = el("div", "gbtns"), claude = el("div", "gbtns gclaude");
+    // All the buttons in one line: what GitHub does now (merge, update branch), then what a Claude task does.
+    const btns = el("div", "gbtns");
     // Blocked by branch protection, but an admin can merge anyway (gh pr merge --admin).
     const bypass = p.state === "BLOCKED" && g.canBypass;
     const label = bypass ? L("github.merge_bypass") : "Merge";
@@ -129,10 +128,10 @@ async function refreshGh(fresh) {
         p.review === "CHANGES_REQUESTED" && L("github.changes_requested_review_see_gh", { n: p.number })].filter(Boolean).join("; ");
       fix.onclick = () => ghFixTask(project, repo, fix, L("github.fix_pr_n_t", { n: p.number, t: p.title }),
         L("github.pr_n_b_repo_cant", { n: p.number, b: p.branch, repo: g.repo, why }), [prKey]);
-      claude.append(fix);
+      btns.append(fix);
     }
     if (p.unresolved) {
-      const ans = el("button", "btn sm"); ans.type = "button"; ans.append(oct("sparkle-fill"), document.createTextNode(L("github.address_comments")));
+      const ans = el("button", "btn sm"); ans.type = "button"; ans.append(oct("comment-discussion"), document.createTextNode(L("github.address_comments")));
       ans.title = L("github.sends_unresolved_review_comments_task");
       ans.onclick = async () => {
         ans.disabled = true;
@@ -145,7 +144,7 @@ async function refreshGh(fresh) {
         else ghFixTask(project, repo, ans, L("github.pr_n_comments_t", { n: p.number, t: p.title }),
           msg + "\n\n" + L("github.folder_separate_copy_switch_prs", { n: p.number, b: p.branch }), [prKey]);
       };
-      claude.append(ans);
+      btns.append(ans);
     }
     const more = el("button", "linkbtn gmore", L(ghOpen.has(p.number) ? "common.hide" : "github.show_changes")); more.type = "button";
     top.append(more);
@@ -192,8 +191,8 @@ async function refreshGh(fresh) {
     // It loads later than the rest, so it goes under the buttons: showing up must not move them.
     const copTask = p.branch === myBranch && chatForBranch(p.branch);
     const cop = copTask ? copilotBlock(project, repo, g, p, copTask) : null;
-    row.append(top, title, meta, ...(note ? [note] : []), ...(prOwn ? [prOwn] : []), btns, ...(claude.childElementCount ? [claude] : []), ...(cop ? [cop] : []), detail);
-    prBox.push(row);
+    row.append(top, title, meta, ...(note ? [note] : []), ...(prOwn ? [prOwn] : []), btns, ...(cop ? [cop] : []), detail);
+    prBox.push(row); ghTabsFitter.observe(btns);
   }
   // A branch with work but no PR yet: one click asks its agent to open it.
   if (myBranch && myBranch !== g.defaultBranch && !g.prs.some((p) => p.branch === myBranch) && !cur.pseudo && (inView || cur.isRepo !== false)) {
@@ -536,6 +535,7 @@ stickyBars.observe($("#memory .sbtabs"));
 let ghTab = localStorage.getItem("panelGhTab") || "prs";
 const GH_TAB_ICON = { prs: "git-pull-request", issues: "issue-opened", runs: "play", repo: "repo", sec: "shield-check" };
 // Widest layout that fits in one row: every name, then only the open tab's name, then icons only.
+// A PR's buttons use it too: .compact leaves the secondary buttons as just their icon.
 function ghTabsFit(bar) {
   bar.classList.remove("compact", "icons");
   for (const c of ["compact", "icons"]) { if (bar.scrollWidth <= bar.clientWidth) return; bar.classList.add(c); }

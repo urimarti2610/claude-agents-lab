@@ -8,6 +8,7 @@
     </nav>
     <div class="main" id="archPane" hidden>
       <p class="muted" style="margin:0">{{new_task.tasks_archived_newest_first_open}}</p>
+      <button class="btn sm danger" type="button" id="archDelAll" style="justify-self:end" hidden><span data-oct="x"></span><span>{{new_task.delete_all}}</span></button>
       <div id="archWt" class="archwt" hidden></div>
       <div id="archList" class="importlist"></div>
     </div>

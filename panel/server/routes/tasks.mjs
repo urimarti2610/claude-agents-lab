@@ -4,9 +4,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { chats, runtime, save, summary } from "../chats.mjs";
 import { listCommands, listModels } from "../claude-info.mjs";
-import { archivedWorktrees, copyDir, inRepoQueue, openIn, purgeWorktrees, removeCopy } from "../copies.mjs";
+import { archivedWorktrees, copyDir, deleteArchived, inRepoQueue, openIn, purgeWorktrees, removeCopy } from "../copies.mjs";
 import { handOver, planQa, qaTask } from "../delivery-flow.mjs";
 import { broadcast } from "../events.mjs";
+import { purgeUploads } from "../files.mjs";
 import { chatGit, gitAction } from "../git-state.mjs";
 import { BRANCH_RE, git, gitRun } from "../git.mjs";
 import { sendJSON } from "../http.mjs";
@@ -95,6 +96,21 @@ export const post = {
     }
     try { return sendJSON(res, 200, await purgeWorktrees()); }
     catch (e) { return sendJSON(res, 500, { error: short(e.message, 300) }); }
+  },
+  // Deletes for good the archived tasks the person had on screen ({ids}); one archived or reactivated since then stays.
+  async "/api/delete-archived"({ res, body }) {
+    if (!Array.isArray(body.ids)) return sendJSON(res, 400, { error: L("panel.invalid_value") });
+    let deleted = 0;
+    const kept = new Map();
+    for (const id of body.ids) {
+      const chat = chats.get(id);
+      if (!chat?.archived) continue;
+      const r = await deleteArchived(chat);
+      if (r.deleted) deleted++;
+      for (const k of r.kept) kept.set(k.path, k);
+    }
+    purgeUploads();
+    return sendJSON(res, 200, { deleted, kept: [...kept.values()] });
   },
   // New task
   async "/api/chats"({ res, body }) {

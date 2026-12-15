@@ -9,7 +9,7 @@ import path from "node:path";
 import { spawn } from "node:child_process";
 
 const { createChat } = await import("../new-chat.mjs");
-const { runtime } = await import("../chats.mjs");
+const { chats, runtime } = await import("../chats.mjs");
 const { copyDir, purgeWorktrees, removeCopy } = await import("../copies.mjs");
 const { refreshProjects } = await import("../projects.mjs");
 const { closePort } = await import("../ports.mjs");
@@ -58,6 +58,22 @@ test("archiving removes the copy, keeps one with changes, and never one an open 
   assert.ok(fs.existsSync(other.cwd) && fs.existsSync(dirty.cwd));
   assert.equal((await post(`/api/chats/${done.id}/unarchive`)).status, 200);
   assert.equal(read(done.cwd, "a.txt"), "one\n", "brought back from its branch");
+});
+
+test("deleting all archived tasks: only the ones listed, never an open one, and copies with changes stay", async () => {
+  const root = repo("wipe");
+  const task = (branch) => { const dir = copy(root, branch); return createChat({ name: "wipe", path: dir }, branch, "default", { worktree: { path: dir, branch } }); };
+  const [clean, dirty, open, later] = ["w-clean", "w-dirty", "w-open", "w-later"].map(task);
+  fs.writeFileSync(path.join(dirty.cwd, "a.txt"), "work\n");
+  for (const c of [clean, dirty, later]) await post(`/api/chats/${c.id}/archive`);
+  assert.equal((await post("/api/delete-archived")).status, 400, "no list, nothing deleted");
+  const r = (await post("/api/delete-archived", { ids: [clean.id, dirty.id, open.id, "nope"] })).json();
+  assert.equal(r.deleted, 2);
+  assert.deepEqual(r.kept.map((k) => k.path), [dirty.cwd]);
+  assert.deepEqual([clean, dirty, open, later].map((c) => chats.has(c.id)), [false, false, true, true]);
+  assert.equal(read(dirty.cwd, "a.txt"), "work\n");
+  assert.ok(fs.existsSync(open.cwd));
+  assert.match(git(root, "branch"), /w-clean/, "its branch stays");
 });
 
 test("switching branch with changes: the person chooses, and only discard loses them", async () => {

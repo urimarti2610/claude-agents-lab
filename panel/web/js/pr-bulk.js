@@ -1,5 +1,15 @@
 // ---------- several PRs at once: direct actions (gh) or a task for Claude ----------
 const prSel = new Set(); let prSelFor = null, bulkCtx = null, bulkBusy = false;
+// The checkboxes only show after "Bulk actions": the list stays clean until you want several at once.
+let prPicking = false;
+function setPrPicking(on) {
+  prPicking = on; if (!on) prSel.clear();
+  for (const [row, p] of ghPrRows.rows) {
+    row.classList.toggle("pick", on);
+    const cb = row.querySelector(".prsel"); cb.hidden = !on; cb.checked = prSel.has(p.number);
+  }
+  renderBulk();
+}
 const bulkBox = el("div", "gbulk"); bulkBox.setAttribute("role", "region"); bulkBox.setAttribute("aria-label", L("github_bulk.actions_selected_prs"));
 function bulkButton(label, icon, fn, { danger, confirm } = {}) {
   const b = el("button", "btn sm" + (danger ? " danger" : "")); b.type = "button";
@@ -26,11 +36,20 @@ function renderBulk() {
   const sel = g.prs.filter((p) => prSel.has(p.number));
   bulkBox.replaceChildren();
   bulkBox.classList.toggle("idle", !sel.length);
+  if (!prPicking) {
+    const go = el("button", "btn sm"); go.type = "button"; go.append(oct("checklist"), document.createTextNode(L("github_bulk.bulk_actions")));
+    go.onclick = () => { setPrPicking(true); bulkBox.querySelector("input")?.focus(); };
+    bulkBox.append(go);
+    return;
+  }
   const head = el("div", "gbtns");
   const all = el("input"); all.type = "checkbox"; all.checked = sel.length === g.prs.length; all.indeterminate = sel.length > 0 && sel.length < g.prs.length;
   all.setAttribute("aria-label", L("github_bulk.select_all"));
   all.onchange = () => { all.checked ? g.prs.forEach((p) => prSel.add(p.number)) : prSel.clear(); refreshGh(); };
   head.append(all, el("b", null, sel.length ? L(sel.length === 1 ? "github_bulk.n_selected" : "github_bulk.n_selected_2", { n: sel.length }) : L("github_bulk.select_several")));
+  const stop = el("button", "linkbtn gstop", L("github_bulk.stop_selecting")); stop.type = "button";
+  stop.onclick = () => setPrPicking(false);
+  head.append(stop);
   bulkBox.append(head);
   if (!sel.length) return;
   const n = sel.length, list = sel.map((p) => "#" + p.number).join(" ");

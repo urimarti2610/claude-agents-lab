@@ -1,7 +1,7 @@
 // The tasks' own copies of a repo (git worktrees): where they go, and deleting them.
 import fs from "node:fs";
 import path from "node:path";
-import { chats, runtime, save } from "./chats.mjs";
+import { chats, deleteChat, runtime, save } from "./chats.mjs";
 import { git, gitLong } from "./git.mjs";
 import { L } from "./i18n.mjs";
 import { invalidateGit } from "./projects.mjs";
@@ -71,6 +71,17 @@ export async function purgeWorktrees({ only, closing } = {}) {
   }
   if (removed.length) invalidateGit();
   return { removed, kept };
+}
+// Deletes an archived task for good. Its copy goes first; one with changes stays on disk and is returned (the task is
+// no longer there to open it).
+export async function deleteArchived(chat) {
+  let kept = [];
+  if (chat.worktree?.path && !chat.worktree.removed) {
+    try { ({ kept } = await purgeWorktrees({ only: chat.worktree.path, closing: chat.id })); } catch {}
+  }
+  if (!chat.archived) return { deleted: false, kept: [] }; // reactivated meanwhile
+  deleteChat(chat.id);
+  return { deleted: true, kept };
 }
 // Where a new task's copy for this branch goes.
 export const copyDir = (repoPath, branch) => path.join(repoPath, ".claude", "worktrees", branch.replace(/[^A-Za-z0-9._-]+/g, "-"));
