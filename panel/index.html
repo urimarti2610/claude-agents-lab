@@ -393,6 +393,16 @@
     cursor: pointer; text-align: left; width: 100%; background: none; font: inherit; color: inherit; }
   .task:hover { background: var(--row-hover); }
   .taskrow { position: relative; }
+  /* A task on its way (Jira, then its copy): not a button yet, with a bar of how far its checkout is. */
+  .task.pending { cursor: default; color: var(--fg-muted); }
+  .task.pending:hover { background: none; }
+  .pbar { height: 3px; margin-top: 6px; border-radius: 2px; background: var(--border-muted); overflow: hidden; }
+  .pbar > i { display: block; height: 100%; background: var(--accent); transition: width .3s; }
+  .pbar.wait > i { width: 30% !important; animation: pbarSlide 1.2s ease-in-out infinite; }
+  @keyframes pbarSlide { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+  .jissue.making { color: var(--fg-muted); }
+  .jissue.making .jtop { color: var(--fg-muted); }
+  @media (prefers-reduced-motion: reduce) { .pbar.wait > i { animation: none; } }
   /* A task that just sent a notice pulses until opened. */
   @keyframes notifyPulse { 0%, 100% { background: var(--attention-subtle); box-shadow: inset 3px 0 0 var(--attention); } 50% { background: transparent; box-shadow: inset 3px 0 0 transparent; } }
   .task.notify { animation: notifyPulse 1.4s ease-in-out infinite; }
@@ -2712,6 +2722,9 @@ const EN = {
   "Activar y abrir PR": "Turn on and open PR",
   "Activando…": "Turning on…",
   "Creando tarea…": "Creating task…",
+  "Creando…": "Creating…",
+  "Creando en Jira…": "Creating in Jira…",
+  "Preparando workspace… {n}%": "Preparing workspace… {n}%",
   "Dependabot ya estaba al día.": "Dependabot was already up to date.",
   "PR de Dependabot abierto.": "Dependabot PR opened.",
   "Activa alertas y parches de seguridad, deja a Actions aprobar PR, crea la etiqueta needs-review y abre un PR con .github/dependabot.yml y el flujo de auto-merge.": "Turns on security alerts and updates, lets Actions approve PRs, creates the needs-review label and opens a PR with .github/dependabot.yml and the auto-merge workflow.",
@@ -4366,6 +4379,23 @@ async function refreshUsage() {
 }
 
 // ---------- task list ----------
+// Tasks on their way, shown until the server has them: "Creando…" (Jira), then "Preparando workspace… N%" (its copy).
+// token -> { project, title, key, pct }; pct comes from the server's "prepare" events.
+const pendingTasks = new Map();
+function pendingSet(token, v) {
+  if (v) pendingTasks.set(token, { ...pendingTasks.get(token), ...v }); else pendingTasks.delete(token);
+  renderSide();
+}
+function pendingRow(t) {
+  const row = el("div", "task pending"); row.setAttribute("role", "status"); row.setAttribute("aria-busy", "true");
+  const what = el("div", "what");
+  if (t.key) what.append(jiraTag(t.key));
+  what.append(document.createTextNode(t.title));
+  const bar = el("div", "pbar" + (t.pct == null ? " wait" : "")), fill = el("i"); fill.style.width = (t.pct || 0) + "%"; bar.append(fill);
+  const mid = el("div"); mid.append(what, el("div", "meta", t.pct == null ? L("Creando…") : L("Preparando workspace… {n}%", { n: t.pct })), bar);
+  row.append(oct("sync", "spin"), mid);
+  return row;
+}
 const FILTERS = [["all", L("Todas"), null], ["waiting", L("Esperan"), "waiting"], ["working", L("En curso"), "working"], ["idle", L("Listas"), "idle"]];
 const openFolders = new Set(JSON.parse(localStorage.getItem("panelOpenFolders") || "[]"));
 function renderSide() {
@@ -4391,6 +4421,7 @@ function renderSide() {
   // Group by project: the group with someone waiting first, then the most recently active.
   const groups = new Map();
   for (const c of list) { if (!groups.has(c.project)) groups.set(c.project, []); groups.get(c.project).push(c); }
+  for (const t of pendingTasks.values()) if (!groups.has(t.project)) groups.set(t.project, []);
   // A folder that had tasks stays in the list after archiving them all, until closed by hand.
   const known = new Set(state.projects.map((p) => p.name));
   let changed = false;
@@ -4418,7 +4449,9 @@ function renderSide() {
       head.append(fold, add, x);
     } else head.append(fold, add);
     g.append(head);
-    if (!isFolded && !cs.length) {
+    const coming = [...pendingTasks.values()].filter((t) => t.project === project);
+    if (!isFolded) g.append(...coming.map(pendingRow));
+    if (!isFolded && !cs.length && !coming.length) {
       const e = el("button", "task pempty" + (projView === project ? " active" : "")); e.type = "button";
       e.title = L("Tarea vacía: escribe para empezar. A la derecha, sus PR, Actions y Jira");
       e.append(oct("circle"), el("div", "what", L("Tarea nueva")));
@@ -7678,6 +7711,7 @@ const jiraView = () => (jiraSprint ? "sprint" : jiraOpenCat || "open");
 const jiraFold = JSON.parse(localStorage.getItem("panelJiraFold") || "{}"); // status -> open, once you fold or unfold it
 let jiraOpenKey = ""; // the ticket whose actions are in sight, kept when the list is read again
 let jiraForm = null; // { project, el }: the new ticket being written, too
+const jiraMaking = new Map(); // token -> { project, summary }: tickets being created, at the top of the list
 const jiraEpics = new Map(); // panel project -> epic key
 let jiraOrder = []; // the project's statuses as its board shows them, left to right
 // Where a status goes: its place in the board; one it doesn't know, after those, by category.
@@ -7757,6 +7791,7 @@ async function refreshJira(fresh) {
     }
   }
   if (j.more) list.append(note(L("Hay más de las que caben aquí: busca o filtra para encontrarlas.")));
+  list.prepend(...[...jiraMaking.values()].filter((m) => m.project === project).map((m) => makingRow(m.summary)));
 
   const foot = el("div", "jfoot", L("Proyecto de Jira: {k}", { k: j.linked }) + " · ");
   const unlink = el("button", "linkbtn", L("Cambiar")); unlink.type = "button"; unlink.style.margin = "0";
@@ -7817,6 +7852,13 @@ function issueRow(i, project) {
   show(jiraOpenKey === i.key);
   return row;
 }
+// A ticket being created: a row at the top of the Jira list until Jira answers.
+function makingRow(summary) {
+  const row = el("div", "jissue making"); row.setAttribute("role", "status"); row.setAttribute("aria-busy", "true");
+  const top = el("div", "jtop"); top.append(oct("sync", "spin"), document.createTextNode(L("Creando en Jira…")));
+  row.append(top, el("div", "jsum", summary));
+  return row;
+}
 function newIssueForm(project, linked) {
   const form = el("div", "jnew"); form.hidden = true;
   const sum = el("input", "input"); sum.placeholder = L("Título"); sum.setAttribute("aria-label", L("Título de la incidencia"));
@@ -7825,13 +7867,20 @@ function newIssueForm(project, linked) {
   const create = async (thenGive) => {
     if (!sum.value.trim()) return toast(L("Ponle un título"), "warning");
     const all = form.querySelectorAll("button"); all.forEach((b) => (b.disabled = true));
+    // In sight while Jira answers: the ticket in the list and, to give it to Claude, its task on the left.
+    const summary = sum.value.trim(), token = crypto.randomUUID().replace(/-/g, "");
+    jiraMaking.set(token, { project, summary }); form.hidden = true;
+    $("#jiraBody .jlist")?.prepend(makingRow(summary));
+    if (thenGive) pendingSet(token, { project, title: summary });
     try {
-      const made = await api("/api/jira/create", { project, summary: sum.value.trim(), description: desc.value.trim() });
+      const made = await api("/api/jira/create", { project, summary, description: desc.value.trim() });
       toast(L("{x} creada", { x: made.key }));
-      jiraForm = null;
-      if (thenGive) await giveToClaude({ key: made.key, summary: sum.value.trim(), status: "", url: made.url });
+      jiraForm = null; jiraMaking.delete(token);
       refreshJira(true);
-    } catch (e) { toast(e.message, 6000, "error"); all.forEach((b) => (b.disabled = false)); }
+      if (thenGive) { pendingSet(token, { key: made.key }); await giveToClaude({ key: made.key, summary, status: "", url: made.url }, null, token); }
+    } catch (e) {
+      toast(e.message, 6000, "error"); jiraMaking.delete(token); form.hidden = false; all.forEach((b) => (b.disabled = false)); refreshJira();
+    } finally { if (pendingTasks.has(token)) pendingSet(token, null); }
   };
   const btns = el("div", "jbtns");
   btns.append(btn(L("Crear en ") + linked, " primary", () => create(false)), btn(L("Crear y dar a Claude"), "", () => create(true)), btn(L("Cancelar"), "", () => { jiraForm = null; refreshJira(); $("#jiraAdd").focus(); }));
@@ -7977,7 +8026,8 @@ async function qaIssue(i, btn) {
   refreshJira(true);
 }
 // Jira -> its own agent on its own branch (git worktree) -> PR. The merge stays a human click in the GitHub tab.
-async function giveToClaude(i, btn) {
+// `pending`: the token of a task already on the left ("Crear y dar a Claude"), which then shows how far its copy is.
+async function giveToClaude(i, btn, pending) {
   const cur = sideChat();
   if (!cur) return;
   let review;
@@ -7995,9 +8045,11 @@ async function giveToClaude(i, btn) {
     + (flowStep(project, i.status) ? "\n" + (teamFlowSkill(project) ? L("4. No muevas el ticket en Jira: el equipo tiene su flujo (skill {k}).", { k: teamFlowSkill(project) }) : L("4. No muevas el ticket en Jira: cada estado lo mueve quien dice el flujo del equipo.")) : "\n" + L("4. No muevas el ticket en Jira."))
     + (review?.to && review.by === "panel" ? " " + L("Cuando termines, el panel lo pasa a «{t}» al ver tu PR.", { t: review.to }) : "")
     + "\n" + L("5. Al terminar, dime qué PR has creado, con su enlace, y qué queda pendiente.");
+  if (pending) pendingSet(pending, { pct: 0 });
   try {
-    const { id } = await api("/api/chats", { project, repo, title: `${i.key} · ${i.summary}`.slice(0, 80), jiraKey: i.key, text, mode: prefs.mode, ...newModel(), worktree: isRepo, branch: isRepo ? issueBranch(i) : "" });
+    const { id } = await api("/api/chats", { project, repo, title: `${i.key} · ${i.summary}`.slice(0, 80), jiraKey: i.key, text, mode: prefs.mode, ...newModel(), worktree: isRepo, branch: isRepo ? issueBranch(i) : "", ...(pending && { prepare: pending }) });
     toast(isRepo ? L("{x}: agente nuevo en su rama {b}", { x: i.key, b: issueBranch(i) }) : L("{x}: agente nuevo", { x: i.key }));
+    pendingTasks.delete(pending); // the real one takes its place in the redraw
     await refreshState(); openChat(id); location.hash = id;
   } catch (e) { toast(e.message, 6000, "error"); }
   refreshJira(true);
@@ -10034,6 +10086,7 @@ es.onmessage = (ev) => {
     loadReviews();
     return;
   }
+  if (msg.type === "prepare") { if (pendingTasks.has(msg.token)) pendingSet(msg.token, { pct: msg.pct }); return; }
   if (msg.type === "agentStep") {
     const a = current?.id === msg.chatId && current.agents?.[msg.agentId];
     if (a) { (a.steps ||= []).push(msg.step); changedRows.add(msg.agentId); queueChatPaint(); }
