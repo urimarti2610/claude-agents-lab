@@ -52,7 +52,7 @@ flowchart LR
 
 ## The Proyecto tab (QA, EM, PM)
 
-With Preferences → General → Yo soy set to **QA**, **EM** or **PM**, the side panel has a fourth tab next to Detalles, Jira
+With the role select in the top bar set to **QA**, **EM** or **PM**, the side panel has a fourth tab next to Detalles, Jira
 and GitHub: **Proyecto**, on the project of the open task or folder. A **DEV** doesn't have it, nor the triage. What it
 shows, and in which order, comes from that setting:
 
@@ -161,7 +161,7 @@ Choose the team's board in Preferences → Equipo. The **Triaje** button in the 
 - **Que Claude haga el triaje** writes the list to a folder in the data folder (`triage/<board>-<id>/BACKLOG.md` and `backlog.json`, purged after 7 days) and starts a task with a short message pointing to it, plus the team's triage skill when the team document has one. Claude proposes; it doesn't change Jira until you tell it.
 ## For QA: ready to test, the dev's checks and Playwright
 
-With **Preferences → General → Yo soy: QA**, the Jira tab helps whoever tests. DEV, EM and PM see it as before.
+With **QA picked in the top bar**, the Jira tab helps whoever tests. DEV, EM and PM see it as before.
 
 **Listo para probar.** Under each ticket's summary, a badge and its main reason; click the line for every reason:
 
