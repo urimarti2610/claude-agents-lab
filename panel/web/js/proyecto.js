@@ -5,6 +5,25 @@ const byName = (a, b) => a.localeCompare(b, LANG, { sensitivity: "base", numeric
 // A project's tasks, always in the same order as the classic list: by name, never by activity.
 const tasksOf = (project) => state.chats.filter((c) => c.project === project).sort((a, b) => byName(a.title || "", b.title || "") || a.created - b.created);
 const stripProjects = () => state.projects.map((p) => p.name).sort(byName);
+// The tabs closed in this browser: only for projects with no tasks. Opening the project, or a task in it, brings its tab back.
+const closedTabs = new Set(JSON.parse(localStorage.getItem("panelClosedTabs") || "[]"));
+const saveClosedTabs = () => localStorage.setItem("panelClosedTabs", JSON.stringify([...closedTabs]));
+// The projects with a tab, as pjProject() wants them. `open` is the one on screen.
+function tabProjects(open) {
+  const list = stripProjects().map((name) => ({ name, on: open === name, ...projectStatus(name) })), was = closedTabs.size;
+  for (const p of list) if (p.on || !p.empty) closedTabs.delete(p.name);
+  if (closedTabs.size !== was) saveClosedTabs();
+  return list.filter((p) => !closedTabs.has(p.name));
+}
+function closeTab(name) {
+  if (!projectStatus(name).empty) return; // a task started meanwhile
+  const here = pageNow.name === "proyecto" && pageNow.project === name, strip = pageNow.name === "camino" ? "#cmStrip" : "#strip";
+  closedTabs.add(name); saveClosedTabs();
+  if (cm.project === name) { if (pageNow.name === "camino") cmPickTab(""); else cmPick(""); }
+  if (here) return void goPage(HOME_PAGE[state.role] || "camino");
+  renderPages();
+  $(strip).querySelector("button")?.focus({ preventScroll: true }); // the button that had it is gone
+}
 // What the number keys reach: the open project's tabs, or every task from the other pages.
 const pageTasks = () => (pageNow.name === "proyecto" ? tasksOf(pageNow.project) : stripProjects().flatMap(tasksOf));
 function stepPageTask(d) {
@@ -43,10 +62,11 @@ function projectStatus(project) {
   const cs = state.chats.filter((c) => c.project === project), waiting = cs.filter((c) => c.status === "waiting").length;
   const st = waiting ? "waiting" : cs.some((c) => c.status === "working") ? "working" : cs.some((c) => c.turns) ? "idle" : "none";
   const key = { waiting: waiting === 1 ? "proyecto.status_waiting_one" : "proyecto.status_waiting", working: "proyecto.status_working", idle: "proyecto.status_ready", none: "proyecto.status_none" }[st];
-  return { st, text: L(key, { p: project, n: waiting }), fresh: cs.some((c) => attention.has(c.id)) };
+  const n = cs.length, text = L(key, { p: project, n: waiting }) + (n ? " · " + L(n === 1 ? "proyecto.one_task" : "proyecto.n_tasks", { n }) : "");
+  return { st, n, empty: !n && ![...pendingTasks.values()].some((t) => t.project === project), text, fresh: cs.some((c) => attention.has(c.id)) };
 }
 function renderStrip(box) {
-  const list = stripProjects().map((name) => ({ name, on: pageNow.project === name, ...projectStatus(name) }));
+  const list = tabProjects(pageNow.project);
   const others = state.chats.filter((c) => c.status === "waiting" && c.id !== current?.id).length;
   const hint = (keys.nextWaiting || []).map(showCombo).join(" · ");
   pjDraw(box, JSON.stringify([list, others, hint, state.role]), () => {
@@ -60,12 +80,18 @@ function renderStrip(box) {
     return [row, next];
   });
 }
-// A project's button: its icon, its name and how its tasks are. `p` is projectStatus(name) with { name, on }.
+// A project's tab: its icon, its name, how its tasks are and how many; with none, a button to close it instead.
+// `p` is projectStatus(name) with { name, on }.
 function pjProject(p, fn) {
   const b = pjButton("p:" + p.name, "pj-one" + (p.fresh ? " fresh" : ""), [pjIcon(p.name), el("span", "pj-name", p.name)], fn, p.on);
   if (p.st !== "none") b.append(oct(STATUS_ICON[p.st], "st-" + p.st + (p.st === "working" ? " spin" : "")));
+  if (p.n) b.append(el("span", "counter num", String(p.n)));
   b.title = p.text; b.setAttribute("aria-label", p.text);
-  return b;
+  if (!p.empty) return b;
+  const tab = el("span", "pj-closable"), x = pjButton("x:" + p.name, "iconbtn sm pj-x", [oct("x")], () => closeTab(p.name));
+  x.title = L("proyecto.close_tab_help"); x.setAttribute("aria-label", L("proyecto.close_tab", { p: p.name }));
+  tab.append(b, x);
+  return tab;
 }
 // One click on a project opens the task that needs you there, else the one you had open last, else its empty task.
 const lastOpen = JSON.parse(sessionStorage.getItem("panelLastOpen") || "{}"); // project -> task id
