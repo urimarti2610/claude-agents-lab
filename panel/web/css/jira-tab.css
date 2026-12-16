@@ -1,1 +1,63 @@
-  /* Jira tab (package E): classes start with .jr- */
+
+  /* Jira tab (package E): classes start with .jr-. Only the new pages draw them; "clásica" keeps .jissue as it was. */
+  body[data-page="clasica"] .jr-lbl { display: none; }
+  body:not([data-page="clasica"]) #jira #jiraAdd { width: auto; display: inline-flex; align-items: center; gap: 6px; padding: 0 8px; font-size: 13px; color: var(--accent); white-space: nowrap; }
+  /* A narrow side panel has no room for the view, "Nueva incidencia" and "···" in one line: the view gets its own */
+  body:not([data-page="clasica"]) #jira { container-type: inline-size; }
+  body:not([data-page="clasica"]) #jira .jseg { flex: none; }
+  @container (max-width: 400px) {
+    body:not([data-page="clasica"]) #jira:not(.unlinked) .jhead { flex-wrap: wrap; row-gap: 8px; }
+    #jira .jhead #jiraAdd { order: -3; margin-left: -8px; } #jira .jhead #jiraRefresh { order: -2; } #jira .jhead #jrMenu { order: -1; }
+    body:not([data-page="clasica"]) #jira .jseg { flex: 1 0 100%; } body:not([data-page="clasica"]) #jira .jseg .jscope { flex: 1; justify-content: center; }
+  }
+  #jira.unlinked #jiraAdd, #jira.unlinked #jrMenu { display: none; }
+
+  #jira .jr-row { padding: calc(14px * var(--pane-sp, 1)) 0; gap: 4px; }
+  #jira .jr-row .jsum { display: block; font-size: 14px; font-weight: 600; line-height: 1.4; cursor: auto; }
+  #jira .jr-row .jsum:hover { color: var(--fg); }
+  #jira .jr-row .jtop { min-height: 20px; gap: 8px; }
+  #jira .jr-row .jtop .jmeta { margin: 0; }
+  .jr-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .jr-row > .jr-acts { margin-top: 4px; }
+  .jr-own { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0; border: 0; background: none; font: inherit; font-size: 13px; color: var(--pj, var(--accent)); text-align: left; cursor: pointer; justify-self: start; }
+  .jr-own:hover { text-decoration: underline; }
+  .jr-own.waiting { color: var(--attention); }
+  .jr-own .oct { flex: none; }
+  .jr-wait { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--fg-muted); }
+  .jr-row[aria-busy="true"] .jr-acts { opacity: .6; pointer-events: none; }
+
+  .jr-menu > summary { justify-content: center; padding-inline: 8px; cursor: pointer; }
+  .jr-menu .pop { max-width: calc(100vw - 32px); }
+  .jr-row .jr-menu .pop { right: auto; left: 0; }
+  .jr-menu.up .pop { top: auto; bottom: calc(100% + 4px); }
+  .jr-pop > a { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: var(--radius); font-size: 13px; color: var(--fg); text-decoration: none; white-space: nowrap; }
+  .jr-pop > a .oct { color: var(--fg-muted); }
+  .jr-pop > a:hover { background: var(--row-hover); }
+
+  .jr-panel { margin-top: 8px; padding: 10px 12px 12px; border-radius: var(--radius); background: var(--canvas-subtle); display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; font-size: 13px; }
+  .jr-phead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .jr-pbody { min-width: 0; overflow-wrap: anywhere; }
+  .jr-link { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .jr-panel .qr-detail, .jr-panel.qr-detail, .jr-pbody.qr-detail { margin: 0; padding: 0; border: 0; background: none; }
+  .jr-fold, #jrPick .jr-panel { scroll-margin-top: calc(var(--sbtabs-h, 0px) + 124px); }
+  #jrPick:not(:empty) { margin-bottom: 12px; }
+
+  .jr-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+  .jr-two .field { min-width: 0; font-size: 12px; }
+  .jr-two select { width: 100%; min-width: 0; }
+
+  /* Sprint, blockers, epics and reports are the Proyecto tab's boxes: here they are already inside a fold, so no second frame */
+  .jr-fbody > .pvbox { border: 0; border-radius: 0; }
+  .jr-fbody > .pvbox > summary { padding: 8px 0; background: none; border-bottom: 0; font-weight: 500; }
+  .jr-fbody > .pvbox > .pvbody { padding-inline: 0; }
+  .jr-fbody > .pvbox + .pvbox { border-top: 1px solid var(--border-muted); }
+  #jrMore { margin-top: 24px; border-top: 1px solid var(--border-muted); }
+  #jrMore[hidden] { display: none; }
+  .jr-fold { border-bottom: 1px solid var(--border-muted); }
+  .jr-fold > summary { display: flex; align-items: center; gap: 6px; min-height: 40px; cursor: pointer; list-style: none; font-size: 13px; font-weight: 600; }
+  .jr-fold > summary::-webkit-details-marker { display: none; }
+  .jr-fold > summary > .oct { width: 14px; height: 14px; flex: none; color: var(--fg-muted); transition: transform .15s; }
+  .jr-fold[open] > summary > .oct { transform: rotate(90deg); }
+  .jr-fbody { padding-bottom: 12px; min-width: 0; overflow-wrap: anywhere; }
+  @media (pointer: coarse) { .jr-pop > a, .jr-menu .pop button { min-height: 40px; } .jr-own { min-height: 40px; } }
+  @media (prefers-reduced-motion: reduce) { .jr-fold > summary > .oct { transition: none; } }

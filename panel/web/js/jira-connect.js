@@ -31,7 +31,7 @@ $("#jSave").onclick = async (e) => {
     $("#jToken").value = "";
     $("#jiraDlg").close();
     toast(L("jira.jira_connected_n", { n: r.name }));
-    await loadJiraStatus(); setSbTab("jira");
+    await loadJiraStatus(); setSbTab($("#sbtJira").hidden && pagesOn() ? "ctx" : "jira"); // not linked yet: that is in Contexto
   } catch (err) { toast(err.message, 6000, "error"); }
   finally { $("#jSave").disabled = false; }
 };

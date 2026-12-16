@@ -94,6 +94,19 @@ export async function jiraForProject(projectName, scope, sprint, fresh, filters 
   };
 }
 
+// What the page needs to link a project and to create a ticket: Jira's projects, and the types one of them takes.
+export async function jiraProjects() {
+  const cfg = jiraConfig();
+  if (!cfg) throw new Error(L("jira.connect_jira_first"));
+  const list = await jiraCached(cfg, "/rest/api/3/project/search?maxResults=100&orderBy=name", 300_000);
+  return (list.values || []).map((p) => ({ key: p.key, name: p.name }));
+}
+export async function jiraTypes(projectName) {
+  const cfg = jiraConfig(), key = jiraLinks[projectName];
+  if (!cfg || !key) throw new Error(L("jira.project_no_linked_jira"));
+  return jiraApi.issueTypes(cfg, key);
+}
+
 // Creates an issue in the project's linked Jira project, assigned to you; optionally of a type and under an epic.
 export async function jiraCreate(projectName, summary, description, { typeId = "", epic = "" } = {}) {
   const cfg = jiraConfig();

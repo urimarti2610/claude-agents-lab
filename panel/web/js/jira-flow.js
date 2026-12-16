@@ -91,7 +91,7 @@ async function issueMoves(i, box) {
   ok.onclick = async () => {
     const t = picked(); if (!t) return;
     ok.disabled = sel.disabled = true;
-    try { const r = await api("/api/jira/transition", { key: i.key, id: t.id }); jiraMove = { key: "", id: "" }; toast(`${i.key} → ${r.status}`); refreshJira(true); }
+    try { const r = await api("/api/jira/transition", { key: i.key, id: t.id }); jiraMove = { key: "", id: "" }; jrMove = null; toast(`${i.key} → ${r.status}`); refreshJira(true); }
     catch (e) { toast(e.message, 6000, "error"); sel.disabled = false; sync(); }
   };
   const pick = el("div", "jpick"); pick.append(sel, ok);
