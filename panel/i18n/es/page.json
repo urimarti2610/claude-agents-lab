@@ -1904,6 +1904,10 @@
     "status_working": "{p}: Claude está trabajando",
     "status_ready": "{p}: todo listo",
     "status_none": "{p}: sin tareas",
+    "one_task": "1 tarea",
+    "n_tasks": "{n} tareas",
+    "close_tab": "Cerrar la pestaña de {p}",
+    "close_tab_help": "Cerrar la pestaña. Vuelve a salir al abrir el proyecto",
     "nobody_waiting": "Nada te espera"
   },
   "ctx": {

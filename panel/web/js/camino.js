@@ -185,8 +185,8 @@ function renderCamino() {
 }
 // With more than one project, a tab each, and how its tasks are: what finished or waits elsewhere is in sight from here.
 function cmDrawStrip() {
-  const box = $("#cmStrip"), list = stripProjects().map((name) => ({ name, on: cm.project === name, ...projectStatus(name) }));
-  box.hidden = list.length < 2;
+  const box = $("#cmStrip"), list = tabProjects(cm.project);
+  box.hidden = state.projects.length < 2;
   if (box.hidden) return;
   pjDraw(box, JSON.stringify([list, cm.project]), () => {
     const row = el("div", "pj-scroll");
