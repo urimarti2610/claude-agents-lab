@@ -34,7 +34,7 @@ repo("shop/web", "acme/web", { prs: [pr({ statusCheckRollup: bad })], runs: [run
 repo("notes", "", {});
 put();
 
-const { prSignals, brokenRun, signalsNow, signalsSweep } = await import("../signals.mjs");
+const { prSignals, brokenRun, signalsNow, signalsReading, signalsSweep } = await import("../signals.mjs");
 const { ghCache } = await import("../gh.mjs");
 const { clients } = await import("../events.mjs");
 const { saveConfig } = await import("../config.mjs");
@@ -55,6 +55,7 @@ test("only what is broken now on the default branch, a deploy first", () => {
 });
 
 test("reads every project, one `gh` at a time, and tells the page only what changed", async () => {
+  assert.equal(signalsReading(), true);
   await signalsSweep();
   const s = signalsNow();
   assert.deepEqual(Object.keys(s).sort(), ["blog", "shop"]);
@@ -62,11 +63,12 @@ test("reads every project, one `gh` at a time, and tells the page only what chan
   assert.deepEqual([s.shop.repos, s.shop.alerts, s.shop.deploy], [2, 1, { repo: "web", name: "Deploy", url: "u" }]);
   assert.deepEqual(s.shop.byRepo, { api: { ready: 0, failing: 0, deploy: false, alerts: 1 }, web: { ready: 0, failing: 1, deploy: true, alerts: 0 } });
   assert.ok(calls().every((x, i) => x === (i % 2 ? "end" : "start")), "two calls overlapped");
-  assert.deepEqual(sent.map((x) => x.project).sort(), ["blog", "shop"]);
+  assert.deepEqual(sent.splice(0).map((x) => x.project || x.reading).sort(), ["blog", false, "shop"]); // and once, that the first look is over
+  assert.equal(signalsReading(), false);
   const n = calls().length;
   await Promise.all([signalsSweep(), signalsSweep()]);
   assert.equal(calls().length, n, "what was just read comes from the cache");
-  assert.equal(sent.length, 2);
+  assert.equal(sent.length, 0);
 });
 
 test("when `gh` fails it keeps what it knew, and says so", async () => {

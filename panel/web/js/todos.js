@@ -24,7 +24,7 @@ function renderTodos() {
   const n = { waiting: 0, working: 0 };
   for (const c of state.chats) if (c.status in n) n[c.status]++;
   tdText($("#tdSum"), [n.waiting ? L(n.waiting === 1 ? "todos.one_waits" : "todos.n_wait", { n: n.waiting }) : L("todos.nothing_waits"),
-    L(n.working ? "todos.claude_works_n" : "todos.claude_idle", { n: n.working })].join(" "));
+    L(n.working ? "todos.claude_works_n" : "todos.claude_idle", { n: n.working }), signalsReading && L("todos.reading_github")].filter(Boolean).join(" "));
   $("#tdSum").hidden = !projects.length;
   $("#tdArch").hidden = !state.archivedCount; tdText($("#tdArchLbl"), L("left_panel.archived_n", { n: state.archivedCount || 0 }));
   $("#tdEmpty").hidden = !!projects.length; $("#tdGrid").hidden = !projects.length;
@@ -88,6 +88,8 @@ async function tdSend({ name, text }) {
 const tdTasks = (name) => state.chats.filter((c) => c.project === name).sort((a, b) => TD_ORDER[a.status] - TD_ORDER[b.status] || b.created - a.created);
 function tdPaint(panel, p) {
   const { name, text } = panel, tasks = tdTasks(name), starting = [...pendingTasks].filter(([, t]) => t.project === name);
+  // Product sees neither branches nor commits.
+  panel.where.hidden = panel.when.hidden = state.role === "pm";
   tdText(panel.where, p.workspace ? L(p.repos.length === 1 ? "todos.one_repo" : "todos.n_repos", { n: p.repos.length }) : p.branch || "");
   panel.where.title = panel.where.textContent;
   tdText(panel.when, p.lastCommit ? L("todos.last_commit_t", { t: ago(p.lastCommit * 1000) }) : L("todos.no_commits"));
@@ -122,14 +124,15 @@ function tdPaint(panel, p) {
   if (key === panel.sigKey) return;
   panel.sigKey = key; panel.sig.hidden = !items.length;
   tdFill(panel.sig, items.map((s) => {
-    const b = tdButton("td-signal " + s.kind); b.append(oct(s.icon), el("span", null, s.text)); b.title = L("todos.see_github_p", { p: name });
-    b.onclick = () => tdGithub(name); return b;
+    const b = tdButton("td-signal " + s.kind); b.append(oct(s.icon), el("span", null, s.text)); b.title = L("todos.see_github_p", { p: s.repo ? `${name} / ${s.repo}` : name });
+    b.onclick = () => tdGithub(name, s.repo); return b;
   }));
 }
-// GitHub's tab can't open until its list is read.
-async function tdGithub(project) {
+// GitHub's tab can't open until its list is read. It opens on the repo the notice is about.
+async function tdGithub(project, repo, chat) {
   const tab = sbTab;
-  await goPage("proyecto", { project, tab: "gh" });
+  if (repo) localStorage.setItem("panelGhRepo:" + project, repo);
+  await goPage("proyecto", { project, chat, tab: "gh" });
   if (sbTab === "gh") return;
   const at = sbTab; await refreshGh();
   if (pageNow.name === "proyecto" && pageNow.project === project && (sbTab === at || sbTab === tab)) setSbTab("gh");

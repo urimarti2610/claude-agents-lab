@@ -107,7 +107,8 @@ function tkContextCol(project, info) {
   const files = list(info.instructions).filter((f) => f.exists).map((f) => cxRow("repo", f.repo || L("ctx.whole_project"), "", [el("span", null, "CLAUDE.md, " + L(f.lines === 1 ? "ctx.line" : "ctx.lines", { n: f.lines }))]));
   const own = list(info.skills).filter((s) => !s.team).map((s) => cxRow("light-bulb", s.title, "", [el("span", null, s.from || project)]));
   const checks = list(info.quality).map((q) => cxRow("shield-check", q.name, "", [q.mine ? L("ctx.yours") : q.repo, q.kind === "manual" ? L("quality.person_confirms") : ""].filter(Boolean).map((t) => el("span", null, t)), "ok"));
-  out.push(group("docs", L("ctx.documents"), docs, L(info.hasDoc ? "ctx.no_copy" : "ctx.no_document")), group("files", L("ctx.instructions"), files, L("ctx.no_file")));
+  out.push(group("docs", L("ctx.documents"), docs, L(info.hasDoc ? "ctx.no_copy" : "ctx.no_document")));
+  if (state.role !== "pm") out.push(group("files", L("ctx.instructions"), files, L("ctx.no_file"))); // each repo's
   if (own.length) out.push(group("own", L("ticket.own_skills"), own));
   out.push(group("quality", L("ctx.before_done"), checks, L("ctx.no_checks")));
   const ask = el("section", "tk-ctx"); ask.append(el("h3", null, L("ticket.propose")), el("p", "tk-quiet", L("ticket.propose_help")),

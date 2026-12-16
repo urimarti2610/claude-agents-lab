@@ -16,6 +16,7 @@ const ES_ACTIONS = {
     ["message", "status.message_team", "status.short_draft_about_how_sprint"],
   ],
 };
+const ES_PRODUCT = { release: "status.finished_for_users", stuck: "status.tickets_dont_move" }; // the same, without naming PRs
 const esManager = () => state.role === "em" || state.role === "pm";
 function esDaysLeft(s) {
   if (s.daysLeft == null) return "";
@@ -90,7 +91,7 @@ const esSections = {
       const grid = el("div", "esacts");
       for (const [k, title, what] of ES_ACTIONS[g]) {
         const b = el("button", "esact"); b.type = "button"; b.dataset.action = k;
-        b.append(el("b", null, L(title)), el("span", null, L(what)));
+        b.append(el("b", null, L(title)), el("span", null, L((state.role === "pm" && ES_PRODUCT[k]) || what)));
         b.onclick = () => estadoAction(k, title, b);
         grid.append(b);
       }

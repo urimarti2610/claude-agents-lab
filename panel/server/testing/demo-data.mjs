@@ -102,7 +102,7 @@ const TEAM = `# Cómo trabajamos
 | To Do | Cumple la Definition of Ready y nadie lo ha empezado | PM | Tiene criterios de aceptación y estimación |
 | In progress | Alguien lo está haciendo | el panel | Hay un plan aprobado antes de escribir código |
 | In code review | Tiene una PR abierta | el panel | Tests, build y capturas en verde |
-| Ready for QA | La PR está fusionada y en el entorno de pruebas | Jira, al fusionar | La PR dice cómo probarlo |
+| Ready for QA | La PR está mergeada y en el entorno de pruebas | Jira, al mergear | La PR dice cómo probarlo |
 | In QA | QA lo está probando | QA | Un caso por cada criterio de aceptación |
 | Ready for deployment | QA ha dado el OK | QA | Las evidencias están en el ticket |
 | Post Deploy verification | Está en producción | Jira, al desplegar | Se ha mirado en producción |

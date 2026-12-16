@@ -13,17 +13,21 @@ import { L } from "../i18n.mjs";
 import { hideReview, reviewsWithProjects } from "../reviews.mjs";
 import { signalsSoon } from "../signals.mjs";
 import { jiraMerged } from "../status-panel.mjs";
+import { myRole } from "../teams.mjs";
 import { short } from "../util.mjs";
+
+const product = () => myRole() === "pm"; // sees nothing of GitHub, so it isn't even asked
 
 export const get = {
   async "/api/repos"({ res, url }) {
     const q = (k) => String(url.searchParams.get(k) || ""), chat = q("chat") ? chats.get(q("chat")) : null;
     if (q("chat") && !chat) return sendJSON(res, 404, { error: L("common.task_not_found") });
-    try { return sendJSON(res, 200, await repoBar(chat ? chat.project : q("project"), chat, q("repo"), url.searchParams.has("full"))); }
+    try { return sendJSON(res, 200, await repoBar(chat ? chat.project : q("project"), chat, q("repo"), url.searchParams.has("full") && !product())); }
     catch (e) { return sendJSON(res, 400, { error: short(e.message, 300) }); }
   },
   async "/api/gh"({ res, url }) {
     const project = String(url.searchParams.get("project") || "");
+    if (product()) return sendJSON(res, 200, { project, repo: "", repos: [] });
     try {
       return sendJSON(res, 200, await githubForProject(project, String(url.searchParams.get("repo") || ""), url.searchParams.has("fresh")));
     } catch (e) {
@@ -31,6 +35,7 @@ export const get = {
     }
   },
   async "/api/reviews"({ res }) {
+    if (product()) return sendJSON(res, 200, { reviews: [] });
     try { return sendJSON(res, 200, { reviews: await reviewsWithProjects() }); }
     catch (e) { return sendJSON(res, 200, { reviews: [], error: short(e.message, 300) }); }
   },

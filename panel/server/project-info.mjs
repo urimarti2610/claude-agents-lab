@@ -107,13 +107,14 @@ const part = async (fn) => { try { return await fn(); } catch (e) { return { err
 export async function projectInfo(project) {
   const { proj } = projectTarget(project, ""), repos = proj.workspace ? proj.repos.filter((r) => !r.worktreeOf).map((r) => [r.name, r.path]) : [["", proj.path]];
   const folders = proj.workspace ? [["", proj.path], ...repos] : repos, st = sharedDoc(project) ? projectContext.status(project) : null;
+  const product = myRole() === "pm"; // no repos, nor what is read from each one, for product
   const [last, instructions, rows, docs, skills, quality] = await Promise.all([
     part(() => lastTask(project)),
-    part(() => folders.map(([name, dir]) => instructionsIn(name, dir))),
-    part(() => (myRole() === "pm" ? [] : Promise.all(repos.map(([name]) => repoRow(project, name))))),
+    part(() => (product ? [] : folders.map(([name, dir]) => instructionsIn(name, dir)))),
+    part(() => (product ? [] : Promise.all(repos.map(([name]) => repoRow(project, name))))),
     part(() => docsOf(project)),
-    part(() => skillsIn(project, folders)),
-    part(() => qualityIn(folders)),
+    part(() => skillsIn(project, folders).map((s) => (product && !s.team ? { ...s, from: "" } : s))),
+    part(() => qualityIn(folders).map((q) => (product ? { name: q.name, kind: q.kind, mine: q.mine, repo: "" } : q))),
   ]);
   return {
     project, workspace: !!proj.workspace, last, instructions, repos: rows, docs, hasDoc: !!sharedDoc(project), docUrl: hidden(sharedDoc(project)) ? "" : sharedDoc(project), docStatus: st && { checkedAt: st.checkedAt, syncing: st.syncing, error: st.error },

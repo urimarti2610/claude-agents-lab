@@ -13,6 +13,7 @@ import { closePort, localPorts } from "../ports.mjs";
 import { invalidateGit, projectsCache, projectsNow, refreshProjects } from "../projects.mjs";
 import { folderFrom, listDirs, setRoot, setupState } from "../setup.mjs";
 import { history, spend } from "../spend.mjs";
+import { signalsSweep } from "../signals.mjs";
 import { ROLES, buildTeams, docRole, myRole, projectTeamsInfo, teamBoard, teamStatus } from "../teams.mjs";
 import { BOOT, restartSelf, runUpdate, stopSelf, update, updateCheck, version, withVersions } from "../update.mjs";
 import { planUsage } from "../usage-plan.mjs";
@@ -130,9 +131,12 @@ export const post = {
     const role = String(body.role || "");
     // Empty: whatever the team's document says.
     if (role && !ROLES.has(role)) return sendJSON(res, 400, { error: L("panel.invalid_role") });
+    const was = myRole();
     saveConfig({ role });
     // The team's skills follow the role: everyone's plus this role's.
     try { buildTeams(); } catch {}
+    // Product has no GitHub: whoever stops being product gets it now, not in five minutes.
+    if (was === "pm" && myRole() !== "pm") signalsSweep().catch(() => {});
     return sendJSON(res, 200, { ok: true, role: myRole(), team: teamStatus() });
   },
   // Figma: the token goes from the form to a 0600 file, checked against Figma first.

@@ -123,6 +123,12 @@
   .cm-tasks { padding: 24px var(--cm-x) 80px; } .cm-tasks .cm-links { margin-bottom: 20px; }
 
   /* By the page's own width: the open task's conversation can take half of the window. */
+  .cm-path.before { --l: 28px; } .cm-path.after { --r: 28px; } /* it goes on that way */
+  .cm-path:is(.before, .after) { mask-image: linear-gradient(to right, transparent, #000 var(--l, 0px), #000 calc(100% - var(--r, 0px)), transparent); }
+  @container cm (max-width: 1000px) and (min-width: 681px) {
+    .cm-path { grid-template-columns: repeat(var(--n), minmax(74px, 1fr)); }
+    .cm-step { padding-inline: 7px 5px; } .cm-step > span { font-size: 12px; letter-spacing: -.01em; -webkit-line-clamp: 3; }
+  }
   @container cm (max-width: 1000px) { .cm-mio { grid-template-columns: 300px minmax(0, 1fr); } .cm-detail { padding-left: 20px; } .cm-page { --cm-x: 24px; } .cm-side { padding-left: 12px; } }
   @container cm (max-width: 760px) {
     .cm-page { --cm-x: 16px; }

@@ -48,7 +48,7 @@ es.onmessage = (ev) => {
     if (a) { (a.steps ||= []).push(msg.step); changedRows.add(msg.agentId); queueChatPaint(); }
     return;
   }
-  if (msg.type === "signals") { signalsChanged(msg.project, msg.signals); return; }
+  if (msg.type === "signals") { msg.project ? signalsChanged(msg.project, msg.signals) : loadSignals(); return; }
   const { chat, entry, update } = msg;
   if (!chat) return; // something newer than this page
   const i = state.chats.findIndex((c) => c.id === chat.id);

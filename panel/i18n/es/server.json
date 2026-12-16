@@ -276,7 +276,7 @@
     "fix_what_fails_projects_quality": "Arregla lo que falla de los estándares de calidad del proyecto:",
     "formatting_correct": "Formato correcto",
     "go_project": "Proyecto Go",
-    "if_change_again_before_merged": "Si se vuelven a cambiar antes de fusionarla, esta PR se actualiza sola.",
+    "if_change_again_before_merged": "Si se vuelven a cambiar antes de mergearla, esta PR se actualiza sola.",
     "if_change_ui_say_which": "Si cambias la interfaz, di qué pantallas tocaste y cómo verlas, y prueba claro/oscuro y una ventana estrecha.",
     "k_script_package_json": "El script «{k}» de package.json",
     "lint_passes": "Lint sin errores",
@@ -397,7 +397,7 @@
   },
   "status": {
     "draft_message_p_team_about": "Redacta un mensaje al equipo de {p} sobre cómo va el sprint: corto, claro y con lo que necesita cada uno.",
-    "draft_release_notes_p_what": "Redacta las notas de la release de {p} con lo terminado y los PRs fusionados: qué cambia para quien lo usa, agrupado.",
+    "draft_release_notes_p_what": "Redacta las notas de la release de {p} con lo terminado y los PRs mergeados: qué cambia para quien lo usa, agrupado.",
     "find_documentation_p_missing_epics": "Busca la documentación que le falta a {p} (épicas que el documento compartido no menciona, enlaces que fallan, huecos) y redacta lo que falta o la petición a quien deba darlo.",
     "find_out_what_been_stuck": "Averigua qué lleva días parado en {p} (tickets en curso sin moverse, PRs sin revisión) y por qué, con git y gh; propón cómo desbloquearlo.",
     "k_no_board": "{k} no tiene tablero",

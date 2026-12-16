@@ -204,7 +204,11 @@ function cmDrawPaths() {
   }));
   // On a phone the path starts at your stretch, not at its first step.
   if (first) for (const row of $("#cmPaths").querySelectorAll(".cm-path")) { const m = row.querySelector(".mine"); if (m) row.scrollLeft = m.offsetLeft - row.offsetLeft - parseFloat(getComputedStyle(row).paddingLeft); }
+  for (const row of $("#cmPaths").querySelectorAll(".cm-path")) { row.onscroll = () => cmEdges(row); cmEdges(row); }
 }
+// A path with more steps than fit fades on the side where it goes on.
+function cmEdges(row) { const left = row.scrollWidth - row.clientWidth - row.scrollLeft; row.classList.toggle("before", row.scrollLeft > 2); row.classList.toggle("after", left > 2); }
+new ResizeObserver(() => { for (const row of $("#cmPaths").querySelectorAll(".cm-path")) cmEdges(row); }).observe($("#cmPaths"));
 // What is missing, and how to get it: an error of Jira's, or a project whose steps don't come from a team document.
 function cmDrawNotes() {
   const bad = cmShown().filter((p) => cm.errors.get(p)), why = {};

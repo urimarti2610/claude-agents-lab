@@ -13,6 +13,8 @@ const lastRead = new Map(); // owner/repo -> what was read the last time it coul
 const CAN_MERGE = new Set(["CLEAN", "HAS_HOOKS", "UNSTABLE"]), FINE = new Set(["success", "skipped", "neutral"]);
 // Product has no GitHub: for that role nothing is read and nothing is sent.
 const off = () => myRole() === "pm";
+let read = false; // whether every project was looked at once since the panel started
+export const signalsReading = () => !read && !off();
 export const signalsNow = () => (off() ? {} : Object.fromEntries(signals));
 
 // Ready: GitHub would merge it now, every check passed, nobody asked for changes and no comment is left open (extras: what prExtras knows of each).
@@ -93,7 +95,10 @@ async function sweep(only) {
 // Runs every 5 minutes (jobs.mjs); one still going is enough.
 let sweeping = null;
 export function signalsSweep() {
-  return (sweeping ||= inTurn(() => sweep()).finally(() => { sweeping = null; }));
+  return (sweeping ||= inTurn(() => sweep()).finally(() => {
+    sweeping = null;
+    if (signalsReading()) { read = true; broadcast({ type: "signals", reading: false }); }
+  }));
 }
 // Something changed from the panel (a merge, a setting): that project again, once its GitHub answers are fresh.
 const soon = new Map();

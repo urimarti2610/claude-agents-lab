@@ -49,8 +49,13 @@ async function saveRole(role) {
 function applyRole() {
   document.body.dataset.role = state.role || "dev"; renderRole();
   $("#sbtPro").hidden = !proRole();
+  // Product sees nothing of GitHub: neither the reviews asked of you nor how a PR is merged (role.css hides the rest).
+  const product = state.role === "pm", was = $("#revBtn").hidden;
+  $("#revBtn").hidden = $("#pMergeRow").hidden = product;
+  if (was && !product) { loadReviews(); if (sideChat()) refreshRepos(); }
+  if (roleShown !== state.role) { roleShown = state.role; cxInfo.clear(); cxTexts.clear(); } // what a project says changes with it
   // First load: the role arrives after the page, so the tab you used last (or the role's own) opens now.
   if (proFirst && proRole() && (localStorage.getItem("panelSbTab") || firstTab()) === "pro") setSbTab("pro", false);
   proFirst = false;
 }
-let proFirst = true;
+let proFirst = true, roleShown = "";

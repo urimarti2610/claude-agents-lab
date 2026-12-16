@@ -101,8 +101,8 @@
   }
 
   /* ---- «Contexto y normas» ---- */
-  .tk-return { position: sticky; top: 0; z-index: 2; max-width: 1176px; margin-inline: auto; padding: 10px 0; background: var(--canvas); }
-  .tk-cols { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 40px 72px; max-width: 1176px; margin-inline: auto; }
+  .tk-return { position: sticky; top: 0; z-index: 2; max-width: 1376px; padding: 10px 0; background: var(--canvas); }
+  .tk-cols { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 40px 72px; max-width: 1376px; } /* starts where its project select does */
   .tk-cols > div { min-width: 0; }
   .tk-cols h2 { font-size: 18px; line-height: 1.35; font-weight: 600; text-wrap: balance; }
   .tk-src { margin-top: 4px !important; color: var(--fg-muted); max-width: 65ch; }
@@ -143,7 +143,7 @@
   body[data-page="camino"][data-focus] [data-nofocus] { display: none; }
   #tkBack { display: none; }
   body[data-ticket="chat"] :is(#side, #welcome, .crumbs, .tabnav, #panelBtn, #chatBtn, #sideGrip, #heroJira, .content > .sidebar, #rightGrip) { display: none; }
-  body[data-ticket="chat"][data-role="pm"] :is(#repoBar, #delivery, #gitInit) { display: none; } /* nothing of GitHub for product */
+  body[data-role="pm"] :is(#repoBar, #delivery, #gitInit) { display: none !important; } /* nothing of GitHub for product */
   body[data-ticket="chat"] #mainWrap:not(.withTerm) { grid-template-columns: minmax(0, 1fr); }
   body[data-ticket="chat"] :is(#main, #main.nochat) { grid-template-rows: auto minmax(0, 1fr) auto; }
   body[data-ticket="chat"] .pagehead { grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding: 14px 24px; border-bottom: 1px solid var(--border-muted); }
@@ -168,5 +168,5 @@
     #tkBack > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
     body[data-ticket="chat"] .pagehead { padding: 10px 16px; } body[data-ticket="chat"] .content { padding: 0 16px; } body[data-ticket="chat"] #composer { padding: 6px 12px 12px; }
   }
-  @media (max-width: 760px) { body[data-ticket="chat"] :is(#repoBar, #activity) { display: none; } } /* they are in the whole task */
+  @media (max-width: 760px) { body[data-ticket="chat"] #activity { display: none; } } /* it is in the whole task */
   @media (prefers-reduced-motion: reduce) { .tk-norms summary .oct { transition: none; } }

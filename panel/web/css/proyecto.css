@@ -89,7 +89,7 @@
 
   /* the right panel */
   body[data-page="proyecto"] .sidebar { font-size: 13px; }
-  body[data-page="proyecto"] .sbtabs { gap: 8px; padding-top: 6px; margin-bottom: 16px; }
+  body[data-page="proyecto"] .sbtabs { gap: 8px; padding-top: 18px; margin-bottom: 16px; }
   body[data-page="proyecto"] #sbtGh { order: 1; } body[data-page="proyecto"] #sbtJira { order: 2; } body[data-page="proyecto"] #sbtDet { order: 3; } body[data-page="proyecto"] #sbtPro { order: 4; } body[data-page="proyecto"] .sbtabs .colbtns { order: 5; }
   body[data-page="proyecto"] .sbtabs [role="tab"] { font-size: 14px; }
   body[data-page="proyecto"] .sbtabs:has(#sbtPro:not([hidden])):has(#sbtGh:not([hidden])) { gap: 0; } /* five tabs: all of them fit */
@@ -98,13 +98,13 @@
   body[data-page="proyecto"] .sbtabs [role="tab"][aria-selected="true"] { border-bottom-color: var(--pj); }
   @media (min-width: 1181px) {
     body[data-page="proyecto"] #main:not(.nochat):not(:has(> .content.noside)) { padding-right: var(--right-w); }
-    body[data-page="proyecto"] #main:not(.nochat) .sidebar { position: absolute; grid-area: auto; align-self: stretch; top: 0; right: 0; bottom: 0; width: var(--right-w); height: auto; padding: 12px 20px 24px; border-left: 1px solid var(--border-muted); transform: none; }
+    body[data-page="proyecto"] #main:not(.nochat) .sidebar { position: absolute; grid-area: auto; align-self: stretch; top: 0; right: 0; bottom: 0; width: var(--right-w); height: auto; padding: 0 20px 24px; border-left: 1px solid var(--border-muted); transform: none; }
     body[data-page="proyecto"] #main:not(.nochat) #rightGrip { position: absolute; grid-area: auto; align-self: stretch; top: 0; bottom: 0; right: calc(var(--right-w) - 4px); height: auto; margin: 0; }
     body[data-page="proyecto"] #sbClose { display: none; } /* Detalles hides it */
-    body[data-page="proyecto"] #main.nochat .sidebar { grid-column: 1 / -1; padding-top: 12px; }
+    body[data-page="proyecto"] #main.nochat .sidebar { grid-column: 1 / -1; padding-top: 0; }
   }
   @media (max-width: 1180px) {
-    body[data-page="proyecto"] .content.drawer > .sidebar { width: min(420px, 92vw); align-self: stretch; padding: 8px 20px 20px; }
+    body[data-page="proyecto"] .content.drawer > .sidebar { width: min(420px, 92vw); align-self: stretch; padding: 0 20px 20px; }
   }
   /* Little room for the conversation (a phone, or the console beside it): fitTitle() in proyecto.js sets .narrow. */
   body[data-page="proyecto"] #main.narrow { grid-template-rows: max-content max-content max-content max-content minmax(0, 1fr) max-content; }

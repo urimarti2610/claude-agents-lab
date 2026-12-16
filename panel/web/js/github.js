@@ -18,7 +18,7 @@ async function refreshGh(fresh) {
 }
 async function loadGh(fresh) {
   const cur = sideChat();
-  if (!cur) return;
+  if (!cur || state.role === "pm") return; // product sees nothing of GitHub
   const project = cur.project, seq = ++ghSeq;
   const want = ghWant(cur);
   const pages = ghPages(), key = project + "\n" + want + (pages ? "\npage" : "");

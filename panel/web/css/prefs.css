@@ -19,6 +19,7 @@
   .prefspanes .psec p { margin: 4px 0 0; color: var(--fg-muted); font-size: 13px; }
   .pcard { border: 1px solid var(--border); border-radius: 8px; background: var(--canvas); }
   .prow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(200px, 280px); gap: 8px 24px; align-items: center; padding: 14px 16px; }
+  .prow[hidden] { display: none; }
   .prow + .prow { border-top: 1px solid var(--border-muted); }
   .prow.full { grid-template-columns: minmax(0, 1fr); gap: 10px; align-items: stretch; }
   .plbl { display: grid; gap: 3px; min-width: 0; }

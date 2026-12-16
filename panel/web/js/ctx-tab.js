@@ -80,7 +80,7 @@ function cxPaint(box, project) {
   const parts = [head];
   if (c?.error) { const e = el("div", "cx-note bad"); e.setAttribute("role", "alert"); e.append(el("p", null, L("ctx.could_not_read", { e: c.error })), cxButton(L("quality.retry"), "retry", () => loadCtxTab(project))); parts.push(e); }
   if (!d && !c?.error) parts.push(loading(L("common.loading")));
-  if (d) parts.push(cxLast(d, project), cxInstructions(d, project), state.role !== "pm" && cxRepos(d), cxDocs(d, project), cxSkills(d, project), cxQuality(d), !d.jira.linked && cxJira(d, project));
+  if (d) parts.push(cxLast(d, project), ...(state.role === "pm" ? [] : [cxInstructions(d, project), cxRepos(d)]),  cxDocs(d, project), cxSkills(d, project), cxQuality(d), !d.jira.linked && cxJira(d, project));
   box.replaceChildren(...parts.filter(Boolean));
   box.setAttribute("aria-busy", String(!!c?.busy));
   if (typing) typing.focus({ preventScroll: true });

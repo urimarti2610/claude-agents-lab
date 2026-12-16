@@ -53,6 +53,8 @@ function tkRefocus() {
   const at = tkAt, k = at?.dataset?.k; $("#text").blur();
   if (at?.isConnected) at.focus({ preventScroll: true }); else if (k) $("#pageCamino").querySelector(`[data-k="${CSS.escape(k)}"]`)?.focus({ preventScroll: true });
 }
+// Its task in the project's page, where the tabs with the checks and GitHub are: beside the ticket there is only the conversation.
+function tkWhole(go = (id) => goPage("proyecto", { chat: id })) { const { id } = current; closeTicket(false); return go(id); }
 // No ticket on screen. `leave` false: another page is opening its own task, nothing else to let go of.
 function closeTicket(leave = true) {
   if (!ticketNow) return;
