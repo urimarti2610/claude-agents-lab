@@ -63,7 +63,10 @@ function cmClose() { cm.open = null; cmKeep(); closeTicket(); renderCamino(); }
 // With a sprint running, its tickets and yours; product sees the whole backlog until it says otherwise.
 const cmOnly = () => localStorage.getItem("panelCmOnly") ?? (state.role === "pm" ? "0" : "1");
 const cmIn = (t) => cmOnly() === "0" || !cm.data.get(t.project)?.sprint || t.sprint || t.mine || !!cmChat(t);
-const cmAll = () => cmShown().flatMap((p) => cm.data.get(p)?.tickets || []);
+// Projects that share a Jira project bring the same ticket once each: with a task in one of them, that is the one that counts.
+const cmTaken = (t) => !cmChat(t) && state.chats.some((c) => c.project !== t.project && jiraKeyOf(c) === t.key && cmShown().includes(c.project) && cm.data.get(c.project)?.tickets.some((x) => x.key === t.key));
+const cmTickets = (p) => (cm.data.get(p)?.tickets || []).filter((t) => !cmTaken(t));
+const cmAll = () => cmShown().flatMap(cmTickets);
 const cmFound = (t) => { const q = cm.q.trim().toLowerCase(); return !q || `${t.key} ${t.summary} ${t.assignee}`.toLowerCase().includes(q); };
 // Its task here, as it is now: the one that needs you first, then the last one used.
 function cmChat(t) { return state.chats.filter((c) => c.project === t.project && jiraKeyOf(c) === t.key).sort((a, b) => (b.status === "waiting") - (a.status === "waiting") || b.updated - a.updated)[0] || null; }
@@ -78,7 +81,7 @@ function cmPaths() {
     if (!out.has(k)) out.set(k, { states: d.states, mine: new Set(d.mine), projects: [], tickets: [], extra: new Set() });
     const w = out.get(k), same = new Map(d.states.map((s, i) => [s.name, w.states[i].name]));
     w.projects.push(p); d.extra.forEach((s) => w.extra.add(s));
-    w.tickets.push(...d.tickets.filter(cmIn).map((t) => ({ ...t, at: same.get(t.status) || t.status })));
+    w.tickets.push(...cmTickets(p).filter(cmIn).map((t) => ({ ...t, at: same.get(t.status) || t.status })));
   }
   return [...out.values()];
 }
