@@ -257,7 +257,7 @@ se empiezan tres tareas en tres proyectos sin salir de la página.
 
 ## Paquete B · Proyecto abierto
 
-**Estado:** pendiente
+**Estado:** hecho
 
 **Ficheros nuevos:** `web/js/proyecto.js`, `web/css/proyecto.css` (`.pj-`). **También suyos:** `web/html/layout.html`,
 `web/js/{layout,shortcuts,task-page,task-header,repo-bar,composer}.js`,
