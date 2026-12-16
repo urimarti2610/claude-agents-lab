@@ -170,9 +170,7 @@ function renderCamino() {
   tdText($("#cmTitle"), title); tdText($("#cmSub"), sub.filter(Boolean).join(" "));
   const sprint = cmShown().map((p) => cm.data.get(p)?.sprint).filter(Boolean), one = new Set(sprint.map((s) => s.name)).size === 1 && sprint[0];
   tdText($("#cmSprint"), one ? [one.name, esDaysLeft(one)].filter(Boolean).join(", ") : ""); $("#cmSprint").title = one?.goal ? L("status.goal_g", { g: one.goal }) : "";
-  const sel = $("#cmProject"), names = stripProjects(), key = names.join("\n");
-  if (sel.dataset.sig !== key) { sel.dataset.sig = key; sel.replaceChildren(new Option(L("camino.all_projects"), ""), ...names.map((n) => new Option(n, n))); }
-  sel.value = cm.project;
+  cmDrawStrip();
   $("#cmNew").hidden = !cmShown().length;
   cmDrawPaths();
   for (const b of $("#cmTabs").children) { const on = b.dataset.tab === cm.tab; b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1; $("#" + b.getAttribute("aria-controls")).hidden = !on; }
@@ -184,6 +182,23 @@ function renderCamino() {
   cmDrawNotes();
   if (cm.tab !== "mio") closeTicket();
   ({ mio: cmDrawMine, todo: cmDrawAll, normas: cmDrawNorms, tareas: cmDrawTasks })[cm.tab]();
+}
+// With more than one project, a tab each, and how its tasks are: what finished or waits elsewhere is in sight from here.
+function cmDrawStrip() {
+  const box = $("#cmStrip"), list = stripProjects().map((name) => ({ name, on: cm.project === name, ...projectStatus(name) }));
+  box.hidden = list.length < 2;
+  if (box.hidden) return;
+  pjDraw(box, JSON.stringify([list, cm.project]), () => {
+    const row = el("div", "pj-scroll");
+    row.append(pjButton("all", "pj-one", [oct("tasklist"), el("span", null, L("camino.all_projects"))], () => cmPickTab(""), !cm.project));
+    for (const p of list) row.append(pjProject(p, () => cmPickTab(p.name)));
+    return [row];
+  });
+}
+function cmPickTab(project) {
+  if (project === cm.project) return;
+  cmPick(project);
+  if (cm.open && cm.project && cm.open.project !== cm.project) cmClose(); else renderCamino();
 }
 function cmDrawPaths() {
   $("#pageCamino .cm-page").classList.toggle("tight", !!cm.open); // a ticket open: the room is for it
@@ -389,7 +404,6 @@ $("#cmTabs").onkeydown = (e) => {
   const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!d) return;
   e.preventDefault(); cm.tab = CM_TABS[(CM_TABS.indexOf(cm.tab) + d + CM_TABS.length) % CM_TABS.length]; renderCamino(); $("#cmTab-" + cm.tab).focus();
 };
-$("#cmProject").onchange = (e) => { cmPick(e.target.value); if (cm.open && cm.project && cm.open.project !== cm.project) cmClose(); else renderCamino(); };
 $("#cmRefresh").onclick = () => refreshCamino(true);
 $("#cmBack").onclick = () => { const k = cm.open && `t:${cm.open.project}:${cm.open.key}`; cmClose(); $("#cmList").querySelector(`[data-k="${CSS.escape(k)}"]`)?.focus(); };
 $("#cmQ").oninput = (e) => { cm.q = e.target.value; renderCamino(); };

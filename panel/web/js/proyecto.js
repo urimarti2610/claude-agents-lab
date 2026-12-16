@@ -52,18 +52,20 @@ function renderStrip(box) {
   pjDraw(box, JSON.stringify([list, others, hint, state.role]), () => {
     const row = el("div", "pj-scroll"), home = HOME_PAGE[state.role] || "camino";
     row.append(pjButton("home", "pj-one", [oct("tasklist"), el("span", null, L(home === "todos" ? "proyecto.all" : "camino.title"))], () => goPage(home)));
-    for (const p of list) {
-      const b = pjButton("p:" + p.name, "pj-one" + (p.fresh ? " fresh" : ""), [pjIcon(p.name), el("span", "pj-name", p.name)], () => { if (!p.on) openFromStrip(p.name); }, p.on);
-      if (p.st !== "none") b.append(oct(STATUS_ICON[p.st], "st-" + p.st + (p.st === "working" ? " spin" : "")));
-      b.title = p.text; b.setAttribute("aria-label", p.text);
-      row.append(b);
-    }
+    for (const p of list) row.append(pjProject(p, () => { if (!p.on) openFromStrip(p.name); }));
     if (!others) return [row];
     const next = pjButton("next", "btn pj-next", [oct("alert-fill", "st-waiting"), el("span", "lbl", L("proyecto.next_waiting")), el("span", "counter num", String(others))], openNextWaiting);
     next.title = L("proyecto.next_waiting_help") + (hint ? ` (${hint})` : "");
     next.setAttribute("aria-label", `${L("proyecto.next_waiting")}: ${others}`);
     return [row, next];
   });
+}
+// A project's button: its icon, its name and how its tasks are. `p` is projectStatus(name) with { name, on }.
+function pjProject(p, fn) {
+  const b = pjButton("p:" + p.name, "pj-one" + (p.fresh ? " fresh" : ""), [pjIcon(p.name), el("span", "pj-name", p.name)], fn, p.on);
+  if (p.st !== "none") b.append(oct(STATUS_ICON[p.st], "st-" + p.st + (p.st === "working" ? " spin" : "")));
+  b.title = p.text; b.setAttribute("aria-label", p.text);
+  return b;
 }
 // One click on a project opens the task that needs you there, else the one you had open last, else its empty task.
 const lastOpen = JSON.parse(sessionStorage.getItem("panelLastOpen") || "{}"); // project -> task id
