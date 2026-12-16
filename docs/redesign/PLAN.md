@@ -146,7 +146,7 @@ renderPages()                // repinta la página visible; renderSide() la llam
 startIn(project, text, { repo, title, sources, stay })  // crea una tarea y devuelve su id; stay: sin salir de la página
 signalsOf(project)           // los avisos de GitHub de un proyecto, o null si aún no se han leído
 signalItems(project)         // esos avisos listos para pintar: [{ kind: "ok" | "bad" | "warn", icon, text }]; vacío con el rol PM
-projectHue(name)             // número 0–359, siempre el mismo para el mismo nombre; en CSS, var(--pj-hue)
+projectHue(name)             // número 0–359, distinto en cada proyecto mientras queden libres (12) y guardado en el navegador; identicon() ya lo usa; en CSS, var(--pj-hue)
 
 // Una función por zona. La base las deja vacías y cada paquete rellena la suya.
 renderTodos(box)             // A
@@ -240,7 +240,7 @@ Un agente, solo. Es corto a propósito: deja el hueco de cada uno para que nadie
 
 ## Paquete A · Página «Todos los proyectos»
 
-**Estado:** pendiente
+**Estado:** hecho
 
 **Ficheros nuevos:** `web/js/todos.js`, `web/css/todos.css` (`.td-`), `web/html/todos.html`. **Maqueta:** `solo.html#todos`.
 

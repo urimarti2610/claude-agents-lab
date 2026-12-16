@@ -19,7 +19,7 @@ let filter = localStorage.getItem("panelFilter") || "all";
 const expanded = new Set();
 const folded = new Set(JSON.parse(localStorage.getItem("panelFolded") || "[]"));
 
-function identicon(node, name) { node.textContent = initial(name); node.style.setProperty("--h", hue(name)); }
+function identicon(node, name) { node.textContent = initial(name); node.style.setProperty("--h", pagesOn() ? projectHue(name) : hue(name)); }
 // Jira issue of a task: saved when "Dar a Claude" creates it; older tasks by their "KEY-1 · …" title or "KEY-1-…" branch.
 const JIRA_IN_TITLE = /^([A-Z][A-Z0-9_]{0,19}-\d{1,9}) · /, JIRA_IN_BRANCH = /^([A-Z][A-Z0-9_]{0,19}-\d{1,9})(?:-|$)/;
 function jiraKeyOf(c) { return c.jiraKey || c.title?.match(JIRA_IN_TITLE)?.[1] || c.worktree?.branch?.match(JIRA_IN_BRANCH)?.[1] || ""; }
