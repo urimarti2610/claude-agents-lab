@@ -159,17 +159,20 @@ document.querySelectorAll("details.sb[data-k]").forEach((d) => {
 let sbTab = "det";
 function setSbTab(t, remember = true) {
   if (t === "jira" && $("#sbtJira").hidden) t = "det";
+  if (t === "ctx" && !pagesOn()) t = "det";
   if (t === "pro" && !proRole()) t = "det";
   if (t === "gh" && $("#sbtGh").disabled && sbTab !== "gh") t = "det"; // still loading, or no repo: stay where you are
   sbTab = t;
   if (remember) localStorage.setItem("panelSbTab", t);
-  $("#sbtDet").setAttribute("aria-selected", String(t === "det")); $("#sbtJira").setAttribute("aria-selected", String(t === "jira")); $("#sbtGh").setAttribute("aria-selected", String(t === "gh")); $("#sbtPro").setAttribute("aria-selected", String(t === "pro"));
-  $("#sbDetails").hidden = t !== "det"; $("#jira").hidden = t !== "jira"; $("#ghPane").hidden = t !== "gh"; $("#proPane").hidden = t !== "pro";
+  $("#sbtCtx").setAttribute("aria-selected", String(t === "ctx")); $("#sbtDet").setAttribute("aria-selected", String(t === "det")); $("#sbtJira").setAttribute("aria-selected", String(t === "jira")); $("#sbtGh").setAttribute("aria-selected", String(t === "gh")); $("#sbtPro").setAttribute("aria-selected", String(t === "pro"));
+  $("#ctxPane").hidden = t !== "ctx"; $("#sbDetails").hidden = t !== "det"; $("#jira").hidden = t !== "jira"; $("#ghPane").hidden = t !== "gh"; $("#proPane").hidden = t !== "pro";
   const bar = $("#memory .sbtabs"); if (bar.scrollWidth > bar.clientWidth) bar.scrollLeft = t === "pro" || t === "gh" ? bar.scrollWidth : 0;
   if (t === "jira") refreshJira();
   if (t === "gh") refreshGh();
   if (t === "pro") refreshProject();
+  pageNow.tab = t; if (t === "ctx") renderPages();
 }
+$("#sbtCtx").onclick = () => setSbTab("ctx");
 $("#sbtDet").onclick = () => setSbTab("det");
 $("#sbtJira").onclick = () => setSbTab("jira");
 $("#sbtGh").onclick = () => setSbTab("gh");

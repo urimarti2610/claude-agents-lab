@@ -9,7 +9,7 @@ const PRO_ORDER = {
 const PRO_OPEN = { dev: 2, qa: 3, em: 4, pm: 4 }; // how many start open: what matters most to each role
 const proRole = () => (PRO_ORDER[state?.role] ? state.role : null);
 // The tab that opens when you never picked one: a DEV starts in Detalles, the rest in Proyecto.
-const firstTab = () => (proRole() && state.role !== "dev" ? "pro" : "det");
+const firstTab = () => (soloMode() ? "ctx" : proRole() && state.role !== "dev" ? "pro" : "det");
 let proProject = null, proData = null, proKey = "", proSeq = 0;
 const proCache = new Map(); // "<role kind>:<project>" -> data, shown at once while it's read again
 const proFold = JSON.parse(localStorage.getItem("panelProFold") || "{}"); // section -> open, once you fold or unfold it

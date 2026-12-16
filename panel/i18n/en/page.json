@@ -1833,5 +1833,45 @@
     "what_about": "What it is about",
     "what_project": "Which project is it?",
     "whoever_sees_space": "whoever can open that space will see it"
+  },
+  "pages": {
+    "projects": "Projects",
+    "just_me": "Just me",
+    "just_me_help": "All your projects on one page.",
+    "task_tab": "Task"
+  },
+  "todos": {
+    "title": "Your projects",
+    "soon": "This page is being built. You can already open each project.",
+    "empty": "There are no projects in your folder yet."
+  },
+  "proyecto": {
+    "all": "All",
+    "waiting_n": "Waiting for you: {n}",
+    "nobody_waiting": "Nothing needs you"
+  },
+  "ctx": {
+    "title": "What Claude knows",
+    "soon": "The context of {p} will show here.",
+    "where_from": "It will come from its instructions, its repos and its documents."
+  },
+  "signals": {
+    "pr_ready": "{n} PR ready",
+    "prs_ready": "{n} PRs ready",
+    "pr_failing": "{n} PR failing",
+    "prs_failing": "{n} PRs failing",
+    "deploy_failed": "Deploy failed",
+    "alert_open": "{n} alert",
+    "alerts_open": "{n} alerts"
+  },
+  "camino": {
+    "title": "The ticket's path",
+    "soon": "This page is being built.",
+    "from_document": "Its steps will come from the Jira workflow in the team's document."
+  },
+  "ticket": {
+    "none_open": "No ticket open.",
+    "rules_of": "Rules of {p}",
+    "rules_soon": "The team's rules will show here."
   }
 }

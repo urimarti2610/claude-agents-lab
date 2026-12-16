@@ -22,7 +22,7 @@ function facts(f) {
     f.team ? `- Team document: «${line(f.team.title)}» — ${line(f.team.url)}` : "- Team document: none linked",
     `- Jira project: ${f.jira ? line(f.jira.key) + (f.jira.site ? ` on ${line(f.jira.site)}` : "") : "none linked"}`,
     `- Language of what gets published: ${LANGUAGES[f.lang]?.english || "not set; follow the document's own language"}`,
-    `- The person's role: ${line(f.role).toUpperCase()}`,
+    `- The person's role: ${f.role === "solo" ? "none, they work on their own" : line(f.role).toUpperCase()}`,
   ].join("\n");
 }
 

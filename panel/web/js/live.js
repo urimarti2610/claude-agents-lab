@@ -9,7 +9,7 @@ function alertUser(title, body, id, cat) {
   if ("Notification" in window && Notification.permission === "granted") { const n = new Notification(title, { body, tag: id }); n.onclick = () => { window.focus(); openChat(id); }; }
   beep();
 }
-async function refreshState() { state = await api("/api/state"); state.ready = true; applyRoot(); applyRole(); renderSide(); }
+async function refreshState() { state = await api("/api/state"); state.ready = true; applyRoot(); applyRole(); applyPages(); renderSide(); }
 
 const handed = (c) => JSON.stringify([c?.delivery?.prs?.map((p) => p.url + p.state), c?.delivery?.ticket?.status]);
 const es = new EventSource("/api/events");
@@ -48,7 +48,9 @@ es.onmessage = (ev) => {
     if (a) { (a.steps ||= []).push(msg.step); changedRows.add(msg.agentId); queueChatPaint(); }
     return;
   }
+  if (msg.type === "signals") { signalsChanged(msg.project, msg.signals); return; }
   const { chat, entry, update } = msg;
+  if (!chat) return; // something newer than this page
   const i = state.chats.findIndex((c) => c.id === chat.id);
   // The task opened a PR or its ticket moved: the Jira and GitHub tabs show it at once.
   if (i >= 0 && !chat.archived && sideChat()?.project === chat.project && handed(state.chats[i]) !== handed(chat)) { setTimeout(() => { refreshJira(true); refreshGh(true); }); }

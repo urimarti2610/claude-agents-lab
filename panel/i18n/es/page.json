@@ -1833,5 +1833,45 @@
     "what_about": "De qué trata",
     "what_project": "¿Qué proyecto es?",
     "whoever_sees_space": "la verá quien tenga acceso a ese espacio"
+  },
+  "pages": {
+    "projects": "Proyectos",
+    "just_me": "Yo solo",
+    "just_me_help": "Todos tus proyectos en una página.",
+    "task_tab": "Tarea"
+  },
+  "todos": {
+    "title": "Tus proyectos",
+    "soon": "Esta página está en construcción. Ya puedes abrir cada proyecto.",
+    "empty": "Aún no hay proyectos en tu carpeta."
+  },
+  "proyecto": {
+    "all": "Todos",
+    "waiting_n": "Te esperan: {n}",
+    "nobody_waiting": "Nada te espera"
+  },
+  "ctx": {
+    "title": "Lo que sabe Claude",
+    "soon": "El contexto de {p} aparecerá aquí.",
+    "where_from": "Saldrá de sus instrucciones, sus repos y sus documentos."
+  },
+  "signals": {
+    "pr_ready": "{n} PR lista",
+    "prs_ready": "{n} PR listas",
+    "pr_failing": "{n} PR con fallos",
+    "prs_failing": "{n} PR con fallos",
+    "deploy_failed": "Despliegue fallido",
+    "alert_open": "{n} alerta",
+    "alerts_open": "{n} alertas"
+  },
+  "camino": {
+    "title": "El camino del ticket",
+    "soon": "Esta página está en construcción.",
+    "from_document": "Sus pasos saldrán del flujo de Jira del documento del equipo."
+  },
+  "ticket": {
+    "none_open": "Ningún ticket abierto.",
+    "rules_of": "Normas de {p}",
+    "rules_soon": "Las normas del equipo aparecerán aquí."
   }
 }

@@ -85,7 +85,7 @@ function openProject(p) {
   saveDraft();
   sideSwitching({ id: "project:" + p, project: p });
   $("#sbDetails").setAttribute("aria-busy", "false");
-  current = null; projView = p; location.hash = "";
+  current = null; projView = p; pageOpened(p); location.hash = pageNow.name === "proyecto" ? "p/" + encodeURIComponent(p) : "";
   $("#composer").classList.remove("archived"); $("#archBar").hidden = true; // left by a task just archived
   closeGitMenu(); renderAgentsSide(); // the dock and the "Subagentes" list belonged to the task left behind
   if (termUI.open) { $("#termPane").hidden = true; $("#mainWrap").classList.remove("withTerm"); }
@@ -113,7 +113,7 @@ async function openChat(id) {
   catch (e) { $("#sbDetails").setAttribute("aria-busy", "false"); if (current) { refreshJira(); refreshGh(); refreshProject(); } return toast(e.message, "error"); }
   $("#sbDetails").setAttribute("aria-busy", "false");
   location.hash = id;
-  projView = null; $("#main").classList.remove("projmode");
+  projView = null; $("#main").classList.remove("projmode"); pageOpened(current.project);
   $("#welcome").hidden = true; $("#main").hidden = false;
   setTab("conv"); renderChat(true); renderSide(); refreshRepos(); refreshJira(); refreshGh(); refreshProject(); loadDraft(); updToBottom(); $("#text").focus();
   if (termUI.open) { $("#termPane").hidden = false; $("#mainWrap").classList.add("withTerm"); $("#consoleBtn").setAttribute("aria-pressed", "true"); termEnsure(); termAttach(); }

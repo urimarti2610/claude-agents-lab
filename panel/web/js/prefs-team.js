@@ -1,5 +1,5 @@
 // ---------- Preferences → Equipo: the team's document and the skills it gives this person ----------
-const TEAM_ROLE_LABEL = { all: "team.everyone", dev: "DEV", qa: "common.qa", em: "EM", pm: "PM" };
+const TEAM_ROLE_LABEL = { all: "team.everyone", dev: "DEV", qa: "common.qa", em: "EM", pm: "PM", solo: "pages.just_me" };
 let teamEdit = false;
 // One line with what a team's "Configuración" gives: board, language, your role and what could not be read.
 function teamConfigLine(c) {

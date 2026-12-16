@@ -5,10 +5,11 @@ const ROLE_HELP = {
   qa: "roles.whats_ready_test_first_jira",
   em: "roles.how_team_doing_first_project",
   pm: "roles.product_first_project_tab_shows",
+  solo: "pages.just_me_help",
 };
 function renderRole() {
   const s = $("#roleSel"), role = state.role || "dev";
-  s.value = role; s.title = `${L("common.i_am")} ${role.toUpperCase()}. ${L(ROLE_HELP[role])}`;
+  s.value = role; s.title = `${L("common.i_am")} ${role === "solo" ? L("pages.just_me") : role.toUpperCase()}. ${L(ROLE_HELP[role])}`;
 }
 // Preferences → Equipo: what the team's document says of you. It's followed until you pick another role, and one click goes back to it.
 function renderRoleDoc() {
@@ -40,8 +41,8 @@ async function saveRole(role) {
   const sel = $("#roleSel"); sel.disabled = true;
   try {
     const r = await api("/api/role", { role });
-    state.role = r.role; applyRole(); await refreshState().catch(() => {});
-    if (role && role !== "dev") setSbTab("pro"); // their view, right away
+    state.role = r.role; applyRole(); applyPages(); await refreshState().catch(() => {});
+    if (proRole() && role && role !== "dev") setSbTab("pro"); // their view, right away
   } catch (e) { toast(e.message, 6000, "error"); }
   sel.disabled = false; renderRole();
 }

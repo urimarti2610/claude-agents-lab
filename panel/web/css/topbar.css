@@ -4,7 +4,8 @@
   .brand .mark { width: 28px; height: 28px; border-radius: 7px; flex: none; }
   .usage { margin: 0 auto; display: flex; gap: 24px; align-items: center; }
   .topTools { display: flex; align-items: center; gap: 8px; }
-  #roleSel { width: auto; flex: none; height: 28px; font-size: 12px; line-height: 20px; padding: 2px 28px 2px 10px; }
+  /* As wide as the role chosen, so a long one in the list doesn't move the bar for the others. */
+  #roleSel { width: auto; field-sizing: content; min-width: 63px; flex: none; height: 28px; font-size: 12px; line-height: 20px; padding: 2px 28px 2px 10px; }
   .topTools .sep { width: 1px; height: 20px; background: var(--border); margin: 0 4px; }
   .topbar.nousage .topTools { margin-left: auto; }
   /* Narrow windows: labels go first, then the less used buttons move into ⋯ (#topMore), then the plan meters. */
