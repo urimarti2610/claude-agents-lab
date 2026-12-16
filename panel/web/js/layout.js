@@ -33,7 +33,7 @@ const setSide = (open) => setCol("panelSide", open);
 function setRight(open) {
   if (narrow.matches) {
     $("#scroller").classList.toggle("drawer", open);
-    $("#scroller").style.setProperty("--sc-top", $("#scroller").getBoundingClientRect().top + "px");
+    $("#scroller").style.setProperty("--sc-top", (document.body.dataset.page === "proyecto" ? $("#main") : $("#scroller")).getBoundingClientRect().top + "px");
     $("#panelBtn").setAttribute("aria-pressed", String(open));
     return;
   }

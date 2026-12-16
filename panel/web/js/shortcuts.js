@@ -6,10 +6,11 @@ const KEY_ACTIONS = [
   ["newTask", "common.new_task_2", ["Ctrl+N"], () => openNew(), ["Cmd+N"]],
   ["nextTask", "shortcuts.next_task_list", ["Ctrl+Tab", "Alt+ArrowDown"], () => stepTask(1), ["Alt+ArrowDown", "Ctrl+Tab"]],
   ["prevTask", "shortcuts.previous_task", ["Ctrl+Shift+Tab", "Alt+ArrowUp"], () => stepTask(-1), ["Alt+ArrowUp", "Ctrl+Shift+Tab"]],
+  ["nextWaiting", "proyecto.next_waiting", ["Alt+J"], () => openNextWaiting(), ["Alt+J"]],
   ["mode", "shortcuts.change_mode", ["Shift+Tab"], () => cycleMode()],
   ["model", "shortcuts.change_model", [], () => cycleSelect($("#model"))],
   ["effort", "shortcuts.change_effort", [], () => !$("#effort").hidden && cycleSelect($("#effort"))],
-  ["side", "common.show_hide_task_list", ["Ctrl+B"], () => $("#sideToggle").click(), ["Cmd+B"]],
+  ["side", "common.show_hide_task_list", ["Ctrl+B"], () => pagesOn() || $("#sideToggle").click(), ["Cmd+B"]],
   ["details", "shortcuts.show_hide_details_panel", ["Ctrl+."], () => $("#panelBtn").click(), ["Alt+Cmd+B"]],
   ["console", "common.console_2", ["Ctrl+`"], () => setConsole(!termUI.open), ["Cmd+J"]],
   ["prefs", "common.preferences", ["Ctrl+,"], () => $("#prefsBtn").click(), ["Cmd+,"]],
@@ -60,6 +61,7 @@ function keyHints() {
 keyHints();
 
 function stepTask(d) {
+  if (pagesOn()) return stepPageTask(d);
   const rows = [...document.querySelectorAll("#side .task")];
   if (!rows.length) return;
   const i = rows.findIndex((r) => r.classList.contains("active"));
@@ -88,6 +90,7 @@ document.addEventListener("keydown", (e) => {
   if (act) { e.preventDefault(); act[3](); return; }
   const m = /^(.*)\+([1-9])$/.exec(c);
   if (m && keys.goTask && m[1] === keys.goTask) {
+    if (pagesOn()) { const t = pageTasks()[+m[2] - 1]; if (t) { e.preventDefault(); openChat(t.id); } return; }
     const row = document.querySelectorAll("#side .task")[+m[2] - 1];
     if (row) { e.preventDefault(); row.click(); row.scrollIntoView({ block: "nearest" }); }
   }
@@ -166,7 +169,9 @@ function setSbTab(t, remember = true) {
   if (remember) localStorage.setItem("panelSbTab", t);
   $("#sbtCtx").setAttribute("aria-selected", String(t === "ctx")); $("#sbtDet").setAttribute("aria-selected", String(t === "det")); $("#sbtJira").setAttribute("aria-selected", String(t === "jira")); $("#sbtGh").setAttribute("aria-selected", String(t === "gh")); $("#sbtPro").setAttribute("aria-selected", String(t === "pro"));
   $("#ctxPane").hidden = t !== "ctx"; $("#sbDetails").hidden = t !== "det"; $("#jira").hidden = t !== "jira"; $("#ghPane").hidden = t !== "gh"; $("#proPane").hidden = t !== "pro";
-  const bar = $("#memory .sbtabs"); if (bar.scrollWidth > bar.clientWidth) bar.scrollLeft = t === "pro" || t === "gh" ? bar.scrollWidth : 0;
+  const bar = $("#memory .sbtabs");
+  if (pagesOn()) bar.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  else if (bar.scrollWidth > bar.clientWidth) bar.scrollLeft = t === "pro" || t === "gh" ? bar.scrollWidth : 0;
   if (t === "jira") refreshJira();
   if (t === "gh") refreshGh();
   if (t === "pro") refreshProject();

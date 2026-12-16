@@ -42,7 +42,7 @@ function histStep(d) {
 
 // The conversation follows its end while new text arrives, until the user scrolls up;
 // scrolling back to the end (or "Ir al final") follows again.
-let follow = true, userScrollAt = 0;
+let follow = true, userScrollAt = -Infinity; // not 0: in the page's first second that would count as a scroll of yours
 function toEnd() { const sc = $("#scroller"); sc.scrollTop = sc.scrollHeight; }
 function updToBottom() {
   const sc = $("#scroller"), gap = sc.scrollHeight - sc.scrollTop - sc.clientHeight;
@@ -59,7 +59,7 @@ new ResizeObserver(() => { if (follow) toEnd(); }).observe($("#log"));
 new ResizeObserver(() => { if (follow) toEnd(); }).observe($("#scroller"));
 // The right panel scrolls on its own, as tall as the conversation's visible area.
 new ResizeObserver(([e]) => $("#scroller").style.setProperty("--sc-h", e.contentRect.height + "px")).observe($("#scroller"));
-$("#toBottom").onclick = () => { follow = true; userScrollAt = 0; const sc = $("#scroller"); sc.scrollTo({ top: sc.scrollHeight, behavior: "smooth" }); };
+$("#toBottom").onclick = () => { follow = true; userScrollAt = -Infinity; const sc = $("#scroller"); sc.scrollTo({ top: sc.scrollHeight, behavior: "smooth" }); };
 
 // Opening another task: right away, drop what the side panel shows of the previous one (another project's Jira,
 // another repo's GitHub, its context and tokens) instead of leaving it there until the new data arrives.

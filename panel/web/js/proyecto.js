@@ -1,12 +1,103 @@
-// ---------- a project open: the strip with all of them and its head (package B) ----------
+// ---------- a project open: the strip with all of them, its head, and "next waiting for me" ----------
+// Both are drawn again with every live change, so they only touch the page when what they show is different: the focus,
+// and how far you had scrolled, stay where they were.
+const byName = (a, b) => a.localeCompare(b, LANG, { sensitivity: "base", numeric: true });
+// A project's tasks, always in the same order as the classic list: by name, never by activity.
+const tasksOf = (project) => state.chats.filter((c) => c.project === project).sort((a, b) => byName(a.title || "", b.title || "") || a.created - b.created);
+const stripProjects = () => state.projects.map((p) => p.name).sort(byName);
+// What the number keys reach: the open project's tabs, or every task from the other pages.
+const pageTasks = () => (pageNow.name === "proyecto" ? tasksOf(pageNow.project) : stripProjects().flatMap(tasksOf));
+function stepPageTask(d) {
+  const all = stripProjects().flatMap(tasksOf);
+  if (!all.length) return;
+  const i = all.findIndex((c) => c.id === current?.id);
+  const from = i >= 0 ? i : all.findIndex((c) => c.project === pageNow.project) - (d > 0 ? 1 : 0);
+  openChat(all[(Math.max(from, -1) + d + all.length) % all.length].id);
+}
+// The task that has been waiting for you the longest, other than the one you are looking at.
+const nextWaiting = () => state.chats.filter((c) => c.status === "waiting" && c.id !== current?.id).sort((a, b) => a.updated - b.updated)[0] || null;
+function openNextWaiting() { const c = nextWaiting(); if (c) openChat(c.id); else toast(L("proyecto.nobody_waiting"), 2500, "info"); }
+
+// Draws `make()` into the box when `sig` changed, keeping the focus (by data-k) and the scroll of the row inside (.pj-scroll).
+// When the one selected is new, it is brought into view.
+function pjDraw(box, sig, make) {
+  if (box.dataset.sig === sig) return;
+  box.dataset.sig = sig;
+  const row = box.querySelector(".pj-scroll"), left = row?.scrollLeft || 0, was = row?.querySelector("[aria-current]")?.dataset.k;
+  const focus = box.contains(document.activeElement) ? document.activeElement.dataset.k : null;
+  box.replaceChildren(...make());
+  const now = box.querySelector(".pj-scroll"), on = now?.querySelector("[aria-current]");
+  if (now) now.scrollLeft = left;
+  if (on && on.dataset.k !== was) now.scrollLeft = on.offsetLeft - now.offsetLeft - (now.clientWidth - on.offsetWidth) / 2;
+  if (focus) box.querySelector(`[data-k="${CSS.escape(focus)}"]`)?.focus({ preventScroll: true });
+}
+function pjButton(k, cls, label, fn, on) {
+  const b = el("button", cls); b.type = "button"; b.dataset.k = k;
+  if (on) b.setAttribute("aria-current", "page");
+  b.append(...label); b.onclick = fn;
+  return b;
+}
+function pjIcon(project) { const i = el("span", "identicon"); identicon(i, project); i.setAttribute("aria-hidden", "true"); return i; }
+
+function projectStatus(project) {
+  const cs = state.chats.filter((c) => c.project === project), waiting = cs.filter((c) => c.status === "waiting").length;
+  const st = waiting ? "waiting" : cs.some((c) => c.status === "working") ? "working" : cs.some((c) => c.turns) ? "idle" : "none";
+  const key = { waiting: waiting === 1 ? "proyecto.status_waiting_one" : "proyecto.status_waiting", working: "proyecto.status_working", idle: "proyecto.status_ready", none: "proyecto.status_none" }[st];
+  return { st, text: L(key, { p: project, n: waiting }), fresh: cs.some((c) => attention.has(c.id)) };
+}
 function renderStrip(box) {
-  if (box.childElementCount) return; // it doesn't change yet
-  box.className = "pgbar";
-  const all = el("button", "btn sm", L("proyecto.all")); all.type = "button"; all.onclick = () => goPage(HOME_PAGE[state.role] || "camino");
-  box.append(all);
+  const list = stripProjects().map((name) => ({ name, on: pageNow.project === name, ...projectStatus(name) }));
+  const others = state.chats.filter((c) => c.status === "waiting" && c.id !== current?.id).length;
+  const hint = (keys.nextWaiting || []).map(showCombo).join(" · ");
+  pjDraw(box, JSON.stringify([list, others, hint, state.role]), () => {
+    const row = el("div", "pj-scroll"), home = HOME_PAGE[state.role] || "camino";
+    row.append(pjButton("home", "pj-one", [oct("tasklist"), el("span", null, L(home === "todos" ? "proyecto.all" : "camino.title"))], () => goPage(home)));
+    for (const p of list) {
+      const b = pjButton("p:" + p.name, "pj-one" + (p.fresh ? " fresh" : ""), [pjIcon(p.name), el("span", "pj-name", p.name)], () => { if (!p.on) openFromStrip(p.name); }, p.on);
+      if (p.st !== "none") b.append(oct(STATUS_ICON[p.st], "st-" + p.st + (p.st === "working" ? " spin" : "")));
+      b.title = p.text; b.setAttribute("aria-label", p.text);
+      row.append(b);
+    }
+    if (!others) return [row];
+    const next = pjButton("next", "btn pj-next", [oct("alert-fill", "st-waiting"), el("span", "lbl", L("proyecto.next_waiting")), el("span", "counter num", String(others))], openNextWaiting);
+    next.title = L("proyecto.next_waiting_help") + (hint ? ` (${hint})` : "");
+    next.setAttribute("aria-label", `${L("proyecto.next_waiting")}: ${others}`);
+    return [row, next];
+  });
 }
+// One click on a project opens the task that needs you there, else the one you had open last, else its empty task.
+const lastOpen = JSON.parse(sessionStorage.getItem("panelLastOpen") || "{}"); // project -> task id
+function openFromStrip(project) {
+  const cs = tasksOf(project), c = cs.filter((x) => x.status === "waiting").sort((a, b) => a.updated - b.updated)[0] || cs.find((x) => x.id === lastOpen[project]) || cs.toSorted((a, b) => b.updated - a.updated)[0];
+  if (c) openChat(c.id); else openProject(project);
+}
+
 function renderProjectHead(box) {
-  const wait = state.chats.filter((c) => c.status === "waiting").length;
-  box.className = "pgbar";
-  box.replaceChildren(el("b", null, pageNow.project), el("span", "muted", wait ? L("proyecto.waiting_n", { n: wait }) : L("proyecto.nobody_waiting")));
+  const project = pageNow.project, open = current && !current.pseudo ? current : null;
+  if (open && !open.archived && lastOpen[project] !== open.id) { lastOpen[project] = open.id; sessionStorage.setItem("panelLastOpen", JSON.stringify(lastOpen)); }
+  const tabs = tasksOf(project).map((c) => ({ id: c.id, key: jiraKeyOf(c), title: (c.title || "").replace(JIRA_IN_TITLE, "") || c.title || L("left_panel.untitled"), icon: statusIcon(c), text: statusText(c), on: open?.id === c.id, fresh: attention.has(c.id) }));
+  if (open?.archived) tabs.push({ id: open.id, key: jiraKeyOf(open), title: (open.title || "").replace(JIRA_IN_TITLE, "") || L("left_panel.untitled"), icon: oct("archive"), text: L("common.archived"), on: true });
+  const coming = [...pendingTasks.values()].filter((t) => t.project === project);
+  const sig = JSON.stringify([project, tabs.map(({ icon, ...t }) => [t, icon.getAttribute("class"), icon.innerHTML.length]), coming, !open]);
+  if (!open) $("#pjEmpty").replaceChildren(el("h2", null, L("proyecto.new_in", { p: project })), el("p", null, L("proyecto.new_help")));
+  pjDraw(box, sig, () => {
+    const h = el("h1"); h.append(pjIcon(project), el("span", null, project)); h.title = project;
+    const row = el("nav", "pj-scroll pj-tabs"); row.setAttribute("aria-label", L("proyecto.tasks_of", { p: project }));
+    for (const t of tabs) {
+      const b = pjButton("t:" + t.id, "pj-tab" + (t.fresh ? " fresh" : ""), [t.icon, el("span", "pj-name", t.title)], () => { if (!t.on) openChat(t.id); }, t.on);
+      b.title = [t.key, t.title, t.text].filter(Boolean).join(" · ");
+      row.append(b);
+    }
+    for (const t of coming) { const s = el("span", "pj-tab coming"); s.setAttribute("role", "status"); s.append(oct("sync", "spin"), el("span", "pj-name", t.title)); row.append(s); }
+    row.append(pjButton("new", "pj-tab", [oct("plus"), el("span", null, L("common.new_task_2"))], () => { if (open) openProject(project); else $("#text").focus(); }, !open));
+    return [h, row];
+  });
 }
+
+// The task's name wraps in the new pages, so a long one is never cut; in the classic one it stays on one line.
+function fitTitle() {
+  const m = $("#main"); m.classList.toggle("narrow", m.clientWidth - parseFloat(getComputedStyle(m).paddingRight) <= 760);
+  const t = $("#title"); t.style.height = "";
+  if (pageNow.name === "proyecto" && t.offsetParent) t.style.height = t.scrollHeight + 2 + "px";
+}
+new ResizeObserver(() => fitTitle()).observe($("#main"));

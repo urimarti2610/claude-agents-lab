@@ -1,5 +1,4 @@
 <nav id="strip" hidden aria-label="{{pages.projects}}"></nav>
-<header id="projHead" hidden></header>
 <div class="layout">
   <aside id="side" aria-label="{{common.tasks}}">
     <div class="colhead tabbar">
@@ -27,11 +26,12 @@
     </div>
 
     <div id="main" hidden>
+      <header id="projHead" hidden></header>
       <div class="pagehead">
         <div class="crumbs">
           <span class="identicon" id="heroAvatar"></span>
           <span id="heroProject"></span><span class="sep">/</span>
-          <input id="title" aria-label="{{common.task_name}}" placeholder="{{main.name_task_placeholder}}">
+          <textarea id="title" rows="1" aria-label="{{common.task_name}}" placeholder="{{main.name_task_placeholder}}"></textarea>
         </div>
         <div class="actions">
           <button id="stopBtn" class="btn sm danger" type="button" hidden><span data-oct="stop"></span><span class="lbl">{{main.stop}}</span></button>
@@ -68,6 +68,7 @@
       </nav>
       <div class="content" id="scroller">
         <div>
+          <div id="pjEmpty" class="pj-empty"></div>
           <div id="log"></div>
           <ol class="asklist" id="askTab" hidden></ol>
         </div>

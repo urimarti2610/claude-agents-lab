@@ -1847,7 +1847,16 @@
   },
   "proyecto": {
     "all": "Todos",
-    "waiting_n": "Te esperan: {n}",
+    "new_in": "Nueva tarea en {p}",
+    "new_help": "Escribe qué quieres hacer. Claude empieza sabiendo lo que hay en Contexto.",
+    "next_waiting": "Siguiente que me espera",
+    "next_waiting_help": "Abre la tarea que lleva más tiempo esperándote, de cualquier proyecto",
+    "tasks_of": "Tareas de {p}",
+    "status_waiting": "{p}: {n} te esperan",
+    "status_waiting_one": "{p}: 1 te espera",
+    "status_working": "{p}: Claude está trabajando",
+    "status_ready": "{p}: todo listo",
+    "status_none": "{p}: sin tareas",
     "nobody_waiting": "Nada te espera"
   },
   "ctx": {

@@ -1847,7 +1847,16 @@
   },
   "proyecto": {
     "all": "All",
-    "waiting_n": "Waiting for you: {n}",
+    "new_in": "New task in {p}",
+    "new_help": "Write what you want to do. Claude starts knowing what is in Context.",
+    "next_waiting": "Next waiting for me",
+    "next_waiting_help": "Opens the task that has been waiting for you the longest, in any project",
+    "tasks_of": "Tasks in {p}",
+    "status_waiting": "{p}: {n} need you",
+    "status_waiting_one": "{p}: 1 needs you",
+    "status_working": "{p}: Claude is working",
+    "status_ready": "{p}: all done",
+    "status_none": "{p}: no tasks",
     "nobody_waiting": "Nothing needs you"
   },
   "ctx": {

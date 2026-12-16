@@ -7,6 +7,7 @@ function renderHeader() {
   if (hk) { hj.replaceChildren(oct("issue-opened"), document.createTextNode(hk)); hj.title = L("details.task_works_k", { k: hk }); if (state.jiraSite) hj.href = `https://${state.jiraSite}/browse/${hk}`; else hj.removeAttribute("href"); }
   const gi = $("#gitInit"); gi.hidden = c.isRepo !== false || !c.canInit;
   if (document.activeElement !== $("#title")) $("#title").value = c.title || "";
+  fitTitle();
   const arch = !!c.archived;
   $("#stateLabel").className = "state " + (arch ? "archived" : c.status);
   $("#stateLabel").replaceChildren(...(arch ? [oct("archive"), document.createTextNode(L("common.archived"))]
