@@ -107,10 +107,11 @@ export async function updateCheck() {
   if (needsPrep && busyInRepo()) return { status: "skipped", reason: prep.from ? L("update.panel_folder_branch_b_task", { b: prep.from }) : L("update.panel_folder_unsaved_changes_task") };
   try { await gitLong(REPO, "fetch", "--quiet", "origin", UPDATE_BRANCH); }
   catch (e) { return { status: "offline", reason: short(e.message, 200) }; }
+  // Read now: fetching the tags below points FETCH_HEAD at the current branch's own remote.
+  const remote = await git(REPO, "rev-parse", "FETCH_HEAD");
   // The release tags, for the version in Preferences; best effort (a local tag clashing with origin's must not block updates).
   await git(REPO, "fetch", "--quiet", "--tags", "origin");
   await loadVersion();
-  const remote = await git(REPO, "rev-parse", "FETCH_HEAD");
   // Where main is locally (it may not exist yet: then it starts at origin's).
   const local = await git(REPO, "rev-parse", "--verify", "--quiet", `refs/heads/${UPDATE_BRANCH}`);
   const head = local.ok ? local : remote;

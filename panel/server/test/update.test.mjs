@@ -70,3 +70,12 @@ test("a restart starts the same program again, with its arguments as they are", 
   for (let i = 0; i < 100 && !fs.readFileSync(out, "utf8"); i++) await new Promise((r) => setTimeout(r, 100));
   assert.deepEqual(JSON.parse(fs.readFileSync(out, "utf8")).args, args);
 });
+
+test("another branch already on GitHub: back to main without its commits", () => {
+  git(origin, "switch", "-qc", "published"); release("published work"); git(origin, "switch", "-q", "main");
+  const dir = clone();
+  git(dir, "switch", "-q", "published"); // follows origin/published
+  assert.equal(run(dir, "runUpdate").status, "updated");
+  assert.equal(git(dir, "branch", "--show-current"), "main");
+  assert.equal(git(dir, "rev-parse", "HEAD"), git(origin, "rev-parse", "main"));
+});
