@@ -178,7 +178,7 @@ function jrAround(project, j) {
   ].filter(Boolean));
   $("#jrMore").hidden = false;
 }
-// Pick, change or remove a project's Jira project. Contexto can use it too: it is where an unlinked project is linked.
+// Change or remove a project's Jira project (the first link is made in Contexto).
 // done(key): after Jira has been linked ("" when it was removed).
 function jrLinkForm(project, linked = "", done = () => {}) {
   const form = el("form", "jr-link"), sel = el("select", "input"), ok = el("button", "btn sm primary", L("common.link"));
