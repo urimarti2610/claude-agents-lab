@@ -104,7 +104,7 @@ subido. No abras PR ni subas nada a `main`.
 
 ### El panel de demostración
 
-`node panel/server/testing/demo.mjs [puerto]` (lo crea el paquete 0) arranca un panel de prueba con una carpeta personal
+`node panel/server/testing/demo.mjs [puerto] [rol]` (4790 y `solo` si no se dice otra cosa) arranca un panel de prueba con una carpeta personal
 temporal, seis proyectos, y `claude`, `gh` y Jira de mentira. **No arranques `panel/server.mjs` desde una copia de git**:
 se actualiza solo y puede cambiar de rama o reiniciar el panel instalado.
 
@@ -138,12 +138,14 @@ Los crea el paquete 0 y los usan todos. Cambiarlos obliga a avisar: commit propi
 
 ```js
 // pages.js (paquete 0)
-pageNow                      // { name: "todos" | "camino" | "proyecto", project, tab }
+pageNow                      // { name: "todos" | "camino" | "proyecto" | "clasica", project, tab }; "clasica" es el panel de siempre
+pagesOn()                    // si este rol ve las páginas nuevas
 soloMode()                   // state.role === "solo"
 goPage(name, { project, chat, tab })   // cambia de página; con chat, abre esa tarea
 renderPages()                // repinta la página visible; renderSide() la llama al final, y con eso llegan los cambios en vivo
 startIn(project, text, { repo, title, sources, stay })  // crea una tarea y devuelve su id; stay: sin salir de la página
 signalsOf(project)           // los avisos de GitHub de un proyecto, o null si aún no se han leído
+signalItems(project)         // esos avisos listos para pintar: [{ kind: "ok" | "bad" | "warn", icon, text }]; vacío con el rol PM
 projectHue(name)             // número 0–359, siempre el mismo para el mismo nombre; en CSS, var(--pj-hue)
 
 // Una función por zona. La base las deja vacías y cada paquete rellena la suya.
@@ -156,16 +158,21 @@ renderTicket(box, ticket)    // G
 renderNormas(box, project)   // G
 ```
 
+- Qué página abre cada rol está en `HOME_PAGE`, en `pages.js`. Hoy solo tiene `solo`: DEV, QA, EM y PM siguen en
+  `"clasica"` hasta que el paquete F añada ahí sus roles con `"camino"`, en un commit pequeño. Mientras tanto, se llega con `#camino`.
+- `#pageTodos` y `#pageCamino` están en `todos.html` (A) y `camino.html` (F). El resto de huecos, en `layout.html`.
 - `body[data-page]` lleva el nombre de la página y `body[data-role]` el rol. El CSS de cada página cuelga de ahí.
 - Dirección: `#todos`, `#camino`, `#p/<proyecto>`, y `#<id>` para una tarea, como hoy. Los enlaces `#draft…` siguen igual.
 - `openChat()`, `openProject()`, `sideChat()`, `current` y `projView` siguen existiendo y significan lo mismo.
 - La conversación (`#main`) es una y no se duplica ni se mueve de sitio en el documento. Las páginas la muestran u ocultan.
 - Pestañas de la derecha en `setSbTab`: `ctx`, `gh`, `jira`, `det` (ahora «Tarea») y `pro`. Jira se oculta si el
-  proyecto no está enlazado; GitHub se oculta con el rol PM.
+  proyecto no está enlazado; GitHub se oculta con el rol PM. Solo en las páginas nuevas: `"clasica"` no cambia.
 - Repintar no puede borrar lo que alguien está escribiendo ni quitarle el foco. Vale para la caja de cada proyecto en
   «Todos», que se repinta con cada cambio en vivo.
 
 ### En el servidor
+
+`GET /api/state` trae además `jiraLinks: { [project]: clave }`, los proyectos enlazados con Jira.
 
 Rutas nuevas, solo de lectura. Los errores de una parte van en esa parte (`{ error }`) y las demás llegan igual.
 
@@ -201,7 +208,7 @@ de ahí, nunca del nombre del estado: DEV `todo`–`review`, QA `ready`–`qa`, 
 
 ## Paquete 0 · Base común
 
-**Estado:** pendiente
+**Estado:** hecho
 
 Un agente, solo. Es corto a propósito: deja el hueco de cada uno para que nadie tenga que tocar los ficheros compartidos.
 **Al terminar, el panel se usa exactamente igual que antes** con DEV, QA, EM y PM.
@@ -209,14 +216,15 @@ Un agente, solo. Es corto a propósito: deja el hueco de cada uno para que nadie
 **Ficheros:** `index.html`, `server/router.mjs`, `server/jobs.mjs`, `server/update.mjs`, `server/teams.mjs`,
 `server/routes/app.mjs`, `web/html/topbar.html`, `web/html/layout.html`, `web/css/{base,topbar}.css`,
 `web/js/{live,role,task-list,task-page,shortcuts,draft-links}.js`, `web/js/pages.js`, `web/css/pages.css`,
-`server/testing/demo.mjs`. Al acabar, `layout.html`, `task-page.js` y `shortcuts.js` pasan al paquete B.
+`server/testing/demo*.mjs`. También ha tocado, lo justo para el rol `solo` y la demostración, `web/js/{setup,project-tab,prefs-team,jira-connect}.js`,
+`guide.mjs` y `server/testing/fake-claude.cjs`. Al acabar, `layout.html`, `task-page.js` y `shortcuts.js` pasan al paquete B.
 
 1. **Actualización.** El arreglo de `server/update.mjs` para volver a `main` sin llevarse los commits de esta rama va en la PR
    #192. Cuando esté en `main`, trae `main` a `feat/redesign` (`git merge origin/main`). Si aún no lo está, sigue sin ello.
 2. **Ficheros vacíos**, ya registrados en `index.html` y en el router, con las funciones y rutas de los contratos devolviendo
    vacío: los marcados como *nuevos* en los paquetes A a G.
-3. **`pages.js`** con todo lo de «Contratos comunes → En la página», y los huecos en `layout.html`: `#pageTodos`,
-   `#pageCamino`, `#strip`, `#projHead`, `#ctxPane` y `#sbtCtx`.
+3. **`pages.js`** con todo lo de «Contratos comunes → En la página», y los huecos: `#pageTodos` en `todos.html`, `#pageCamino`
+   en `camino.html`, y `#strip`, `#projHead`, `#ctxPane` y `#sbtCtx` en `layout.html`.
 4. **Rol `solo`** en `ROLES` y en `#roleSel`. No es un rol del equipo: recibe las skills de «todos» y ninguna de un rol.
    Revisa todos los sitios que usan `state.role` o `myRole()`; con `solo`, `proRole()` es `null`.
 5. **`live.js`** atiende los mensajes `signals`. Hoy, un tipo desconocido llega a `chat.id` y falla.
@@ -294,7 +302,7 @@ se empiezan tres tareas en tres proyectos sin salir de la página.
 
 - Avisos de todos los proyectos, leídos cada 5 minutos con `localRepos()` y la caché de `gh`. De uno en uno, no todos a la
   vez. Si `gh` falla o no hay sesión, se conserva lo último leído y se dice.
-- El temporizador se añade en `jobs.mjs` en un commit aparte. Con el rol PM no se lee ni se envía nada.
+- El temporizador ya está en `jobs.mjs` y llama a `signalsSweep()`, que hay que rellenar. Con el rol PM no se lee ni se envía nada.
 - Pestaña: lo que pide atención primero. Cada fila, **una** acción principal, y el resto en «···».
 - Las acciones para Claude («Que lo arregle Claude», «Atender comentarios»…) empiezan una tarea en ese proyecto.
 - Las peligrosas (mergear saltándose reglas, cerrar, borrar ramas) siguen pidiendo confirmación.
