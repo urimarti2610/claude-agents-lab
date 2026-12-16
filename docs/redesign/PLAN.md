@@ -295,7 +295,7 @@ se empiezan tres tareas en tres proyectos sin salir de la página.
 
 ## Paquete D · GitHub
 
-**Estado:** pendiente
+**Estado:** hecho
 
 **Ficheros nuevos:** `server/signals.mjs`, `server/routes/signals.mjs`, `server/test/signals.test.mjs`, `web/js/signals.js`,
 `web/js/gh-tab.js`, `web/css/gh-tab.css` (`.gh-`). **También suyos:** `server/github.mjs`, `server/routes/github.mjs`,
