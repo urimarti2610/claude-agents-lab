@@ -44,7 +44,7 @@ function renderBulk() {
   const head = el("div", "gbtns");
   const all = el("input"); all.type = "checkbox"; all.checked = sel.length === g.prs.length; all.indeterminate = sel.length > 0 && sel.length < g.prs.length;
   all.setAttribute("aria-label", L("github_bulk.select_all"));
-  all.onchange = () => { all.checked ? g.prs.forEach((p) => prSel.add(p.number)) : prSel.clear(); refreshGh(); };
+  all.onchange = () => { all.checked ? g.prs.forEach((p) => prSel.add(p.number)) : prSel.clear(); setPrPicking(true); };
   head.append(all, el("b", null, sel.length ? L(sel.length === 1 ? "github_bulk.n_selected" : "github_bulk.n_selected_2", { n: sel.length }) : L("github_bulk.select_several")));
   const stop = el("button", "linkbtn gstop", L("github_bulk.stop_selecting")); stop.type = "button";
   stop.onclick = () => setPrPicking(false);

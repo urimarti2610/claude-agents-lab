@@ -43,7 +43,7 @@ function ghRepoOf(c) {
 const ghParent = (project, name) => state.projects.find((p) => p.name === project)?.repos?.find((r) => r.name === name)?.worktreeOf || name;
 function chatForBranch(branch) {
   // The open task may work in this repo without living in it.
-  if (current && repoDataFor === current.id && repoData.repos.some((x) => x.name && x.working && x.branch === branch && ghParent(current.project, x.name) === ghRepoName)) return current;
+  if (current && repoDataFor === current.id && repoData?.repos.some((x) => x.name && x.working && x.branch === branch && ghParent(current.project, x.name) === ghRepoName)) return current;
   return state.chats.find((c) => c.project === sideChat()?.project && (!ghRepoName || ghRepoOf(c) === ghRepoName) && (c.worktree?.branch === branch || c.branch === branch));
 }
 // Tasks opened from a row of the right panel keep that row's key (c.sources): the row links back to the newest one,

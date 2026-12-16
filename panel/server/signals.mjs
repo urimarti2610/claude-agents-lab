@@ -3,7 +3,7 @@
 // byRepo: only the repos of a folder with something worth a look, { [name]: { ready, failing, deploy, alerts } }.
 import { broadcast } from "./events.mjs";
 import { checkSummary, ghCached, ghJSON, openPrs } from "./gh.mjs";
-import { dependabotAlerts, projectRepo } from "./github.mjs";
+import { dependabotAlerts, prExtras, projectRepo } from "./github.mjs";
 import { projectsNow } from "./projects.mjs";
 import { myRole } from "./teams.mjs";
 import { short } from "./util.mjs";
@@ -15,13 +15,13 @@ const CAN_MERGE = new Set(["CLEAN", "HAS_HOOKS", "UNSTABLE"]), FINE = new Set(["
 const off = () => myRole() === "pm";
 export const signalsNow = () => (off() ? {} : Object.fromEntries(signals));
 
-// Ready: GitHub would merge it now, every check passed and nobody asked for changes.
-export function prSignals(prs = []) {
+// Ready: GitHub would merge it now, every check passed, nobody asked for changes and no comment is left open (extras: what prExtras knows of each).
+export function prSignals(prs = [], extras = {}) {
   const out = { open: prs.length, ready: 0, failing: 0 };
   for (const p of prs) {
     const c = checkSummary(p.statusCheckRollup || []);
     if (c.fail) out.failing++;
-    else if (!p.isDraft && !c.pending && p.reviewDecision !== "CHANGES_REQUESTED" && CAN_MERGE.has(p.mergeStateStatus)) out.ready++;
+    else if (!p.isDraft && !c.pending && !extras[p.number]?.unresolved && p.reviewDecision !== "CHANGES_REQUESTED" && CAN_MERGE.has(p.mergeStateStatus)) out.ready++;
   }
   return out;
 }
@@ -36,7 +36,8 @@ export function brokenRun(runs = [], branch = "main") {
 const DEPLOY_RE = /deploy|despl|release|publish|pages/i;
 
 async function readRepo(r, old) {
-  const prs = prSignals(await openPrs(r.repo));
+  const list = await openPrs(r.repo);
+  const prs = prSignals(list, list.length ? await ghCached("prx:" + r.repo, 20_000, () => prExtras(r.repo)) : {});
   const run = brokenRun(await ghCached("mainruns:" + r.repo, 20_000, () => ghJSON(["run", "list", "-R", r.repo, "--branch", r.defaultBranch, "--limit", "15", "--json",
     "workflowName,status,conclusion,headBranch,url,createdAt"])), r.defaultBranch);
   const sec = await ghCached("sec:" + r.repo, 300_000, () => dependabotAlerts(r.repo));

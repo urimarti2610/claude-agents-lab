@@ -1,1 +1,68 @@
-  /* GitHub tab (package D): classes start with .gh- */
+  /* GitHub tab of the project page (package D): one page, hairline rows, one main action each. Classes start with .gh- */
+  .gh-page { font-size: 13px; line-height: 1.45; }
+  .gh-top { display: flex; align-items: center; gap: 8px; min-height: 32px; color: var(--fg-muted); }
+  .gh-top a { color: var(--fg-muted); text-decoration: none; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .gh-top a:hover { color: var(--accent); text-decoration: underline; }
+  .gh-top .iconbtn { margin-left: auto; flex: none; }
+  .gh-else { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 4px 0; color: var(--fg-muted); }
+  .gh-else .linkbtn { min-height: 28px; }
+  .gh-sec { padding-top: 20px; }
+  .gh-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; }
+  .gh-head h3 { margin: 0; font-size: 15px; font-weight: 600; }
+  .gh-head .linkbtn { flex: none; display: inline-flex; align-items: center; margin: 0; padding: 0; font-size: 13px; min-height: 32px; }
+  .gh-n { margin-left: 8px; color: var(--fg-muted); font-weight: 400; font-size: 13px; }
+  .gh-quiet { margin: 4px 0 8px; color: var(--fg-muted); }
+  .gh-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 14px 0; border-bottom: 1px solid var(--border-muted); }
+  .gh-row[hidden] { display: none; }
+  .gh-sec > .gh-row:last-child, .gh-fold .gh-row:last-child { border-bottom: 0; }
+  .gh-title { display: flex; align-items: baseline; gap: 8px; font-size: 14px; font-weight: 600; line-height: 1.4; }
+  .gh-title > a { color: var(--fg); text-decoration: none; min-width: 0; overflow-wrap: anywhere; }
+  .gh-title > a:hover { color: var(--accent); text-decoration: underline; }
+  .gh-title .prsel { margin: 0; flex: none; align-self: start; width: 16px; height: 16px; margin-top: 2px; }
+  .gh-sub { display: flex; flex-wrap: wrap; gap: 2px 10px; color: var(--fg-muted); min-width: 0; }
+  .gh-sub > * { min-width: 0; overflow-wrap: anywhere; }
+  .gh-sub a { color: var(--fg-muted); }
+  .gh-sub code { font: 12px/1.6 var(--mono); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .gh-sub .gh-mine { color: var(--pj, var(--accent)); font-weight: 600; }
+  .gh-sub .add { color: var(--success); } .gh-sub .del { color: var(--danger); }
+  .gh-states { display: flex; flex-wrap: wrap; gap: 2px 14px; font-weight: 500; }
+  .gh-states:empty { display: none; }
+  .gh-states .gst { gap: 6px; white-space: normal; align-items: flex-start; overflow-wrap: anywhere; min-width: 0; }
+  .gh-states .gst .oct { margin-top: 2px; flex: none; }
+  /* The menu hangs from the whole line of actions, so it never leaves the column whatever its width. */
+  .gh-acts { position: relative; display: flex; align-items: center; gap: 4px; margin-top: 6px; }
+  .sidebar .gh-acts .btn { display: inline-flex; align-items: center; min-height: 32px; gap: 0; white-space: normal; text-align: left; }
+  .gh-menu { position: static; }
+  .gh-menu > summary { width: 32px; height: 32px; display: grid; place-items: center; cursor: pointer; }
+  .gh-menu[open] > summary { background: var(--row-hover); color: var(--fg); }
+  .gh-menu .pop { left: 0; right: auto; min-width: min(260px, 100%); max-width: 100%; }
+  .gh-menu .pop :is(button, a) { font-size: 13px; min-height: 34px; display: flex; align-items: center; padding: 6px 10px; border-radius: var(--radius); color: var(--fg); text-decoration: none; white-space: normal; }
+  .gh-menu .pop a:hover { background: var(--row-hover); }
+  .gh-menu .pop button > .oct:not(.spin) { display: none; }
+  .gh-menu .pop button.danger { color: var(--danger); }
+  .gh-how { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 6px 10px; color: var(--fg-muted); }
+  .gh-how select { width: auto; flex: 1 1 140px; min-width: 0; font-size: 13px; }
+  .gh-fold { margin-top: 4px; }
+  .gh-fold > summary { display: flex; align-items: center; gap: 6px; min-height: 36px; list-style: none; cursor: pointer; border-radius: var(--radius); font-weight: 500; }
+  .gh-fold > summary::-webkit-details-marker { display: none; }
+  .gh-fold > summary:hover { color: var(--accent); }
+  .gh-fold > summary .oct { flex: none; color: var(--fg-muted); transition: transform .15s; }
+  .gh-fold:not([open]) > summary .oct { transform: rotate(-90deg); }
+  .gh-sec > .gh-fold:only-child > summary { font-size: 15px; font-weight: 600; }
+  .gh-fold :is(.jnote, .gmeta, .gcommits) a { color: var(--accent); text-decoration: none; }
+  .gh-fold :is(.jnote, .gmeta, .gcommits) a:hover { text-decoration: underline; }
+  .gh-page .jowner { border-left-width: 1px; border-radius: var(--radius); }
+  .gh-page .gcard { border: 0; padding: 0; background: none; }
+  .gh-page .gsoff { border: 0; padding: 4px 0 8px; font-size: 13px; }
+  .gh-page .gbulk { top: calc(var(--sbtabs-h, 0px) + 4px); font-size: 13px; }
+  .gh-page .gprfilter .input { min-height: 32px; font-size: 13px; }
+  .gh-page .gdetail { margin-top: 6px; }
+  .gh-page .gcop { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; color: var(--fg-muted); margin-top: 4px; }
+  .gh-page .gdetail { font-size: 12px; display: grid; gap: 6px; background: var(--canvas-subtle); border-radius: var(--radius); padding: 10px; min-width: 0; }
+  .gh-page .gdetail[hidden], .gh-page .gcop[hidden] { display: none; }
+  .gh-page .gdetail ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; }
+  .gh-page .gdetail li { display: flex; gap: 6px; align-items: center; min-width: 0; }
+  .gh-page .gdetail li .p { font: 11px var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
+  .gh-page .gdetail pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; font: 12px var(--mono); max-height: 160px; overflow: auto; }
+  .gh-page .gdetail .add { color: var(--success); } .gh-page .gdetail .del { color: var(--danger); }
+  @media (prefers-reduced-motion: reduce) { .gh-fold > summary .oct { transition: none; } }

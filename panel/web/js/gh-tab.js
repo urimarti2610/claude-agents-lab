@@ -1,2 +1,181 @@
-// ---------- GitHub tab: what needs you first, one main action per row (package D) ----------
-// The tab itself is still drawn by github.js.
+// ---------- GitHub tab of the project page: what needs you first, one main action per row (package D) ----------
+// github.js makes the list, its buttons and what they do; here they are laid out for the project page: one page with no
+// sub-tabs, each row with what is going on in words, its main action, and the rest in "···". Elsewhere github.js draws its tabs.
+const ghPages = () => pagesOn() && pageNow.name !== "clasica";
+let ghShown = ""; // the list on screen
+const GH_ROW_BAD = new Set(["failure", "timed_out", "startup_failure", "action_required", "cancelled"]);
+
+// What a PR is waiting for: { rank (lower goes first), main (the action that moves it on), states: [[kind, icon, text]] }.
+function ghPrNeed(p) {
+  const c = p.checks, states = [], steps = [];
+  const add = (rank, main, kind, icon, text) => { states.push([kind, icon, text]); steps.push({ rank, main }); };
+  if (p.state === "DIRTY") add(1, "fix", "fail", "alert", L("signals.gh_conflicts", { b: p.base }));
+  if (c.fail) add(1, "fix", "fail", "x-circle-fill", L(c.fail === 1 ? "signals.gh_fails" : "signals.gh_fail_n", { n: c.fail, x: (c.failed || []).join(", ") }));
+  if (p.review === "CHANGES_REQUESTED") add(2, p.unresolved ? "answer" : "fix", "fail", "file-diff", L("signals.gh_changes"));
+  if (p.unresolved) add(2, "answer", "pend", "comment", L(p.unresolved === 1 ? "signals.gh_comment" : "signals.gh_comments", { n: p.unresolved }));
+  if (p.draft) { add(6, "ready", "muted", "pencil", L("signals.gh_draft")); return { ...(steps[0].rank === 6 ? steps[0] : { ...steps[0], rank: 5 }), states }; }
+  if (p.state === "BEHIND") add(3, "update", "pend", "sync", L("signals.gh_behind", { b: p.base }));
+  if (c.pending) add(5, "more", "pend", "clock", L("signals.gh_running", { n: c.pending }));
+  if (p.state === "BLOCKED" && !steps.length) add(4, "more", "pend", "eye", L(p.review === "REVIEW_REQUIRED" ? "signals.gh_waiting" : "signals.gh_blocked"));
+  if (!steps.length) MERGEABLE.has(p.state) ? add(0, "merge", "ok", "check-circle-fill", L("signals.gh_ready")) : add(5, "more", "muted", "clock", L("signals.gh_unknown"));
+  return { ...steps[0], states };
+}
+const ghByNeed = (prs) => prs.map((p) => [ghPrNeed(p).rank, p]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+
+// ---------- a row ----------
+// The main action and the "···" menu. items: [button, what it does with the menu]: "stay" (asks first, or ends in a redraw) or not.
+function ghActs(main, items, name) {
+  const box = el("div", "gh-acts");
+  if (main) { main.className = "btn gh-main" + (main.classList.contains("primary") ? " primary" : ""); box.append(main); }
+  items = items.filter(Boolean);
+  if (!items.length) return box;
+  const menu = el("details", "menu gh-menu"), sum = el("summary", "iconbtn"), pop = el("div", "pop");
+  sum.append(oct("kebab-horizontal")); sum.title = L("signals.gh_more", { x: name }); sum.setAttribute("aria-label", sum.title);
+  for (const [b, stay] of items) {
+    if (b.matches("button, a")) { b.className = ["danger", "primary"].filter((c) => b.classList.contains(c)).join(" "); if (!stay) b.addEventListener("click", () => { menu.open = false; }); }
+    pop.append(b);
+  }
+  menu.append(sum, pop); box.append(menu);
+  menu.addEventListener("toggle", () => { if (menu.open) for (const m of document.querySelectorAll(".gh-menu[open]")) if (m !== menu) m.open = false; });
+  return box;
+}
+function ghClose(menu, focus) { menu.open = false; if (focus) menu.querySelector("summary").focus(); }
+document.addEventListener("click", (e) => { for (const m of document.querySelectorAll(".gh-menu[open]")) if (!m.contains(e.target)) ghClose(m); });
+document.addEventListener("keydown", (e) => {
+  const m = e.key === "Escape" && document.querySelector(".gh-menu[open]");
+  if (m) { e.preventDefault(); e.stopPropagation(); ghClose(m, true); }
+}, true);
+// Not the moment to redraw by itself: a menu is open, or an issue is being written.
+const ghInUse = () => !!document.querySelector("#ghBody .gh-menu[open]") || [...document.querySelectorAll("#ghBody .gnew:not([hidden]) .input")].some((x) => x.value.trim());
+
+function ghButton(label, fn) { const b = el("button", "btn", label); b.type = "button"; b.onclick = () => fn(b); return b; }
+const ghLink = (url) => (url ? [extLink(url, L("signals.gh_open"))] : null);
+function ghState([kind, icon, text]) { return gst(kind, icon, text); }
+// Title, a quiet line and the state, then the actions. `lead`: the checkbox that selects the PR.
+function ghFill(row, key, { lead, title, url, sub, states, own, acts, rest = [] }) {
+  row.className = "gh-row" + (row.classList.contains("pick") ? " pick" : ""); row.dataset.key = key;
+  const head = el("div", "gh-title"), st = el("div", "gh-states"); st.append(...states.map(ghState));
+  head.append(...(lead ? [lead] : []), url ? extLink(url, title) : el("b", null, title));
+  const line = el("div", "gh-sub"); line.append(...sub.filter(Boolean).map((x) => (typeof x === "string" ? el("span", null, x) : x)));
+  row.append(head, line, st, ...(own ? [own] : []), ...(acts.childElementCount ? [acts] : []), ...rest.filter(Boolean));
+  return row;
+}
+
+// ---------- pull requests ----------
+// Copilot's block reads GitHub by itself, so it only shows on this task's PR and where a review was asked from the menu.
+const ghCopilotTask = (g, p, myBranch, task) =>
+  (p.branch === myBranch || copilotSt.has(g.repo + "#" + p.number)) && (chatForBranch(p.branch) || (task && !task.archived && task) || {});
+function ghPrRow(row, { p, g, project, repo, pick, acts, more, bypass, own, cop, detail, mine }) {
+  const { main, states } = ghPrNeed(p), name = "#" + p.number;
+  if (acts.fix) acts.fix.replaceChildren(oct("sparkle-fill"), document.createTextNode(L("signals.gh_fix")));
+  const changes = el("span"); changes.append(el("span", "add", "+" + p.additions), " ", el("span", "del", "−" + p.deletions));
+  const branch = el("code", null, p.branch); branch.title = `${p.branch} → ${p.base}`;
+  const method = acts.method && el("label", "gh-how"); if (method) method.append(L("signals.gh_merge_how"), acts.method);
+  const copilot = !cop && !p.draft && ghButton(L("signals.gh_copilot"), (b) => ghAction(b, L("copilot.requesting"), async () => {
+    copilotSt.set(g.repo + name, await api("/api/gh/copilot-review", { project, repo, number: p.number }));
+    toast(L("copilot.copilot_review_requested_n", { n: p.number }));
+  }));
+  const review = ghButton(L("signals.gh_review"), (b) => ghLock(b, L("github.creating_task"), () => bulkClaude("review", [p])));
+  const close = bulkButton(L("signals.gh_close"), null, (b) => ghAction(b, L("signals.gh_close"), async () => {
+    await api("/api/gh/close", { project, repo, number: p.number }); toast(L("signals.gh_closed", { n: p.number }));
+  }), { danger: true, confirm: L("signals.gh_close_sure", { n: p.number }) });
+  // The first of them that this PR has is the main one; a merge past the rules is never it.
+  const all = { merge: !bypass && acts.merge, fix: acts.fix, answer: acts.answer, ready: acts.ready, update: acts.update, more };
+  const first = all[main] || more, inMenu = (b, stay) => b && b !== first && [b, stay];
+  ghFill(row, name, {
+    lead: pick, title: p.title, url: p.url, states: [...states, ...(p.review === "APPROVED" ? [["ok", "check", L("signals.gh_approved")]] : [])],
+    sub: [name, mine && el("b", "gh-mine", L("signals.gh_mine")), p.jiraKey && (p.jiraUrl ? extLink(p.jiraUrl, p.jiraKey) : p.jiraKey), p.author, changes, ago(p.updated), branch],
+    own, rest: [cop, detail],
+    acts: ghActs(first, [inMenu(more), inMenu(acts.merge, true), method && [method, true], inMenu(acts.update, true), inMenu(acts.ready, true),
+      inMenu(acts.fix), inMenu(acts.answer), [review], copilot && [copilot, true], ghLink(p.url), [close, true]], name),
+  });
+}
+
+// ---------- issues, runs and alerts ----------
+function ghIssueRow(row, { i, meta, acts, own }) {
+  const name = "#" + i.number, labels = [...meta.childNodes];
+  acts.close.classList.add("danger");
+  return ghFill(row, name, { title: i.title, url: i.url, states: [], sub: [name, i.author, ago(i.updated), ...labels], own, acts: ghActs(acts.give, [ghLink(i.url), [acts.close, true]], name) });
+}
+const GH_RUN = { ok: ["check-circle-fill", "signals.gh_run_ok"], fail: ["x-circle-fill", "signals.gh_run_bad"], pend: ["clock", "signals.gh_run_going"], muted: ["skip", "signals.gh_run_skip"] };
+function ghRunRow(row, { r, kind, acts, own, project, repo }) {
+  const branch = el("code", null, r.branch); branch.title = r.branch;
+  const all = r.status === "completed" && ghButton(L("signals.gh_rerun_all"), (b) => ghAction(b, L("signals.gh_rerun_all"), async () => {
+    await api("/api/gh/rerun", { project, repo, runId: r.id }); toast(L("github.re_run_started"));
+  }));
+  const main = acts.fix || acts.again;
+  row.dataset.run = r.workflow + "\n" + r.branch; row.dataset.bad = String(r.status === "completed" && GH_ROW_BAD.has(r.conclusion));
+  return ghFill(row, "run" + r.id, { title: r.workflow, url: r.url, states: [[kind, GH_RUN[kind][0], L(GH_RUN[kind][1])]], own, sub: [branch, r.title, ago(r.created)],
+    acts: ghActs(main, [acts.again && acts.again !== main && [acts.again, true], all && [all, true], ghLink(r.url)], r.workflow) });
+}
+const GH_SEV = { critical: ["fail", "signals.gh_sev_critical"], high: ["fail", "signals.gh_sev_high"], medium: ["pend", "signals.gh_sev_medium"], low: ["muted", "signals.gh_sev_low"] };
+function ghAlertRow(row, { sev, sevText, link, side, title, where, own, fix }) {
+  return ghFill(row, "alert" + link.textContent, { title: title || link.textContent, url: link.href, states: [[GH_SEV[sev]?.[0] || "pend", "alert", sevText === sev && GH_SEV[sev] ? L(GH_SEV[sev][1]) : sevText]], own,
+    sub: [title ? link.textContent : "", side, ...where], acts: ghActs(fix, [], "") });
+}
+
+// ---------- the page ----------
+function ghSection(key, title, { count, action, rows, urgent }) {
+  const s = el("section", "gh-sec"), head = el("div", "gh-head"), h = el("h3", null, title); s.id = "gh-" + key;
+  h.id = "gh-h-" + key; s.setAttribute("aria-labelledby", h.id); if (count) h.append(el("span", "gh-n num", String(count)));
+  head.append(h, ...(action ? [action] : [])); s.append(head, ...rows);
+  return { s, urgent };
+}
+const ghQuiet = (text) => el("p", "gh-quiet", text);
+const ghFolds = new Set(); // the ones you opened
+function ghFolded(key, title, note, children) {
+  const d = el("details", "gh-fold"), sum = el("summary"); d.open = ghFolds.has(key);
+  sum.append(oct("chevron-down"), el("span", null, title), ...(note ? [el("span", "gh-n", note)] : [])); d.append(sum, ...children);
+  d.addEventListener("toggle", () => (d.open ? ghFolds.add(key) : ghFolds.delete(key)));
+  return d;
+}
+// The other repos of the folder that have something, one click away.
+function ghElsewhere(project, repo) {
+  const by = signalsOf(project)?.byRepo || {}, names = Object.keys(by).filter((n) => n !== repo);
+  if (!names.length) return [];
+  const box = el("div", "gh-else"); box.append(el("span", null, L("signals.gh_elsewhere")));
+  for (const n of names) {
+    const x = by[n], b = el("button", "linkbtn"), bad = x.failing || x.deploy; b.type = "button";
+    b.append(gst(bad ? "fail" : x.alerts ? "pend" : "ok", bad ? "x-circle-fill" : x.alerts ? "alert" : "git-pull-request", n)); b.onclick = () => selectRepo(n);
+    box.append(b);
+  }
+  return [box];
+}
+function ghSections(box, { g, project, prBox, issueBox, runBox, secBox, repoBox, stale }) {
+  const isRow = (x) => x.classList.contains("gh-row"), rowsOf = (list) => list.filter(isRow), out = [];
+  // Where the keyboard was, to leave it there after the redraw.
+  const at = box.contains(document.activeElement) && document.activeElement.closest("[data-key]")?.dataset.key;
+
+  const reviewAll = g.prs.length > 1 && ghButton(L("signals.gh_review_all"), (b) => ghLock(b, L("github.creating_task"), () => bulkClaude("review", bulkCtx.g.prs)));
+  if (reviewAll) reviewAll.className = "linkbtn";
+  ghPrBar.hidden = g.prs.length < 4 && !ghPrQ && !ghPrBy;
+  out.push(ghSection("prs", "Pull requests", { count: g.prs.length, action: reviewAll, rows: g.prs.length ? prBox : [...prBox.filter((x) => !x.classList.contains("gempty")), ghQuiet(L("github.no_open_prs"))], urgent: g.prs.some((p) => ghPrNeed(p).rank < 4) }));
+
+  // The newest run of each workflow and branch says how it is now: the failing ones in sight, the rest folded.
+  const seen = new Set(), now = [], older = [];
+  for (const r of rowsOf(runBox)) { const last = !seen.has(r.dataset.run); seen.add(r.dataset.run); (last && r.dataset.bad === "true" ? now : older).push(r); }
+  const runs = now.length ? now : [ghQuiet(L(g.runs.length ? "signals.gh_runs_fine" : "github.no_github_actions_runs"))];
+  out.push(ghSection("runs", "Actions", { count: now.length, rows: [...runs, ...(older.length ? [ghFolded("runs", L("signals.gh_runs_more"), String(older.length), older)] : [])], urgent: now.length }));
+
+  const alerts = rowsOf(secBox),
+    // A heading with nothing under it (on, and its alerts already in sight) is left out.
+    setup = secBox.filter((x) => !isRow(x) && !x.classList.contains("gempty")).filter((x, i, l) => !x.matches(".ghsec") || (l[i + 1] && !l[i + 1].matches(".ghsec")));
+  const off = setup.reduce((n, x) => n + x.matches(".gsoff") + x.querySelectorAll(".gsoff").length, 0);
+  out.push(ghSection("sec", L("signals.gh_security"), { count: alerts.length, rows: [...(alerts.length ? alerts : off === 3 ? [] : [ghQuiet(L("signals.gh_security_fine"))]),
+    ghFolded("sec", L("signals.gh_settings"), off ? L("signals.gh_settings_off", { n: off }) : "", setup)], urgent: alerts.length }));
+
+  if (g.issues) {
+    const [add, form] = issueBox; add.classList.remove("gempty");
+    out.push(ghSection("issues", "Issues", { count: g.issues.length, action: add, rows: [form, ...(g.issues.length ? rowsOf(issueBox) : [ghQuiet(L("github.no_open_issues"))])] }));
+  }
+  const repo = ghSection("repo", L("signals.gh_repo"), { rows: [] });
+  repo.s.replaceChildren(ghFolded("repo", L("signals.gh_repo"), stale.length ? L(stale.length === 1 ? "signals.gh_branch_1" : "signals.gh_branches_n", { n: stale.length }) : "", repoBox));
+  repo.s.removeAttribute("aria-labelledby"); out.push(repo);
+
+  const top = el("div", "gh-top"); top.append(oct("repo"), extLink(g.url, g.repo), ghRefresh);
+  const page = el("div", "gh-page"); page.append(top, ...ghElsewhere(project, ghRepoName), ...out.filter((x) => x.urgent).map((x) => x.s), ...out.filter((x) => !x.urgent).map((x) => x.s));
+  box.replaceChildren(page);
+  if (at) [...page.querySelectorAll("[data-key]")].find((x) => x.dataset.key === at)?.querySelector(".gh-main, summary")?.focus();
+}
+// Between this page and the classic one the list is drawn in another way.
+new MutationObserver(() => { if (ghShown && ghShown.endsWith("\npage") !== ghPages()) refreshGh(); }).observe(document.body, { attributes: true, attributeFilter: ["data-page", "data-role"] });

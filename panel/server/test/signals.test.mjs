@@ -44,6 +44,7 @@ const calls = () => (fs.existsSync(CALLS) ? fs.readFileSync(CALLS, "utf8").trim(
 test("a PR is ready when it can be merged now, with its checks green and no changes asked", () => {
   assert.deepEqual(prSignals([pr({}), pr({ isDraft: true }), pr({ statusCheckRollup: going }), pr({ reviewDecision: "CHANGES_REQUESTED" }), pr({ mergeStateStatus: "BLOCKED" }), pr({ mergeStateStatus: "UNSTABLE", statusCheckRollup: bad })]),
     { open: 6, ready: 1, failing: 1 });
+  assert.equal(prSignals([pr({})], { 1: { unresolved: 2 } }).ready, 0);
 });
 
 test("only what is broken now on the default branch, a deploy first", () => {
