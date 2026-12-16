@@ -70,10 +70,17 @@ test("repos, its own skills and what has to pass", async () => {
   assert.deepEqual([d.docs, d.docUrl, d.jira], [[], "", { configured: false, linked: null }]);
 });
 
-test("for product, nothing of the repos", async () => {
+test("for product, nothing of the repos nor of GitHub, but there is a document", async (t) => {
+  const { panelConfig } = await import("../config.mjs"), { projectContext } = await import("../project-context.mjs");
+  const url = "https://github.com/acme/docs/blob/main/shop.md", kept = projectContext.files;
+  panelConfig.sharedDoc = { shop: url };
+  projectContext.files = () => ({ files: [{ file: "INDEX.md" }, { file: "a.md", title: "Guide", kind: "github", url }], others: [{ title: "Repo", url: "https://github.com/acme/web" }, { title: "Design", url: "https://example.com/d" }] });
+  t.after(async () => { panelConfig.sharedDoc = {}; projectContext.files = kept; await call("POST", "/api/role", { role: "dev" }); });
+  assert.equal((await get("/api/project-info?project=shop")).docUrl, url);
   await call("POST", "/api/role", { role: "pm" });
-  assert.deepEqual((await get("/api/project-info?project=shop")).repos, []);
-  await call("POST", "/api/role", { role: "dev" });
+  const d = await get("/api/project-info?project=shop");
+  assert.deepEqual([d.repos, d.hasDoc, d.docUrl, d.docs.map((x) => x.title)], [[], true, "", ["Guide", "Design"]]);
+  assert.doesNotMatch(JSON.stringify(d), /github/i);
 });
 
 test("rulesOf: without a list, its first sentences; never titles, code or comments", () => {

@@ -35,7 +35,7 @@ function cxBusy(project, on) {
 }
 // The button: the shared document is checked too, as "Actualizar" does in its own window.
 async function cxAgain(project) {
-  if (cxInfo.get(project)?.d?.docUrl) {
+  if (cxInfo.get(project)?.d?.hasDoc) {
     cxBusy(project, true);
     try { contextToast(project, await api("/api/context", { project, action: "sync" })); await refreshState(); }
     catch (e) { toast(e.message, 8000, "error"); }
@@ -87,12 +87,13 @@ function cxPaint(box, project) {
   else if (at) box.querySelector(`[data-f="${CSS.escape(at)}"]`)?.focus({ preventScroll: true });
 }
 
+const CX_STATUS = { working: "ctx.status_working", waiting: "ctx.status_waiting" };
 function cxLast(d, project) {
   return cxSection(L("ctx.where_left"), d.last, (t) => {
     if (!t) return [cxNone(L("ctx.nothing_asked_yet"))];
     const out = [], name = cxLink(t.title || t.ask, "last", () => goPage("proyecto", { project, chat: t.chatId }));
     name.classList.add("cx-lastname");
-    const when = el("p", "cx-meta"); when.append(document.createTextNode(L("ctx.status_" + (t.status === "waiting" || t.status === "working" ? t.status : "idle")) + " · "), timeEl(t.updated));
+    const when = el("p", "cx-meta"); when.append(document.createTextNode(L(CX_STATUS[t.status] || "ctx.status_idle") + " · "), timeEl(t.updated));
     out.push(name, when);
     if (t.summary) { const p = el("div", "cx-text"); p.append(renderMarkdown(t.summary)); out.push(p); }
     else out.push(el("p", "cx-text", t.ask));
@@ -189,10 +190,10 @@ function cxFormIn(project, kind) { return cxForm?.project === project && cxForm.
 function cxSetForm(project, kind, node) { cxForm = node ? { project, kind, el: node } : null; cxPaint($("#ctxPane"), project); node?.querySelector("input, select")?.focus(); }
 const CX_KIND = { confluence: "Confluence", github: "GitHub", jira: "Jira", link: "ctx.only_listed" };
 function cxDocs(d, project) {
-  const edit = () => cxSetForm(project, "doc", docEditor(project, d.docUrl ? { url: d.docUrl } : null, (ok) => { cxSetForm(project, "doc", null); if (ok) loadCtxTab(project); }));
+  const edit = () => cxSetForm(project, "doc", docEditor(project, d.hasDoc ? { url: d.docUrl } : null, (ok) => { cxSetForm(project, "doc", null); if (ok) loadCtxTab(project); }));
   return cxSection(L("ctx.documents"), d.docs, (list) => {
     const form = cxFormIn(project, "doc");
-    if (!d.docUrl) {
+    if (!d.hasDoc) {
       if (form) return [form];
       const acts = el("div", "cx-acts"); acts.append(cxLink(L("project_tab.link_document"), "doc-link", edit), cxLink(L("ctx.write_one"), "doc-new", () => openNewDoc(project)));
       return [cxNone(L("ctx.no_document")), acts];
@@ -210,7 +211,7 @@ function cxDocs(d, project) {
     if (acts.childNodes.length) out.push(acts);
     const miss = state.role !== "pm" && state.sharedDocs?.[project] && missingLink(project, state.sharedDocs[project]); if (miss) out.push(miss);
     return out;
-  }, d.docUrl && !cxFormIn(project, "doc") ? cxLink(L("common.change"), "doc-change", edit) : null);
+  }, d.hasDoc && !cxFormIn(project, "doc") ? cxLink(L("common.change"), "doc-change", edit) : null);
 }
 
 function cxSkills(d, project) {

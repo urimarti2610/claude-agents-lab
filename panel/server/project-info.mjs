@@ -73,13 +73,15 @@ async function repoRow(project, name) {
   return { name: r.label, branch: r.branch, changes: r.changes, ahead: r.ahead, behind: r.behind, isRepo: r.isRepo, pr: r.pr?.state === "OPEN" ? { number: r.pr.number, title: r.pr.title, url: r.pr.url, draft: !!r.pr.draft } : null };
 }
 
-// The shared document and what it links, as the local copy has them. Someone in product sees no GitHub: neither address nor name.
+// The shared document and what it links, as the local copy has them. Someone in product sees no GitHub: neither address nor
+// name. `file` stays: it is how the page asks for that document, never shown.
+const hidden = (url) => myRole() === "pm" && /^https:\/\/([\w-]+\.)*github\.com(\/|$)/i.test(url);
 function docsOf(project) {
   const files = projectContext.files(project), hide = (kind) => myRole() === "pm" && kind === "github";
   if (!files) return [];
   return [...files.files.filter((f) => f.file !== "INDEX.md"), ...files.others]
     .map((d) => ({ title: short(d.title || d.url || d.file, 160), kind: hide(d.kind) ? "" : d.kind || "link", url: hide(d.kind) ? "" : d.url || "", file: d.file || "", error: d.error || "" }))
-    .filter((d) => myRole() !== "pm" || !/^https:\/\/([\w-]+\.)*github\.com\//.test(d.url));
+    .filter((d) => !hidden(d.url));
 }
 
 // The team's skills for this role, and the ones that live in the project's own folders.
@@ -113,7 +115,7 @@ export async function projectInfo(project) {
     part(() => qualityIn(folders)),
   ]);
   return {
-    project, workspace: !!proj.workspace, last, instructions, repos: rows, docs, docUrl: sharedDoc(project), docStatus: st && { checkedAt: st.checkedAt, syncing: st.syncing, error: st.error },
+    project, workspace: !!proj.workspace, last, instructions, repos: rows, docs, hasDoc: !!sharedDoc(project), docUrl: hidden(sharedDoc(project)) ? "" : sharedDoc(project), docStatus: st && { checkedAt: st.checkedAt, syncing: st.syncing, error: st.error },
     skills, quality, jira: { configured: !!jiraConfig(), linked: jiraLinks[project] || null },
   };
 }
