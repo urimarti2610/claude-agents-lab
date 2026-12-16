@@ -14,6 +14,7 @@ import { clip, short } from "./util.mjs";
 
 export const MAX_INSTRUCTIONS = 256 * 1024;
 const FILES = ["CLAUDE.md", ".claude/CLAUDE.md"]; // the two places Claude Code reads a repo's instructions from
+const MAX_SKILL = 6000; // a team skill's text, to read it on the page
 const GH_WAIT = 4000; // offline, the rest must not wait for GitHub
 
 // The instructions of a folder: { file, abs } when there are, { file, error } when they can't be shown, or null.
@@ -92,12 +93,12 @@ function skillsIn(project, folders) {
     try { names = fs.readdirSync(path.join(dir, ".claude/skills")); } catch { continue; }
     for (const n of names.sort()) if (!own.has(n) && !off.includes(n) && fs.existsSync(path.join(dir, ".claude/skills", n, "SKILL.md"))) own.set(n, { name: n, title: n, from: repo });
   }
-  return [...own.values(), ...teamSkillsOn(project).map((s) => ({ name: s.full, title: s.title || s.name, from, team: true }))];
+  return [...own.values(), ...teamSkillsOn(project).map((s) => ({ name: s.full, title: s.title || s.name, from, team: true, role: s.role || "all", body: clip(s.body, MAX_SKILL) }))];
 }
 // What has to pass before Claude may call something done: each repo's, and the person's own once.
 function qualityIn(folders) {
-  const out = (qualityPrefs.standards || []).map((s) => ({ name: s.name, kind: s.kind, repo: "", mine: true }));
-  for (const [repo, dir] of folders) for (const s of qualityState({ cwd: dir, touched: [], mine: [], at: "" }).all) if (s.scope === "repo") out.push({ name: s.name, kind: s.kind, repo });
+  const out = (qualityPrefs.standards || []).map((s) => ({ name: s.name, kind: s.kind, repo: "", mine: true, ...(s.run && { run: s.run }) }));
+  for (const [repo, dir] of folders) for (const s of qualityState({ cwd: dir, touched: [], mine: [], at: "" }).all) if (s.scope === "repo") out.push({ name: s.name, kind: s.kind, repo, ...(s.run && { run: s.run }) });
   return out;
 }
 

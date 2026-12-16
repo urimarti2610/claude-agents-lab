@@ -66,7 +66,7 @@ test("repos, its own skills and what has to pass", async () => {
   const d = await get("/api/project-info?project=shop");
   assert.deepEqual(d.repos.map((r) => [r.name, r.branch]), [["api", "main"], ["big", "main"], ["mail", "main"], ["web", "main"]]);
   assert.deepEqual(d.skills.map((s) => [s.title, s.from]), [["new-post", "web"]]);
-  assert.deepEqual(d.quality, [{ name: "Tests", kind: "command", repo: "web" }]);
+  assert.deepEqual(d.quality, [{ name: "Tests", kind: "command", repo: "web", run: "npm test" }]);
   assert.deepEqual([d.docs, d.docUrl, d.jira], [[], "", { configured: false, linked: null }]);
 });
 
