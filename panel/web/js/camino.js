@@ -241,7 +241,7 @@ function cmDrawNotes() {
       copy.onclick = async () => { try { await navigator.clipboard.writeText(L("camino.table_example")); toast(L("project_tab.example_copied"), 2500, "success"); } catch (e) { toast(e.message, "error"); } };
       prefs.onclick = () => { $("#prefsBtn").click(); $("#ptTeam").click(); };
       const acts = el("div", "cm-links"); acts.append(prefs, copy);
-      body.append(el("p", null, L("camino.flow_how")), el("pre", null, L("camino.table_example")), acts); d.append(s, body); return d;
+      body.append(el("p", null, L("camino.flow_how")), renderMarkdown(L("camino.table_example")), acts); d.append(s, body); return d;
     }),
     ...(more.length ? [el("p", "cm-note", L("camino.more_tickets", { p: more.join(", ") }))] : []),
   ]);

@@ -58,6 +58,14 @@ test("applies only to the Jira projects with those statuses", () => {
   assert.deepEqual(flowSteps(m).filter((s) => s.panel).map((s) => [s.kind, s.panel]), [["progress", "start"], ["ready", "merge-jira"]]);
 });
 
+test("a Jira in another language still follows the document: its own statuses come translated", () => {
+  const es = { "To Do": "Tareas por hacer", "In Progress": "En curso", Done: "Finalizada" };
+  const m = matchFlow(flowOf(PLAIN), STATUSES.map((s) => (es[s.name] ? { ...s, name: es[s.name], en: s.name } : s)));
+  assert.deepEqual([m.states[0].name, m.states[1].name, m.states.at(-1).name], ["Tareas por hacer", "En curso", "Finalizada"]);
+  assert.equal(m.states[1].kind, "progress"); assert.deepEqual([m.missing, m.extra], [[], []]);
+  assert.deepEqual(skipped(m, "En curso", "Finalizada"), ["in code review", "ready for QA", "in QA", "Ready for deployment", "Post Deploy verification"]);
+});
+
 // A Jira with one issue, UM-1, that can go to any status.
 function fake(statuses, at) {
   const s = { at, moves: [] }, cat = (x) => ({ id: x.id, name: x.name, statusCategory: { key: x.category } });

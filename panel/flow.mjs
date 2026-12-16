@@ -85,13 +85,15 @@ export function parseFlow(skills = []) {
 }
 
 /**
- * The workflow over a Jira project's own statuses ([{ id, name, category }]), or null when that project works another way:
- * the team's document also reaches someone's side projects, with three columns and no QA.
+ * The workflow over a Jira project's own statuses ([{ id, name, category, en }]), or null when that project works another way:
+ * the team's document also reaches someone's side projects, with three columns and no QA. Jira names its own statuses in
+ * each person's language ("En curso"); `en` is the untranslated one ("In Progress"), and a step matched by it takes the
+ * name Jira shows, the one its tickets and transitions carry.
  */
 export function matchFlow(flow, statuses = []) {
   if (!flow?.states?.length) return null;
-  const by = new Map(statuses.map((s) => [same(s.name), s]));
-  const states = flow.states.map((s) => { const j = by.get(same(s.name)); return { ...s, id: j ? String(j.id) : "", category: j?.category || "" }; });
+  const by = new Map(statuses.flatMap((s) => [[same(s.en || ""), s], [same(s.name), s]]));
+  const states = flow.states.map((s) => { const j = by.get(same(s.name)); return { ...s, name: j && same(j.name) !== same(s.name) ? j.name : s.name, id: j ? String(j.id) : "", category: j?.category || "" }; });
   const hits = states.filter((s) => s.id).length;
   if (hits < 3 || hits / states.length < 0.6) return null;
   const known = new Set(states.map((s) => same(s.name)));

@@ -97,7 +97,7 @@ export function createJira({ L = sourceL, configPath = "jira.json", fetchImpl = 
   async function statuses(cfg, key) {
     const st = await cached(cfg, `/rest/api/3/project/${encodeURIComponent(key)}/statuses`, 600_000);
     const out = new Map();
-    for (const t of Array.isArray(st) ? st : []) for (const s of t.statuses || []) out.set(String(s.id), { id: String(s.id), name: s.name || "", category: s.statusCategory?.key || "new" });
+    for (const t of Array.isArray(st) ? st : []) for (const s of t.statuses || []) out.set(String(s.id), { id: String(s.id), name: s.name || "", en: s.untranslatedName || "", category: s.statusCategory?.key || "new" });
     return [...out.values()];
   }
   // The team's workflow if this project follows it, else null.

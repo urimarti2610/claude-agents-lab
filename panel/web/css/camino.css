@@ -68,7 +68,6 @@
   .cm-note > summary { cursor: pointer; border-radius: 4px; }
   .cm-note > div { max-width: 78ch; padding: 8px 0 4px; }
   .cm-note > div > p { margin: 0 0 8px; }
-  .cm-note pre { margin: 0 0 12px; font: 12px/1.5 var(--mono); white-space: pre-wrap; }
   .cm-note .proempty { max-width: none; border: 0; padding: 12px 0 0; }
   .cm-links { display: flex; flex-wrap: wrap; gap: 8px; }
 
