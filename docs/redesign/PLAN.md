@@ -217,11 +217,17 @@ GET /api/project-info/instructions?project=&repo=  // { text, file, error }
 POST /api/project-info/open { project, repo }      // abre ese CLAUDE.md en VS Code; nunca recibe una ruta
 
 GET /api/camino?project=[&fresh=1]                 // F · server/camino.mjs
-{ project, linked, doc: { url, title }, role,
-  states: [{ name, kind, meaning, who, by, checks }],      // en orden, de flow.mjs
+{ project, configured, linked, doc: { url, title }, role,   // con PM, doc.url sale vacío si es de GitHub
+  flow,                                                    // de dónde salen los estados: "document", o los de Jira porque no hay
+                                                           // documento ("none"), no tiene flujo ("missing") o es de otro proyecto ("other")
+  states: [{ name, kind, meaning, who, by, checks }],      // en orden
   mine: ["To Do", …],                                      // los estados del tramo de este rol
-  tickets: [{ key, summary, type, status, assignee, mine, days, epic, chatId, pr }],  // sin pr con el rol PM
-  error }
+  extra: ["Parked"],                                       // estados de tickets que el camino no tiene: van al final
+  sprint: { name, goal, daysLeft } | null,
+  tickets: [{ key, summary, type, status, kind, category, assignee, mine, days, epic: { key, summary } | null, sprint, blocked, url,
+    chatId, pr: { repo, number, title, url, draft, checks, review } | null,   // sin pr con el rol PM; checks: ok, fail, pending o ""
+    criteria, design }],                                   // solo con PM: si el ticket está definido
+  more, error }
 ```
 
 `kind` es el de `flow.mjs`: `todo`, `progress`, `review`, `ready`, `qa`, `deploy`, `verify`, `done`. El tramo de cada rol sale
