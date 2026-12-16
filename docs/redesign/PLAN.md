@@ -174,8 +174,7 @@ closeTicket()                        // F la llama cuando deja de haberlo (otra 
 - «Enfoque» pone `body[data-focus]`. Lo que F quiera esconder entonces (cabecera, camino, lista) lleva `data-nofocus`.
 - G tiene sus botones de «Enfoque» y de cambiar de estado dentro del ticket: F no los repite.
 
-- Qué página abre cada rol está en `HOME_PAGE`, en `pages.js`. Hoy solo tiene `solo`: DEV, QA, EM y PM siguen en
-  `"clasica"` hasta que el paquete F añada ahí sus roles con `"camino"`, en un commit pequeño. Mientras tanto, se llega con `#camino`.
+- Qué página abre cada rol está en `HOME_PAGE`, en `pages.js`: `solo` en `"todos"`, y DEV, QA, EM y PM en `"camino"`.
 - `#pageTodos` y `#pageCamino` están en `todos.html` (A) y `camino.html` (F). El resto de huecos, en `layout.html`.
 - `body[data-page]` lleva el nombre de la página y `body[data-role]` el rol. El CSS de cada página cuelga de ahí.
 - Dirección: `#todos`, `#camino`, `#p/<proyecto>`, y `#<id>` para una tarea, como hoy. Los enlaces `#draft…` siguen igual.

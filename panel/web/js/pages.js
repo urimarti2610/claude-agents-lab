@@ -1,6 +1,6 @@
 // ---------- pages: all the projects, the team's path, and a project open ----------
 // "clasica" is the panel as it always was: the task list beside the task. A role gets the new pages when HOME_PAGE gives it one.
-const HOME_PAGE = { solo: "todos" }; // role -> the page it starts on; the team's roles get "camino" when that page is ready
+const HOME_PAGE = { solo: "todos", dev: "camino", qa: "camino", em: "camino", pm: "camino" }; // role -> the page it starts on
 let pageNow = { name: "clasica", project: null, tab: null };
 const soloMode = () => state.role === "solo";
 document.body.dataset.page = pageNow.name;
