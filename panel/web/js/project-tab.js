@@ -220,7 +220,9 @@ const pvSections = {
     epic.append(new Option(L("common.no_epic"), ""), ...c.epics.map((e) => new Option(`${e.key} · ${e.summary}`, e.key)));
     const sum = el("input", "input"); sum.maxLength = 250; sum.autocomplete = "off";
     const desc = el("textarea", "input"); desc.rows = 3; desc.maxLength = 5000;
-    epic.value = c.epics.some((e) => e.key === pvDraft.epic) ? pvDraft.epic : "";
+    // With epics in the project's document, only their tickets are shown: the only one is picked, and it says what happens without one.
+    const only = d.epics.fromDoc && c.epics.length === 1 ? c.epics[0].key : "";
+    epic.value = pvDraft.epic === "" || c.epics.some((e) => e.key === pvDraft.epic) ? pvDraft.epic : only;
     sum.value = pvDraft.summary || ""; desc.value = pvDraft.description || "";
     type.onchange = () => (pvDraft.type = type.value); epic.onchange = () => (pvDraft.epic = epic.value);
     sum.oninput = () => (pvDraft.summary = sum.value); desc.oninput = () => (pvDraft.description = desc.value);
@@ -240,7 +242,7 @@ const pvSections = {
       finally { go.disabled = false; }
     };
     const btns = el("div", "jbtns wide"); btns.append(go);
-    form.append(field(L("common.type"), type), field(L("project_tab.epic_optional"), epic), field(L("common.title"), sum, true), field(L("common.description_optional"), desc, true), btns);
+    form.append(field(L("common.type"), type), field(L("project_tab.epic_optional"), epic), ...(d.epics.fromDoc ? [el("p", "pvhint", L("camino.epic_hint"))] : []), field(L("common.title"), sum, true), field(L("common.description_optional"), desc, true), btns);
     box.append(form);
     return box;
   },

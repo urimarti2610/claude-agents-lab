@@ -15,7 +15,8 @@
   .cm-top { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 16px 24px; }
   .cm-say { min-width: min(100%, 300px); flex: 1; }
   .cm-say h1 { margin: 0; font-size: 26px; line-height: 1.25; font-weight: 600; letter-spacing: -.012em; text-wrap: balance; }
-  .cm-say p { margin: 4px 0 0; min-height: 21px; color: var(--cm-soft); font-variant-numeric: tabular-nums; }
+  .cm-say p { margin: 4px 0 0; color: var(--cm-soft); font-variant-numeric: tabular-nums; }
+  .cm-say p:empty { display: none; }
   .cm-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   .cm-tools p { margin: 0 8px 0 0; color: var(--cm-soft); }
   .cm-tools p:empty { display: none; }

@@ -2029,6 +2029,7 @@
     "norms_of": "Contexto y normas de",
     "projects_tasks": "Proyectos y tareas",
     "find_short": "Buscar",
+    "epic_hint": "Un ticket sin épica no sale en el camino: solo cuentan las épicas del documento del proyecto.",
     "find": "Buscar un ticket o una tarea",
     "only_sprint": "Solo el sprint",
     "back": "Volver a la lista",

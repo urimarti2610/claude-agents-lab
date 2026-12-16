@@ -50,7 +50,10 @@ function goCamino({ tab, project, ticket } = {}) {
   } else if (tab) cm.tab = CM_TABS.includes(tab) ? tab : "mio";
   cmKeep();
   if (pageNow.name !== "camino") goPage("camino"); else renderCamino();
-  if (ticket) $("#pageCamino").scrollTop = Math.min($("#pageCamino").scrollTop, $("#cmMio").offsetTop);
+  if (!ticket) return;
+  // Where the ticket starts: on a phone it takes the list's place, so the path goes up; on a wide window, only if it was passed.
+  const page = $("#pageCamino"), at = $("#cmMio").getBoundingClientRect().top - page.getBoundingClientRect().top;
+  if (at < 0 || page.clientWidth <= 760) page.scrollTop += at;
 }
 function cmPick(project) { cm.project = state.projects.some((p) => p.name === project) ? project : ""; cm.stage = ""; if (cm.project) cm.how = cm.project; sessionStorage.setItem("cmProject", cm.project); }
 function cmKeep() { if (cm.open) sessionStorage.setItem("cmOpen", JSON.stringify(cm.open)); else sessionStorage.removeItem("cmOpen"); }
@@ -141,7 +144,7 @@ function cmLoose() {
 function cmSay() {
   const all = cmAll().filter(cmIn), inMine = all.filter(cmInMine), of = (f) => all.filter(f).length, role = state.role, waiting = of((t) => cmChat(t)?.status === "waiting");
   if (role === "dev") {
-    const n = all.filter((t) => cmChat(t)?.status === "waiting" || (t.mine && cmInMine(t))).length, start = inMine.filter((t) => t.kind === "todo" && !t.assignee).length;
+    const n = all.filter((t) => { const c = cmChat(t); return c?.status === "waiting" || (t.mine && cmInMine(t) && c?.status !== "working"); }).length, start = inMine.filter((t) => t.kind === "todo" && !t.assignee).length;
     return [n ? cmCount("camino.one_need_you", "camino.n_need_you", n) : L("camino.nothing_needs_you"), [waiting && cmCount("camino.one_claude_waits", "camino.n_claude_waits", waiting), start && cmCount("camino.one_to_start", "camino.n_to_start", start)]];
   }
   if (role === "qa") {
@@ -163,14 +166,14 @@ function renderCamino() {
   const linked = cmLinked(), known = cmShown().some((p) => cm.data.has(p));
   if (Date.now() - cm.at > CM_FRESH || (!cm.busy && linked.some((p) => !cm.data.has(p) && !cm.errors.get(p)))) void refreshCamino();
   if (cm.project && !state.projects.some((p) => p.name === cm.project)) cmPick("");
-  const [title, sub] = known ? cmSay() : [L("camino.title"), [linked.length ? L("common.loading") : L("camino.no_jira_sub")]];
+  const [title, sub] = known ? cmSay() : [L("camino.title"), [cm.project && !linked.includes(cm.project) ? L("camino.p_no_jira", { p: cm.project }) + "." : !linked.length ? L("camino.no_jira_sub") : cm.busy ? L("common.loading") : ""]];
   tdText($("#cmTitle"), title); tdText($("#cmSub"), sub.filter(Boolean).join(" "));
   const sprint = cmShown().map((p) => cm.data.get(p)?.sprint).filter(Boolean), one = new Set(sprint.map((s) => s.name)).size === 1 && sprint[0];
   tdText($("#cmSprint"), one ? [one.name, esDaysLeft(one)].filter(Boolean).join(", ") : ""); $("#cmSprint").title = one?.goal ? L("status.goal_g", { g: one.goal }) : "";
   const sel = $("#cmProject"), names = stripProjects(), key = names.join("\n");
   if (sel.dataset.sig !== key) { sel.dataset.sig = key; sel.replaceChildren(new Option(L("camino.all_projects"), ""), ...names.map((n) => new Option(n, n))); }
   sel.value = cm.project;
-  $("#cmNew").hidden = !linked.length;
+  $("#cmNew").hidden = !cmShown().length;
   cmDrawPaths();
   for (const b of $("#cmTabs").children) { const on = b.dataset.tab === cm.tab; b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1; $("#" + b.getAttribute("aria-controls")).hidden = !on; }
   tdText($("#cmTab-mio"), L(cmManager() ? "camino.what_matters" : "camino.my_stretch"));
@@ -297,7 +300,7 @@ function cmDrawHow() {
   if (proProject !== project) pvDraft = {};
   // These sections name the project through proProject, as in the Proyecto tab.
   cm.howKey = key; proProject = project;
-  const f = box.contains(document.activeElement) ? document.activeElement : null, typing = f?.dataset.f, was = f?.dataset.k, head = el("div", "cm-howhead"), title = el("h2", null, L("camino.how_p", { p: project })); title.tabIndex = -1;
+  const f = box.contains(document.activeElement) ? document.activeElement : null, typing = f?.dataset.f, was = f?.dataset.k, caret = typing && f.selectionStart, head = el("div", "cm-howhead"), title = el("h2", null, L("camino.how_p", { p: project })); title.tabIndex = -1;
   head.append(title);
   if (!cm.project && names.length > 1) { const s = cmProjectSelect(names, project, L("camino.project")); s.firstChild.className = "cm-sr"; head.append(s); }
   if (esManager()) { const b = tdButton("btn", L("common.triage")); b.prepend(oct("checklist")); b.dataset.k = "tri"; b.onclick = () => openTriage(project); head.append(b); }
@@ -306,7 +309,8 @@ function cmDrawHow() {
   if (d && h.error) boxes.unshift(el("div", "cm-none", h.error));
   if (d && !state.sharedDocs?.[project]) { const x = el("details", "cm-note"); x.append(el("summary", null, L("camino.no_project_document")), proEmpty(project)); boxes.push(x); }
   const cols = el("div", "cm-how"); cols.append(...boxes); box.replaceChildren(head, cols);
-  if (typing || was) box.querySelector(typing ? `[data-f="${typing}"]` : `[data-k="${was}"]`)?.focus({ preventScroll: true });
+  const back = (typing || was) && box.querySelector(typing ? `[data-f="${typing}"]` : `[data-k="${was}"]`);
+  if (back) { back.focus({ preventScroll: true }); if (caret != null && back.setSelectionRange) back.setSelectionRange(caret, caret); }
 }
 // No Jira yet: what the path needs, and the way to each thing from here. The tasks and the projects work all the same.
 function cmNoJira(project) {
@@ -389,7 +393,7 @@ $("#cmNew").onclick = async () => {
   const form = () => $("#cmHow .pvform");
   for (let i = 0; i < 50 && !form(); i++) await new Promise((r) => setTimeout(r, 100));
   const f = form(); if (!f) return;
-  f.closest("details").open = true; f.scrollIntoView({ block: "center" }); f.querySelector('[data-f="sum"]')?.focus({ preventScroll: true });
+  f.closest("details").open = proFold.create = true; localStorage.setItem("panelProFold", JSON.stringify(proFold)); f.scrollIntoView({ block: "center" }); f.querySelector('[data-f="sum"]')?.focus({ preventScroll: true });
 };
 // What others move in Jira shows up on its own while the page is on screen.
 setInterval(() => { if (pageNow.name === "camino" && !document.hidden && !cm.busy && Date.now() - cm.at > CM_FRESH) void refreshCamino(); }, 30_000);

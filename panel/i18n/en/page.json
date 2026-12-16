@@ -2029,6 +2029,7 @@
     "norms_of": "Context and rules of",
     "projects_tasks": "Projects and tasks",
     "find_short": "Find",
+    "epic_hint": "A ticket without an epic doesn't show on the path: only the epics in the project's document count.",
     "find": "Find a ticket or a task",
     "only_sprint": "Only the sprint",
     "back": "Back to the list",
