@@ -20,6 +20,7 @@ const DAY = 86_400_000;
 const STALE_DAYS = 3; // an issue in progress with no change for this long is "stopped"
 const PR_DAYS = 3; // an open PR older than this is flagged
 const MAX_PAGES = 5; // sprint issues: 100 per page
+const WAY_PAGES = 3, WAY_DONE_DAYS = 14; // the path: up to 300 open tickets, and what was closed these days when there is no sprint
 const GRACE = 10 * 60_000; // created or moved in within 10 minutes of the start counts as planned, not added
 const MAX_TEXT = 4 << 20; // context text read to look for epics
 // One folder per action: <project>-<8 hex>. The page sends it back when it creates the task, so it is checked again.
@@ -218,7 +219,8 @@ export function createStatus({ jira, gh, dir, L = sourceL, now = () => Date.now(
     const list = Array.isArray(all) ? all : [];
     const sp = list.filter((f) => /jsw-story-points$/.test(f.schema?.custom || "") || SP_NAME_RE.test(f.name || "")).map((f) => f.id).filter((id) => /^[\w-]{1,40}$/.test(id));
     const ac = list.filter((f) => AC_RE.test(f.name || "") && /^customfield_\d+$/.test(f.id)).map((f) => f.id);
-    return { sp: [...new Set(sp)].slice(0, 4), ac: ac.slice(0, 4), names: Object.fromEntries(list.filter((f) => ac.includes(f.id)).map((f) => [f.id, f.name])) };
+    const flag = list.find((f) => (f.clauseNames || []).some((c) => /^flagged$/i.test(c)))?.id || "";
+    return { flag, sp: [...new Set(sp)].slice(0, 4), ac: ac.slice(0, 4), names: Object.fromEntries(list.filter((f) => ac.includes(f.id)).map((f) => [f.id, f.name])) };
   }
 
   // The board of the Jira project (the same request as the Jira tab, so they share the cache) and its active sprint.
@@ -251,6 +253,42 @@ export function createStatus({ jira, gh, dir, L = sourceL, now = () => Date.now(
     }
     // The blockers come from the overview, gathered at the same time: `blockedKeys` may be a promise.
     return { ...computeSprint({ sprint: a.sprint, issues, spFields: f.sp, blockedKeys: await blockedKeys, site: cfg.site, now: now(), flow: await Promise.resolve(jira.flowFor?.(cfg, key)).catch(() => null) }), others: a.others };
+  }
+
+  // The tickets of the team's path: every open one, plus the running sprint's closed ones (without a sprint, the ones closed
+  // lately). `me`: the account of who looks. `ready`: also whether each one to do is defined (criteria and design).
+  async function way(cfg, key, epics = [], { me = "", ready = false } = {}) {
+    const [a, f] = await Promise.all([activeSprint(cfg, key), fields(cfg)]), scope = projectScope(key, epics), at = now();
+    if (a.sprint && !/^\d{1,12}$/.test(String(a.sprint.id))) throw new Error(L("common.invalid_sprint"));
+    const want = ["summary", "status", "issuetype", "assignee", "parent", "created", "issuelinks", ...(f.flag ? [f.flag] : []), ...(ready ? ["description", "attachment", ...f.ac] : [])];
+    async function all(jql) {
+      const issues = [];
+      let token;
+      for (let page = 0; page < WAY_PAGES; page++) {
+        const r = await search(cfg, { jql: jql + " ORDER BY rank ASC", maxResults: 100, fields: want, expand: "changelog", ...(token && { nextPageToken: token }) });
+        issues.push(...(r.issues || []));
+        token = r.isLast ? null : r.nextPageToken;
+        if (!token) break;
+      }
+      return { issues, more: !!token };
+    }
+    const [open, rest] = await Promise.all([all(`${scope} AND statusCategory != Done`),
+      all(a.sprint ? `${scope} AND sprint = ${a.sprint.id}` : `${scope} AND statusCategory = Done AND statusCategoryChangedDate >= -${WAY_DONE_DAYS}d`).catch(() => ({ issues: [], more: false }))]);
+    const inSprint = new Set(a.sprint ? rest.issues.map((i) => i.key) : []), by = new Map([...open.issues, ...rest.issues].map((i) => [i.key, i]));
+    const tickets = [...by.values()].filter((i) => !(i.fields?.issuetype?.hierarchyLevel > 0)).map((i) => {
+      const x = i.fields || {}, done = x.status?.statusCategory?.key === "done", since = ms(statusSince(i)), flag = f.flag && x[f.flag];
+      return {
+        key: i.key, summary: x.summary || "", type: x.issuetype?.name || "", status: x.status?.name || "?", category: x.status?.statusCategory?.key || "new",
+        assignee: x.assignee?.displayName || "", mine: !!me && x.assignee?.accountId === me, days: Number.isFinite(since) ? Math.max(0, Math.floor((at - since) / DAY)) : null,
+        epic: x.parent?.key ? { key: x.parent.key, summary: x.parent.fields?.summary || "" } : null, sprint: inSprint.has(i.key), url: `https://${cfg.site}/browse/${i.key}`,
+        // Flagged, or waiting for another ticket that is still open.
+        blocked: !done && ((Array.isArray(flag) ? flag.length > 0 : !!flag) || (x.issuelinks || []).some((l) => l.inwardIssue && /is blocked by|bloquead/i.test(l.type?.inward || "") && l.inwardIssue.fields?.status?.statusCategory?.key !== "done")),
+        ...(ready && ticketReadiness(i, f.names)),
+      };
+    });
+    const end = new Date(a.sprint?.endDate || NaN).setHours(0, 0, 0, 0);
+    return { sprint: a.sprint ? { name: a.sprint.name || "", goal: a.sprint.goal || "", daysLeft: Number.isFinite(end) ? Math.round((end - new Date(at).setHours(0, 0, 0, 0)) / DAY) : null } : null,
+      board: a.board || null, tickets, more: open.more };
   }
 
   // Open tickets (of the sprint, else of the project) with whether they have criteria and design. Only for that action.
@@ -351,7 +389,7 @@ export function createStatus({ jira, gh, dir, L = sourceL, now = () => Date.now(
   }
 
   return {
-    sprint, tickets, prs, merged, contextText,
+    sprint, tickets, way, prs, merged, contextText,
     /** Writes the gathered data for one action and returns its id, folder and Claude's first message. */
     write(project, action, data) {
       const a = ESTADO_ACTIONS[action];
