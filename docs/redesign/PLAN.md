@@ -209,8 +209,8 @@ GET /api/project-info?project=                     // C · server/project-info.m
   repos: [{ name, branch, changes, ahead, behind, isRepo, pr }],   // vacío con el rol PM
   docs: [{ title, kind, url, file, error }], hasDoc, docUrl,   // con el rol PM, sin direcciones de GitHub
   docStatus: { checkedAt, syncing, error } | null,
-  skills: [{ name, title, from, team }],
-  quality: [{ name, kind, repo, mine }],
+  skills: [{ name, title, from, team, role, body }],           // role y body, solo las del equipo
+  quality: [{ name, kind, repo, mine, run }],                  // run: el comando, si lo es
   jira: { configured, linked } }
 GET /api/project-info/instructions?project=&repo=  // { text, file, error }
 POST /api/project-info/open { project, repo }      // abre ese CLAUDE.md en VS Code; nunca recibe una ruta
@@ -371,7 +371,7 @@ proyecto sin enlazar no muestra la pestaña pero sí cómo enlazarlo, en Context
 
 ## Paquete G · Equipo: ticket abierto, y contexto y normas
 
-**Estado:** pendiente
+**Estado:** hecho
 
 **Ficheros nuevos:** `web/js/ticket.js`, `web/js/normas.js`, `web/css/ticket.css` (`.tk-`).
 **Maqueta:** `equipo.html`, con un ticket abierto, y `equipo.html#dev/mesa/normas`.

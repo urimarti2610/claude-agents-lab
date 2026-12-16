@@ -72,7 +72,7 @@ function leaveTask() {
 }
 // openChat() and openProject() call this once they know what they opened.
 function pageOpened(project) {
-  if (ticketHolds()) return; // the open ticket's own task: its conversation shows beside it, on the path
+  if (ticketStays()) return; // the open ticket's own task: its conversation shows beside it, on the path
   setPage(pagesOn() ? "proyecto" : "clasica", project);
 }
 // From an address: true when it was a page's.
