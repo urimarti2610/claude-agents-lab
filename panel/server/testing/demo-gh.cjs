@@ -10,7 +10,7 @@ const [a, b] = args, name = (a === "repo" ? args[2] : flag("-R", "--repo")) || "
 
 if (a === "repo" && b === "view") repo ? out({ nameWithOwner: name, url: "https://github.com/" + name, defaultBranchRef: { name: "main" }, squashMergeAllowed: true, mergeCommitAllowed: true, rebaseMergeAllowed: false, deleteBranchOnMerge: true, visibility: "PRIVATE", viewerPermission: "ADMIN" }) : fail("HTTP 404: Not Found");
 else if (a === "pr" && b === "list") out(flag("--state") === "open" ? repo?.prs || [] : []);
-else if (a === "pr" && b === "view") { const p = repo?.prs.find((x) => String(x.number) === args[2]); out({ ...p, body: "Qué cambia y cómo probarlo.", files: [{ path: "src/index.js", additions: 30, deletions: 6 }], reviews: [], commits: [{}] }); }
+else if (a === "pr" && b === "view") { const p = repo?.prs.find((x) => String(x.number) === args[2]); out({ state: "OPEN", ...p, body: "Qué cambia y cómo probarlo.", files: [{ path: "src/index.js", additions: 30, deletions: 6 }], reviews: [], commits: [{}] }); }
 else if (a === "pr" && (b === "merge" || b === "close")) { repo.prs = repo.prs.filter((x) => String(x.number) !== args[2]); save(); }
 else if (a === "pr" && b === "ready") { for (const p of repo.prs) if (String(p.number) === args[2]) p.isDraft = false; save(); }
 else if (a === "run" && b === "list") out(repo?.runs || []);

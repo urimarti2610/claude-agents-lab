@@ -17,7 +17,7 @@ export const PROJECTS = [
     { name: "cafe-admin", claudeMd: true, runs: [run(9001, "Deploy", "failure"), run(9000, "CI", "success")] },
     { name: "cafe-api", claudeMd: true, alerts: [alert(4, "pay-kit", "high", "Importes sin validar al devolver un pago", "4.2.1")] },
     { name: "cafe-emails", claudeMd: false, prs: [pr(18, "Dos direcciones en el correo del pedido", "CAF-28-dos-direcciones", { reviewDecision: "APPROVED" })] },
-    { name: "cafe-web", claudeMd: true, changes: 1, prs: [pr(41, "Filtro de cafés por tueste", "CAF-30-filtro-tueste", { statusCheckRollup: ci("!test", "build"), mergeStateStatus: "UNSTABLE" })],
+    { name: "cafe-web", claudeMd: true, e2e: true, changes: 1, prs: [pr(41, "Filtro de cafés por tueste", "CAF-30-filtro-tueste", { statusCheckRollup: ci("!test", "build"), mergeStateStatus: "UNSTABLE" })],
       issues: [{ number: 12, title: "El menú tapa el título en pantallas pequeñas", url: "https://github.com/acme/cafe-web/issues/12", author: { login: "leo" }, assignees: [], labels: [{ name: "bug", color: "d73a4a" }], updatedAt: at(1) }] },
   ] },
   { name: "portfolio", repos: [{ name: "", claudeMd: false, alerts: [alert(1, "marked-lite", "low", "Una expresión regular lenta", "2.0.3")] }] },
@@ -30,7 +30,7 @@ export const TASKS = [
   { project: "blog-de-viajes", title: "Añadir el mapa a la portada", hours: 0.3, ask: "Pon en la portada un mapa con los sitios de los que he escrito.", reply: "El mapa ya está en la portada, con los **34 sitios**. En el móvil se ve como lista, porque el mapa quedaba muy pequeño." },
   { project: "cafe", title: "CAF-28 · Pedidos con dos direcciones", jiraKey: "CAF-28", hours: 0.1, ask: "Permite una dirección de envío y otra de facturación.", act: "question", say: "Ya está en la API y en el correo. Me falta un detalle de la web.",
     questions: [{ header: "Dirección", question: "¿La dirección de facturación se pide siempre o solo si es distinta?", multiSelect: false, options: [{ label: "Solo si es distinta", description: "Una casilla la muestra. Menos campos para casi todos." }, { label: "Siempre", description: "Las dos a la vista en el mismo paso." }] }] },
-  { project: "cafe", title: "Filtro de cafés por tueste", hours: 0.05, ask: "Añade un filtro por tueste a la lista de cafés.", act: "slow", say: "Estoy arreglando el test que falla en el filtro." },
+  { project: "cafe", title: "Filtro de cafés por tueste", jiraKey: "CAF-30", hours: 0.05, ask: "Añade un filtro por tueste a la lista de cafés.", act: "slow", say: "Estoy arreglando el test que falla en el filtro." },
   { project: "academia", title: "ENG-9 · Recordar la última lección", jiraKey: "ENG-9", hours: 0.02, ask: "Al volver, abre la última lección que se estaba viendo.", act: "slow", say: "Guardo la lección en el perfil y escribo los tests." },
   { project: "recetas", title: "Receta de lentejas con verduras", hours: 26, ask: "Escribe la receta de lentejas con verduras para cuatro.", reply: "La receta está publicada, con los pasos y la lista de la compra." },
   { project: "recetas", title: "Arreglar las fotos que tardan en cargar", hours: 80, ask: "Las fotos tardan mucho en el móvil.", reply: "Ahora pesan un 70 % menos." },
@@ -92,6 +92,10 @@ Ningún cambio se da por hecho sin tests, build y capturas.
 
 ### Cómo probamos un ticket
 Los casos salen de los criterios de aceptación. Se prueba en el navegador y con casos límite.
+- Un caso por criterio de aceptación
+- Repetirlo en el móvil
+- OK → Ready for deployment
+- Error → In progress
 
 ## EM
 
