@@ -315,7 +315,7 @@ se empiezan tres tareas en tres proyectos sin salir de la página.
 
 ## Paquete E · Pestaña Jira
 
-**Estado:** pendiente
+**Estado:** hecho
 
 **Ficheros nuevos:** `web/js/jira-tab.js`, `web/css/jira-tab.css` (`.jr-`). **También suyos:**
 `web/js/{jira,jira-flow,jira-prs,jira-connect,qa,triage}.js`, `web/css/{jira-flow,qa,triage}.css`,

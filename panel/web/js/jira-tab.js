@@ -21,11 +21,15 @@ function jrMenu(label, items, focusKey) {
     pop.append(b);
   }
   d.append(s, pop);
+  // Upwards when it doesn't fit below; asked again when entries arrive late.
+  d.jrPlace = () => {
+    const side = $("#memory").getBoundingClientRect(), at = s.getBoundingClientRect(), need = pop.offsetHeight + 12;
+    d.classList.toggle("up", Math.min(side.bottom, innerHeight) - at.bottom < need && at.top - Math.max(side.top, 0) > need);
+  };
   d.addEventListener("toggle", () => {
     if (!d.open) return d.classList.remove("up");
     document.querySelectorAll("#jira .jr-menu[open]").forEach((o) => { if (o !== d) o.open = false; });
-    const below = $("#memory").getBoundingClientRect().bottom - s.getBoundingClientRect().bottom;
-    d.classList.toggle("up", below < pop.offsetHeight + 12 && s.getBoundingClientRect().top - $("#memory").getBoundingClientRect().top > pop.offsetHeight + 60);
+    d.jrPlace();
   });
   return d;
 }
@@ -67,7 +71,7 @@ async function jrOpenChecks(i, project, row) {
   } catch (e) { body.replaceChildren(el("div", "jnote", e.message)); }
 }
 // The e2e items need to know whether the project has Playwright: asked when the menu opens, and kept five minutes.
-function jrE2eItems(row, project) { qaSetupFor(project).then((s) => { if (row.isConnected) qaE2eButtons(row, project, s); }, () => {}); }
+function jrE2eItems(row, project) { qaSetupFor(project).then((s) => { if (row.isConnected) { qaE2eButtons(row, project, s); row.querySelector(".jr-menu[open]")?.jrPlace(); } }, () => {}); }
 
 const JR_OWNER = { working: "jira.claude_works_it", waiting: "jira.claude_needs_you", idle: "jira.claude_finished" };
 function jrRow(i, project) {

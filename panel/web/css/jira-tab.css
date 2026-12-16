@@ -28,7 +28,11 @@
 
   .jr-menu > summary { justify-content: center; padding-inline: 8px; cursor: pointer; }
   .jr-menu .pop { max-width: calc(100vw - 32px); }
-  .jr-row .jr-menu .pop { right: auto; left: 0; }
+  /* A ticket's menu hangs from the whole line of buttons, so a long entry never leaves the side panel */
+  .jr-row > .jr-acts { position: relative; }
+  .jr-row .jr-menu { position: static; }
+  .jr-row .jr-menu .pop { right: auto; left: 0; max-width: 100%; }
+  .jr-row .jr-pop > * { white-space: normal; }
   .jr-menu.up .pop { top: auto; bottom: calc(100% + 4px); }
   .jr-pop > a { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: var(--radius); font-size: 13px; color: var(--fg); text-decoration: none; white-space: nowrap; }
   .jr-pop > a .oct { color: var(--fg-muted); }
