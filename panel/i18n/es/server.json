@@ -187,6 +187,7 @@
     "jira_does_not_accept_email": "Jira no acepta ese email y token. Revisa que el token sea de esta cuenta.",
     "jira_rejects_token_check_email": "Jira rechaza el token. Revisa email y token en ",
     "k_stays_s_jira_doesnt": "{k} sigue en «{s}»: Jira no deja pasarla a «{t}» desde ahí",
+    "k_waits_prs": "{k} sigue donde está: aún tiene PRs abiertas ({p})",
     "k_stays_s_jira_moves": "{k} sigue en «{s}»: a «{t}» la mueve Jira",
     "k_stays_s_moving_t": "{k} sigue en «{s}»: pasarla a «{t}» se saltaría {x}",
     "k_stays_s_project_statuses": "{k} sigue en «{s}»: el proyecto tiene estados después del merge ({x}). Define el flujo en el documento del equipo",

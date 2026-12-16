@@ -165,7 +165,7 @@ function renderTicket(box, ticket, data) {
   const v = { project, ticket, data, info, holds, id, doc: flowMem.get(project)?.data?.doc || null, quality: quality.map(({ name, kind, run, state: s }) => ({ name, kind, run, state: s })),
     tasks: tasks.map((c) => ({ id: c.id, title: c.title, status: c.status, qa: !!c.qa || / · QA · /.test(c.title || ""), on: current?.id === c.id })) };
   const sig = JSON.stringify([v.ticket, data.states, data.mine, data.flow, data.error, info?.docs?.length, info?.skills?.length, info?.hasDoc, info?.instructions?.length, holds, id, v.doc, v.quality, v.tasks,
-    tkWide.matches, tkBeside(), tkFocus, tkMoving, tkPast.has(ticket.key), state.role, data.tickets.map((t) => t.key).join()]);
+    tkPrMem.get(`${project}|${ticket.key}`)?.t || 0, tkWide.matches, tkBeside(), tkFocus, tkMoving, tkPast.has(ticket.key), state.role, data.tickets.map((t) => t.key).join()]);
   box.classList.add("tk");
   if (tkDraw(box, sig, () => tkView(v)) && tkBackTo) { const b = box.querySelector(`[data-k="${CSS.escape(tkBackTo)}"]`); tkBackTo = ""; b?.focus(); b?.scrollIntoView({ block: "center" }); }
 }
@@ -283,11 +283,7 @@ function tkNowBox(v, s) {
     if (!tkWide.matches || !v.holds) acts.append(tkButton("talk", "btn" + (task.status === "waiting" ? " primary" : ""), "comment-discussion", L("ticket.see_talk"), () => tkTalk(task.id, true)));
   } else if (s.kind !== "done") say.append(oct("person"), el("span", null, L(!path ? "ticket.not_started" : mine ? "ticket.yours" : "ticket.not_yours")));
   if (say.childNodes.length) box.append(say);
-  if (!pm && ticket.pr?.number) {
-    const p = el("p", "tk-say"), a = extLink(ticket.pr.url, `PR #${ticket.pr.number}`); a.title = ticket.pr.title || "";
-    p.append(oct("git-pull-request"), a, el("span", "tk-quiet", [ticket.pr.repo?.split("/").pop(), ticket.pr.draft && L("common.draft_2"), ticket.pr.checks === "fail" && L("ticket.pr_checks_fail")].filter(Boolean).join(" · ")));
-    box.append(p);
-  }
+  if (!pm) { const prs = tkPrBox(v); if (prs) box.append(prs); }
   const give = !pm && !task && ["todo", "progress", "review", ""].includes(s.kind || ""), test = !pm && qa && !v.tasks.some((t) => t.qa);
   const issue = { ...ticket, url: ticket.url || (state.jiraSite ? `https://${state.jiraSite}/browse/${ticket.key}` : ""), category: ticket.category || (s.kind === "done" ? "done" : s.kind === "todo" ? "new" : "indeterminate") };
   const repos = state.projects.find((p) => p.name === project && p.workspace)?.repos || [];
@@ -315,6 +311,69 @@ function tkRepo({ project, ticket }, repos) {
   return sel;
 }
 // The Jira tab's own ways to start: they work on the project that is open, so it is, while they run.
+// ---- its PRs on GitHub: state, approvals, comments, checks, and what can be done with them from here ----
+const tkPrMem = new Map(); // "project|KEY" -> { t, data } of /api/jira/ticket, the PRs with what the panel can do with them
+let tkPrBusy = "";
+function tkPrData(project, key, fresh) {
+  const k = `${project}|${key}`, got = tkPrMem.get(k);
+  if (!fresh && (tkPrBusy === k || (got && Date.now() - got.t < 60_000))) return got?.data;
+  tkPrBusy = k;
+  api(`/api/jira/ticket?project=${encodeURIComponent(project)}&key=${encodeURIComponent(key)}${fresh ? "&fresh=1" : ""}`)
+    .then((r) => tkPrMem.set(k, { t: Date.now(), data: r }), (e) => tkPrMem.set(k, { t: Date.now(), data: { error: e.message } }))
+    .finally(() => { if (tkPrBusy === k) tkPrBusy = ""; if (ticketNow?.project === project && ticketNow.key === key) renderPages(); });
+  return got?.data;
+}
+function tkPrBox(v) {
+  const { project, ticket } = v, r = tkPrData(project, ticket.key), prs = (r?.prs || []).filter((p) => p.state !== "CLOSED");
+  if (!r) return ticket.pr?.number ? el("p", "tk-quiet", L("ticket.prs_loading")) : null;
+  if (r.error && !prs.length) return el("p", "tk-quiet", L("ticket.prs_error", { e: r.error }));
+  if (!prs.length) return null;
+  const box = el("section", "tk-prs"), head = el("div", "tk-prs-head");
+  head.append(el("h3", null, L("ticket.prs_title")), tkButton("prs-fresh", "btn sm", "sync", L("ticket.prs_refresh"), () => { tkPrData(project, ticket.key, true); }));
+  box.append(head);
+  for (const p of prs) box.append(tkPr(v, p));
+  const merge = flowMem.get(project)?.data?.steps?.find((s) => s.panel === "merge");
+  if (merge && prs.some((p) => p.state === "OPEN")) box.append(el("p", "tk-quiet", L("ticket.prs_on_merge", { s: merge.name })));
+  return box;
+}
+function tkPr(v, p) {
+  const merged = p.state === "MERGED", row = el("div", "tk-pr"), top = el("div", "tk-pr-top");
+  const name = extLink(p.url, `${String(p.repo).split("/").pop()}#${p.number}`); name.title = p.repo;
+  top.append(gchip(merged ? "done" : p.draft ? "muted" : "ok", merged ? "git-merge" : p.draft ? "pencil" : "git-pull-request", L(merged ? "common.merged" : p.draft ? "common.draft_2" : "common.open")), name, el("span", "tk-pr-title", p.title || ""));
+  row.append(top);
+  if (!merged) {
+    const said = [];
+    if (p.approvals?.length) said.push(L("ticket.pr_approved_by", { p: p.approvals.join(", ") }));
+    else if (p.review === "CHANGES_REQUESTED") said.push(L("common.changes_requested"));
+    else said.push(L("ticket.pr_no_approvals"));
+    if (p.comments) said.push(L(p.comments === 1 ? "jira_prs.1_comment" : "jira_prs.n_comments", { n: p.comments }));
+    if (p.ci?.state === "failure") said.push(L("ticket.pr_ci_fail", { f: (p.ci.failed || []).join(", ") || p.ci.fail }));
+    else if (p.ci?.state === "pending") said.push(L("common.n_running", { n: p.ci.pending }));
+    else if (p.ci?.state === "success") said.push(L("ticket.pr_ci_ok"));
+    if (p.conflicts) said.push(L("jira_prs.conflicts"));
+    if (p.error) said.push(L("qa.no_data"));
+    row.append(el("p", "tk-pr-st", said.join(" · ")));
+    if (p.state === "OPEN" && p.gh && state.role !== "pm") row.append(tkPrActs(v, p));
+  }
+  return row;
+}
+function tkPrActs(v, p) {
+  const { project, ticket } = v, acts = el("div", "tk-acts"), body = { project, repo: p.gh.folder, number: p.number }, k = `${p.repo}#${p.number}`;
+  const done = (msg, warn) => { toast(msg, warn ? 8000 : 5000, warn ? "warning" : "success"); tkPrData(project, ticket.key, true); refreshCamino(true); };
+  if (p.draft) acts.append(tkButton("pr-ready:" + k, "btn sm", "eye", L("github.ready_review"), (b) => ghLock(b, L("github.ready_review"), async () => { await api("/api/gh/ready", body); done(L("github.n_ready_review", { n: p.number })); })));
+  else if (p.gh.methods.length && !p.conflicts) {
+    const method = p.gh.methods.includes(prefs.merge) ? prefs.merge : p.gh.methods[0];
+    const merge = armedButton(MERGE_LABEL[method], p.ci?.state === "failure" ? L("github.sure_there_red_checks") : L("github.confirm_m", { m: MERGE_LABEL[method].toLowerCase() }), () => ghLock(merge, L("github.merging"), async () => {
+      const r = await api("/api/gh/merge", { ...body, method, deleteBranch: true, jiraKey: ticket.key });
+      done(L("github.n_merged", { n: p.number }) + (r.jiraStatus ? ` · ${r.jiraKey} → ${r.jiraStatus}` : r.jiraError ? ` · Jira: ${r.jiraError}` : r.jiraNote ? ` · ${r.jiraNote}` : ""), r.jiraError || r.jiraNote);
+    }), "btn sm" + (p.approvals?.length && p.ci?.state !== "failure" ? " primary" : ""));
+    merge.dataset.k = "pr-merge:" + k;
+    acts.append(merge);
+  }
+  acts.append(extLink(p.url + "/files", L("ticket.pr_review"), "btn sm"));
+  return acts;
+}
+
 async function tkGive(fn, issue, btn) {
   const { project } = ticketNow, was = projView;
   if (!current) projView = project;

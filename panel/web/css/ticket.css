@@ -80,6 +80,16 @@
   .tk-say > .oct { margin-top: 2.5px; } .tk-say > .oct:not([class*="st-"]) { color: var(--fg-muted); }
   .tk-acts { display: flex; flex-wrap: wrap; gap: 8px; }
   .tk-acts select.input { max-width: 100%; }
+  .tk-prs { display: grid; gap: 10px; width: 100%; padding-top: 14px; border-top: 1px solid var(--border-muted); }
+  .tk-prs-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .tk-prs-head h3 { font-size: 14px; margin: 0; }
+  .tk-pr { display: grid; gap: 6px; min-width: 0; }
+  .tk-pr + .tk-pr { padding-top: 10px; border-top: 1px dashed var(--border-muted); }
+  .tk-pr-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .tk-pr-top > a { flex: none; font-weight: 600; }
+  .tk-pr-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg-muted); }
+  .tk-pr-st { margin: 0; color: var(--fg-muted); font-size: 13px; }
+  .tk-pr a.btn { text-decoration: none; }
   .tk-move { display: grid; gap: 10px; padding-top: 14px; border-top: 1px solid var(--border-muted); }
   .tk-left { color: var(--attention); }
   .tk-move .jtrans { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }

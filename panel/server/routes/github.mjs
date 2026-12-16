@@ -92,7 +92,7 @@ export const post = {
         let jiraStatus = null, jiraNote = null, jiraError = null;
         const key = String(body.jiraKey || "");
         if (key && JIRA_ISSUE_RE.test(key)) {
-          try { const m = await jiraMerged(key); jiraStatus = m.status || null; jiraNote = m.note || null; } catch (e) { jiraError = short(e.message, 200); }
+          try { const m = await jiraMerged(project, key); jiraStatus = m.status || null; jiraNote = m.note || null; } catch (e) { jiraError = short(e.message, 200); }
         }
         for (const c of chats.values()) if (c.delivery?.prs?.some((p) => p.repo === r.repo && p.number === number)) handOver(c);
         return sendJSON(res, 200, { ok: true, jiraKey: key || null, jiraStatus, jiraNote, jiraError });
