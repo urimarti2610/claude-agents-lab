@@ -15,7 +15,7 @@ const thePr = () => repo?.prs.find((x) => String(x.number) === args[2]);
 if (a === "repo" && b === "view") repo ? out({ nameWithOwner: name, url: "https://github.com/" + name, defaultBranchRef: { name: "main" }, squashMergeAllowed: true, mergeCommitAllowed: true, rebaseMergeAllowed: false, deleteBranchOnMerge: true, visibility: "PRIVATE", viewerPermission: "ADMIN" }) : fail("HTTP 404: Not Found");
 else if (a === "pr" && b === "list" && flag("--head")) out(repo?.prs.find((x) => x.headRefName === flag("--head"))?.url || "");
 else if (a === "pr" && b === "list") out(flag("--state") === "open" ? repo?.prs || [] : []);
-else if (a === "pr" && b === "view") { const p = thePr(); out({ ...p, body: "Qué cambia y cómo probarlo.", files: [{ path: "src/index.js", additions: 30, deletions: 6 }], reviews: [], commits: [{}] }); }
+else if (a === "pr" && b === "view") { const p = thePr(); out({ state: "OPEN", ...p, body: "Qué cambia y cómo probarlo.", files: [{ path: "src/index.js", additions: 30, deletions: 6 }], reviews: [], commits: [{}] }); }
 else if (a === "pr" && (b === "merge" || b === "close")) { repo.prs = repo.prs.filter((x) => String(x.number) !== args[2]); save(); }
 else if (a === "pr" && b === "ready") { const p = thePr(); p.isDraft = false; if (p.mergeStateStatus === "DRAFT") p.mergeStateStatus = "CLEAN"; save(); }
 else if (a === "pr" && b === "update-branch") { const p = thePr(); p.canUpdate = false; if (p.mergeStateStatus === "BEHIND") p.mergeStateStatus = "CLEAN"; save(); }

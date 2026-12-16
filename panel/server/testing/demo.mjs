@@ -40,12 +40,16 @@ for (const p of [...PROJECTS, ...(process.env.DEMO_FULL ? [FULL] : [])]) for (co
   write(path.join(dir, "package.json"), JSON.stringify({ name: r.name || p.name, scripts: { test: "node --test", build: "node build.mjs" } }, null, 2));
   if (r.claudeMd) write(path.join(dir, "CLAUDE.md"), `# ${r.name || p.name}\n\n- Escribe en español, con frases cortas.\n- Pasa los tests antes de dar algo por hecho.\n`);
   if (r.pnpm) write(path.join(dir, "pnpm-lock.yaml"), "lockfileVersion: '9.0'\n");
+  if (r.e2e) write(path.join(dir, "playwright.config.ts"), "export default {};\n");
+  if (r.skill) write(path.join(dir, ".claude/skills", r.skill, "SKILL.md"), `---\nname: ${r.skill}\ndescription: Demo\n---\n`);
+  if (r.checks) write(path.join(dir, ".claude/quality.json"), { standards: r.checks });
+  for (let i = 0; i < (r.changes || 0); i++) write(path.join(dir, `pagina-${i + 1}.md`), "Guardado\n");
   git("init", "-qb", "main"); git("add", "."); git("commit", "-qm", "Primer commit");
   // The full project really pushes (the Dependabot setup does): to a folder here, never to GitHub.
   const remote = p === FULL ? path.join(HOME, "github.com", full + ".git") : `https://github.com/${full}.git`;
   git("remote", "add", "origin", remote);
   if (p === FULL) { fs.mkdirSync(remote, { recursive: true }); execFileSync("git", ["init", "-q", "--bare", remote]); git("push", "-q", "origin", "main"); }
-  for (let i = 0; i < (r.changes || 0); i++) write(path.join(dir, `cambio-${i + 1}.md`), "Sin guardar\n");
+  for (let i = 0; i < (r.changes || 0); i++) write(path.join(dir, `pagina-${i + 1}.md`), "Sin guardar\n");
   repos[full] = { prs: (r.prs || []).map((x) => ({ ...x, url: `https://github.com/${full}/pull/${x.number}` })), runs: r.runs || [], alerts: r.alerts || [], issues: r.issues === null ? null : r.issues || [], code: r.code || [], secrets: r.secrets || [], branches: r.branches || [], release: r.release || null, off: r.off || {}, files: r.pnpm ? ["package.json", "pnpm-lock.yaml"] : [] };
 }
 write(process.env.DEMO_GH, { repos, docs: DOCS, at: new Date().toISOString() });

@@ -187,15 +187,18 @@ GET /api/signals                                   // D · server/signals.mjs
 SSE { type: "signals", project, signals }          // al cambiar los de un proyecto
 
 GET /api/project-info?project=                     // C · server/project-info.mjs
-{ project,
-  last: { chatId, title, updated, ask, summary } | null,   // la última tarea; no gasta ningún modelo
-  instructions: [{ repo, exists, lines }],                 // el CLAUDE.md de cada repo, y el de la carpeta si hay varios
-  repos: [{ name, branch, changes, ahead, pr }],
-  docs: [{ title, kind, url, error }], docUrl,
-  skills: [{ name, title, from }],
-  quality: [{ name, kind }],
+{ project, workspace,
+  last: { chatId, title, updated, ask, summary, status, archived } | null,   // la última tarea; no gasta ningún modelo
+  instructions: [{ repo, exists, lines, rules, file, error }],  // rules: sus primeras normas; error: outside, big o unreadable
+                                                           // el CLAUDE.md de cada repo, y el de la carpeta si hay varios
+  repos: [{ name, branch, changes, ahead, behind, isRepo, pr }],   // vacío con el rol PM
+  docs: [{ title, kind, url, file, error }], hasDoc, docUrl,   // con el rol PM, sin direcciones de GitHub
+  docStatus: { checkedAt, syncing, error } | null,
+  skills: [{ name, title, from, team }],
+  quality: [{ name, kind, repo, mine }],
   jira: { configured, linked } }
-GET /api/project-info/instructions?project=&repo=  // { text }
+GET /api/project-info/instructions?project=&repo=  // { text, file, error }
+POST /api/project-info/open { project, repo }      // abre ese CLAUDE.md en VS Code; nunca recibe una ruta
 
 GET /api/camino?project=[&fresh=1]                 // F · server/camino.mjs
 { project, linked, doc: { url, title }, role,
@@ -276,7 +279,7 @@ se empiezan tres tareas en tres proyectos sin salir de la página.
 
 ## Paquete C · Pestaña Contexto
 
-**Estado:** pendiente
+**Estado:** hecho
 
 **Ficheros nuevos:** `server/project-info.mjs`, `server/routes/project-info.mjs`, `server/test/project-info.test.mjs`,
 `web/js/ctx-tab.js`, `web/css/ctx-tab.css` (`.cx-`). **También suyos:** `web/js/context-view.js`, `web/css/context-view.css`.
@@ -314,7 +317,7 @@ se empiezan tres tareas en tres proyectos sin salir de la página.
 
 ## Paquete E · Pestaña Jira
 
-**Estado:** pendiente
+**Estado:** hecho
 
 **Ficheros nuevos:** `web/js/jira-tab.js`, `web/css/jira-tab.css` (`.jr-`). **También suyos:**
 `web/js/{jira,jira-flow,jira-prs,jira-connect,qa,triage}.js`, `web/css/{jira-flow,qa,triage}.css`,

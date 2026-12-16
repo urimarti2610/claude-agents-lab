@@ -6,6 +6,8 @@ const DAY = 86_400_000, iso = (days) => new Date(Date.now() - days * DAY).toISOS
 const category = (name) => ({ key: name === "To Do" ? "new" : name === "Done" ? "done" : "indeterminate" });
 const status = (name) => ({ id: String(STATES.indexOf(name) + 1), name, statusCategory: category(name) });
 const TYPES = [["1", "Task"], ["2", "Story"], ["3", "Bug"]].map(([id, name]) => ({ id, name, subtask: false, hierarchyLevel: 0 }));
+// What Jira's development panel knows: the PRs of CAF-28 and CAF-30.
+const PULLS = Object.fromEntries([["28", 18, "cafe-emails", "Dos direcciones en el correo del pedido"], ["30", 41, "cafe-web", "Filtro de cafés por tueste"]].map(([id, n, repo, name]) => [id, { id: "#" + n, name, status: "OPEN", url: `https://github.com/acme/${repo}/pull/${n}`, repositoryName: "acme/" + repo }]));
 const all = () => Object.values(JIRA).flatMap((p) => p.tickets);
 const board = (key) => ({ id: key === "CAF" ? 1 : 2, name: JIRA[key].name, type: JIRA[key].sprint ? "scrum" : "kanban", location: { projectKey: key } });
 const issue = (t) => ({
@@ -28,6 +30,7 @@ function search(jql) {
   only(/\bsprint (?:= (\d+)|in \(([\d, ]+)\))/, (t) => t.key.startsWith("CAF-") && t.type !== "Epic");
   if (/issuetype = Epic/.test(jql)) list = list.filter((t) => t.type === "Epic");
   if (/statusCategory != Done/.test(jql)) list = list.filter((t) => t.status !== "Done");
+  if (/statusCategory = Done/.test(jql)) list = list.filter((t) => t.status === "Done");
   if (/flagged is not EMPTY/.test(jql)) list = list.filter((t) => t.flagged);
   if (/assignee = currentUser/.test(jql)) list = list.filter((t) => t.who === "Marta");
   only(/(?:summary|text) ~ "([^"*]+)/, (t, m) => t.summary.toLowerCase().includes(m[1].toLowerCase()));
@@ -62,7 +65,11 @@ function answer(method, url, body) {
   if (id && p.endsWith("/epic")) return { values: JIRA[of].tickets.filter((x) => x.type === "Epic").map((x) => ({ key: x.key, name: x.summary })) };
   if (id && /\/(backlog|issue)$/.test(p)) return { issues: JIRA[of].tickets.filter((x) => x.status === "To Do").map(issue), total: 2 };
   if (id) return board(of);
-  if (p.startsWith("/rest/dev-status/")) return { summary: {}, detail: [] };
+  if (p.startsWith("/rest/dev-status/")) {
+    const pr = PULLS[url.searchParams.get("issueId")];
+    if (p.endsWith("/summary")) return { summary: { pullrequest: { overall: { count: pr ? 1 : 0 }, byInstanceType: pr ? { GitHub: { count: 1 } } : {} } } };
+    return { detail: pr ? [{ pullRequests: [pr] }] : [] };
+  }
   return null;
 }
 export async function demoFetch(input, init = {}) {

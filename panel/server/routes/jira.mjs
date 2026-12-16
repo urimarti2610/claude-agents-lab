@@ -10,7 +10,7 @@ import { saveConfig } from "../config.mjs";
 import { sendJSON } from "../http.mjs";
 import { L } from "../i18n.mjs";
 import { JIRA_CONFIG, JIRA_LINKS_FILE, jira, jiraCache, jiraCached, jiraConfig, jiraLinks } from "../jira-core.mjs";
-import { jiraCreate, jiraFlow, jiraForProject, jiraOverview, jiraStart, jiraTransition, jiraTransitions, triage } from "../jira-panel.mjs";
+import { jiraCreate, jiraFlow, jiraForProject, jiraOverview, jiraProjects, jiraStart, jiraTransition, jiraTransitions, jiraTypes, triage } from "../jira-panel.mjs";
 import { projects } from "../projects.mjs";
 import { jiraQa, jiraReady, qaSetup } from "../qa-panel.mjs";
 import { prepareStatus, projectStatus, statusForPage } from "../status-panel.mjs";
@@ -21,6 +21,14 @@ export const get = {
   async "/api/jira/status"({ res }) {
     const cfg = jiraConfig();
     return sendJSON(res, 200, cfg ? { configured: true, site: cfg.site, email: cfg.email } : { configured: false });
+  },
+  async "/api/jira/projects"({ res }) {
+    try { return sendJSON(res, 200, { projects: await jiraProjects() }); }
+    catch (e) { return sendJSON(res, 502, { error: short(e.message, 300) }); }
+  },
+  async "/api/jira/types"({ res, url }) {
+    try { return sendJSON(res, 200, { types: await jiraTypes(String(url.searchParams.get("project") || "")) }); }
+    catch (e) { return sendJSON(res, 502, { error: short(e.message, 300) }); }
   },
   // Triage of the team's board: its backlog with what each ticket is missing; the boards to pick it from.
   async "/api/triage"({ res, url }) {
