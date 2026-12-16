@@ -240,7 +240,7 @@ Un agente, solo. Es corto a propósito: deja el hueco de cada uno para que nadie
 
 ## Paquete A · Página «Todos los proyectos»
 
-**Estado:** pendiente
+**Estado:** hecho
 
 **Ficheros nuevos:** `web/js/todos.js`, `web/css/todos.css` (`.td-`), `web/html/todos.html`. **Maqueta:** `solo.html#todos`.
 
