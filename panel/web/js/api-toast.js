@@ -20,16 +20,18 @@ function toast(msg, ms, kind) {
   if (kind === "error") try { return inboxAdd({ kind, cat: "error", text: String(msg), ms }); } catch {}
   showToast(msg, ms, kind);
 }
-function showToast(msg, ms, kind) {
+// act: { label, fn } adds a button to it ("Deshacer"); pressing it closes the toast.
+function showToast(msg, ms, kind, act) {
   ms = Math.max(ms || 0, kind === "error" ? 7000 : kind === "warning" ? 5000 : 2800);
   const box = $("#toasts");
   // The same message again (a reconnect loop, a double click) refreshes the one on screen instead of stacking.
-  let t = [...box.children].find((x) => x._msg === msg && x._kind === kind);
+  let t = !act && [...box.children].find((x) => x._msg === msg && x._kind === kind);
   if (!t) {
     t = el("div", "toast " + kind); t._msg = msg; t._kind = kind;
     t.setAttribute("role", kind === "error" ? "alert" : "status");
     const x = el("button", "tx"); x.type = "button"; x.setAttribute("aria-label", L("common.close")); x.append(oct("x"));
     t.append(oct(TOAST_ICON[kind]), el("span", "tmsg", msg), x);
+    if (act) { const b = el("button", "tact", act.label); b.type = "button"; b.onclick = () => { t._close(); act.fn(); }; x.before(b); }
     const close = () => { clearTimeout(t._t); t.classList.add("out"); setTimeout(() => t.remove(), 180); };
     t._close = close; x.onclick = close;
     // Hovering keeps it open, to read or copy a long error.
