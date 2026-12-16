@@ -181,7 +181,9 @@ GET /api/signals                                   // D · server/signals.mjs
 { signals: { [project]: { at, repos,               // repos: cuántos se han leído
     prs: { open, ready, failing },                 // ready: se puede mergear ya; failing: con checks en rojo
     deploy: { repo, name, url } | null,            // último workflow fallido en la rama principal
-    alerts, error } } }
+    alerts,
+    byRepo: { [repo]: { ready, failing, deploy, alerts } }, // solo carpetas con varios repos, y solo los que tienen algo
+    error } } }                                    // si gh falla: lo último leído, con su `at` de entonces (0 si nunca)
 SSE { type: "signals", project, signals }          // al cambiar los de un proyecto
 
 GET /api/project-info?project=                     // C · server/project-info.mjs
