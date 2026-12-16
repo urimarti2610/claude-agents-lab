@@ -37,8 +37,11 @@ for (const p of PROJECTS) for (const r of p.repos) {
   write(path.join(dir, "README.md"), `# ${r.name || p.name}\n`);
   write(path.join(dir, "package.json"), JSON.stringify({ name: r.name || p.name, scripts: { test: "node --test", build: "node build.mjs" } }, null, 2));
   if (r.claudeMd) write(path.join(dir, "CLAUDE.md"), `# ${r.name || p.name}\n\n- Escribe en español, con frases cortas.\n- Pasa los tests antes de dar algo por hecho.\n`);
+  if (r.skill) write(path.join(dir, ".claude/skills", r.skill, "SKILL.md"), `---\nname: ${r.skill}\ndescription: Demo\n---\n`);
+  if (r.checks) write(path.join(dir, ".claude/quality.json"), { standards: r.checks });
+  for (let i = 0; i < (r.changes || 0); i++) write(path.join(dir, `pagina-${i + 1}.md`), "Guardado\n");
   git("init", "-qb", "main"); git("add", "."); git("commit", "-qm", "Primer commit"); git("remote", "add", "origin", `https://github.com/${full}.git`);
-  for (let i = 0; i < (r.changes || 0); i++) write(path.join(dir, `cambio-${i + 1}.md`), "Sin guardar\n");
+  for (let i = 0; i < (r.changes || 0); i++) write(path.join(dir, `pagina-${i + 1}.md`), "Sin guardar\n");
   repos[full] = { prs: (r.prs || []).map((x) => ({ ...x, url: `https://github.com/${full}/pull/${x.number}` })), runs: r.runs || [], alerts: r.alerts || [], issues: r.issues || [] };
 }
 write(process.env.DEMO_GH, { repos, docs: DOCS, at: new Date().toISOString() });

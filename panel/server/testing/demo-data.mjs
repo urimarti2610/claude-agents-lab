@@ -17,7 +17,7 @@ export const PROJECTS = [
     { name: "cafe-admin", claudeMd: true, runs: [run(9001, "Deploy", "failure"), run(9000, "CI", "success")] },
     { name: "cafe-api", claudeMd: true, alerts: [alert(4, "pay-kit", "high", "Importes sin validar al devolver un pago", "4.2.1")] },
     { name: "cafe-emails", claudeMd: false, prs: [pr(18, "Dos direcciones en el correo del pedido", "CAF-28-dos-direcciones", { reviewDecision: "APPROVED" })] },
-    { name: "cafe-web", claudeMd: true, changes: 1, prs: [pr(41, "Filtro de cafés por tueste", "CAF-30-filtro-tueste", { statusCheckRollup: ci("!test", "build"), mergeStateStatus: "UNSTABLE" })],
+    { name: "cafe-web", claudeMd: true, skill: "nueva-pagina", checks: [{ id: "tests", name: "Tests y build", kind: "command", run: "npm test" }, { id: "movil", name: "Se ve bien en el móvil", kind: "manual" }], changes: 1, prs: [pr(41, "Filtro de cafés por tueste", "CAF-30-filtro-tueste", { statusCheckRollup: ci("!test", "build"), mergeStateStatus: "UNSTABLE" })],
       issues: [{ number: 12, title: "El menú tapa el título en pantallas pequeñas", url: "https://github.com/acme/cafe-web/issues/12", author: { login: "leo" }, assignees: [], labels: [{ name: "bug", color: "d73a4a" }], updatedAt: at(1) }] },
   ] },
   { name: "portfolio", repos: [{ name: "", claudeMd: false, alerts: [alert(1, "marked-lite", "low", "Una expresión regular lenta", "2.0.3")] }] },
