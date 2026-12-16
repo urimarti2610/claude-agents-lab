@@ -190,7 +190,8 @@ GET /api/project-info?project=                     // C · server/project-info.m
   instructions: [{ repo, exists, lines, rules, file, error }],  // rules: sus primeras normas; error: outside, big o unreadable
                                                            // el CLAUDE.md de cada repo, y el de la carpeta si hay varios
   repos: [{ name, branch, changes, ahead, behind, isRepo, pr }],   // vacío con el rol PM
-  docs: [{ title, kind, url, file, error }], docUrl, docStatus: { checkedAt, syncing, error } | null,
+  docs: [{ title, kind, url, file, error }], hasDoc, docUrl,   // con el rol PM, sin direcciones de GitHub
+  docStatus: { checkedAt, syncing, error } | null,
   skills: [{ name, title, from, team }],
   quality: [{ name, kind, repo, mine }],
   jira: { configured, linked } }
