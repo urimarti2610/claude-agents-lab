@@ -24,24 +24,33 @@ $("#title").addEventListener("input", (e) => { if (/\n/.test(e.target.value)) e.
 $("#stopBtn").onclick = () => api(`/api/chats/${current.id}/stop`, {}).catch((e) => toast(e.message, "error"));
 $("#termBtn").onclick = () => api(`/api/chats/${current.id}/terminal`, {}).then(() => toast(L("chat.opening_terminal"), "info")).catch((e) => toast(e.message, 5000, "error"));
 async function archiveChat(id) {
+  const c = state.chats.find((x) => x.id === id) || (current?.id === id ? current : null), x = (c?.title || "").replace(JIRA_IN_TITLE, "") || c?.title || L("left_panel.untitled");
   try {
     const r = await api(`/api/chats/${id}/archive`, {});
     const was = current?.id === id ? current.project : null;
     // Its copy (worktree) is deleted with it, unless it has changes not committed: then it stays, and says why.
     await refreshState();
-    if (r.kept?.length) toast(L("chat.task_archived_separate_copy_stays", { r: r.kept[0].reason }), 8000, "info");
-    else toast(L("chat.task_archived"));
+    const kept = r.kept?.length, undo = { label: L("common.undo"), fn: () => unarchiveChat(id, !!was) };
+    showToast(kept ? L("chat.task_archived_separate_copy_stays", { x, r: r.kept[0].reason }) : L("chat.task_archived", { x }), 8000, kept ? "info" : "success", undo);
     // Archiving the open task: its folder stays open, to look at its PRs, Actions and Jira calmly.
     if (was && current?.id === id) openProject(was);
     else refreshJira(); // its ticket keeps the link, now as archived
   } catch (e) { toast(e.message, 5000, "error"); }
 }
+// Back to the list, with its copy and branch. `open`: go to it too (it was the one on screen).
+async function unarchiveChat(id, open) {
+  try {
+    const r = await api(`/api/chats/${id}/unarchive`, {});
+    await refreshState();
+    if (open || current?.id === id) await openChat(id); else refreshJira();
+    toast(L(r.gone ? "github.task_reactivated_but_claude_no" : "chat.task_reactivated"), r.gone ? 8000 : 0, r.gone ? "warning" : "success");
+  } catch (e) { toast(e.message, 6000, "error"); }
+}
 $("#archBtn").onclick = () => current && archiveChat(current.id);
 $("#unarchBtn").onclick = async () => {
   if (!current?.archived) return;
   const id = current.id, b = $("#unarchBtn"); b.disabled = true;
-  try { await api(`/api/chats/${id}/unarchive`, {}); await refreshState(); if (current?.id === id) await openChat(id); toast(L("chat.task_reactivated")); }
-  catch (e) { toast(e.message, 6000, "error"); }
-  finally { b.disabled = false; }
+  await unarchiveChat(id);
+  b.disabled = false;
 };
 

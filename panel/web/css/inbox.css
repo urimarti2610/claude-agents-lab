@@ -30,6 +30,8 @@
   .toast > .oct { color: var(--tc); flex: none; margin-top: 1px; }
   .toast .tmsg { flex: 1; overflow-wrap: anywhere; white-space: pre-line; }
   .toast .tx { flex: none; border: 0; background: none; color: var(--fg-muted); cursor: pointer; padding: 0 2px; border-radius: 4px; line-height: 0; }
+  .toast .tact { flex: none; font: inherit; font-weight: 600; border: 0; background: none; color: var(--accent); cursor: pointer; padding: 0 4px; border-radius: 4px; }
+  .toast .tact:hover { text-decoration: underline; }
   .toast .tx:hover { color: var(--fg); background: var(--row-hover); }
   .toast.info { --tc: var(--accent); --tb: var(--accent-subtle); }
   .toast.warning { --tc: var(--attention); --tb: var(--attention-subtle); }

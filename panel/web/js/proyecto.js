@@ -28,7 +28,7 @@ function pjDraw(box, sig, make) {
   box.replaceChildren(...make());
   const now = box.querySelector(".pj-scroll"), on = now?.querySelector("[aria-current]");
   if (now) now.scrollLeft = left;
-  if (on && on.dataset.k !== was) now.scrollLeft = on.offsetLeft - now.offsetLeft - (now.clientWidth - on.offsetWidth) / 2;
+  if (on && on.dataset.k !== was) { const at = on.closest(".pj-tabwrap") || on; now.scrollLeft = at.offsetLeft - now.offsetLeft - (now.clientWidth - at.offsetWidth) / 2; }
   if (focus) box.querySelector(`[data-k="${CSS.escape(focus)}"]`)?.focus({ preventScroll: true });
 }
 function pjButton(k, cls, label, fn, on) {
@@ -77,7 +77,7 @@ function openFromStrip(project) {
 function renderProjectHead(box) {
   const project = pageNow.project, open = current && !current.pseudo ? current : null;
   if (open && !open.archived && lastOpen[project] !== open.id) { lastOpen[project] = open.id; sessionStorage.setItem("panelLastOpen", JSON.stringify(lastOpen)); }
-  const tabs = tasksOf(project).map((c) => ({ id: c.id, key: jiraKeyOf(c), full: c.title || "", title: (c.title || "").replace(JIRA_IN_TITLE, "") || c.title || L("left_panel.untitled"), icon: statusIcon(c), text: statusText(c), on: open?.id === c.id, fresh: attention.has(c.id) }));
+  const tabs = tasksOf(project).map((c) => ({ id: c.id, key: jiraKeyOf(c), full: c.title || "", title: (c.title || "").replace(JIRA_IN_TITLE, "") || c.title || L("left_panel.untitled"), icon: statusIcon(c), text: statusText(c), on: open?.id === c.id, fresh: attention.has(c.id), arch: c.status === "idle" }));
   if (open?.archived) tabs.push({ id: open.id, key: jiraKeyOf(open), title: (open.title || "").replace(JIRA_IN_TITLE, "") || L("left_panel.untitled"), icon: oct("archive"), text: L("common.archived"), on: true });
   const coming = [...pendingTasks.values()].filter((t) => t.project === project);
   const sig = JSON.stringify([project, tabs.map(({ icon, ...t }) => [t, icon.getAttribute("class"), icon.innerHTML.length]), coming, !open]);
@@ -90,7 +90,11 @@ function renderProjectHead(box) {
       const b = pjButton("t:" + t.id, "pj-tab" + (t.fresh ? " fresh" : ""), [t.icon, el("span", "pj-name", t.title)], () => { if (!t.on) openChat(t.id); }, t.on);
       b.title = [t.full || t.title, t.text].filter(Boolean).join(" · ") + (t.on && !open?.archived ? "\n" + L("proyecto.rename_hint") : "");
       if (t.on && !open?.archived) { b.ondblclick = renameTask; b.onkeydown = (e) => { if (e.key === "F2") { e.preventDefault(); renameTask(); } }; }
-      row.append(b);
+      if (!t.arch) { row.append(b); continue; }
+      // Archived from its own tab, as a browser's is closed. One Claude works in, or waits for you in, can't be.
+      const wrap = el("span", "pj-tabwrap"), a = pjButton("a:" + t.id, "iconbtn sm pj-arch", [oct("archive")], async () => { a.disabled = true; await archiveChat(t.id); a.disabled = false; });
+      a.title = L("common.archive"); a.setAttribute("aria-label", L("left_panel.archive_x", { x: t.title }));
+      wrap.append(b, a); row.append(wrap);
     }
     for (const t of coming) { const s = el("span", "pj-tab coming"); s.setAttribute("role", "status"); s.append(oct("sync", "spin"), el("span", "pj-name", t.title)); row.append(s); }
     row.append(pjButton("new", "pj-tab", [oct("plus"), el("span", null, L("common.new_task_2"))], () => { if (open) openProject(project); else $("#text").focus(); }, !open));

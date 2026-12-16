@@ -33,10 +33,8 @@
   .td-row + .td-row.needs, .td-row.needs + .td-row { margin-top: 2px; }
   .td-row.unseen .td-title { font-weight: 700; }
   .td-bad { color: var(--danger); }
-  .td-arch { position: absolute; top: 8px; right: 8px; opacity: 0; background: var(--canvas); }
-  .td-row:hover .td-arch, .td-arch:focus-visible, .td-row:focus-within .td-arch { opacity: 1; }
+  .td-arch { position: absolute; top: 8px; right: 8px; }
   .td-row:has(.td-arch:not([hidden])) .td-title { padding-right: 28px; }
-  @media (hover: none) { .td-arch { opacity: 1; } }
   .td-more { font: inherit; font-size: 13px; color: var(--accent); background: none; border: 0; border-radius: 6px; padding: 6px 10px 6px 39px; cursor: pointer; }
   .td-more:hover { text-decoration: underline; }
   .td-idle { padding: 10px; }
