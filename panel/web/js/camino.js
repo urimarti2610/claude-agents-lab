@@ -176,6 +176,9 @@ function renderCamino() {
   $("#cmNew").hidden = !cmShown().length;
   cmDrawPaths();
   for (const b of $("#cmTabs").children) { const on = b.dataset.tab === cm.tab; b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1; $("#" + b.getAttribute("aria-controls")).hidden = !on; }
+  // On a phone the four don't fit: the open one is brought into view.
+  const bar = $("#cmTabs"), on = $("#cmTab-" + cm.tab);
+  if (bar.dataset.on !== cm.tab) { bar.dataset.on = cm.tab; bar.scrollLeft = on.offsetLeft - bar.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2; }
   tdText($("#cmTab-mio"), L(cmManager() ? "camino.what_matters" : "camino.my_stretch"));
   tdText($("#cmTaskN"), String(state.chats.filter((c) => !cm.project || c.project === cm.project).length));
   cmDrawNotes();

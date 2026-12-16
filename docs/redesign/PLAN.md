@@ -354,7 +354,7 @@ proyecto sin enlazar no muestra la pestaña pero sí cómo enlazarlo, en Context
 
 ## Paquete F · Equipo: el camino del ticket
 
-**Estado:** pendiente
+**Estado:** hecho
 
 **Ficheros nuevos:** `server/camino.mjs`, `server/routes/camino.mjs`, `server/test/camino.test.mjs`, `web/js/camino.js`,
 `web/css/camino.css` (`.cm-`), `web/html/camino.html`. **También suyos:** `server/status-panel.mjs`, `status.mjs`,
