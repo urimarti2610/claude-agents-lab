@@ -211,10 +211,8 @@ Un agente, solo. Es corto a propósito: deja el hueco de cada uno para que nadie
 `web/js/{live,role,task-list,task-page,shortcuts,draft-links}.js`, `web/js/pages.js`, `web/css/pages.css`,
 `server/testing/demo.mjs`. Al acabar, `layout.html`, `task-page.js` y `shortcuts.js` pasan al paquete B.
 
-1. **Actualización.** Arregla un fallo de `server/update.mjs`, en `updateCheck()`: `remote` se lee de `FETCH_HEAD` después de
-   `git fetch --tags`, que lo cambia por la rama en la que estás. Al volver de `feat/redesign` a `main`, el `main` local se
-   queda con los commits del rediseño. Basta con leer `remote` antes de bajar los tags (comprobado). Añade el caso a
-   `server/test/update.test.mjs`: una rama **con upstream y commits propios** que vuelve a `main`.
+1. **Actualización.** El arreglo de `server/update.mjs` para volver a `main` sin llevarse los commits de esta rama va en la PR
+   #192. Cuando esté en `main`, trae `main` a `feat/redesign` (`git merge origin/main`). Si aún no lo está, sigue sin ello.
 2. **Ficheros vacíos**, ya registrados en `index.html` y en el router, con las funciones y rutas de los contratos devolviendo
    vacío: los marcados como *nuevos* en los paquetes A a G.
 3. **`pages.js`** con todo lo de «Contratos comunes → En la página», y los huecos en `layout.html`: `#pageTodos`,
@@ -443,8 +441,8 @@ export CLAUDE_PANEL_UPDATE_BRANCH=feat/redesign
 
 **3. Elige «Yo solo» o tu rol** arriba, en «Yo soy».
 
-**Para volver al panel de siempre**, en este orden. Si se quita la variable sin cambiar antes de rama, y el arreglo del
-paquete 0 no está, el `main` local se queda con el rediseño dentro.
+**Para volver al panel de siempre**, en este orden. Si se quita la variable sin cambiar antes de rama, y el arreglo de
+la PR #192 no está, el `main` local se queda con el rediseño dentro.
 
 ```sh
 git switch main && git pull --ff-only
