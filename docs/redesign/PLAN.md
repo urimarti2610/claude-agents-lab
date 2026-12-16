@@ -154,9 +154,25 @@ renderStrip(box)             // B
 renderProjectHead(box)       // B
 renderCtxTab(box, project)   // C
 renderCamino(box)            // F
-renderTicket(box, ticket)    // G
-renderNormas(box, project)   // G
+renderTicket(box, ticket, data)   // G
+renderNormas(box, project, data)  // G
 ```
+
+Entre F y G (`data` es la respuesta de `/api/camino`):
+
+```js
+// F, en camino.js
+goCamino({ tab, project, ticket })   // tab: "mio" | "todo" | "normas"; ticket: su clave. Cambia de vista o abre ese ticket
+refreshCamino(fresh)                 // vuelve a leer /api/camino y repinta
+// G, en ticket.js
+renderTicket(box, ticket, data)      // F la llama en cada repintado mientras haya un ticket a la vista; null: no hay ninguno
+closeTicket()                        // F la llama cuando deja de haberlo (otra vista): guarda lo escrito y quita la conversación
+```
+
+- Con un ticket que tiene tarea, G enseña `#main` al lado de `#pageCamino` (`body[data-ticket="chat"]`), dentro de la página del
+  camino. `#pageCamino` se queda entonces con la mitad del ancho: sus cortes van con `@container`, no con `@media`.
+- «Enfoque» pone `body[data-focus]`. Lo que F quiera esconder entonces (cabecera, camino, lista) lleva `data-nofocus`.
+- G tiene sus botones de «Enfoque» y de cambiar de estado dentro del ticket: F no los repite.
 
 - Qué página abre cada rol está en `HOME_PAGE`, en `pages.js`. Hoy solo tiene `solo`: DEV, QA, EM y PM siguen en
   `"clasica"` hasta que el paquete F añada ahí sus roles con `"camino"`, en un commit pequeño. Mientras tanto, se llega con `#camino`.
