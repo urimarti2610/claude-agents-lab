@@ -127,11 +127,12 @@ function mdBlocks(root, chunk) {
       const bq = el("blockquote"); bq.append(...renderMarkdown(inner.join("\n")).childNodes); root.append(bq);
       continue;
     }
+    if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) { flushPara(); list = null; root.append(el("hr")); continue; }
     const li = line.match(/^\s*(?:[-*]|(\d+)\.)\s+(.*)$/);
-    const h = line.match(/^#{1,6}\s+(.*)$/);
+    const h = line.match(/^(#{1,6})\s+(.*)$/);
     if (li) { flushPara(); const tag = li[1] ? "ol" : "ul"; if (!list || list.tagName.toLowerCase() !== tag) { list = el(tag); if (li[1] && li[1] !== "1") list.start = Number(li[1]); root.append(list); } list.append(inline(el("li"), li[2])); continue; }
     list = null;
-    if (h) { flushPara(); root.append(inline(el("h3"), h[1])); continue; }
+    if (h) { flushPara(); root.append(inline(el("h" + Math.min(6, h[1].length + 1)), h[2])); continue; } // "#" is h2: a view's own title is the h1/h2 above it
     if (!line.trim()) { flushPara(); continue; }
     para.push(line);
   }

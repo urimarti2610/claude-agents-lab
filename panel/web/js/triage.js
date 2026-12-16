@@ -66,7 +66,7 @@ function renderTriage() {
 function triRow(i, d) {
   const row = el("div", "tri"), hd = el("div", "trihd"), a = el("a", null, i.key);
   a.href = i.url; a.target = "_blank"; a.rel = "noopener noreferrer";
-  hd.append(a, el("span", "tsum", i.summary), el("small", null, [i.type, i.status, i.days === 0 ? L("common.today") : L(i.days === 1 ? "triage.1_day_ago" : "common.n_days_ago", { n: i.days }), i.reporter && L("triage.p", { p: i.reporter })].filter(Boolean).join(" · ")));
+  hd.append(jiraTypeIcon(i.type), a, el("span", "tsum", i.summary), el("small", null, [i.status, i.days === 0 ? L("common.today") : L(i.days === 1 ? "triage.1_day_ago" : "common.n_days_ago", { n: i.days }), i.reporter && L("triage.p", { p: i.reporter })].filter(Boolean).join(" · ")));
   const gaps = el("div", "tgaps");
   if (i.isNew) gaps.append(el("span", "tgap new", L("triage.new")));
   for (const g of i.gaps) gaps.append(el("span", "tgap", L(TRI_GAP[g])));
