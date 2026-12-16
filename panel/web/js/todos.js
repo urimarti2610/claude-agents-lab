@@ -47,7 +47,7 @@ async function tdLoadLast() {
     for (const c of (await api("/api/archived")).chats) if (!last.has(c.project)) last.set(c.project, c); // the newest come first
     tdLast = last;
   } catch { return; } // the panel just says there is nothing going on
-  if (pageNow.name === "todos") renderTodos();
+  if (pageNow.name === "todos" || pageNow.name === "camino") renderPages();
 }
 
 function tdPanel(name) {
@@ -103,7 +103,7 @@ function tdPaint(panel, p) {
   }
   for (const c of shown) tdChat(row(c.id, () => tdRow(c.id)), c);
   if (tasks.length > TD_MAX + 1) {
-    const r = row("more", () => { const node = tdButton("td-more"); node.onclick = () => { tdOpen.has(name) ? tdOpen.delete(name) : tdOpen.add(name); renderTodos(); }; return { node }; });
+    const r = row("more", () => { const node = tdButton("td-more"); node.onclick = () => { tdOpen.has(name) ? tdOpen.delete(name) : tdOpen.add(name); renderPages(); }; return { node }; });
     tdText(r.node, all ? L("todos.show_less") : L("todos.n_more", { n: tasks.length - shown.length })); r.node.setAttribute("aria-expanded", String(all));
   }
   if (!nodes.length) {

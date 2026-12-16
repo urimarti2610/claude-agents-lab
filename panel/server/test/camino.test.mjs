@@ -156,3 +156,11 @@ test("without Jira it still answers, and an error of Jira's says so with the doc
   assert.deepEqual([r.states.length, r.mine, r.tickets], [8, ["Ready for QA", "In QA"], []]);
   assert.equal((await call("GET", "/api/camino?project=nope")).status, 400);
 });
+
+test("the table the page offers to copy is one the panel reads, in both languages", () => {
+  for (const lang of ["es", "en"]) {
+    const text = JSON.parse(fs.readFileSync(new URL(`../../i18n/${lang}/page.json`, import.meta.url))).camino.table_example, [title, ...body] = text.split("\n");
+    const flow = parseFlow([{ role: "all", title: title.replace(/^#+ /, ""), name: "flow", body: body.join("\n") }]);
+    assert.deepEqual(flow.states.map((s) => s.kind), ["todo", "progress", "review", "ready", "qa", "done"], lang);
+  }
+});

@@ -1,1 +1,42 @@
-<main id="pageCamino" class="page" hidden aria-label="{{camino.title}}"></main>
+<main id="pageCamino" class="page" hidden aria-labelledby="cmTitle">
+  <div class="cm-page">
+    <header class="cm-head" data-nofocus>
+      <div class="cm-top">
+        <div class="cm-say"><h1 id="cmTitle">{{camino.title}}</h1><p id="cmSub" aria-live="polite"></p></div>
+        <div class="cm-tools">
+          <p id="cmSprint" class="num"></p>
+          <select id="cmProject" class="input" aria-label="{{camino.project}}"></select>
+          <button type="button" class="btn" id="cmNew"><span data-oct="plus"></span>{{camino.new_ticket}}</button>
+          <button type="button" class="iconbtn" id="cmRefresh" aria-label="{{camino.refresh}}" title="{{camino.refresh}}"><span data-oct="sync"></span></button>
+        </div>
+      </div>
+      <div id="cmPaths"></div>
+      <div class="cm-tabs" role="tablist" id="cmTabs" aria-label="{{camino.title}}">
+        <button type="button" role="tab" id="cmTab-mio" aria-controls="cmMio" data-tab="mio">{{camino.my_stretch}}</button>
+        <button type="button" role="tab" id="cmTab-todo" aria-controls="cmTodo" data-tab="todo">{{camino.whole_path}}</button>
+        <button type="button" role="tab" id="cmTab-normas" aria-controls="cmNormas" data-tab="normas">{{camino.norms}}</button>
+        <button type="button" role="tab" id="cmTab-tareas" aria-controls="cmTareas" data-tab="tareas">{{camino.projects_tasks}} <span class="counter num" id="cmTaskN"></span></button>
+      </div>
+    </header>
+    <div id="cmNotes" data-nofocus></div>
+    <section id="cmMio" role="tabpanel" aria-labelledby="cmTab-mio" class="cm-mio">
+      <div class="cm-side" data-nofocus>
+        <div class="cm-find"><input type="search" class="input" id="cmQ" autocomplete="off" aria-label="{{camino.find}}" placeholder="{{camino.find_short}}">
+          <button type="button" class="btn" id="cmOnly">{{camino.only_sprint}}</button></div>
+        <div id="cmList"></div>
+      </div>
+      <div class="cm-detail" id="cmDetail">
+        <button type="button" class="linkbtn cm-back" id="cmBack" data-nofocus><span data-oct="chevron-right"></span>{{camino.back}}</button>
+        <div id="cmTicket"></div>
+        <div id="cmHow"></div>
+      </div>
+    </section>
+    <section id="cmTodo" role="tabpanel" aria-labelledby="cmTab-todo" class="cm-all"></section>
+    <section id="cmNormas" role="tabpanel" aria-labelledby="cmTab-normas" class="cm-norms"><div id="cmNormasFor"></div><div id="cmNormasBox"></div></section>
+    <section id="cmTareas" role="tabpanel" aria-labelledby="cmTab-tareas" class="cm-tasks">
+      <div class="cm-links"><button type="button" class="btn" id="cmArch"><span data-oct="archive"></span><span id="cmArchLbl"></span></button>
+        <button type="button" class="btn" id="cmImport"><span data-oct="terminal"></span>{{todos.import}}</button></div>
+      <div id="cmGrid" class="td-grid"></div>
+    </section>
+  </div>
+</main>

@@ -1,12 +1,12 @@
 // ---------- Proyecto tab: blockers, epics, QA, sprint, context, PRs and Claude actions, by role ----------
 // What it shows, and in which order, comes from the role select in the top bar. A DEV gets the short version.
 const PRO_ORDER = {
-  dev: ["sprint", "create", "blocked", "epics"],
+  dev: ["sprint", "blocked", "epics", "create"],
   qa: ["qa", "blocked", "epics", "create"],
   em: ["sprint", "flow", "blocked", "actions", "prs", "epics", "qa", "context", "create"],
-  pm: ["epics", "sprint", "flow", "actions", "context", "blocked", "qa", "prs", "create"],
+  pm: ["epics", "sprint", "flow", "actions", "context", "blocked", "create"],
 };
-const PRO_OPEN = { dev: 2, qa: 3, em: 4, pm: 4 }; // how many start open: what matters most to each role
+const PRO_OPEN = { dev: 3, qa: 3, em: 4, pm: 4 }; // how many start open: what matters most to each role
 const proRole = () => (PRO_ORDER[state?.role] ? state.role : null);
 // The tab that opens when you never picked one: a DEV starts in Detalles, the rest in Proyecto.
 const firstTab = () => (soloMode() ? "ctx" : proRole() && state.role !== "dev" ? "pro" : "det");
@@ -34,7 +34,7 @@ async function refreshProject(fresh) {
     if (proKey !== k) { proProject = project; proData = null; proKey = k; $("#proSub").textContent = project; setBusy($("#proRefresh"), box, false); box.replaceChildren(proEmpty(project)); }
     return;
   }
-  const key = `${role === "qa" ? "overview" : role === "dev" ? "dev" : "status"}:${project}`, seq = ++proSeq;
+  const key = `${role === "qa" ? "overview" : role === "dev" || role === "pm" ? "light" : "status"}:${project}`, seq = ++proSeq;
   if (proProject !== project) pvDraft = {};
   if (proKey !== key) {
     proData = proCache.get(key) || null;
@@ -46,7 +46,7 @@ async function refreshProject(fresh) {
   let d;
   try {
     const q = `?project=${encodeURIComponent(project)}${fresh ? "&fresh=1" : ""}`;
-    if (role !== "qa") d = await api("/api/estado" + q + (role === "dev" ? "&light=1" : ""));
+    if (role !== "qa") d = await api("/api/estado" + q + (role === "dev" || role === "pm" ? "&light=1" : ""));
     else {
       // QA only needs Jira: same shape as the status, without the sprint, the PRs or the context.
       const o = await api("/api/jira/overview" + q);
@@ -85,20 +85,25 @@ function proEmpty(project) {
   step(L("project_tab.paste_link_here"), L("project_tab.panel_downloads_keeps_up_date"), add());
   return box;
 }
+// The sections of a project's status in a role's order; the first ones open. Also in the team's page (camino.js).
+function proBoxes(d, role) {
+  const boxes = PRO_ORDER[role].map((k, i) => {
+    const b = k === "context" && !d.context.linked ? null : esSections[k] ? esSections[k](d) : d.overview && (k !== "qa" || d.overview.qa) ? pvSections[k](d.overview) : null;
+    if (!b) return null;
+    b.open = proFold[k] ?? i < PRO_OPEN[role]; b.dataset.sec = k;
+    b.firstElementChild.addEventListener("click", () => { proFold[k] = !b.open; localStorage.setItem("panelProFold", JSON.stringify(proFold)); });
+    return b;
+  }).filter(Boolean);
+  if (d.jira.error) boxes.unshift(el("div", "jnote", d.jira.error));
+  return boxes;
+}
 function renderProject() {
   const d = proData, box = $("#proBody"), role = proRole();
   if (!d || !role) return;
   // Redrawing must not take the cursor out of the ticket being written: its text is kept in pvDraft.
   const typing = box.contains(document.activeElement) && document.activeElement.dataset.f;
   $("#proSub").textContent = d.jira.linked ? L("project_tab.p_jira_project_k", { p: proProject, k: d.jira.linked }) : proProject;
-  const boxes = PRO_ORDER[role].map((k, i) => {
-    const b = esSections[k] ? esSections[k](d) : d.overview ? pvSections[k](d.overview) : null;
-    if (!b) return null;
-    b.open = proFold[k] ?? i < PRO_OPEN[role];
-    b.firstElementChild.addEventListener("click", () => { proFold[k] = !b.open; localStorage.setItem("panelProFold", JSON.stringify(proFold)); });
-    return b;
-  }).filter(Boolean);
-  if (d.jira.error) boxes.unshift(el("div", "jnote", d.jira.error));
+  const boxes = proBoxes(d, role);
   if (role === "qa" && !d.overview) boxes.push(el("div", "jnote", d.jira.configured ? L("common.p_no_jira_project_yet", { p: proProject }) : L("common.jira_not_connected")));
   box.replaceChildren(...boxes);
   if (typing) box.querySelector(`[data-f="${typing}"]`)?.focus();
@@ -229,7 +234,7 @@ const pvSections = {
         const made = await api("/api/jira/create", { project, summary: sum.value.trim(), description: desc.value.trim(), type: type.value, epic: epic.value });
         toast(L("common.x_created", { x: made.key }));
         sum.value = ""; desc.value = ""; pvDraft.summary = pvDraft.description = "";
-        refreshProject(true);
+        if (pageNow.name === "camino") refreshCamino(true); else refreshProject(true);
         if (jiraFor === project) refreshJira(true);
       } catch (e) { toast(e.message, 6000, "error"); }
       finally { go.disabled = false; }
