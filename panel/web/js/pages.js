@@ -6,7 +6,21 @@ const soloMode = () => state.role === "solo";
 document.body.dataset.page = pageNow.name;
 // Whether this role sees the new pages. A team role only while it is in them (from #camino), until HOME_PAGE has it.
 const pagesOn = () => !!HOME_PAGE[state.role] || pageNow.name !== "clasica";
-const projectHue = (name) => hue(name);
+// Each project's colour: one no other project has while there are free ones, kept in this browser so it never changes.
+// In this order the first ones are the easiest to tell apart.
+const HUES = [212, 28, 280, 160, 350, 50, 190, 320, 120, 250, 8, 85];
+const projectHues = JSON.parse(localStorage.getItem("panelHues") || "{}");
+function projectHue(name) {
+  if (name in projectHues) return projectHues[name];
+  const all = state.projects.map((p) => p.name).sort((a, b) => a.localeCompare(b));
+  if (!all.includes(name)) return hue(name); // not one of the projects here now
+  for (const n of all) if (!(n in projectHues)) {
+    const times = (h) => all.filter((x) => projectHues[x] === h).length;
+    projectHues[n] = HUES.reduce((best, h) => (times(h) < times(best) ? h : best));
+  }
+  localStorage.setItem("panelHues", JSON.stringify(projectHues));
+  return projectHues[name];
+}
 const PAGE_HASH = /^#(todos|camino|p\/(.+))$/;
 
 // Each page's own box and who draws it. The open project is the strip, its head and the task itself (#main), which is
