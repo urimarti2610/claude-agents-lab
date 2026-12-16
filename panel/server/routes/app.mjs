@@ -23,7 +23,9 @@ import { sharedDocs } from "../workspaces.mjs";
 export const get = {
   async "/api/state"({ res }) {
     const projs = await projectsNow();
-    const list = await Promise.all([...chats.values()].filter((c) => !c.archived).map(async (c) => ({ ...summary(c), ...(await chatGit(c)) })));
+    // git first: what a task is doing is read at the end, all at once, or one that finishes meanwhile would stay as working.
+    const gits = new Map(await Promise.all([...chats.values()].filter((c) => !c.archived).map(async (c) => [c.id, await chatGit(c)])));
+    const list = [...chats.values()].filter((c) => !c.archived).map((c) => ({ ...summary(c), ...gits.get(c.id) }));
     const total = Object.values(spend).reduce((a, b) => a + b, 0);
     const archivedCount = [...chats.values()].filter((c) => c.archived).length;
     // Archived tasks opened from the right panel, so its rows can still link to them.

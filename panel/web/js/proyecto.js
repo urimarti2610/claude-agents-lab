@@ -75,17 +75,19 @@ function openFromStrip(project) {
 function renderProjectHead(box) {
   const project = pageNow.project, open = current && !current.pseudo ? current : null;
   if (open && !open.archived && lastOpen[project] !== open.id) { lastOpen[project] = open.id; sessionStorage.setItem("panelLastOpen", JSON.stringify(lastOpen)); }
-  const tabs = tasksOf(project).map((c) => ({ id: c.id, key: jiraKeyOf(c), title: (c.title || "").replace(JIRA_IN_TITLE, "") || c.title || L("left_panel.untitled"), icon: statusIcon(c), text: statusText(c), on: open?.id === c.id, fresh: attention.has(c.id) }));
+  const tabs = tasksOf(project).map((c) => ({ id: c.id, key: jiraKeyOf(c), full: c.title || "", title: (c.title || "").replace(JIRA_IN_TITLE, "") || c.title || L("left_panel.untitled"), icon: statusIcon(c), text: statusText(c), on: open?.id === c.id, fresh: attention.has(c.id) }));
   if (open?.archived) tabs.push({ id: open.id, key: jiraKeyOf(open), title: (open.title || "").replace(JIRA_IN_TITLE, "") || L("left_panel.untitled"), icon: oct("archive"), text: L("common.archived"), on: true });
   const coming = [...pendingTasks.values()].filter((t) => t.project === project);
   const sig = JSON.stringify([project, tabs.map(({ icon, ...t }) => [t, icon.getAttribute("class"), icon.innerHTML.length]), coming, !open]);
   if (!open) $("#pjEmpty").replaceChildren(el("h2", null, L("proyecto.new_in", { p: project })), el("p", null, L("proyecto.new_help")));
+  if (box.querySelector(".pj-rename")) return; // a name being written: drawn again when it is done
   pjDraw(box, sig, () => {
-    const h = el("h1"); h.append(pjIcon(project), el("span", null, project)); h.title = project;
+    const h = el("h1", null, project); // only for who can't see the strip: it is marked there
     const row = el("nav", "pj-scroll pj-tabs"); row.setAttribute("aria-label", L("proyecto.tasks_of", { p: project }));
     for (const t of tabs) {
       const b = pjButton("t:" + t.id, "pj-tab" + (t.fresh ? " fresh" : ""), [t.icon, el("span", "pj-name", t.title)], () => { if (!t.on) openChat(t.id); }, t.on);
-      b.title = [t.key, t.title, t.text].filter(Boolean).join(" · ");
+      b.title = [t.full || t.title, t.text].filter(Boolean).join(" · ") + (t.on && !open?.archived ? "\n" + L("proyecto.rename_hint") : "");
+      if (t.on && !open?.archived) { b.ondblclick = renameTask; b.onkeydown = (e) => { if (e.key === "F2") { e.preventDefault(); renameTask(); } }; }
       row.append(b);
     }
     for (const t of coming) { const s = el("span", "pj-tab coming"); s.setAttribute("role", "status"); s.append(oct("sync", "spin"), el("span", "pj-name", t.title)); row.append(s); }
@@ -94,10 +96,35 @@ function renderProjectHead(box) {
   });
 }
 
-// The task's name wraps in the new pages, so a long one is never cut; in the classic one it stays on one line.
-function fitTitle() {
-  const m = $("#main"); m.classList.toggle("narrow", m.clientWidth - parseFloat(getComputedStyle(m).paddingRight) <= 760);
-  const t = $("#title"); t.style.height = "";
-  if (pageNow.name === "proyecto" && t.offsetParent) t.style.height = t.scrollHeight + 2 + "px";
+// Its name is changed in its own tab (double click, F2 or the "···" menu): Enter or leaving saves it, Esc doesn't.
+function renameTask() {
+  const c = current, tab = $("#projHead").querySelector('.pj-tabs button[aria-current]');
+  if (!c || c.pseudo || c.archived) return;
+  if (!tab) { $("#title").focus(); $("#title").select(); return; } // the classic page has it in its head
+  const t = el("input", "input pj-rename"); t.value = c.title || ""; t.maxLength = 200; t.setAttribute("aria-label", L("main.rename")); t.style.width = Math.min(Math.max(tab.offsetWidth + 60, 260), 520) + "px";
+  let done = false;
+  const end = async (save, back) => {
+    if (done) return; done = true;
+    const title = t.value.trim(); t.remove(); $("#projHead").dataset.sig = "";
+    if (save && title && title !== c.title) {
+      const was = c.title, set = (v) => { c.title = v; const x = state.chats.find((y) => y.id === c.id); if (x) x.title = v; };
+      set(title);
+      api(`/api/chats/${c.id}/rename`, { title }).catch((e) => { set(was); renderPages(); toast(e.message, "error"); });
+    }
+    renderHeader(); renderPages();
+    if (back) $("#projHead").querySelector("button[aria-current]")?.focus();
+  };
+  t.onkeydown = (e) => { e.stopPropagation(); if (e.isComposing) return; if (e.key === "Enter") { e.preventDefault(); end(true, true); } else if (e.key === "Escape") { e.preventDefault(); end(false, true); } };
+  t.onblur = () => end(true);
+  tab.replaceWith(t); t.focus(); t.select(); t.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
-new ResizeObserver(() => fitTitle()).observe($("#main"));
+$("#renameBtn").onclick = () => { $("#moreMenu").open = false; renameTask(); };
+
+// How much room the task has (the right panel or the console may take the rest): the head shows less text with less. In the
+// classic page the name stays on one line.
+function fitTitle() {
+  const m = $("#main"), room = m.clientWidth - parseFloat(getComputedStyle(m).paddingRight);
+  m.classList.toggle("narrow", room <= 760); m.classList.toggle("mid", room <= 1240);
+  m.style.setProperty("--acts-w", m.querySelector(".pagehead .actions").offsetWidth + "px"); // the tabs end where the buttons start
+}
+{ const fit = new ResizeObserver(() => fitTitle()); fit.observe($("#main")); fit.observe($("#main .pagehead .actions")); }

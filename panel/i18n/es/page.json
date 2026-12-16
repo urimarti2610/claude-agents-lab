@@ -854,6 +854,7 @@
     "what_asked": "Lo que le has pedido",
     "what_open_whole_project_title": "Lo que está abierto en todo el proyecto",
     "where_we": "¿Dónde estábamos?",
+    "rename": "Cambiar nombre",
     "which_issues_label": "Qué incidencias",
     "which_tools_show_folded_conversation_title": "Qué herramientas salen plegadas en la conversación",
     "write_claude_placeholder": "Escríbele a Claude…"
@@ -1892,6 +1893,7 @@
   },
   "proyecto": {
     "all": "Todos",
+    "rename_hint": "Doble clic o F2 para cambiar el nombre",
     "new_in": "Nueva tarea en {p}",
     "new_help": "Escribe qué quieres hacer. Claude empieza sabiendo lo que hay en Contexto.",
     "next_waiting": "Siguiente que me espera",
@@ -2128,6 +2130,9 @@
     "focus": "Enfoque",
     "focus_off": "Salir del enfoque",
     "focus_title": "Solo el ticket y la conversación",
+    "talk_waits": "Claude te espera en el chat",
+    "talk_show": "Mostrar el chat",
+    "talk_hide": "Ocultar el chat",
     "pager": "Pasar de ticket",
     "n_of_m": "{n} de {m}",
     "step_n_of_m": "paso {n} de {m}",

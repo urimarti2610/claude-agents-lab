@@ -11,25 +11,25 @@
   :root:has(body[data-page="proyecto"]) { --right-w: min(clamp(340px, 26vw, 420px), 42%); } /* until you drag it (layout.js) */
 
   /* the strip: every project, always there */
-  #strip { display: flex; align-items: center; gap: 12px; padding: 10px 24px; border-bottom: 1px solid var(--border-muted); background: var(--canvas); }
+  #strip { display: flex; align-items: center; gap: 12px; height: 41px; padding: 0 20px; border-bottom: 1px solid var(--border-muted); background: var(--canvas); }
   .pj-scroll { display: flex; gap: 4px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
   .pj-scroll::-webkit-scrollbar { display: none; }
   #strip .pj-scroll { flex: 1; }
   .pj-one, .pj-tab { font: inherit; font-weight: 500; display: inline-flex; align-items: center; gap: 8px; flex: none; background: none; cursor: pointer; white-space: nowrap; transition: background-color .15s, color .15s; }
-  .pj-one { min-height: 36px; padding: 4px 12px; border: 1px solid transparent; border-radius: 8px; color: var(--fg-muted); }
+  .pj-one { min-height: 32px; padding: 2px 12px; border: 1px solid transparent; border-radius: 8px; color: var(--fg-muted); }
   .pj-one:hover { background: var(--btn-hover); color: var(--fg); }
   .pj-one[aria-current] { color: var(--fg); font-weight: 600; background: var(--pj-bg); border-color: var(--pj-line); }
   .pj-name { overflow: hidden; text-overflow: ellipsis; max-width: 240px; }
-  .pj-next { flex: none; min-height: 36px; }
+  .pj-next { flex: none; min-height: 30px; padding-block: 2px; }
   .btn.pj-next .oct { color: var(--attention); }
   .pj-one.fresh .pj-name, .pj-tab.fresh .pj-name { color: var(--fg); font-weight: 600; }
 
   /* its head, tinted: where you are */
-  body[data-page="proyecto"] #projHead { grid-area: 1 / 1 / 2 / -1; background: var(--pj-bg); padding: 22px 32px 0; display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
-  #projHead h1 { display: flex; align-items: center; gap: 12px; margin: 0; min-height: 32px; padding-right: 330px; font-size: 22px; line-height: 1.3; font-weight: 600; letter-spacing: -.01em; }
-  #projHead h1 > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .pj-tabs { gap: 28px; }
-  .pj-tab { border: 0; border-bottom: 2px solid transparent; padding: 10px 0 11px; color: color-mix(in srgb, var(--fg) 76%, var(--pj-bg)); }
+  body[data-page="proyecto"] #projHead { grid-area: 1 / 1 / 2 / -1; background: var(--pj-bg); padding: 0 calc(var(--acts-w, 300px) + 44px) 0 32px; height: 44px; display: grid; grid-template-columns: minmax(0, 1fr); align-items: end; }
+  #projHead h1 { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+  .pj-tabs { gap: 26px; }
+  .pj-tabs .pj-rename { flex: none; align-self: center; height: 30px; max-width: 70vw; padding: 2px 8px; font-weight: 600; }
+  .pj-tab { border: 0; border-bottom: 2px solid transparent; height: 44px; padding: 2px 0 0; color: color-mix(in srgb, var(--fg) 76%, var(--pj-bg)); }
   button.pj-tab:hover { color: var(--fg); border-bottom-color: var(--pj-line); }
   .pj-tab[aria-current], button.pj-tab[aria-current]:hover { color: var(--pj); border-bottom-color: var(--pj); font-weight: 600; }
   .pj-tab.coming { cursor: default; }
@@ -37,28 +37,27 @@
   .pj-one:focus-visible, .pj-tab:focus-visible { outline-color: var(--pj); border-radius: 6px; }
 
   /* The task: the head over the conversation, and the right panel beside both, as tall as the page. The pieces are the
-     classic ones, placed on one grid: head | name and tabs | state | conversation | box to write. */
-  body[data-page="proyecto"] #main { position: relative; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto auto minmax(0, 1fr) auto; transition: padding-right .24s cubic-bezier(.2, .8, .2, 1); }
+     classic ones, placed on one grid: the project's tasks and the buttons | the task's state, repos and tabs | conversation | box to write. */
+  body[data-page="proyecto"] #main { position: relative; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: 44px auto minmax(0, 1fr) auto; transition: padding-right .24s cubic-bezier(.2, .8, .2, 1); }
   body[data-page="proyecto"] .pagehead { display: contents; }
-  body[data-page="proyecto"] .pagehead .actions { grid-area: 1 / 2; align-self: start; padding: 24px 32px 0 0; flex-wrap: nowrap; }
-  body[data-page="proyecto"] .crumbs { grid-area: 2 / 1; padding: 18px 16px 0 32px; font-size: 16px; align-items: start; }
-  body[data-page="proyecto"] .crumbs > :not(#title) { display: none; }
-  body[data-page="proyecto"] #title { white-space: normal; line-height: 1.4; overflow-wrap: anywhere; }
-  body[data-page="proyecto"] .submeta { grid-area: 3 / 1 / 4 / -1; padding: 8px 32px 14px; border-bottom: 1px solid var(--border-muted); font-size: 13px; gap: 8px 12px; flex-wrap: nowrap; min-height: 45px; }
+  body[data-page="proyecto"] .pagehead .actions { grid-area: 1 / 1 / 2 / -1; place-self: center end; margin-right: 24px; gap: 6px; flex-wrap: nowrap; }
+  body[data-page="proyecto"] .crumbs { display: none; } /* its name is on its tab */
+  body[data-page="proyecto"] .submeta { grid-area: 2 / 1; height: 41px; padding: 0 12px 0 32px; border-bottom: 1px solid var(--border-muted); font-size: 13px; gap: 8px 12px; flex-wrap: nowrap; }
+  body[data-page="proyecto"] .submeta .state { padding: 2px 9px; }
   /* The text of what it does now takes what is left, so the repos beside it never move. */
-  body[data-page="proyecto"] #activity { flex: 1; }
+  body[data-page="proyecto"] #activity { flex: 1; display: block; } body[data-page="proyecto"] #activity > svg { vertical-align: -3px; margin-right: 6px; }
   body[data-page="proyecto"] .submeta > :is(#stateLabel, #heroJira, #gitInit) { flex: none; }
-  body[data-page="proyecto"] .repobar { flex: 0 1 auto; max-width: 66%; justify-content: flex-end; margin-left: auto; }
-  body[data-page="proyecto"] .tabnav { grid-area: 2 / 2; align-self: start; border: 0; padding: 12px 32px 0 0; }
-  body[data-page="proyecto"] .tabnav button[role="tab"] { border-radius: 6px; border: 0; margin: 0; padding: 6px 10px; color: var(--fg-muted); }
+  body[data-page="proyecto"] .repobar { flex: 0 1 auto; max-width: 72%; flex-wrap: nowrap; justify-content: flex-end; margin-left: auto; }
+  body[data-page="proyecto"] .tabnav { grid-area: 2 / 2; align-items: center; height: 41px; padding: 0 20px 0 0; gap: 2px; border-bottom: 1px solid var(--border-muted); }
+  body[data-page="proyecto"] .tabnav button[role="tab"] { border-radius: 6px; border: 0; margin: 0; padding: 4px 9px; gap: 6px; font-size: 13px; color: var(--fg-muted); white-space: nowrap; }
   body[data-page="proyecto"] .tabnav button[role="tab"]:hover { background: var(--btn-hover); }
   body[data-page="proyecto"] .tabnav button[role="tab"][aria-selected="true"] { color: var(--fg); background: var(--btn-hover); }
-  body[data-page="proyecto"] .foldmenu { margin-left: 4px; }
-  body[data-page="proyecto"] .content { grid-area: 4 / 1 / 5 / -1; grid-template-columns: minmax(0, 1fr); padding: 0 32px; }
-  body[data-page="proyecto"] #composer { grid-area: 5 / 1 / 6 / -1; border-top: 0; padding: 8px 32px 24px; min-width: 0; }
+  body[data-page="proyecto"] .foldmenu { margin-left: 0; }
+  body[data-page="proyecto"] .mid .tabnav .lbl { display: none; }
+  body[data-page="proyecto"] .content { grid-area: 3 / 1 / 4 / -1; grid-template-columns: minmax(0, 1fr); padding: 0 32px; }
+  body[data-page="proyecto"] #composer { grid-area: 4 / 1 / 5 / -1; border-top: 0; padding: 8px 32px 24px; min-width: 0; }
   body[data-page="proyecto"] #main.projmode .pagehead { border: 0; }
-  body[data-page="proyecto"] #main.projmode .crumbs { display: none; }
-  body[data-page="proyecto"] #main.projmode .submeta { padding-top: 14px; }
+  body[data-page="proyecto"] #main.projmode .submeta { grid-column: 1 / -1; }
   body[data-page="proyecto"] #main.projmode .submeta:not(:has(> #repoBar:not([hidden]))) { display: none; }
 
   /* a line comfortable to read, the box to write under it, and what Claude asks in front of everything */
@@ -89,7 +88,7 @@
 
   /* the right panel */
   body[data-page="proyecto"] .sidebar { font-size: 13px; }
-  body[data-page="proyecto"] .sbtabs { gap: 8px; padding-top: 18px; margin-bottom: 16px; }
+  body[data-page="proyecto"] .sbtabs { gap: 8px; padding-top: 7px; margin-bottom: 14px; }
   body[data-page="proyecto"] #sbtGh { order: 1; } body[data-page="proyecto"] #sbtJira { order: 2; } body[data-page="proyecto"] #sbtDet { order: 3; } body[data-page="proyecto"] #sbtPro { order: 4; } body[data-page="proyecto"] .sbtabs .colbtns { order: 5; }
   body[data-page="proyecto"] .sbtabs [role="tab"] { font-size: 14px; }
   body[data-page="proyecto"] .sbtabs:has(#sbtPro:not([hidden])):has(#sbtGh:not([hidden])) { gap: 0; } /* five tabs: all of them fit */
@@ -107,43 +106,31 @@
     body[data-page="proyecto"] .content.drawer > .sidebar { width: min(420px, 92vw); align-self: stretch; padding: 0 20px 20px; }
   }
   /* Little room for the conversation (a phone, or the console beside it): fitTitle() in proyecto.js sets .narrow. */
-  body[data-page="proyecto"] #main.narrow { grid-template-rows: max-content max-content max-content max-content minmax(0, 1fr) max-content; }
-  body[data-page="proyecto"] .narrow .crumbs { grid-column: 1 / -1; padding-right: 32px; }
-  body[data-page="proyecto"] .narrow .submeta { border: 0; padding-bottom: 4px; flex-wrap: wrap; min-height: 0; }
-  body[data-page="proyecto"] .narrow .repobar { flex-basis: 100%; max-width: 100%; justify-content: flex-start; }
-  body[data-page="proyecto"] .narrow .tabnav { grid-area: 4 / 1 / 5 / -1; padding: 0 22px 8px; border-bottom: 1px solid var(--border-muted); }
-  body[data-page="proyecto"] .narrow .foldmenu { margin-left: auto; }
-  body[data-page="proyecto"] .narrow .content { grid-row: 5; }
-  body[data-page="proyecto"] .narrow #composer { grid-row: 6; }
+  body[data-page="proyecto"] .narrow .submeta { overflow-x: auto; scrollbar-width: none; padding: 0 8px 0 24px; gap: 8px; }
+  body[data-page="proyecto"] .narrow .submeta::-webkit-scrollbar { display: none; }
+  body[data-page="proyecto"] .narrow #activity { display: none; } /* it is in the conversation */
+  body[data-page="proyecto"] .narrow .repobar { flex: none; max-width: none; }
+  body[data-page="proyecto"] .narrow .tabnav { padding-right: 12px; }
+  body[data-page="proyecto"] .narrow #projHead { padding: 0 calc(var(--acts-w, 180px) + 24px) 0 24px; }
   body[data-page="proyecto"] .narrow #sendBtn { margin-left: auto; }
-  .narrow #projHead h1 { padding-right: 168px; }
-  body[data-page="proyecto"] .narrow .pagehead .actions { gap: 4px; }
+  body[data-page="proyecto"] .narrow .pagehead .actions { gap: 4px; margin-right: 12px; }
   body[data-page="proyecto"] .narrow .pagehead .actions .lbl { display: none; }
   body[data-page="proyecto"] .narrow .pagehead .actions .btn { padding: 5px 8px; }
-  body[data-page="proyecto"] .narrow .tabnav button[role="tab"] { white-space: nowrap; }
   @media (max-width: 760px) {
-    #strip { padding: 8px 12px; gap: 8px; }
+    #strip { padding: 0 12px; gap: 8px; }
     .pj-next .lbl { display: none; }
     #strip .pj-name { max-width: 150px; }
-    body[data-page="proyecto"] #projHead { padding: 14px 16px 0; gap: 6px; }
-    #projHead h1 { font-size: 20px; gap: 10px; }
-    .pj-tabs { gap: 20px; }
-    .pj-tabs .pj-name { max-width: 62vw; }
-    body[data-page="proyecto"] .pagehead .actions { padding: 16px 16px 0 0; }
-    body[data-page="proyecto"] .narrow .crumbs { padding: 12px 16px 0; font-size: 15px; }
-    body[data-page="proyecto"] .narrow .submeta { padding: 4px 16px; gap: 6px 8px; }
+    .pj-tabs { gap: 18px; }
+    .pj-tabs .pj-name { max-width: 46vw; }
+    body[data-page="proyecto"] .narrow #projHead { padding-left: 16px; }
+    body[data-page="proyecto"] .narrow .submeta { padding-left: 16px; }
     body[data-page="proyecto"] #stateLabel { display: none; } /* its icon is on the tab */
-    body[data-page="proyecto"] .narrow .tabnav button[role="tab"] { white-space: nowrap; padding: 6px 8px; gap: 6px; }
-    body[data-page="proyecto"] .narrow .tabnav { gap: 0; }
-    body[data-page="proyecto"] .narrow .tabnav button[role="tab"] .oct { display: none; }
-    body[data-page="proyecto"] #main.projmode .submeta { padding-bottom: 10px; border-bottom: 1px solid var(--border-muted); }
-    body[data-page="proyecto"] .narrow .tabnav { padding: 0 8px 6px; }
+    body[data-page="proyecto"] .narrow .tabnav button[role="tab"] { padding: 4px 6px; gap: 4px; }
+    body[data-page="proyecto"] .narrow .tabnav { padding-right: 6px; gap: 0; }
     body[data-page="proyecto"] .narrow .content { padding: 0 16px; }
     body[data-page="proyecto"] #log { padding-top: 18px; }
     body[data-page="proyecto"] .narrow #composer { padding: 6px 12px 12px; }
-    /* While Claude asks, the room goes to the question. */
-    body[data-page="proyecto"] #main:has(.merge) .submeta { display: none; }
-    body[data-page="proyecto"] #pending { max-height: max(200px, calc(100dvh - 436px)); }
+    body[data-page="proyecto"] #pending { max-height: max(200px, calc(100dvh - 340px)); }
   }
   @media (prefers-reduced-motion: reduce) { body[data-page="proyecto"] #main, .pj-one, .pj-tab { transition: none; } }
   body.resizing #main { transition: none !important; }

@@ -107,9 +107,13 @@ function closeFolder(p) {
 async function openChat(id) {
   if (attention.delete(id)) renderSide();
   if (current?.id !== id) saveDraft();
-  const switching = current?.id !== id;
+  const switching = current?.id !== id; let opened;
   if (switching) sideSwitching(state.chats.find((c) => c.id === id));
-  try { current = await api(`/api/chats/${id}?tail=${LOG_TAIL}`); }
+  try {
+    // News that arrived while it was being read are not in it: once more, and then the last known status counts.
+    for (let i = 0, since; i < 3 && !(since && !(liveAt.get(id) > since)); i++) { since = performance.now(); opened = await api(`/api/chats/${id}?tail=${LOG_TAIL}`); }
+    current = opened;
+  }
   catch (e) { $("#sbDetails").setAttribute("aria-busy", "false"); if (current) { refreshJira(); refreshGh(); refreshProject(); } return toast(e.message, "error"); }
   $("#sbDetails").setAttribute("aria-busy", "false");
   location.hash = id;

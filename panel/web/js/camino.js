@@ -186,12 +186,13 @@ function renderCamino() {
   ({ mio: cmDrawMine, todo: cmDrawAll, normas: cmDrawNorms, tareas: cmDrawTasks })[cm.tab]();
 }
 function cmDrawPaths() {
+  $("#pageCamino .cm-page").classList.toggle("tight", !!cm.open); // a ticket open: the room is for it
   const paths = cmPaths(), many = paths.length > 1, everyone = cmManager();
-  const rows = paths.map((w) => ({ name: many ? w.projects.join(", ") : "", steps: w.states.map((s) => ({ n: s.name, mine: !everyone && w.mine.has(s.name), count: w.tickets.filter((t) => t.at === s.name).length,
+  const rows = paths.map((w) => ({ other: !!cm.open && !w.projects.includes(cm.open.project), name: many ? w.projects.join(", ") : "", steps: w.states.map((s) => ({ n: s.name, mine: !everyone && w.mine.has(s.name), count: w.tickets.filter((t) => t.at === s.name).length,
     bad: everyone ? w.tickets.filter((t) => t.at === s.name && (t.blocked || cmStuck(t))).length : 0, help: [s.meaning, s.who && L("camino.moved_by", { q: s.who }), ...(s.checks || [])].filter(Boolean).join("\n") })) }));
   const first = !$("#cmPaths").firstChild;
   pjDraw($("#cmPaths"), JSON.stringify([rows, cm.stage, state.role]), () => rows.map((r, i) => {
-    const box = el("div", "cm-route"), row = el("div", "cm-path pj-scroll"); row.setAttribute("role", "group"); row.setAttribute("aria-label", [L("camino.title"), r.name].filter(Boolean).join(": "));
+    const box = el("div", "cm-route" + (r.other ? " other" : "")), row = el("div", "cm-path pj-scroll"); row.setAttribute("role", "group"); row.setAttribute("aria-label", [L("camino.title"), r.name].filter(Boolean).join(": "));
     row.style.setProperty("--n", r.steps.length);
     for (const s of r.steps) {
       const b = pjButton(`s${i}:${s.n}`, "cm-step" + (s.mine ? " mine" : ""), [el("span", null, s.n)], () => { cm.stage = cm.stage === s.n ? "" : s.n; cm.tab = "mio"; if (cm.open) cmClose(); else renderCamino(); });

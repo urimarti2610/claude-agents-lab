@@ -14,13 +14,14 @@ function renderHeader() {
     : [oct(STATUS_ICON[c.status], c.status === "working" ? "spin" : ""), document.createTextNode(statusText(c))]));
   // Archived: read only. The message box gives way to a bar that reactivates (unarchives) it.
   $("#composer").classList.toggle("archived", arch); $("#archBar").hidden = !arch;
-  $("#archBtn").hidden = $("#sumBtn").hidden = arch;
+  $("#archBtn").hidden = $("#sumBtn").hidden = $("#renameBtn").hidden = arch;
   $("#title").readOnly = arch;
   const act = $("#activity"); act.replaceChildren();
   if (arch) act.append(document.createTextNode(L("details.archived_ago", { ago: ago(c.updated) })));
   else if (c.status === "working") { act.append(oct(TOOL_ICON[c.activityIcon] || "sync"), document.createTextNode(noEmoji(c.activity))); }
   else act.append(document.createTextNode(c.status === "waiting" ? L("details.answer_waiting_below") : c.turns ? L("details.waiting_next_message_ago", { ago: ago(c.updated) }) : L("details.not_started_yet")));
   $("#stopBtn").hidden = arch || c.status === "idle";
+  const asks = !arch && c.status === "waiting"; $("#chatBtn").classList.toggle("asks", asks); $("#chatBtn").title = L(asks ? "ticket.talk_waits" : "main.show_session_title"); // shown while the conversation is hidden
   renderAgentsSide();
   renderRepoBar();
   renderQuality(c);

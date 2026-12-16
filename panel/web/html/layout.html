@@ -34,12 +34,13 @@
           <textarea id="title" rows="1" aria-label="{{common.task_name}}" placeholder="{{main.name_task_placeholder}}"></textarea>
         </div>
         <div class="actions">
-          <button id="stopBtn" class="btn sm danger" type="button" hidden><span data-oct="stop"></span><span class="lbl">{{main.stop}}</span></button>
+          <button id="stopBtn" class="btn sm danger" type="button" title="{{main.stop}}" hidden><span data-oct="stop"></span><span class="lbl">{{main.stop}}</span></button>
           <button id="consoleBtn" class="btn sm" type="button" aria-pressed="false" title="{{common.console_project_folder_alongside_what}}"><span data-oct="terminal"></span><span class="lbl">{{common.console_2}}</span></button>
           <button id="chatBtn" class="btn sm" type="button" title="{{main.show_session_title}}"><span data-oct="comment-discussion"></span><span class="lbl">{{main.session}}</span></button>
           <button id="panelBtn" class="btn sm" type="button" aria-pressed="true" title="{{common.show_hide_details_jira_panel}}"><span data-oct="panel-right"></span><span class="lbl">{{main.details}}</span></button>
           <details class="menu" id="moreMenu"><summary class="btn sm" aria-label="{{main.more_actions}}" title="{{main.more_actions}}"><span data-oct="kebab-horizontal"></span></summary>
             <div class="pop" role="menu">
+              <button id="renameBtn" type="button" role="menuitem"><span data-oct="pencil"></span>{{main.rename}}</button>
               <button id="sumBtn" type="button" role="menuitem"><span data-oct="history"></span>{{main.where_we}}</button>
               <button id="termBtn" type="button" role="menuitem"><span data-oct="link-external"></span>{{main.open_session_terminal}}</button>
               <button id="chromeBtn" type="button" role="menuitemcheckbox" aria-checked="false"><span data-oct="globe"></span><span id="chromeLbl">Claude in Chrome</span></button>
@@ -50,6 +51,7 @@
               <hr>
               <button id="archBtn" type="button" role="menuitem"><span data-oct="archive"></span>{{common.archive}}</button>
             </div></details>
+          <button id="talkHide" class="btn sm" type="button" title="{{ticket.talk_hide}}" aria-label="{{ticket.talk_hide}}"><span data-oct="x"></span></button>
         </div>
         <div class="submeta">
           <span id="stateLabel" class="state idle"></span>
@@ -60,9 +62,9 @@
         </div>
       </div>
       <nav class="tabnav" role="tablist">
-        <button type="button" role="tab" id="tabConv" aria-selected="true"><span data-oct="comment-discussion"></span>{{main.session}} <span class="counter num" id="cntConv">0</span></button>
-        <button type="button" role="tab" id="tabAsks" aria-selected="false"><span data-oct="tasklist"></span>{{main.what_asked}} <span class="counter num" id="cntAsks">0</span></button>
-        <details class="foldmenu" id="foldMenu"><summary title="{{main.which_tools_show_folded_conversation_title}}"><span data-oct="eye"></span>{{main.folding}}</summary>
+        <button type="button" role="tab" id="tabConv" aria-selected="true" title="{{main.session}}"><span data-oct="comment-discussion"></span><span class="lbl">{{main.session}}</span> <span class="counter num" id="cntConv">0</span></button>
+        <button type="button" role="tab" id="tabAsks" aria-selected="false" title="{{main.what_asked}}"><span data-oct="tasklist"></span><span class="lbl">{{main.what_asked}}</span> <span class="counter num" id="cntAsks">0</span></button>
+        <details class="foldmenu" id="foldMenu"><summary title="{{main.which_tools_show_folded_conversation_title}}"><span data-oct="eye"></span><span class="lbl">{{main.folding}}</span></summary>
           <div class="pop"><b>{{main.folded_default}}</b><div id="foldOpts"></div></div></details>
         <span class="colbtns"><button type="button" class="iconbtn sm colmax" id="chatMax" data-col="chat" aria-pressed="false" title="{{main.full_screen}}" aria-label="{{main.full_screen}}"><span data-oct="screen-full"></span></button><button type="button" class="iconbtn sm" id="chatHide" aria-label="{{main.hide_session}}" title="{{main.hide_session}}"><span data-oct="x"></span></button></span>
       </nav>

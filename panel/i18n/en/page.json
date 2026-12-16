@@ -854,6 +854,7 @@
     "what_asked": "What you asked",
     "what_open_whole_project_title": "What is open in the whole project",
     "where_we": "Where were we?",
+    "rename": "Rename",
     "which_issues_label": "Which issues",
     "which_tools_show_folded_conversation_title": "Which tools show folded in the conversation",
     "write_claude_placeholder": "Write to Claude…"
@@ -1892,6 +1893,7 @@
   },
   "proyecto": {
     "all": "All",
+    "rename_hint": "Double-click or F2 to rename",
     "new_in": "New task in {p}",
     "new_help": "Write what you want to do. Claude starts knowing what is in Context.",
     "next_waiting": "Next waiting for me",
@@ -2128,6 +2130,9 @@
     "focus": "Focus",
     "focus_off": "Leave focus",
     "focus_title": "Only the ticket and the conversation",
+    "talk_waits": "Claude is waiting in the chat",
+    "talk_show": "Show the chat",
+    "talk_hide": "Hide the chat",
     "pager": "Move between tickets",
     "n_of_m": "{n} of {m}",
     "step_n_of_m": "step {n} of {m}",

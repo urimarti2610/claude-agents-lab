@@ -37,6 +37,16 @@
   .cm-step.mine[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--cm), inset 0 0 0 4px var(--canvas); }
   .cm-step:focus-visible { outline: 2px solid var(--fg); outline-offset: -4px; }
   .cm-step.mine:focus-visible { outline-color: var(--canvas); }
+  /* With a ticket open the head keeps everything in little room; of several paths, only the ticket's. */
+  .cm-page.tight .cm-head { padding-top: 10px; }
+  .tight .cm-top { align-items: center; flex-wrap: nowrap; gap: 6px 16px; } .tight .cm-say { min-width: 0; } .cm-page.tight .cm-say h1 { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .tight #cmSub, .tight .cm-of, .tight .cm-route.other { display: none; }
+  .tight .cm-tools .btn, .tight .cm-tools .input { min-height: 28px; padding-block: 2px; font-size: 13px; }
+  .cm-page.tight .cm-tools { width: auto; flex-wrap: nowrap; flex: none; } .tight #cmProject { max-width: 180px; } .tight #cmNew { white-space: nowrap; }
+  @container cm (max-width: 1000px) { .tight #cmSprint { display: none; } }
+  .tight .cm-path { margin-top: 8px; }
+  .tight .cm-step { flex-direction: row; align-items: center; min-height: 38px; padding: 3px 8px; gap: 6px; }
+  .tight .cm-step > span { font-size: 12px; line-height: 1.25; -webkit-line-clamp: 2; } .tight .cm-step > b { font-size: 14px; flex: none; }
+  .tight .cm-tabs { margin-top: 2px; } .tight .cm-tabs [role="tab"] { padding: 7px 0 8px; font-size: 13px; }
   .cm-bad { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: var(--danger); }
 
   .cm-tabs { display: flex; gap: 28px; margin-top: 18px; overflow-x: auto; scrollbar-width: none; }
@@ -133,6 +143,7 @@
   @container cm (max-width: 760px) {
     .cm-page { --cm-x: 16px; }
     .cm-head { padding-top: 20px; } .cm-say h1 { font-size: 22px; }
+    .tight #cmProject { max-width: 130px; } .tight #cmNew { font-size: 0; gap: 0; } /* its icon */
     .cm-tools { width: 100%; } .cm-tools p { width: 100%; } #cmProject { flex: 1; max-width: none; min-width: 0; }
     .cm-path { margin-inline: calc(-1 * var(--cm-x)); padding-inline: var(--cm-x); scroll-padding-inline: var(--cm-x); } .cm-step { min-height: 62px; }
     .cm-tabs { gap: 22px; margin-inline: calc(-1 * var(--cm-x)); padding-inline: var(--cm-x); }

@@ -9,6 +9,17 @@ const tkPast = new Set(); // the tickets whose past steps are unfolded
 const tkNodes = new Map(); // what keeps its text through a redraw: "ask:KEY", "move:KEY", "norms:project"
 const tkWide = matchMedia("(min-width: 1181px)");
 tkWide.addEventListener("change", () => renderPages());
+// Beside the ticket when there is room, unless it was hidden (remembered for every ticket). Hidden, its task is not open at all,
+// as on a phone: what it asks counts and notifies like any other's.
+const tkBeside = () => tkWide.matches && pref("panelTalk", "1");
+const tkKeepTalk = (on) => { if (tkWide.matches) localStorage.setItem("panelTalk", on ? "1" : "0"); };
+function tkHideTalk() {
+  tkKeepTalk(false); if (!ticketNow) return;
+  ticketNow.talk = false; ticketNow.want = "";
+  if (ticketHolds()) { leaveTask(); renderSide(); }
+  tkShowTalk(); renderPages(); ticketNow.box.querySelector('[data-k="show"]')?.focus({ preventScroll: true });
+}
+$("#talkHide").onclick = tkHideTalk;
 
 const ticketHolds = () => pageNow.name === "camino" && !!ticketNow && current?.project === ticketNow.project && jiraKeyOf(current) === ticketNow.key;
 // openChat() asks before changing the page: true when what it opened stays on the path.
@@ -19,12 +30,12 @@ function ticketStays() {
   history.replaceState(null, "", ticketNow.hash); // openChat() had put the task's
   tkAt = document.activeElement;
   if (!own) return true; // the ticket changed meanwhile: tkTalk() lets go of it
-  if (!tkOpening) ticketNow.talk = true; // given to Claude from here: on a phone, its conversation comes first
+  if (!tkOpening) { ticketNow.talk = true; tkKeepTalk(true); } // given to Claude from here: on a phone, its conversation comes first
   tkShowTalk();
   return true;
 }
 function tkShowTalk() {
-  const on = ticketHolds() && (tkWide.matches || ticketNow.talk);
+  const on = ticketHolds() && (tkBeside() || ticketNow.talk);
   if (on) document.body.dataset.ticket = "chat"; else delete document.body.dataset.ticket;
   let bar = $("#tkBack");
   if (!on) return bar?.remove();
@@ -35,7 +46,7 @@ function tkShowTalk() {
 }
 // Opens its task beside it. One at a time: if the ticket changes meanwhile, the last one wins.
 async function tkTalk(id, talk = false) {
-  if (talk) ticketNow.talk = true;
+  if (talk) { ticketNow.talk = true; tkKeepTalk(true); }
   if (current?.id === id) return tkShowTalk();
   ticketNow.want = id;
   if (tkOpening) return;
@@ -46,7 +57,8 @@ async function tkTalk(id, talk = false) {
     if (current?.id !== last) { if (ticketNow) { ticketNow.failed = last; ticketNow.want = ""; } break; }
   }
   if (pageNow.name !== "camino") return;
-  if (last && current?.id === last && !ticketHolds()) { leaveTask(); renderSide(); }
+  if (last && current?.id === last && !(ticketHolds() && (tkBeside() || ticketNow.talk))) { // another ticket, or hidden while it opened
+    leaveTask(); renderSide(); }
   else if (!talk && document.activeElement === $("#text")) tkRefocus(); // picking a ticket from the list keeps the keyboard there
 }
 function tkRefocus() {
@@ -146,14 +158,14 @@ function renderTicket(box, ticket, data) {
   if (location.hash.startsWith("#camino")) ticketNow.hash = location.hash;
   if (tkFocus) document.body.dataset.focus = "1"; else delete document.body.dataset.focus;
   const tasks = tkTasks(project, ticket.key), id = tasks[0]?.id || ticket.chatId || "";
-  if (tkWide.matches && id && !ticketHolds() && ticketNow.failed !== id) tkTalk(id);
+  if (tkBeside() && id && !ticketHolds() && ticketNow.failed !== id) tkTalk(id);
   tkShowTalk();
   if (!flowMem.has(project)) loadFlow(project).then(renderPages, () => {});
   const holds = ticketHolds(), info = tkInfo(project), quality = (holds ? current.quality : tasks[0]?.quality)?.items || [];
   const v = { project, ticket, data, info, holds, id, doc: flowMem.get(project)?.data?.doc || null, quality: quality.map(({ name, kind, run, state: s }) => ({ name, kind, run, state: s })),
     tasks: tasks.map((c) => ({ id: c.id, title: c.title, status: c.status, qa: !!c.qa || / · QA · /.test(c.title || ""), on: current?.id === c.id })) };
   const sig = JSON.stringify([v.ticket, data.states, data.mine, data.flow, data.error, info?.docs?.length, info?.skills?.length, info?.hasDoc, info?.instructions?.length, holds, id, v.doc, v.quality, v.tasks,
-    tkWide.matches, tkFocus, tkMoving, tkPast.has(ticket.key), state.role, data.tickets.map((t) => t.key).join()]);
+    tkWide.matches, tkBeside(), tkFocus, tkMoving, tkPast.has(ticket.key), state.role, data.tickets.map((t) => t.key).join()]);
   box.classList.add("tk");
   if (tkDraw(box, sig, () => tkView(v)) && tkBackTo) { const b = box.querySelector(`[data-k="${CSS.escape(tkBackTo)}"]`); tkBackTo = ""; b?.focus(); b?.scrollIntoView({ block: "center" }); }
 }
@@ -161,12 +173,23 @@ function renderTicket(box, ticket, data) {
 function tkView(v) {
   const { project, ticket, data } = v, at = data.states.findIndex((s) => flowKey(s.name) === flowKey(ticket.status));
   const head = el("header", "tk-head"), where = el("div", "tk-where"), focus = tkButton("focus", "btn sm", tkFocus ? "screen-normal" : "screen-full", L(tkFocus ? "ticket.focus_off" : "ticket.focus"), () => { tkFocus = !tkFocus; renderPages(); });
-  focus.title = L("ticket.focus_title");
+  focus.title = L(tkFocus ? "ticket.focus_off" : "ticket.focus_title");
   const key = state.jiraSite ? extLink(`https://${state.jiraSite}/browse/${ticket.key}`, ticket.key) : el("span", null, ticket.key);
-  where.append(pjIcon(project), el("span", "tk-project", project), key, focus);
+  where.append(pjIcon(project), el("span", "tk-project", project), key);
   const facts = [ticket.type, ticket.assignee || L("common.unassigned"), ticket.epic && L("ticket.epic", { e: ticket.epic.name || ticket.epic.summary || ticket.epic.key || ticket.epic }), ticket.days > 0 && L(ticket.days === 1 ? "ticket.day_here" : "ticket.days_here", { n: ticket.days })].filter((x) => typeof x === "string" && x);
   head.append(where, el("h2", null, ticket.summary), tkTrail(data.states, at, ticket.status), el("p", "tk-facts", facts.join(" · ")));
-  return [tkFocus && tkPager(v), head, tkKnows(v), tkSteps(v, at)].filter(Boolean);
+  const show = tkWide.matches && !tkBeside() && tkShow(v), bar = tkFocus ? tkPager(v) : where;
+  if (show) bar.append(show);
+  bar.append(focus);
+  return [tkFocus && bar, head, tkKnows(v), tkSteps(v, at)].filter(Boolean);
+}
+// With the conversation hidden, the way back to it, which says when Claude is waiting there.
+function tkShow(v) {
+  const t = v.tasks.find((x) => x.status === "waiting") || v.tasks[0];
+  if (!t && !v.id) return null;
+  const asks = t?.status === "waiting", b = tkButton("show", "btn sm tk-show" + (asks ? " asks" : ""), asks ? "alert" : "comment-discussion", L(asks ? "ticket.talk_waits" : "ticket.talk_show"), () => tkTalk(t?.id || v.id, true));
+  b.title = L("ticket.talk_show");
+  return b;
 }
 // In the focus view there is no list: from one of mine to the next.
 function tkPager({ project, ticket, data }) {
