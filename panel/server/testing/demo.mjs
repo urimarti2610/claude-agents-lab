@@ -2,13 +2,15 @@
 // A panel to look at while working on it: a throwaway home with invented projects, tasks, PRs and tickets, and stand-ins for
 // `claude`, `gh` and Jira. It never touches your own tasks, your projects or the network, and it doesn't update itself.
 //   node panel/server/testing/demo.mjs [port] [role]     role: solo (default), dev, qa, em or pm
+// DEMO_FULL=1 adds a project with every case of the GitHub tab. Each change asked of GitHub is written to gh.json.log in the
+// throwaway home (its path is printed), and while gh.json.down exists there `gh` fails as if there was no network.
 // Reload the page after changing web/; start it again after changing server/. Ctrl+C removes everything it made.
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { DOCS, JIRA, PROJECTS, TASKS } from "./demo-data.mjs";
+import { DOCS, FULL, JIRA, PROJECTS, TASKS } from "./demo-data.mjs";
 import { SITE, demoFetch } from "./demo-jira.mjs";
 
 const PORT = Number(process.argv[2]) || 4790, ROLE = process.argv[3] || "solo";
@@ -32,14 +34,19 @@ for (const [name, from] of [["claude", "fake-claude.cjs"], ["gh", "demo-gh.cjs"]
 
 // The projects: real git repos, so branches and changes are read as always.
 const repos = {};
-for (const p of PROJECTS) for (const r of p.repos) {
-  const dir = path.join(DEV, p.name, r.name), full = "acme/" + (r.name || p.name), git = (...a) => execFileSync("git", a, { cwd: dir, stdio: "ignore" });
+for (const p of [...PROJECTS, ...(process.env.DEMO_FULL ? [FULL] : [])]) for (const r of p.repos) {
+  const dir = path.join(DEV, p.name, r.name), full = (p === FULL ? "demo/" : "acme/") + (r.name || p.name), git = (...a) => execFileSync("git", a, { cwd: dir, stdio: "ignore" });
   write(path.join(dir, "README.md"), `# ${r.name || p.name}\n`);
   write(path.join(dir, "package.json"), JSON.stringify({ name: r.name || p.name, scripts: { test: "node --test", build: "node build.mjs" } }, null, 2));
   if (r.claudeMd) write(path.join(dir, "CLAUDE.md"), `# ${r.name || p.name}\n\n- Escribe en español, con frases cortas.\n- Pasa los tests antes de dar algo por hecho.\n`);
-  git("init", "-qb", "main"); git("add", "."); git("commit", "-qm", "Primer commit"); git("remote", "add", "origin", `https://github.com/${full}.git`);
+  if (r.pnpm) write(path.join(dir, "pnpm-lock.yaml"), "lockfileVersion: '9.0'\n");
+  git("init", "-qb", "main"); git("add", "."); git("commit", "-qm", "Primer commit");
+  // The full project really pushes (the Dependabot setup does): to a folder here, never to GitHub.
+  const remote = p === FULL ? path.join(HOME, "github.com", full + ".git") : `https://github.com/${full}.git`;
+  git("remote", "add", "origin", remote);
+  if (p === FULL) { fs.mkdirSync(remote, { recursive: true }); execFileSync("git", ["init", "-q", "--bare", remote]); git("push", "-q", "origin", "main"); }
   for (let i = 0; i < (r.changes || 0); i++) write(path.join(dir, `cambio-${i + 1}.md`), "Sin guardar\n");
-  repos[full] = { prs: (r.prs || []).map((x) => ({ ...x, url: `https://github.com/${full}/pull/${x.number}` })), runs: r.runs || [], alerts: r.alerts || [], issues: r.issues || [] };
+  repos[full] = { prs: (r.prs || []).map((x) => ({ ...x, url: `https://github.com/${full}/pull/${x.number}` })), runs: r.runs || [], alerts: r.alerts || [], issues: r.issues === null ? null : r.issues || [], code: r.code || [], secrets: r.secrets || [], branches: r.branches || [], release: r.release || null, off: r.off || {}, files: r.pnpm ? ["package.json", "pnpm-lock.yaml"] : [] };
 }
 write(process.env.DEMO_GH, { repos, docs: DOCS, at: new Date().toISOString() });
 
@@ -71,3 +78,4 @@ for (const t of TASKS.filter((x) => x.act)) {
   send(chat, t.ask);
 }
 console.log(`Demo (${ROLE}): http://127.0.0.1:${PORT}`);
+if (process.env.DEMO_FULL) console.log("gh: " + process.env.DEMO_GH);

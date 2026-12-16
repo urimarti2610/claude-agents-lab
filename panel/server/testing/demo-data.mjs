@@ -25,6 +25,34 @@ export const PROJECTS = [
   { name: "yoga", repos: [{ name: "", claudeMd: true }] },
 ];
 
+// Only with DEMO_FULL=1: a folder whose repos have every case of the GitHub tab, owned by the signed-in account ("demo").
+const bot = { login: "dependabot" }, ana = { login: "ana" };
+const thread = (path, line, login, body) => ({ isResolved: false, isOutdated: false, path, line, comments: { nodes: [{ author: { login }, body, url: "https://github.com/demo" }] } });
+export const FULL = { name: "taller", repos: [
+  { name: "notas", claudeMd: true, off: { alerts: true, code: true, secrets: true }, issues: null },
+  { name: "tienda", claudeMd: true, pnpm: true,
+    prs: [
+      pr(101, "Bump pay-kit from 4.1.0 to 4.2.1", "dependabot/npm/pay-kit", { author: bot, mergeStateStatus: "BEHIND" }),
+      pr(102, "Bump marked-lite from 2.0.1 to 2.0.3", "dependabot/npm/marked-lite", { author: bot }),
+      pr(103, "Borrador del nuevo buscador", "buscador", { isDraft: true, mergeStateStatus: "DRAFT" }),
+      pr(104, "Cambiar la cabecera", "cabecera", { mergeStateStatus: "DIRTY", author: ana }),
+      pr(105, "Textos de la página de envíos", "envios", { mergeStateStatus: "BLOCKED", reviewDecision: "REVIEW_REQUIRED" }),
+      pr(106, "Guardar el carrito al salir", "carrito", { author: ana, threads: [thread("src/carrito.js", 12, "ana", "¿Y si está vacío?"), thread("src/carrito.js", 30, "copilot-pull-request-reviewer", "Falta el caso sin conexión.")] }),
+      pr(107, "Un título muy largo que explica con todo detalle qué cambia en el formulario de contacto cuando se envía desde el móvil sin conexión", "una-rama-con-un-nombre-larguisimo-que-no-cabe-en-una-sola-linea-del-panel", { reviewDecision: "CHANGES_REQUESTED", author: ana }),
+      pr(108, "Accesibilidad del menú", "menu", { reviewDecision: "APPROVED", canUpdate: true }),
+      pr(109, "Subir el límite de fotos", "fotos", { statusCheckRollup: ci("!lint", "test"), mergeStateStatus: "UNSTABLE" }),
+    ],
+    issues: [{ number: 21, title: "El total no suma el envío", url: "https://github.com/demo/tienda/issues/21", author: ana, assignees: [], labels: [{ name: "bug", color: "d73a4a" }], updatedAt: at(2) },
+      { number: 22, title: "Añadir una página de preguntas", url: "https://github.com/demo/tienda/issues/22", author: ana, assignees: [{ login: "ana" }], labels: [], updatedAt: at(6) }],
+    runs: [run(7001, "CI", "failure", { createdAt: at(0.02) }), run(7002, "Deploy", "failure", { createdAt: at(0.03) }), run(7003, "CI", "", { status: "in_progress", headBranch: "menu", event: "pull_request", createdAt: at(0.01) }),
+      run(7004, "CI", "failure", { headBranch: "fotos", event: "pull_request", createdAt: at(0.1) }), run(7005, "CI", "success", { createdAt: at(1) })],
+    alerts: [alert(1, "pay-kit", "critical", "Importes sin validar al devolver un pago", "4.2.1"), alert(2, "marked-lite", "low", "Una expresión regular lenta", "2.0.3")],
+    code: [{ number: 5, html_url: "https://github.com/demo/tienda", rule: { id: "js/sql-injection", security_severity_level: "high", description: "Consulta hecha con texto del usuario" }, tool: { name: "CodeQL" }, most_recent_instance: { location: { path: "src/pedidos.js", start_line: 44 }, message: { text: "Usa parámetros." } } }],
+    secrets: [{ number: 3, html_url: "https://github.com/demo/tienda", secret_type_display_name: "Token de prueba", created_at: at(4), validity: "active" }],
+    release: { tagName: "v1.2.0", name: "v1.2.0", publishedAt: at(20), commits: ["Guardar el carrito", "Nuevo menú"] },
+    branches: [["filtros", "MERGED", 90, 8], ["cupones", "MERGED", 91, 12], ["prueba-video", "CLOSED", 92, 20], ["experimento", "", 0, 60]].map(([name, state, number, days]) => ({ name, branchProtectionRule: null, target: { committedDate: at(days) }, associatedPullRequests: { nodes: state ? [{ number, state, url: "https://github.com/demo/tienda/pull/" + number }] : [] } })) },
+] };
+
 // Tasks already there. `act`: what the stand-in for Claude does with the message (fake-claude.cjs); none: it was finished before.
 export const TASKS = [
   { project: "blog-de-viajes", title: "Añadir el mapa a la portada", hours: 0.3, ask: "Pon en la portada un mapa con los sitios de los que he escrito.", reply: "El mapa ya está en la portada, con los **34 sitios**. En el móvil se ve como lista, porque el mapa quedaba muy pequeño." },
