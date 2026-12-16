@@ -11,6 +11,7 @@ import { githubForProject, prDetail, projectRepo } from "../github.mjs";
 import { sendJSON } from "../http.mjs";
 import { L } from "../i18n.mjs";
 import { hideReview, reviewsWithProjects } from "../reviews.mjs";
+import { signalsSoon } from "../signals.mjs";
 import { jiraMerged } from "../status-panel.mjs";
 import { short } from "../util.mjs";
 
@@ -71,6 +72,7 @@ export const post = {
       if (!r) return sendJSON(res, 400, { error: L("github.project_no_github_repo") });
       const number = Number(body.number);
       const okNumber = Number.isInteger(number) && number > 0;
+      res.once("finish", () => { if (res.statusCode === 200) signalsSoon(project); }); // what the page with every project says of it
       if (parts[2] === "merge") {
         const method = String(body.method || "");
         if (!okNumber) return sendJSON(res, 400, { error: L("github.invalid_pr") });
