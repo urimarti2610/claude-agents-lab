@@ -108,6 +108,24 @@ async function refreshJira(fresh) {
   qaAfterJira(list, project, fresh);
   devPrsAfterJira(list, project, fresh); // the other roles: how each open ticket's PRs are doing (jira-prs.js)
 }
+// A ticket's type as a small Jira-like glyph (bug, story, task…), muted: it only tells, the name is in the tooltip.
+const JTYPE = {
+  bug: '<rect x="2" y="2" width="12" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="8" cy="8" r="2.6"/>',
+  story: '<path d="M4 1.75h8c.41 0 .75.34.75.75v11.4a.5.5 0 0 1-.8.4L8 11.3l-3.95 3a.5.5 0 0 1-.8-.4V2.5c0-.41.34-.75.75-.75Z"/>',
+  task: '<rect x="2" y="2" width="12" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="m5 8.2 2 2 4-4.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>',
+  subtask: '<rect x="1.75" y="1.75" width="8" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="6.25" y="6.25" width="8" height="8" rx="1.5"/>',
+  epic: '<path d="M9.3 1.2 3.4 8.9a.5.5 0 0 0 .4.8h3.1l-1.1 4.9c-.1.5.5.8.8.4l5.9-7.7a.5.5 0 0 0-.4-.8H9l1.1-4.9c.1-.5-.5-.8-.8-.4Z"/>',
+  other: '<rect x="2" y="2" width="12" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.5"/>',
+};
+function jiraTypeIcon(type) {
+  const t = String(type || "").toLowerCase();
+  const kind = /sub/.test(t) ? "subtask" : /bug|error|defect|fallo|incid/.test(t) ? "bug" : /stor|histori/.test(t) ? "story"
+    : /epic|épica/.test(t) ? "epic" : /task|tarea|tasca|spike|chore/.test(t) ? "task" : "other";
+  const s = document.createElementNS(SVGNS, "svg");
+  s.setAttribute("viewBox", "0 0 16 16"); s.setAttribute("class", "jtype jt-" + kind); s.setAttribute("role", "img"); s.setAttribute("aria-label", type || kind);
+  s.innerHTML = `<title></title>${JTYPE[kind]}`; s.firstChild.textContent = type || ""; // constant markup; the name only as text
+  return s;
+}
 // A ticket: its title and one line about it. The main action is at hand; the rest (and moving it) opens with a click.
 function issueRow(i, project) {
   const row = el("div", "jissue"), step = flowStep(project, i.status);
@@ -115,7 +133,7 @@ function issueRow(i, project) {
   const sum = el("button", "jsum", i.summary); sum.type = "button";
   const top = el("div", "jtop");
   const key = el("a", "jkey", i.key); key.href = i.url; key.target = "_blank"; key.rel = "noopener noreferrer"; key.title = L("jira.open_jira");
-  top.append(key, el("span", "jmeta", [i.type, i.assignee || L("common.unassigned")].filter(Boolean).join(" · ")));
+  top.append(jiraTypeIcon(i.type), key, el("span", "jmeta", [i.assignee || L("common.unassigned")].filter(Boolean).join(" · ")));
   const act = (icon, label, title, fn, cls = "") => { const b = el("button", "btn sm" + cls); b.type = "button"; b.append(oct(icon), document.createTextNode(label)); b.title = title; b.onclick = () => fn(b); return b; };
   const btns = el("div", "jbtns"), main = []; // [the same button twice: on the ticket and inside]
   // Already with a Claude task: say so and open it, instead of offering to start another.

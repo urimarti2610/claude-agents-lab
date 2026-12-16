@@ -152,10 +152,10 @@ async function showContextFile(f) {
   view.scrollTop = 0;
 }
 $("#ctxRefresh").onclick = async () => {
-  const b = $("#ctxRefresh"); b.disabled = true;
+  const b = $("#ctxRefresh"); b.disabled = true; b.classList.add("busy");
   try { const p = ctxProject; contextToast(p, await api("/api/context", { project: p, action: "sync" })); }
   catch (e) { toast(e.message, 8000, "error"); }
-  b.disabled = false;
   await refreshState().catch(() => {});
   if ($("#ctxDlg").open) await loadContextView();
+  b.disabled = false; b.classList.remove("busy");
 };

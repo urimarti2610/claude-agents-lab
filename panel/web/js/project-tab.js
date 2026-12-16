@@ -114,7 +114,7 @@ function pvIssue(i, extra = [], meta = []) {
   const row = el("div", "jissue");
   const top = el("div", "jtop");
   const key = el("a", "jkey", i.key); key.href = i.url; key.target = "_blank"; key.rel = "noopener noreferrer";
-  top.append(key, el("span", "jstat " + i.category, i.status), ...extra, el("span", "jmeta", meta.filter(Boolean).join(" · ")));
+  top.append(jiraTypeIcon(i.type), key, el("span", "jstat " + i.category, i.status), ...extra, el("span", "jmeta", meta.filter(Boolean).join(" · ")));
   row.append(top, el("div", "jsum", i.summary));
   return row;
 }
@@ -134,7 +134,7 @@ const pvSections = {
     else if (!b.issues.length) body.append(el("div", "jnote", L("project_tab.nothing_blocked_right_now")));
     for (const i of b.issues) {
       const tags = i.flagged ? [el("span", "pvtag danger", L("project_tab.impediment"))] : [];
-      const row = pvIssue(i, tags, [i.type, i.assignee || L("common.unassigned"), i.since && L("project_tab.since_d", { d: pvDate(i.since), a: pvAgo(i.since) })]);
+      const row = pvIssue(i, tags, [i.assignee || L("common.unassigned"), i.since && L("project_tab.since_d", { d: pvDate(i.since), a: pvAgo(i.since) })]);
       if (i.by.length) {
         const by = el("div", "pvby"); by.append(document.createTextNode(L("project_tab.blocked")));
         for (const x of i.by) {
@@ -188,7 +188,7 @@ const pvSections = {
     if (q.prsError) body.append(el("div", "jnote", L("project_tab.prs_couldnt_checked_m", { m: q.prsError })));
     else if (q.statuses.length && !q.issues.length) body.append(el("div", "jnote", L("project_tab.nothing_waiting_qa")));
     const prs = (i) => i.prs?.length ? i.prs.map((p) => `${String(p.repo).split("/").pop()}#${p.number}` + (p.state === "MERGED" ? "" : ` (${p.state === "OPEN" ? L("project_tab.open") : p.state})`)).join(", ") : i.prs && L("common.no_linked_pr");
-    const row = (i) => pvIssue(i, [], [i.type, i.assignee || L("common.unassigned"), i.since && L("project_tab.since_d", { d: pvDate(i.since), a: pvAgo(i.since) }), prs(i)]);
+    const row = (i) => pvIssue(i, [], [i.assignee || L("common.unassigned"), i.since && L("project_tab.since_d", { d: pvDate(i.since), a: pvAgo(i.since) }), prs(i)]);
     // With the team's workflow, one group per status, in its order.
     if (q.groups) for (const g of q.groups) {
       const of = q.issues.filter((i) => flowKey(i.status) === flowKey(g.status));
@@ -196,7 +196,7 @@ const pvSections = {
     } else body.append(...q.issues.map(row));
     if (q.waiting?.length) body.append(esMore(L("project_tab.those_statuses_waiting_their_prs", { n: q.waiting.length }), q.waiting.map(row)));
     const done = L("project_tab.done_last_n_days", { n: q.recentDays || 14 }) + ` (${q.done.length})`;
-    if (q.done.length) body.append(esMore(done, q.done.map((i) => pvIssue(i, [], [i.type, i.assignee || L("common.unassigned"), i.since && pvDate(i.since)]))));
+    if (q.done.length) body.append(esMore(done, q.done.map((i) => pvIssue(i, [], [i.assignee || L("common.unassigned"), i.since && pvDate(i.since)]))));
     else body.append(el("h4", null, done), el("div", "jnote", L("project_tab.nothing_finished_these_days")));
     return box;
   },

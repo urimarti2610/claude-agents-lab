@@ -54,7 +54,8 @@
   .md th, .md td { border: 1px solid var(--border-muted); padding: 4px 10px; text-align: left; vertical-align: top; }
   .md th { background: var(--canvas-subtle); font-weight: 600; }
   .md tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--canvas-subtle) 50%, transparent); }
-  .md h3 { font-size: 15px; margin: 12px 0 6px; font-weight: 600; }
+  .md :is(h2, h3, h4, h5, h6) { font-size: 15px; margin: 12px 0 6px; font-weight: 600; }
+  .md hr { border: 0; border-top: 1px solid var(--border-muted); margin: 12px 0; }
   .tools { border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
   .tool + .tool { border-top: 1px solid var(--border-muted); }
   .tool > .head { display: grid; grid-template-columns: 16px auto minmax(0, 1fr) auto; gap: 8px; align-items: center; width: 100%; padding: 6px 12px;

@@ -198,3 +198,6 @@
   .jissue .jmeta { color: var(--fg-muted); margin-left: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .jissue .jsum { font-size: 13px; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
   .jissue .jbtns, #jira .jnew .jbtns { display: flex; gap: 6px; flex-wrap: wrap; }
+  /* A ticket's type (jiraTypeIcon): Jira's usual hues, toned down towards grey — it's information, not a signal. */
+  .jtype { width: 14px; height: 14px; flex: none; fill: currentColor; align-self: center; --t: var(--fg-muted); color: color-mix(in srgb, var(--t) 45%, var(--fg-muted)); }
+  .jtype.jt-bug { --t: var(--danger); } .jtype.jt-story { --t: var(--success); } .jtype.jt-task, .jtype.jt-subtask { --t: var(--accent); } .jtype.jt-epic { --t: var(--done); }
