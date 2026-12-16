@@ -173,12 +173,12 @@ function jrAround(project, j) {
   $("#jrMore").replaceChildren(...[
     fold("flow", L("common.jira_workflow"), async () => flowBody(await loadFlow(project))),
     more && fold("status", L("jira.sprint_blockers_epics"), async () => {
-      const d = await status(); proProject = project;
+      const d = await status(); proOn(project);
       const out = [esSections.sprint(d), esSections.flow(d), ...(d.overview ? [pvSections.blocked(d.overview), pvSections.epics(d.overview)] : [])].filter(Boolean);
       out[0].open = true; if (d.overview?.blocked?.issues?.length) out.at(-2).open = true;
       return [d.jira.error && el("div", "jnote", d.jira.error), ...out];
     }),
-    more && fold("reports", L("jira.report_claude"), async () => { proProject = project; const b = esSections.actions({ project }); b.open = true; return [b]; }),
+    more && fold("reports", L("jira.report_claude"), async () => { proOn(project); const b = esSections.actions({ project }); b.open = true; return [b]; }),
   ].filter(Boolean));
   $("#jrMore").hidden = false;
 }

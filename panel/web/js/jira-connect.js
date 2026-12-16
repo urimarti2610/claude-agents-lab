@@ -7,7 +7,7 @@ function setJiraStatus(st) {
   $("#jiraBtn").title = st.configured ? L("jira.jira_connected_s", { s: st.site }) : L("common.connect_jira");
   renderTabs();
   // First time: the tab you used last (GitHub excepted: it doesn't open by itself). Later: stay where you are.
-  const want = jiraFirst ? localStorage.getItem("panelSbTab") || firstTab() : sbTab; jiraFirst = false;
+  const want = jiraFirst ? lastTab() || firstTab() : sbTab; jiraFirst = false;
   setSbTab(want === "gh" && sbTab !== "gh" ? "det" : want, false);
 }
 let jiraFirst = true;

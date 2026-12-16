@@ -19,6 +19,12 @@ function pvAgo(d) {
   const days = Math.floor((Date.now() - new Date(d)) / 86_400_000);
   return days < 1 ? L("common.today") : days === 1 ? L("project_tab.yesterday") : L("common.n_days_ago", { n: days });
 }
+// The project the sections below act on. A ticket half written waits for you in its own.
+const pvDrafts = new Map();
+function proOn(project) {
+  if (proProject === project) return;
+  pvDrafts.set(proProject, pvDraft); pvDraft = pvDrafts.get(project) || {}; proProject = project;
+}
 async function refreshProject(fresh) {
   const role = proRole();
   if (!role || sbTab !== "pro") return;
@@ -31,16 +37,15 @@ async function refreshProject(fresh) {
   if (empty) {
     const k = `empty:${project}:${!!jiraStatus.configured}`;
     $("#proTri").hidden = true; proSeq++;
-    if (proKey !== k) { proProject = project; proData = null; proKey = k; $("#proSub").textContent = project; setBusy($("#proRefresh"), box, false); box.replaceChildren(proEmpty(project)); }
+    if (proKey !== k) { proOn(project); proData = null; proKey = k; $("#proSub").textContent = project; setBusy($("#proRefresh"), box, false); box.replaceChildren(proEmpty(project)); }
     return;
   }
   const key = `${role === "qa" ? "overview" : role === "dev" || role === "pm" ? "light" : "status"}:${project}`, seq = ++proSeq;
-  if (proProject !== project) pvDraft = {};
   if (proKey !== key) {
     proData = proCache.get(key) || null;
     if (!proData) { $("#proSub").textContent = project; box.replaceChildren(loading(L("common.loading"))); }
   }
-  proProject = project; proKey = key;
+  proOn(project); proKey = key;
   if (proData) renderProject();
   setBusy($("#proRefresh"), box, true);
   let d;

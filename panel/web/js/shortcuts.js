@@ -160,13 +160,15 @@ document.querySelectorAll("details.sb[data-k]").forEach((d) => {
 });
 
 let sbTab = "det";
+// The tab used last. Contexto goes apart: a panel from before it existed reads the same browser, and would show no tab at all.
+const lastTab = () => (localStorage.getItem("panelCtxTab") ? "ctx" : localStorage.getItem("panelSbTab"));
 function setSbTab(t, remember = true) {
   if (t === "jira" && $("#sbtJira").hidden) t = "det";
   if (t === "ctx" && !pagesOn()) t = "det";
   if (t === "pro" && !proRole()) t = "det";
   if (t === "gh" && $("#sbtGh").disabled && sbTab !== "gh") t = "det"; // still loading, or no repo: stay where you are
   sbTab = t;
-  if (remember) localStorage.setItem("panelSbTab", t);
+  if (remember) { if (t === "ctx") localStorage.setItem("panelCtxTab", "1"); else { localStorage.removeItem("panelCtxTab"); localStorage.setItem("panelSbTab", t); } }
   $("#sbtCtx").setAttribute("aria-selected", String(t === "ctx")); $("#sbtDet").setAttribute("aria-selected", String(t === "det")); $("#sbtJira").setAttribute("aria-selected", String(t === "jira")); $("#sbtGh").setAttribute("aria-selected", String(t === "gh")); $("#sbtPro").setAttribute("aria-selected", String(t === "pro"));
   $("#ctxPane").hidden = t !== "ctx"; $("#sbDetails").hidden = t !== "det"; $("#jira").hidden = t !== "jira"; $("#ghPane").hidden = t !== "gh"; $("#proPane").hidden = t !== "pro";
   const bar = $("#memory .sbtabs");

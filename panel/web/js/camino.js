@@ -303,10 +303,11 @@ function cmDrawHow() {
   }
   void cmReadHow(project);
   const h = cm.howData.get(project), d = h?.data, key = `${project}:${state.role}:${d?.at}:${h?.error}:${cm.project}:${!!state.sharedDocs?.[project]}`;
+  // These sections act on proProject, as in the Proyecto tab, and a task opened meanwhile leaves its own there: also when
+  // they stay as they are.
+  proOn(project);
   if (cm.howKey === key) return;
-  if (proProject !== project) pvDraft = {};
-  // These sections name the project through proProject, as in the Proyecto tab.
-  cm.howKey = key; proProject = project;
+  cm.howKey = key;
   const f = box.contains(document.activeElement) ? document.activeElement : null, typing = f?.dataset.f, was = f?.dataset.k, caret = typing && f.selectionStart, head = el("div", "cm-howhead"), title = el("h2", null, L("camino.how_p", { p: project })); title.tabIndex = -1;
   head.append(title);
   if (!cm.project && names.length > 1) { const s = cmProjectSelect(names, project, L("camino.project")); s.firstChild.className = "cm-sr"; head.append(s); }

@@ -55,7 +55,7 @@ function applyRole() {
   if (was && !product) { loadReviews(); if (sideChat()) refreshRepos(); }
   if (roleShown !== state.role) { roleShown = state.role; cxInfo.clear(); cxTexts.clear(); } // what a project says changes with it
   // First load: the role arrives after the page, so the tab you used last (or the role's own) opens now.
-  if (proFirst && proRole() && (localStorage.getItem("panelSbTab") || firstTab()) === "pro") setSbTab("pro", false);
+  if (proFirst && proRole() && (lastTab() || firstTab()) === "pro") setSbTab("pro", false);
   proFirst = false;
 }
 let proFirst = true, roleShown = "";
