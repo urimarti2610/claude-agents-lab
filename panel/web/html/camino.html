@@ -1,11 +1,11 @@
 <main id="pageCamino" class="page" hidden aria-labelledby="cmTitle">
   <div class="cm-page">
+    <nav id="cmStrip" class="cm-strip" aria-label="{{pages.projects}}" hidden></nav>
     <header class="cm-head" data-nofocus>
       <div class="cm-top">
         <div class="cm-say"><h1 id="cmTitle">{{camino.title}}</h1><p id="cmSub" aria-live="polite"></p></div>
         <div class="cm-tools">
           <p id="cmSprint" class="num"></p>
-          <select id="cmProject" class="input" aria-label="{{camino.project}}"></select>
           <button type="button" class="btn" id="cmNew" title="{{camino.new_ticket}}" aria-label="{{camino.new_ticket}}"><span data-oct="plus"></span>{{camino.new_ticket}}</button>
           <button type="button" class="iconbtn" id="cmRefresh" aria-label="{{camino.refresh}}" title="{{camino.refresh}}"><span data-oct="sync"></span></button>
         </div>
