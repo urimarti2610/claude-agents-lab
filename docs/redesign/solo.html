@@ -175,7 +175,7 @@ else if(d.say)toast(d.say)};
 document.onsubmit=e=>{e.preventDefault();const f=e.target,i=f.querySelector("input,textarea"),v=i.value.trim();if(!v)return i.focus();const old=T.find(x=>x.id==f.dataset.t2);
 if(old){old.q="work";old.s="Trabajando, ahora";old.me=v;old.st=[];old.cl="Me pongo con ello.";draw()}else{const t={id:"t"+T.length,w:f.dataset.f,q:"work",t:v.length>44?v.slice(0,43)+"…":v,s:"Empezando, ahora",me:v,cl:"Leo primero lo que sé de esta web.",st:[]};T.push(t);if(st.w)st.id=t.id;draw();toast("Claude ha empezado en "+W[t.w].n)}};
 document.onkeydown=e=>{if(e.key=="Enter"&&!e.shiftKey&&e.target.tagName=="TEXTAREA"){e.preventDefault();e.target.form.requestSubmit()}};
-$("#role").onchange=e=>{if(e.target.value!="solo")location.href="propuesta-3.html#"+e.target.value};
+$("#role").onchange=e=>{if(e.target.value!="solo")location.href="equipo.html#"+e.target.value};
 function theme(t){document.documentElement.dataset.theme=t;$("#th").textContent=t=="dark"?"Claro":"Oscuro"}$("#th").onclick=()=>theme(document.documentElement.dataset.theme=="dark"?"light":"dark");
 function hash(){const[a,b,x,y]=location.hash.slice(1).split("/");const kk=["gh","jira"].includes(x)?x:st.k;st=W[a]?{w:a,id:T.find(t=>t.id==b&&t.w==a)?.id||null,k:kk}:{w:null,id:null,k:"ctx"};if(["light","dark"].includes(x))theme(x);if(y)theme(y);draw()}
 theme(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");onpopstate=hash;onpageshow=()=>$("#role").value="solo";if(!location.hash)history.replaceState(0,"","#todos");hash();
