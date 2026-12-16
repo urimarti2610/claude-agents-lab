@@ -47,6 +47,16 @@ export async function jiraReady(projectName, keys, fresh) {
   const repos = await qaRepos(projectName, "");
   return readiness.forIssues(keys, { repos, fresh });
 }
+// One ticket in full and, for each PR of a repo of the project, what the panel can do with it there: the folder
+// /api/gh/* takes, the repo's merge methods and whether you may merge past its protection. Other repos: only the link.
+export async function jiraTicket(projectName, key, fresh) {
+  const r = (await jiraReady(projectName, [key], fresh))[key];
+  if (!r?.prs?.length) return r;
+  const { proj } = projectTarget(projectName, "");
+  const names = proj?.workspace ? proj.repos.filter((x) => !x.worktreeOf).map((x) => x.name) : [""];
+  const mine = new Map((await Promise.all(names.map(async (n) => [n, await projectRepo(projectName, n).catch(() => null)]))).filter(([, g]) => g).map(([n, g]) => [g.repo, { folder: n, methods: g.methods, canBypass: g.canBypass }]));
+  return { ...r, prs: r.prs.map((p) => ({ ...p, ...(mine.get(p.repo) && { gh: mine.get(p.repo) }) })) };
+}
 // Where the project's Playwright configs are (its repo, or each repo of a workspace) and its testing skills and plugins.
 // The tool catalog needs an idle Claude Code (no model call), cached 10 min; `wait` caps how long to wait for it.
 export async function qaSetup(projectName, { wait = 0, cachedOnly = false } = {}) {

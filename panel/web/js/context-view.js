@@ -1,6 +1,8 @@
 // ---------- Contexto del proyecto: what the panel downloaded from the shared document, as Claude finds it ----------
 let ctxProject = "", ctxFile = "", ctxData = null;
 const CTX_KIND = { index: "context.map_claude", confluence: "Confluence", github: "GitHub", jira: "Jira" };
+// Someone in product sees no GitHub here either: neither addresses, nor repos, nor its name.
+const ctxHides = (url) => state.role === "pm" && /^https:\/\/([\w-]+\.)*github\.com(\/|$)/i.test(url || "");
 async function openContextView(project, file) {
   ctxProject = project; ctxFile = file || "proyecto.md";
   $("#ctxTitle").textContent = L("context.p_s_context", { p: project });
@@ -16,18 +18,18 @@ async function loadContextView() {
   catch (e) { $("#ctxList").replaceChildren(); $("#ctxView").replaceChildren(el("div", "jnote err", e.message)); return; }
   if (project !== ctxProject) return;
   ctxData = d;
-  loadMissingRepos(project);
+  if (state.role !== "pm") loadMissingRepos(project);
   const st = d.status || {};
   $("#ctxSub").replaceChildren();
-  const a = el("a", null, `«${d.title}»`); a.href = d.url; a.target = "_blank"; a.rel = "noopener noreferrer";
-  $("#ctxSub").append(a, document.createTextNode(" · " + [d.repos.length ? L("context.repos_r", { r: d.repos.join(", ") }) : "", d.checkedAt ? L("common.checked_t", { t: ago(d.checkedAt) }) : ""].filter(Boolean).join(" · ")));
+  const a = el(ctxHides(d.url) ? "span" : "a", null, `«${d.title}»`); if (a.tagName === "A") { a.href = d.url; a.target = "_blank"; a.rel = "noopener noreferrer"; }
+  $("#ctxSub").append(a, document.createTextNode(" · " + [d.repos.length && state.role !== "pm" ? L("context.repos_r", { r: d.repos.join(", ") }) : "", d.checkedAt ? L("common.checked_t", { t: ago(d.checkedAt) }) : ""].filter(Boolean).join(" · ")));
   $("#ctxFoot").textContent = L("context.local_copy_f_claude_only", { f: d.folder });
   const list = $("#ctxList"); list.replaceChildren();
   const fileBtn = (f) => {
     const b = el("button"); b.type = "button"; b.dataset.file = f.file;
     b.setAttribute("aria-current", String(f.file === ctxFile));
     const kb = f.size >= 1024 ? `${Math.round(f.size / 1024)} KB` : `${f.size} B`;
-    b.append(el("span", null, f.title || f.file), el("small", null, [L(CTX_KIND[f.kind] || f.kind), f.children ? L("context.n_issues", { n: f.children }) : "", kb].filter(Boolean).join(" · ")));
+    b.append(el("span", null, f.title || f.file), el("small", null, [state.role === "pm" && f.kind === "github" ? "" : L(CTX_KIND[f.kind] || f.kind), f.children ? L("context.n_issues", { n: f.children }) : "", kb].filter(Boolean).join(" · ")));
     b.onclick = () => showContextFile(f);
     return b;
   };
@@ -49,9 +51,10 @@ async function loadContextView() {
   const fb = el("button"); fb.type = "button"; fb.dataset.file = ":flow"; fb.setAttribute("aria-current", String(ctxFile === ":flow"));
   fb.append(el("span", null, L("common.jira_workflow")), el("small", null, L("context.team_document"))); fb.onclick = () => showContextFlow();
   list.append(el("h3", null, L("context.team")), fb);
-  if (d.others.length) {
-    list.append(el("h3", null, L("context.other_links_n", { n: d.others.length })));
-    for (const o of d.others) {
+  const others = d.others.filter((o) => !ctxHides(o.url));
+  if (others.length) {
+    list.append(el("h3", null, L("context.other_links_n", { n: others.length })));
+    for (const o of others) {
       const row = el("div", "cother"), link = el("a", null, o.title || o.url); link.title = o.url; link.href = o.url; link.target = "_blank"; link.rel = "noopener noreferrer";
       row.append(link, o.error ? el("small", "err", o.error) : el("small", null, [o.section, L("context.not_downloaded_only_listed")].filter(Boolean).join(" · ")));
       list.append(row);
@@ -146,8 +149,8 @@ async function showContextFile(f) {
   catch (e) { view.replaceChildren(el("div", "jnote err", e.message)); return; }
   if (ctxFile !== f.file) return;
   const src = el("div", "ctxsrc");
-  src.append(el("span", "mono", f.file));
-  if (f.url) { const a = el("a", null, L("context.open_original")); a.href = f.url; a.target = "_blank"; a.rel = "noopener noreferrer"; src.append(a); }
+  if (!ctxHides(f.url)) src.append(el("span", "mono", f.file));
+  if (f.url && !ctxHides(f.url)) { const a = el("a", null, L("context.open_original")); a.href = f.url; a.target = "_blank"; a.rel = "noopener noreferrer"; src.append(a); }
   view.replaceChildren(src, renderMarkdown(r.content));
   view.scrollTop = 0;
 }

@@ -114,6 +114,7 @@ function renderSide() {
     const a = el("button", "linkbtn archlink"); a.type = "button"; a.append(oct("archive"), document.createTextNode(L("left_panel.archived_n", { n: state.archivedCount })));
     a.onclick = openArchived; foot.append(a);
   }
+  renderPages();
   document.title = (counts.waiting ? `(${counts.waiting}) ` : "") + "Claude · Panel";
 }
 

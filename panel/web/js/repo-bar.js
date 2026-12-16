@@ -56,7 +56,8 @@ function tallyOf(items, running) {
     : t.todo ? { cls: "todo", icon: "circle", short: `${t.pass}/${t.total}`, text: L("repo_bar.n_confirm", { n: t.todo }) }
     : { cls: t.running ? "" : "pass", icon: t.running ? "circle" : "check-circle-fill", short: `${t.pass}/${t.total}`, text: `${t.pass}/${t.total}` };
 }
-function showQuality() {
+async function showQuality() {
+  if (ticketHolds()) await tkWhole();
   const box = document.querySelector('details.sb[data-k="qual"]'); if (!box) return;
   if (document.body.classList.contains("noside") || $("#panelBtn").getAttribute("aria-pressed") === "false") $("#panelBtn").click();
   $("#sbtDet").click(); box.open = true; box.scrollIntoView({ block: "start", behavior: "smooth" });
@@ -107,7 +108,7 @@ function renderRepoBar() {
     if (x.changes) g.append(el("small", "chg", "●" + x.changes));
     if (x.github) {
       const p = repoPr(x);
-      part(card, "rpr " + p.cls, "pr", p.title, () => { if (d.workspace && x.name !== seen) selectRepo(x.name); if ($("#panelBtn").getAttribute("aria-pressed") === "false") $("#panelBtn").click(); setSbTab("gh"); },
+      part(card, "rpr " + p.cls, "pr", p.title, () => { if (d.workspace && x.name !== seen) selectRepo(x.name); if (ticketHolds()) return void tkWhole((id) => tdGithub(c.project, "", id)); if ($("#panelBtn").getAttribute("aria-pressed") === "false") $("#panelBtn").click(); setSbTab("gh"); },
         ...[oct(p.icon), document.createTextNode(p.text + (p.say ? " " + p.say : "")), p.mark && oct(p.mark)].filter(Boolean));
     }
     const t = !c.pseudo && tallyOf(repoItems(c, d.workspace ? x.name : ""), c.quality?.running);

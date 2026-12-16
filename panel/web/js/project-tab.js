@@ -1,15 +1,15 @@
 // ---------- Proyecto tab: blockers, epics, QA, sprint, context, PRs and Claude actions, by role ----------
 // What it shows, and in which order, comes from the role select in the top bar. A DEV gets the short version.
 const PRO_ORDER = {
-  dev: ["sprint", "create", "blocked", "epics"],
+  dev: ["sprint", "blocked", "epics", "create"],
   qa: ["qa", "blocked", "epics", "create"],
   em: ["sprint", "flow", "blocked", "actions", "prs", "epics", "qa", "context", "create"],
-  pm: ["epics", "sprint", "flow", "actions", "context", "blocked", "qa", "prs", "create"],
+  pm: ["epics", "sprint", "flow", "actions", "context", "blocked", "create"],
 };
-const PRO_OPEN = { dev: 2, qa: 3, em: 4, pm: 4 }; // how many start open: what matters most to each role
+const PRO_OPEN = { dev: 3, qa: 3, em: 4, pm: 4 }; // how many start open: what matters most to each role
 const proRole = () => (PRO_ORDER[state?.role] ? state.role : null);
 // The tab that opens when you never picked one: a DEV starts in Detalles, the rest in Proyecto.
-const firstTab = () => (proRole() && state.role !== "dev" ? "pro" : "det");
+const firstTab = () => (soloMode() ? "ctx" : proRole() && state.role !== "dev" ? "pro" : "det");
 let proProject = null, proData = null, proKey = "", proSeq = 0;
 const proCache = new Map(); // "<role kind>:<project>" -> data, shown at once while it's read again
 const proFold = JSON.parse(localStorage.getItem("panelProFold") || "{}"); // section -> open, once you fold or unfold it
@@ -18,6 +18,12 @@ const pvDate = (d) => new Date(d).toLocaleDateString(LANG, { day: "numeric", mon
 function pvAgo(d) {
   const days = Math.floor((Date.now() - new Date(d)) / 86_400_000);
   return days < 1 ? L("common.today") : days === 1 ? L("project_tab.yesterday") : L("common.n_days_ago", { n: days });
+}
+// The project the sections below act on. A ticket half written waits for you in its own.
+const pvDrafts = new Map();
+function proOn(project) {
+  if (proProject === project) return;
+  pvDrafts.set(proProject, pvDraft); pvDraft = pvDrafts.get(project) || {}; proProject = project;
 }
 async function refreshProject(fresh) {
   const role = proRole();
@@ -31,22 +37,21 @@ async function refreshProject(fresh) {
   if (empty) {
     const k = `empty:${project}:${!!jiraStatus.configured}`;
     $("#proTri").hidden = true; proSeq++;
-    if (proKey !== k) { proProject = project; proData = null; proKey = k; $("#proSub").textContent = project; setBusy($("#proRefresh"), box, false); box.replaceChildren(proEmpty(project)); }
+    if (proKey !== k) { proOn(project); proData = null; proKey = k; $("#proSub").textContent = project; setBusy($("#proRefresh"), box, false); box.replaceChildren(proEmpty(project)); }
     return;
   }
-  const key = `${role === "qa" ? "overview" : role === "dev" ? "dev" : "status"}:${project}`, seq = ++proSeq;
-  if (proProject !== project) pvDraft = {};
+  const key = `${role === "qa" ? "overview" : role === "dev" || role === "pm" ? "light" : "status"}:${project}`, seq = ++proSeq;
   if (proKey !== key) {
     proData = proCache.get(key) || null;
     if (!proData) { $("#proSub").textContent = project; box.replaceChildren(loading(L("common.loading"))); }
   }
-  proProject = project; proKey = key;
+  proOn(project); proKey = key;
   if (proData) renderProject();
   setBusy($("#proRefresh"), box, true);
   let d;
   try {
     const q = `?project=${encodeURIComponent(project)}${fresh ? "&fresh=1" : ""}`;
-    if (role !== "qa") d = await api("/api/estado" + q + (role === "dev" ? "&light=1" : ""));
+    if (role !== "qa") d = await api("/api/estado" + q + (role === "dev" || role === "pm" ? "&light=1" : ""));
     else {
       // QA only needs Jira: same shape as the status, without the sprint, the PRs or the context.
       const o = await api("/api/jira/overview" + q);
@@ -85,20 +90,25 @@ function proEmpty(project) {
   step(L("project_tab.paste_link_here"), L("project_tab.panel_downloads_keeps_up_date"), add());
   return box;
 }
+// The sections of a project's status in a role's order; the first ones open. Also in the team's page (camino.js).
+function proBoxes(d, role) {
+  const boxes = PRO_ORDER[role].map((k, i) => {
+    const b = k === "context" && !d.context.linked ? null : esSections[k] ? esSections[k](d) : d.overview && (k !== "qa" || d.overview.qa) ? pvSections[k](d.overview) : null;
+    if (!b) return null;
+    b.open = proFold[k] ?? i < PRO_OPEN[role]; b.dataset.sec = k;
+    b.firstElementChild.addEventListener("click", () => { proFold[k] = !b.open; localStorage.setItem("panelProFold", JSON.stringify(proFold)); });
+    return b;
+  }).filter(Boolean);
+  if (d.jira.error) boxes.unshift(el("div", "jnote", d.jira.error));
+  return boxes;
+}
 function renderProject() {
   const d = proData, box = $("#proBody"), role = proRole();
   if (!d || !role) return;
   // Redrawing must not take the cursor out of the ticket being written: its text is kept in pvDraft.
   const typing = box.contains(document.activeElement) && document.activeElement.dataset.f;
   $("#proSub").textContent = d.jira.linked ? L("project_tab.p_jira_project_k", { p: proProject, k: d.jira.linked }) : proProject;
-  const boxes = PRO_ORDER[role].map((k, i) => {
-    const b = esSections[k] ? esSections[k](d) : d.overview ? pvSections[k](d.overview) : null;
-    if (!b) return null;
-    b.open = proFold[k] ?? i < PRO_OPEN[role];
-    b.firstElementChild.addEventListener("click", () => { proFold[k] = !b.open; localStorage.setItem("panelProFold", JSON.stringify(proFold)); });
-    return b;
-  }).filter(Boolean);
-  if (d.jira.error) boxes.unshift(el("div", "jnote", d.jira.error));
+  const boxes = proBoxes(d, role);
   if (role === "qa" && !d.overview) boxes.push(el("div", "jnote", d.jira.configured ? L("common.p_no_jira_project_yet", { p: proProject }) : L("common.jira_not_connected")));
   box.replaceChildren(...boxes);
   if (typing) box.querySelector(`[data-f="${typing}"]`)?.focus();
@@ -215,7 +225,9 @@ const pvSections = {
     epic.append(new Option(L("common.no_epic"), ""), ...c.epics.map((e) => new Option(`${e.key} · ${e.summary}`, e.key)));
     const sum = el("input", "input"); sum.maxLength = 250; sum.autocomplete = "off";
     const desc = el("textarea", "input"); desc.rows = 3; desc.maxLength = 5000;
-    epic.value = c.epics.some((e) => e.key === pvDraft.epic) ? pvDraft.epic : "";
+    // With epics in the project's document, only their tickets are shown: the only one is picked, and it says what happens without one.
+    const only = d.epics.fromDoc && c.epics.length === 1 ? c.epics[0].key : "";
+    epic.value = pvDraft.epic === "" || c.epics.some((e) => e.key === pvDraft.epic) ? pvDraft.epic : only;
     sum.value = pvDraft.summary || ""; desc.value = pvDraft.description || "";
     type.onchange = () => (pvDraft.type = type.value); epic.onchange = () => (pvDraft.epic = epic.value);
     sum.oninput = () => (pvDraft.summary = sum.value); desc.oninput = () => (pvDraft.description = desc.value);
@@ -229,13 +241,13 @@ const pvSections = {
         const made = await api("/api/jira/create", { project, summary: sum.value.trim(), description: desc.value.trim(), type: type.value, epic: epic.value });
         toast(L("common.x_created", { x: made.key }));
         sum.value = ""; desc.value = ""; pvDraft.summary = pvDraft.description = "";
-        refreshProject(true);
+        if (pageNow.name === "camino") refreshCamino(true); else refreshProject(true);
         if (jiraFor === project) refreshJira(true);
       } catch (e) { toast(e.message, 6000, "error"); }
       finally { go.disabled = false; }
     };
     const btns = el("div", "jbtns wide"); btns.append(go);
-    form.append(field(L("common.type"), type), field(L("project_tab.epic_optional"), epic), field(L("common.title"), sum, true), field(L("common.description_optional"), desc, true), btns);
+    form.append(field(L("common.type"), type), field(L("project_tab.epic_optional"), epic), ...(d.epics.fromDoc ? [el("p", "pvhint", L("camino.epic_hint"))] : []), field(L("common.title"), sum, true), field(L("common.description_optional"), desc, true), btns);
     box.append(form);
     return box;
   },

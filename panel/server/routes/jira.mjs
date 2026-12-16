@@ -10,9 +10,9 @@ import { saveConfig } from "../config.mjs";
 import { sendJSON } from "../http.mjs";
 import { L } from "../i18n.mjs";
 import { JIRA_CONFIG, JIRA_LINKS_FILE, jira, jiraCache, jiraCached, jiraConfig, jiraLinks } from "../jira-core.mjs";
-import { jiraCreate, jiraFlow, jiraForProject, jiraOverview, jiraStart, jiraTransition, jiraTransitions, triage } from "../jira-panel.mjs";
+import { jiraCreate, jiraFlow, jiraForProject, jiraOverview, jiraProjects, jiraStart, jiraTransition, jiraTransitions, jiraTypes, triage } from "../jira-panel.mjs";
 import { projects } from "../projects.mjs";
-import { jiraQa, jiraReady, qaSetup } from "../qa-panel.mjs";
+import { jiraQa, jiraReady, jiraTicket, qaSetup } from "../qa-panel.mjs";
 import { prepareStatus, projectStatus, statusForPage } from "../status-panel.mjs";
 import { boardFor, loadMe, setJiraMe, triageSkill } from "../teams.mjs";
 import { short, writeJSON } from "../util.mjs";
@@ -21,6 +21,14 @@ export const get = {
   async "/api/jira/status"({ res }) {
     const cfg = jiraConfig();
     return sendJSON(res, 200, cfg ? { configured: true, site: cfg.site, email: cfg.email } : { configured: false });
+  },
+  async "/api/jira/projects"({ res }) {
+    try { return sendJSON(res, 200, { projects: await jiraProjects() }); }
+    catch (e) { return sendJSON(res, 502, { error: short(e.message, 300) }); }
+  },
+  async "/api/jira/types"({ res, url }) {
+    try { return sendJSON(res, 200, { types: await jiraTypes(String(url.searchParams.get("project") || "")) }); }
+    catch (e) { return sendJSON(res, 502, { error: short(e.message, 300) }); }
   },
   // Triage of the team's board: its backlog with what each ticket is missing; the boards to pick it from.
   async "/api/triage"({ res, url }) {
@@ -62,8 +70,8 @@ export const get = {
     const keys = one ? [String(url.searchParams.get("key") || "")] : String(url.searchParams.get("keys") || "").split(",").slice(0, 60);
     if (!keys.length || !keys.every((k) => JIRA_ISSUE_RE.test(k))) return sendJSON(res, 400, { error: L("common.invalid_issue") });
     try {
+      if (one) return sendJSON(res, 200, (await jiraTicket(project, keys[0], url.searchParams.has("fresh"))) || { error: L("common.invalid_issue") });
       const got = await jiraReady(project, keys, url.searchParams.has("fresh"));
-      if (one) return sendJSON(res, 200, got[keys[0]] || { error: L("common.invalid_issue") });
       return sendJSON(res, 200, { items: Object.fromEntries(Object.entries(got).map(([k, v]) => [k, readyCompact(v)])) });
     } catch (e) { return sendJSON(res, 502, { error: short(e.message, 300) }); }
   },

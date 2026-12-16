@@ -7,12 +7,13 @@ import { DEV, ROOT_FROM_ENV, panelConfig, saveConfig, tilde } from "../config.mj
 import { chatGit } from "../git-state.mjs";
 import { sendJSON } from "../http.mjs";
 import { L, LANGS } from "../i18n.mjs";
-import { jiraConfig } from "../jira-core.mjs";
+import { jiraConfig, jiraLinks } from "../jira-core.mjs";
 import { ticketOf } from "../new-chat.mjs";
 import { closePort, localPorts } from "../ports.mjs";
 import { invalidateGit, projectsCache, projectsNow, refreshProjects } from "../projects.mjs";
 import { folderFrom, listDirs, setRoot, setupState } from "../setup.mjs";
 import { history, spend } from "../spend.mjs";
+import { signalsSweep } from "../signals.mjs";
 import { ROLES, buildTeams, docRole, myRole, projectTeamsInfo, teamBoard, teamStatus } from "../teams.mjs";
 import { BOOT, restartSelf, runUpdate, stopSelf, update, updateCheck, version, withVersions } from "../update.mjs";
 import { planUsage } from "../usage-plan.mjs";
@@ -22,13 +23,15 @@ import { sharedDocs } from "../workspaces.mjs";
 export const get = {
   async "/api/state"({ res }) {
     const projs = await projectsNow();
-    const list = await Promise.all([...chats.values()].filter((c) => !c.archived).map(async (c) => ({ ...summary(c), ...(await chatGit(c)) })));
+    // git first: what a task is doing is read at the end, all at once, or one that finishes meanwhile would stay as working.
+    const gits = new Map(await Promise.all([...chats.values()].filter((c) => !c.archived).map(async (c) => [c.id, await chatGit(c)])));
+    const list = [...chats.values()].filter((c) => !c.archived).map((c) => ({ ...summary(c), ...gits.get(c.id) }));
     const total = Object.values(spend).reduce((a, b) => a + b, 0);
     const archivedCount = [...chats.values()].filter((c) => c.archived).length;
     // Archived tasks opened from the right panel, so its rows can still link to them.
     const archivedLinks = [...chats.values()].filter((c) => c.archived && (c.sources?.length || ticketOf(c)))
       .map((c) => ({ id: c.id, title: c.title, project: c.project, repo: c.repo || "", updated: c.updated, archived: true, sources: c.sources || [], jiraKey: ticketOf(c), qa: c.qa || "", qaKind: c.qaKind || "", delivery: c.delivery }));
-    return sendJSON(res, 200, { chats: list, projects: projs, spendToday: spend[today()] || 0, spendTotal: total, chromeDefault: chromeOn({}), archivedCount, archivedLinks, jiraSite: jiraConfig()?.site || "", root: tilde(DEV), rootLocked: ROOT_FROM_ENV, onboarded: !!panelConfig.onboarded, publishLang: panelConfig.publishLang || {}, qualityAutoPr: panelConfig.qualityAutoPr || {}, role: myRole(), roleSet: ROLES.has(panelConfig.role), docRole: docRole(), projectTeams: projectTeamsInfo(), suggestNearLimit: panelConfig.suggestNearLimit === true, archiveDays: panelConfig.archiveDays ?? 30, team: teamStatus(), teamBoard: teamBoard(), sharedDocs: sharedDocs(), started: BOOT, version, updatePending: update.pending ? { commits: update.pending.commits } : null });
+    return sendJSON(res, 200, { chats: list, projects: projs, spendToday: spend[today()] || 0, spendTotal: total, chromeDefault: chromeOn({}), archivedCount, archivedLinks, jiraSite: jiraConfig()?.site || "", jiraLinks, root: tilde(DEV), rootLocked: ROOT_FROM_ENV, onboarded: !!panelConfig.onboarded, publishLang: panelConfig.publishLang || {}, qualityAutoPr: panelConfig.qualityAutoPr || {}, role: myRole(), roleSet: ROLES.has(panelConfig.role), docRole: docRole(), projectTeams: projectTeamsInfo(), suggestNearLimit: panelConfig.suggestNearLimit === true, archiveDays: panelConfig.archiveDays ?? 30, team: teamStatus(), teamBoard: teamBoard(), sharedDocs: sharedDocs(), started: BOOT, version, updatePending: update.pending ? { commits: update.pending.commits } : null });
   },
   async "/api/usage"({ res }) {
     try {
@@ -130,9 +133,12 @@ export const post = {
     const role = String(body.role || "");
     // Empty: whatever the team's document says.
     if (role && !ROLES.has(role)) return sendJSON(res, 400, { error: L("panel.invalid_role") });
+    const was = myRole();
     saveConfig({ role });
     // The team's skills follow the role: everyone's plus this role's.
     try { buildTeams(); } catch {}
+    // Product has no GitHub: whoever stops being product gets it now, not in five minutes.
+    if (was === "pm" && myRole() !== "pm") signalsSweep().catch(() => {});
     return sendJSON(res, 200, { ok: true, role: myRole(), team: teamStatus() });
   },
   // Figma: the token goes from the form to a 0600 file, checked against Figma first.

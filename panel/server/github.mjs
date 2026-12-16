@@ -88,7 +88,7 @@ export async function localRepos() {
 // Per open PR, from one GraphQL call: unresolved review threads, and whether GitHub would show its "Update branch"
 // button (the head is behind the base and you can push to it), which mergeStateStatus only says when the repo
 // requires branches to be up to date (BEHIND).
-async function prExtras(repo) {
+export async function prExtras(repo) {
   try {
     const d = await ghGraphQL(`query($owner:String!,$name:String!){repository(owner:$owner,name:$name){pullRequests(states:OPEN,first:30,orderBy:{field:UPDATED_AT,direction:DESC}){nodes{number viewerCanUpdateBranch reviewThreads(first:100){nodes{isResolved}}}}}}`, ownerName(repo));
     return Object.fromEntries((d?.repository?.pullRequests?.nodes || []).map((p) => [p.number, { unresolved: p.reviewThreads.nodes.filter((t) => !t.isResolved).length, canUpdate: !!p.viewerCanUpdateBranch }]));

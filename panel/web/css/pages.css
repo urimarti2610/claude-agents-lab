@@ -1,0 +1,18 @@
+  /* Pages (pages.js): what each one shows. body[data-page] is "clasica" for the panel as it always was: nothing here applies then. */
+  .page { min-height: 0; overflow: auto; }
+  body[data-page="todos"] .layout, body[data-page="camino"] .layout { display: none; }
+  body[data-page="proyecto"] { grid-template-rows: auto auto auto minmax(0, 1fr); }
+  body[data-page="proyecto"] .layout { grid-template-columns: minmax(0, 1fr); }
+  body[data-page="proyecto"] #side { display: none; }
+  body:not([data-page="clasica"]) #sideToggle { display: none; }
+  /* Four tabs, the last one with its counter, in the narrowest column. */
+  body:not([data-page="clasica"]) .sbtabs, body:not([data-page="clasica"]) .sbtabs [role="tab"] { gap: 4px; }
+  body:not([data-page="clasica"]) .sbtabs .counter { padding: 0 5px; min-width: 18px; }
+  #strip, #projHead { min-width: 0; }
+  #ctxPane { padding: 12px 0; }
+  /* Until each package draws its own. */
+  .pgsoon { max-width: 720px; margin: 0 auto; padding: 48px 24px; }
+  .pgsoon h1 { font-size: 24px; line-height: 1.25; margin: 0 0 8px; text-wrap: balance; }
+  .pgsoon p { margin: 0; color: var(--fg-muted); }
+  .pglinks { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 24px; }
+  .pgbar { display: flex; gap: 8px; align-items: center; padding: 8px 24px; overflow-x: auto; border-bottom: 1px solid var(--border-muted); }

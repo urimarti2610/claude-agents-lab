@@ -18,10 +18,10 @@ async function refreshGh(fresh) {
 }
 async function loadGh(fresh) {
   const cur = sideChat();
-  if (!cur) return;
+  if (!cur || state.role === "pm") return; // product sees nothing of GitHub
   const project = cur.project, seq = ++ghSeq;
   const want = ghWant(cur);
-  const key = project + "\n" + want;
+  const pages = ghPages(), key = project + "\n" + want + (pages ? "\npage" : "");
   const box = $("#ghBody");
   if (ghFor !== key) { box.replaceChildren(loading(L("common.loading"))); ghTabState("loading"); }
   ghFor = key;
@@ -33,6 +33,7 @@ async function loadGh(fresh) {
   if (ghHold?.view === key) await ghHold.done;
   if (seq !== ghSeq) return;
   setBusy(ghRefresh, box, false);
+  if (!fresh && ghShown === key && ghInUse()) return; // a menu or a half-written issue: the next refresh will do (gh-tab.js)
   ghRepoName = g.repoName || "";
   const repo = ghRepoName;
   renderGhRepos(cur, project, g.repos || []);
@@ -46,6 +47,7 @@ async function loadGh(fresh) {
   $("#cntGh").hidden = false; $("#cntGh").textContent = String(g.prs.length);
   $("#cntGh").title = L("github.n_open_prs", { n: g.prs.length }) + (failing ? L("github.n_red_checks", { n: failing }) : "") + (g.issues?.length ? L("github.n_open_issues", { n: g.issues.length }) : "") + (g.security?.code?.alerts?.length || g.security?.secrets?.alerts?.length || alerts.length ? L("github.n_security_alerts", { n: alerts.length + (g.security?.code?.alerts?.length || 0) + (g.security?.secrets?.alerts?.length || 0) }) : "");
 
+  if (pages) g.prs = ghByNeed(g.prs);
   // Pull requests
   if (prSelFor !== ghFor) { prSel.clear(); prSelFor = ghFor; prPicking = false; }
   for (const n of [...prSel]) if (!g.prs.some((p) => p.number === n)) prSel.delete(n);
@@ -79,10 +81,10 @@ async function loadGh(fresh) {
     const note = STATE_NOTE[p.state] && p.state !== "DRAFT" && p.state !== "DIRTY" ? el("div", "jnote", STATE_NOTE[p.state]) : null;
 
     // All the buttons in one line: what GitHub does now (merge, update branch), then what a Claude task does.
-    const btns = el("div", "gbtns");
+    const btns = el("div", "gbtns"), acts = {}; // acts: the same buttons by name, for the project page (gh-tab.js)
     // Blocked by branch protection, but an admin can merge anyway (gh pr merge --admin).
     const bypass = p.state === "BLOCKED" && g.canBypass;
-    const label = bypass ? L("github.merge_bypass") : "Merge";
+    const label = bypass ? L(pages ? "signals.gh_merge_bypass" : "github.merge_bypass") : pages ? L("signals.gh_merge") : "Merge";
     // GitHub's "Update branch": shown whenever the PR is behind its base and you can push to it.
     const updateBtn = () => {
       const upd = el("button", "btn sm"); upd.type = "button"; upd.append(oct("sync"), document.createTextNode(L("common.update_branch")));
@@ -93,10 +95,10 @@ async function loadGh(fresh) {
     if (p.draft) {
       const ready = el("button", "btn sm", L("github.ready_review")); ready.type = "button";
       ready.onclick = () => ghAction(ready, L("github.ready_review"), async () => { await api("/api/gh/ready", { project, repo, number: p.number }); toast(L("github.n_ready_review", { n: p.number })); });
-      btns.append(ready);
+      btns.append(acts.ready = ready);
     } else if (p.state === "BEHIND") {
       // Not mergeable until it has the base's latest commits: offer that instead of Merge.
-      btns.append(updateBtn());
+      btns.append(acts.update = updateBtn());
     } else if (g.methods.length && (MERGEABLE.has(p.state) || bypass)) {
       const sel = el("select", "input"); sel.setAttribute("aria-label", L("github.merge_type"));
       for (const m of g.methods) sel.append(new Option(MERGE_LABEL[m], m));
@@ -119,11 +121,11 @@ async function loadGh(fresh) {
           refreshJira(true);
         });
       };
-      const split = el("span", "gsplit"); split.append(sel, merge); // the method and its button read as one control
+      const split = el("span", "gsplit"); split.append(acts.method = sel, acts.merge = merge); // the method and its button read as one control
       btns.append(split);
     }
     // Behind but not BEHIND (the repo doesn't require up-to-date branches, or it's a draft or blocked): also offer it, like GitHub.
-    if (p.canUpdate && p.state !== "BEHIND") btns.append(updateBtn());
+    if (p.canUpdate && p.state !== "BEHIND") btns.append(acts.update = updateBtn());
     // The newest task sent to this PR from here (fix, comments, several at once): open or archived.
     // The buttons stay: a PR can need a different kind of help later.
     const prKey = ghKey(g, "#" + p.number), prTask = linkedTask(project, bySource(prKey));
@@ -136,7 +138,7 @@ async function loadGh(fresh) {
         p.review === "CHANGES_REQUESTED" && L("github.changes_requested_review_see_gh", { n: p.number })].filter(Boolean).join("; ");
       fix.onclick = () => ghFixTask(project, repo, fix, L("github.fix_pr_n_t", { n: p.number, t: p.title }),
         L("github.pr_n_b_repo_cant", { n: p.number, b: p.branch, repo: g.repo, why }), [prKey]);
-      btns.append(fix);
+      btns.append(acts.fix = fix);
     }
     if (p.unresolved) {
       const ans = el("button", "btn sm"); ans.type = "button"; ans.append(oct("comment-discussion"), document.createTextNode(L("github.address_comments")));
@@ -152,7 +154,7 @@ async function loadGh(fresh) {
         else ghFixTask(project, repo, ans, L("github.pr_n_comments_t", { n: p.number, t: p.title }),
           msg + "\n\n" + L("github.folder_separate_copy_switch_prs", { n: p.number, b: p.branch }), [prKey]);
       };
-      btns.append(ans);
+      btns.append(acts.answer = ans);
     }
     const more = el("button", "linkbtn gmore", L(ghOpen.has(p.number) ? "common.hide" : "github.show_changes")); more.type = "button";
     top.append(more);
@@ -197,10 +199,11 @@ async function loadGh(fresh) {
     };
     // Copilot review: only on this task's PR, where its comments have a task to go to.
     // It loads later than the rest, so it goes under the buttons: showing up must not move them.
-    const copTask = p.branch === myBranch && chatForBranch(p.branch);
+    const copTask = pages ? ghCopilotTask(g, p, myBranch, prTask) : p.branch === myBranch && chatForBranch(p.branch);
     const cop = copTask ? copilotBlock(project, repo, g, p, copTask) : null;
-    row.append(top, title, meta, ...(note ? [note] : []), ...(prOwn ? [prOwn] : []), btns, ...(cop ? [cop] : []), detail);
-    prBox.push(row); ghTabsFitter.observe(btns);
+    if (pages) ghPrRow(row, { p, g, project, repo, pick, acts, more, bypass, own: prOwn, cop, detail, mine: p.branch === myBranch });
+    else row.append(top, title, meta, ...(note ? [note] : []), ...(prOwn ? [prOwn] : []), btns, ...(cop ? [cop] : []), detail);
+    prBox.push(row); if (!pages) ghTabsFitter.observe(btns);
   }
   // A branch with work but no PR yet: one click asks its agent to open it.
   if (myBranch && myBranch !== g.defaultBranch && !g.prs.some((p) => p.branch === myBranch) && !cur.pseudo && (inView || cur.isRepo !== false)) {
@@ -264,14 +267,14 @@ async function loadGh(fresh) {
       const meta = el("div", "gmeta");
       for (const lb of i.labels) { const t = el("span", "glabel"); const dot = el("i"); if (lb.color) dot.style.background = "#" + lb.color; t.append(dot, document.createTextNode(lb.name)); meta.append(t); }
       if (i.assignees.length) meta.append(gst("muted", "person", i.assignees.join(", ")));
-      const btns = el("div", "gbtns");
+      const btns = el("div", "gbtns"), acts = {};
       const owner = linkedTask(project, (c) => bySource(ghKey(g, "#" + i.number))(c) || (!c.archived && (!ghRepoName || ghRepoOf(c) === ghRepoName) && ghIssueOf(c) === i.number));
       const own = owner && ownerButton(owner, "#" + i.number, "#" + i.number);
       if (!owner || owner.archived) {
         const give = el("button", "btn sm"); give.type = "button"; give.append(oct("play"), document.createTextNode(L("common.give_claude")));
         give.title = L("github.assigns_opens_new_claude_task");
         give.onclick = () => ghIssueToClaude(project, repo, g, i, give);
-        btns.append(give);
+        btns.append(acts.give = give);
       }
       const close = el("button", "btn sm", L("common.close")); close.type = "button";
       let armed = false, armT;
@@ -282,7 +285,8 @@ async function loadGh(fresh) {
         catch (e) { toast(e.message, 6000, "error"); close.disabled = false; armed = false; close.textContent = L("common.close"); }
       };
       btns.append(close);
-      row.append(top, el("div", "gtitle", i.title), ...(meta.childElementCount ? [meta] : []), ...(own ? [own] : []), btns);
+      if (pages) ghIssueRow(row, { i, meta, acts: { ...acts, close }, own });
+      else row.append(top, el("div", "gtitle", i.title), ...(meta.childElementCount ? [meta] : []), ...(own ? [own] : []), btns);
       issueBox.push(row);
     }
   }
@@ -297,9 +301,11 @@ async function loadGh(fresh) {
     const kind = !done ? "pend" : r.conclusion === "success" ? "ok" : ["skipped", "neutral"].includes(r.conclusion) ? "muted" : "fail";
     top.append(gst(kind, kind === "ok" ? "check-circle-fill" : kind === "fail" ? "x-circle-fill" : kind === "pend" ? "clock" : "skip", ""), extLink(r.url, r.workflow), el("span", null, `${r.event} · ${ago(r.created)}`));
     const meta = el("div", "gmeta"); meta.append(el("code", null, r.branch), el("span", null, done ? r.conclusion : r.status));
-    row.append(top, el("div", "gtitle", r.title), meta);
+    const acts = {};
+    if (!pages) row.append(top, el("div", "gtitle", r.title), meta);
     const runTask = linkedTask(project, bySource(ghKey(g, ":run:" + r.id)));
-    if (runTask) row.append(ownerButton(runTask, r.workflow, r.workflow));
+    const runOwn = runTask && ownerButton(runTask, r.workflow, r.workflow);
+    if (runOwn && !pages) row.append(runOwn);
     if (done && kind === "fail") {
       const b = el("div", "gbtns");
       const again = el("button", "btn sm", L("github.re_run_failed")); again.type = "button";
@@ -308,8 +314,9 @@ async function loadGh(fresh) {
       fix.title = L("github.opens_new_task_separate_copy_looks");
       fix.onclick = () => ghFixTask(project, repo, fix, L("github.workflow_w_fails_b", { w: r.workflow, b: r.branch }),
         L("github.w_workflow_failed_branch_b", { w: r.workflow, b: r.branch, url: r.url, id: r.id, repo: g.repo }), [ghKey(g, ":run:" + r.id)]);
-      b.append(again); if (!runTask || runTask.archived) b.append(fix); row.append(b);
+      b.append(acts.again = again); if (!runTask || runTask.archived) b.append(acts.fix = fix); if (!pages) row.append(b);
     }
+    if (pages) ghRunRow(row, { r, kind, acts, own: runOwn, project, repo });
     runBox.push(row);
   }
 
@@ -328,13 +335,15 @@ async function loadGh(fresh) {
   // linked: the task Claude opened for this alert (open or archived): the row links to it; an open one hides the fix button.
   const secRow = (sev, sevText, link, side, title, where, fixLabel, fixTitle, fixTask, linked, what) => {
     const row = el("div", "gpr gsalert");
+    const own = linked && ownerButton(linked, what, what);
     const top = el("div", "gtop"); top.append(el("span", "sev " + sev, sevText), link, el("span", "gside", side || ""));
     const foot = el("div", "gfoot");
     const meta = el("div", "gmeta"); meta.append(...where);
     const fix = el("button", "btn sm gfix"); fix.type = "button"; fix.append(oct("sparkle-fill"), document.createTextNode(fixLabel)); fix.title = fixTitle;
     fix.onclick = () => fixTask(fix);
+    if (pages) return ghAlertRow(row, { sev, sevText, link, side, title, where, own, fix: !linked || linked.archived ? fix : null });
     foot.append(meta, ...(!linked || linked.archived ? [fix] : []));
-    row.append(top, ...(title ? [el("div", "gtitle", title)] : []), ...(linked ? [ownerButton(linked, what, what)] : []), foot);
+    row.append(top, ...(title ? [el("div", "gtitle", title)] : []), ...(own ? [own] : []), foot);
     return row;
   };
 
@@ -496,13 +505,15 @@ async function loadGh(fresh) {
   }
   const runsFailing = g.runs.filter((x) => x.status === "completed" && !["success", "skipped", "neutral"].includes(x.conclusion)).length;
   const typing = ghPrBar.contains(document.activeElement) && document.activeElement; // a refresh must not take the cursor out of the search
-  box.replaceChildren(ghTabs([
+  if (pages) ghSections(box, { g, project, prBox, issueBox, runBox, secBox, repoBox, stale });
+  else box.replaceChildren(ghTabs([
     { k: "prs", title: "PRs", count: g.prs.length, alert: failing, children: prBox },
     ...(g.issues === null ? [] : [{ k: "issues", title: "Issues", count: g.issues.length, children: issueBox }]),
     { k: "runs", title: "Actions", count: runsFailing || null, alert: runsFailing, children: runBox },
     { k: "repo", title: "Repo", count: stale.length || null, children: repoBox },
     { k: "sec", title: "Security", count: secCount || null, alert: secCount, children: secBox },
   ]));
+  ghShown = key;
   if (typing) typing.focus();
 }
 // PRs: a search (number, title, branch, Jira key) and whose they are. Kept while the page is open; filtering only hides rows,

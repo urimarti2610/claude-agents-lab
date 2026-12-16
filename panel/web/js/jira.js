@@ -29,9 +29,16 @@ async function refreshJira(fresh) {
   const epic = jiraEpics.get(project) || "";
   const filt = (jiraQ.trim() ? "&q=" + encodeURIComponent(jiraQ.trim()) : "") + (epic ? "&epic=" + encodeURIComponent(epic) : "") + (!jiraSprint && jiraOpenCat ? "&cat=" + jiraOpenCat : "");
   setBusy($("#jiraRefresh"), box, true);
+  // The new pages pick each ticket's main action from the team's workflow, so it is read first.
+  const flow = pagesOn() && loadFlow(project).catch(() => {});
   let j;
   try { j = await api(`/api/jira?project=${encodeURIComponent(project)}&scope=${jiraScope}${jiraSprint ? "&sprint=1" : ""}${filt}${fresh ? "&fresh=1" : ""}`).finally(() => seq === jiraSeq && setBusy($("#jiraRefresh"), box, false)); }
-  catch (e) { box.replaceChildren(el("div", "jnote", e.message)); return; }
+  catch (e) {
+    if (seq !== jiraSeq) return;
+    const again = el("button", "linkbtn", L("jira.try_again")); again.type = "button"; again.onclick = () => refreshJira(true);
+    const n = el("div", "jnote", e.message + " "); n.append(again); box.replaceChildren(n); return;
+  }
+  await flow;
   if (sideChat()?.project !== project || seq !== jiraSeq) return; // switched task meanwhile
   if (!j.configured) { setJiraStatus({ configured: false }); return; }
   $("#jira").classList.toggle("unlinked", !j.linked);
@@ -46,6 +53,7 @@ async function refreshJira(fresh) {
   }
   $("#cntJira").hidden = !j.linked || !!j.error; $("#cntJira").textContent = String(j.issues?.length ?? 0);
   if (j.error && !j.linked) { box.replaceChildren(el("div", "jnote", j.error)); return; }
+  jrAround(project, j);
   if (!j.linked) {
     const sel = el("select", "input"); sel.setAttribute("aria-label", L("jira.jira_project"));
     sel.append(new Option(L("jira.pick_jira_project"), ""), ...j.projects.map((p) => new Option(`${p.key} · ${p.name}`, p.key)).sort((a, b) => a.text.localeCompare(b.text, LANG, { sensitivity: "base", numeric: true })));
@@ -57,11 +65,11 @@ async function refreshJira(fresh) {
     const row = el("div", "jrow"); row.append(sel, ok);
     box.replaceChildren(el("div", "jnote", L("common.p_no_jira_project_yet", { p: project })), row); return;
   }
-  const links = el("div", "jlinks");
+  const pages = pagesOn(), links = el("div", "jlinks");
   const link = (href, text, title) => { const a = extLink(href, text); a.title = title; return a; };
   links.append(link(j.boardUrl, L("jira.board"), L("jira.x_board", { x: j.linked })));
   if (j.backlogUrl) links.append(link(j.backlogUrl, "Backlog", "Backlog " + j.linked));
-  const tools = el("div", "jtools"); tools.append(flowSlot(project), links);
+  const tools = el("div", "jtools"); if (!pages) tools.append(flowSlot(project), links);
 
   const list = el("div", "jlist"), note = (text, ...more) => { const n = el("div", "jnote", text); n.append(...more); return n; };
   if (jiraSprint && !j.error) list.append(note(j.sprints?.length
@@ -86,7 +94,7 @@ async function refreshJira(fresh) {
     head.addEventListener("click", () => { jiraFold[key] = !g.open; localStorage.setItem("panelJiraFold", JSON.stringify(jiraFold)); });
     list.append(g);
     for (const i of issues) {
-      const row = issueRow(i, project);
+      const row = pages ? jrRow(i, project) : issueRow(i, project);
       g.append(row);
       qaDecorateRow(row, i, project); // role QA: "Listo para probar" and the e2e buttons (its own block below)
     }
@@ -99,12 +107,13 @@ async function refreshJira(fresh) {
   unlink.onclick = async () => { try { await api("/api/jira/link", { project, key: "" }); refreshJira(true); } catch (e) { toast(e.message, 6000, "error"); } };
   foot.append(unlink);
 
-  if (jiraForm?.project !== project || jiraForm.key !== j.linked) jiraForm = { project, key: j.linked, el: newIssueForm(project, j.linked) };
+  if (jiraForm?.project !== project || jiraForm.key !== j.linked || jiraForm.pages !== pages) jiraForm = { project, key: j.linked, pages, el: newIssueForm(project, j.linked) };
   $("#jiraAdd").setAttribute("aria-expanded", String(!jiraForm.el.hidden));
   // Reading the list again must not take the cursor out of the ticket being written.
   const typing = jiraForm.el.contains(document.activeElement) && document.activeElement;
-  box.replaceChildren(jiraForm.el, tools, list, foot);
-  if (typing) typing.focus();
+  const back = pages && jrKeep(box);
+  box.replaceChildren(jiraForm.el, ...(pages ? [list] : [tools, list, foot]));
+  if (typing) typing.focus(); else if (back) back();
   qaAfterJira(list, project, fresh);
   devPrsAfterJira(list, project, fresh); // the other roles: how each open ticket's PRs are doing (jira-prs.js)
 }
@@ -185,6 +194,7 @@ function newIssueForm(project, linked) {
   const sum = el("input", "input"); sum.placeholder = L("common.title"); sum.setAttribute("aria-label", L("jira.issue_title"));
   const desc = el("textarea", "input"); desc.rows = 3; desc.placeholder = L("common.description_optional"); desc.setAttribute("aria-label", L("common.description"));
   const btn = (label, cls, fn) => { const b = el("button", "btn sm" + cls, label); b.type = "button"; b.onclick = fn; return b; };
+  const extra = pagesOn() && jrFields(project); // the new pages also ask its type and epic
   const create = async (thenGive) => {
     if (!sum.value.trim()) return toast(L("common.give_title"), "warning");
     const all = form.querySelectorAll("button"); all.forEach((b) => (b.disabled = true));
@@ -194,10 +204,10 @@ function newIssueForm(project, linked) {
     $("#jiraBody .jlist")?.prepend(makingRow(summary));
     if (thenGive) pendingSet(token, { project, title: summary });
     try {
-      const made = await api("/api/jira/create", { project, summary, description: desc.value.trim() });
+      const made = await api("/api/jira/create", { project, summary, description: desc.value.trim(), ...(extra && extra.value()) });
       toast(L("common.x_created", { x: made.key }));
       jiraForm = null; jiraMaking.delete(token);
-      if (jiraFromDoc && jiraFor === project && !jiraEpics.get(project)) jiraEpics.set(project, "all"); // it has no epic yet: keep it in sight
+      if (jiraFromDoc && !(extra && extra.value().epic) && jiraFor === project && !jiraEpics.get(project)) jiraEpics.set(project, "all"); // it has no epic yet: keep it in sight
       refreshJira(true);
       if (thenGive) { pendingSet(token, { key: made.key }); await giveToClaude({ key: made.key, summary, status: "", url: made.url }, null, token); }
     } catch (e) {
@@ -206,7 +216,7 @@ function newIssueForm(project, linked) {
   };
   const btns = el("div", "jbtns");
   btns.append(btn(L("jira.create") + linked, " primary", () => create(false)), btn(L("common.create_give_claude"), "", () => create(true)), btn(L("common.cancel"), "", () => { jiraForm = null; refreshJira(); $("#jiraAdd").focus(); }));
-  form.append(sum, desc, btns);
+  form.append(...[sum, desc, extra && extra.box, btns].filter(Boolean));
   return form;
 }
 $("#jiraAdd").onclick = () => {

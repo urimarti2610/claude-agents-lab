@@ -9,7 +9,15 @@ function alertUser(title, body, id, cat) {
   if ("Notification" in window && Notification.permission === "granted") { const n = new Notification(title, { body, tag: id }); n.onclick = () => { window.focus(); openChat(id); }; }
   beep();
 }
-async function refreshState() { state = await api("/api/state"); state.ready = true; applyRoot(); applyRole(); renderSide(); }
+// When each task last had news. What was asked of the server before that is older than what is already here.
+const liveAt = new Map();
+function keepLive(list, now, since) {
+  const newer = (id) => liveAt.get(id) > since, out = list.filter((c) => !newer(c.id));
+  return [...out, ...now.filter((c) => newer(c.id)).map((c) => ({ ...list.find((x) => x.id === c.id), ...c }))];
+}
+async function refreshState() {
+  const since = performance.now(), s = await api("/api/state");
+  s.chats = keepLive(s.chats, state.chats || [], since); state = s; state.ready = true; applyRoot(); applyRole(); applyPages(); renderSide(); }
 
 const handed = (c) => JSON.stringify([c?.delivery?.prs?.map((p) => p.url + p.state), c?.delivery?.ticket?.status]);
 const es = new EventSource("/api/events");
@@ -48,7 +56,10 @@ es.onmessage = (ev) => {
     if (a) { (a.steps ||= []).push(msg.step); changedRows.add(msg.agentId); queueChatPaint(); }
     return;
   }
+  if (msg.type === "signals") { msg.project ? signalsChanged(msg.project, msg.signals) : loadSignals(); return; }
   const { chat, entry, update } = msg;
+  if (!chat) return; // something newer than this page
+  liveAt.set(chat.id, performance.now());
   const i = state.chats.findIndex((c) => c.id === chat.id);
   // The task opened a PR or its ticket moved: the Jira and GitHub tabs show it at once.
   if (i >= 0 && !chat.archived && sideChat()?.project === chat.project && handed(state.chats[i]) !== handed(chat)) { setTimeout(() => { refreshJira(true); refreshGh(true); }); }
@@ -72,7 +83,8 @@ es.onmessage = (ev) => {
     if (update) { const t = current.log.find((x) => x.id === update.id); if (t) { Object.assign(t, update); changedRows.add(update.id); } }
     queueChatPaint();
   }
-  clearTimeout(es._t); es._t = setTimeout(renderSide, 150);
+  // Not put off with each change: with a task writing all the time, the others would never be drawn again.
+  es._t ||= setTimeout(() => { es._t = 0; renderSide(); }, 150);
 };
 es.onerror = () => toast(L("alerts.lost_connection_panel_retrying"), 4000, "warning");
 

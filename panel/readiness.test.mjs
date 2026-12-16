@@ -6,6 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import * as quality from "./quality.mjs";
 import {
+  approvers,
   QUALITY_MARKER, isReadyText, lastStatusChange, readyComment, ciSummary, parseQualityComment, devChecks, verdict,
   createReadiness, allMerged, readyForQa, compact, findPlaywright, testingTools,
 } from "./readiness.mjs";
@@ -300,4 +301,11 @@ test("the QA queue: ready for QA without a PR stays, code review only with its P
   const { ready, waiting } = await rd.splitForQa([{ key: "UM-1", summary: "a" }, { key: "UM-2", summary: "b" }, { key: "UM-9", summary: "c" }], { repos: ["acme/web"] });
   assert.deepEqual(ready.map((i) => [i.key, i.prs.map((p) => p.number)]), [["UM-1", [7]]]);
   assert.deepEqual(waiting.map((i) => i.key), ["UM-2", "UM-9"]);
+});
+
+test("approvers: each reviewer's last say counts, and a comment doesn't take back an approval", () => {
+  const r = (login, state) => ({ author: { login }, state });
+  assert.deepEqual(approvers([r("ana", "APPROVED"), r("bo", "CHANGES_REQUESTED"), r("ana", "COMMENTED"), r("cy", "APPROVED"), r("cy", "CHANGES_REQUESTED"), r("bo", "APPROVED")]), ["ana", "bo"]);
+  assert.deepEqual(approvers([r("ana", "APPROVED"), r("ana", "DISMISSED")]), []);
+  assert.deepEqual(approvers(undefined), []);
 });

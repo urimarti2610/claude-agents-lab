@@ -5,12 +5,15 @@ import { broadcast } from "./events.mjs";
 import { ghCache } from "./gh.mjs";
 import { dependabotAlerts, localRepos } from "./github.mjs";
 import { REV_HIDDEN_FILE, isHiddenReview, revHidden, reviewRequests } from "./reviews.mjs";
+import { myRole } from "./teams.mjs";
 import { readJSON, writeJSON } from "./util.mjs";
 
 // Background sweep: new Dependabot alerts in any project repo reach the page as a notification.
 const SEC_SEEN_FILE = path.join(DATA, "security-seen.json");
 const secSeen = readJSON(SEC_SEEN_FILE, {}); // repo -> [alert numbers already shown]
+const product = () => myRole() === "pm"; // product gets no notice of GitHub's: nothing is read until the role changes
 export async function securitySweep() {
+  if (product()) return;
   for (const [name, , r] of await localRepos()) {
     const p = { name };
     const sec = await dependabotAlerts(r.repo);
@@ -28,6 +31,7 @@ export async function securitySweep() {
 const REV_SEEN_FILE = path.join(DATA, "reviews-seen.json");
 let revSeen = readJSON(REV_SEEN_FILE, null); // [urls already shown], null before the first sweep
 export async function reviewSweep() {
+  if (product()) return;
   const list = await reviewRequests();
   ghCache.set("reviews", { t: Date.now(), data: list });
   const seen = new Set(revSeen || []);

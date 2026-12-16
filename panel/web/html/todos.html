@@ -1,0 +1,13 @@
+<main id="pageTodos" class="page" hidden aria-labelledby="tdTitle">
+  <div class="td-page">
+    <header class="td-top">
+      <div><h1 id="tdTitle">{{todos.title}}</h1><p id="tdSum" aria-live="polite"></p></div>
+      <div class="td-links">
+        <button type="button" class="btn" id="tdArch"><span data-oct="archive"></span><span id="tdArchLbl"></span></button>
+        <button type="button" class="btn" id="tdImport"><span data-oct="terminal"></span>{{todos.import}}</button></div>
+    </header>
+    <div id="tdGrid" class="td-grid"></div>
+    <div id="tdEmpty" class="td-empty" hidden><h2>{{todos.empty}}</h2><p>{{todos.empty_help}}</p>
+      <button type="button" class="btn primary" id="tdFolder">{{todos.choose_folder}}</button></div>
+  </div>
+</main>

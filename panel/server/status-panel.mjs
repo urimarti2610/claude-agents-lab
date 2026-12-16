@@ -7,7 +7,7 @@ import { projectRepos } from "./github.mjs";
 import { L } from "./i18n.mjs";
 import { jiraApi, jiraCache, jiraConfig, jiraLinks } from "./jira-core.mjs";
 import { projectContext, sharedDoc } from "./project-context.mjs";
-import { qaByPrs } from "./qa-panel.mjs";
+import { jiraReady, qaByPrs } from "./qa-panel.mjs";
 import { docEpics } from "./teams.mjs";
 import { short } from "./util.mjs";
 
@@ -74,8 +74,12 @@ export async function prepareStatus(project, action) {
   return { id: w.id, text: w.text, title: short(`${L(a.title)} · ${project}`, 80) };
 }
 
-// A PR was merged from the panel: its issue goes where the team's workflow says, or stays with a note (jira.mjs, merged).
-export async function jiraMerged(issueKey) {
+// A PR of the issue was merged from the panel: once none of its PRs is still open, the issue goes where the team's
+// workflow says, or stays with a note (jira.mjs, merged). Its PRs unknown (GitHub down): as before, by the one merged.
+export async function jiraMerged(project, issueKey) {
   const cfg = jiraConfig();
-  return cfg && JIRA_ISSUE_RE.test(issueKey) ? jiraApi.merged(cfg, issueKey) : {};
+  if (!cfg || !JIRA_ISSUE_RE.test(issueKey)) return {};
+  const open = ((await jiraReady(project, [issueKey], true).catch(() => ({})))[issueKey]?.prs || []).filter((p) => p.state === "OPEN");
+  if (open.length) return { status: null, note: L("jira.k_waits_prs", { k: issueKey, p: open.map((p) => `${String(p.repo).split("/").pop()}#${p.number}`).join(", ") }) };
+  return jiraApi.merged(cfg, issueKey);
 }

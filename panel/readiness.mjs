@@ -198,6 +198,12 @@ export function verdict({ status = "", category = "", stage = "", past = false, 
 // People's comments on a PR: its conversation (without the panel's quality report) and the reviews that say something.
 export const prComments = (v) => (v?.comments || []).filter((c) => !String(c.body || "").trimStart().startsWith(QUALITY_MARKER)).length
   + (v?.reviews || []).filter((r) => String(r.body || "").trim()).length;
+// Who approves it now: each reviewer's last say (a comment doesn't take back an approval), and it was "approved".
+export function approvers(reviews = []) {
+  const last = new Map();
+  for (const r of reviews || []) if (r?.author?.login && r.state !== "COMMENTED" && r.state !== "PENDING") last.set(r.author.login, r.state);
+  return [...last].filter(([, st]) => st === "APPROVED").map(([who]) => who);
+}
 
 // ---------- gathering the signals, batched ----------
 const prState = (s) => ({ DECLINED: "CLOSED" })[String(s || "").toUpperCase()] || String(s || "").toUpperCase() || "?";
@@ -259,7 +265,7 @@ export function createReadiness({ search, devPrs = async () => ({ prs: [] }), fl
           p.checks = devChecks(v?.comments, p.head);
           // For the dev's view: what reviewers said and whether it merges cleanly.
           p.review = v?.reviewDecision || ""; p.conflicts = v?.mergeable === "CONFLICTING";
-          p.comments = prComments(v);
+          p.comments = prComments(v); p.approvals = approvers(v?.reviews);
         } catch (e) { p.error = String(e.message || e).slice(0, 200); }
       }));
       // With the team's workflow, its own statuses say whether it's QA's turn; else the name does.
@@ -268,7 +274,7 @@ export function createReadiness({ search, devPrs = async () => ({ prs: [] }), fl
       out.set(key, {
         key, status, category, stage: open && FOR_QA.has(kind) ? kind : "", past: open && ["qa", "deploy", "verify"].includes(kind), inQa: open && kind === "qa", statusSince: since,
         comment: readyComment(f.comment?.comments, since),
-        prs: prs.map(({ repo, number, title, state, url, branch, draft, head, mergedAt, ci, checks, review, conflicts, comments, error }) => ({ repo, number, title, state, url, branch, draft, head, mergedAt, ci, checks: checks || null, review, conflicts, comments, error })),
+        prs: prs.map(({ repo, number, title, state, url, branch, draft, head, mergedAt, ci, checks, review, conflicts, comments, approvals, error }) => ({ repo, number, title, state, url, branch, draft, head, mergedAt, ci, checks: checks || null, review, conflicts, comments, approvals: approvals || [], error })),
       });
     });
     return out;

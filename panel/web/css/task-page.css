@@ -19,6 +19,7 @@
   #heroProject { color: var(--accent); white-space: nowrap; }
   .crumbs .sep { color: var(--fg-muted); }
   #title { font: inherit; font-weight: 600; color: var(--fg); border: 1px solid transparent; border-radius: var(--radius); background: transparent; padding: 0 6px; margin-left: -6px; min-width: 0; flex: 1; }
+  textarea#title { display: block; resize: none; overflow: hidden; white-space: nowrap; }
   #title:hover { border-color: var(--border); }
   #title:focus { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: -1px; }
   .actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }

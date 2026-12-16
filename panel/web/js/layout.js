@@ -13,6 +13,7 @@ function applyCols() {
   $("#mainWrap").classList.toggle("noterm", !!max);
   $("#main").classList.toggle("nochat", wide && !shown("chat", "panelChat"));
   if (wide) $("#scroller").classList.toggle("noside", !shown("right", "panelRight"));
+  for (const b of [$("#stopBtn"), $("#consoleBtn"), $("#chatBtn"), $("#panelBtn")]) if (!b.hasAttribute("aria-label")) b.setAttribute("aria-label", b.querySelector(".lbl").textContent); // some heads show only the icon
   $("#sideToggle").setAttribute("aria-pressed", String(shown("side", "panelSide")));
   if (wide) $("#panelBtn").setAttribute("aria-pressed", String(shown("right", "panelRight")));
   for (const b of document.querySelectorAll(".colmax")) {
@@ -33,7 +34,7 @@ const setSide = (open) => setCol("panelSide", open);
 function setRight(open) {
   if (narrow.matches) {
     $("#scroller").classList.toggle("drawer", open);
-    $("#scroller").style.setProperty("--sc-top", $("#scroller").getBoundingClientRect().top + "px");
+    $("#scroller").style.setProperty("--sc-top", (document.body.dataset.page === "proyecto" ? $("#main") : $("#scroller")).getBoundingClientRect().top + "px");
     $("#panelBtn").setAttribute("aria-pressed", String(open));
     return;
   }
@@ -44,8 +45,8 @@ $("#panelBtn").onclick = () => setRight(narrow.matches ? !$("#scroller").classLi
 narrow.addEventListener("change", () => { $("#scroller").classList.remove("drawer"); colMax = null; if (narrow.matches) setRight(false); applyCols(); });
 $("#sbClose").onclick = () => setRight(false);
 $("#sideHide").onclick = () => setSide(false);
-$("#chatHide").onclick = () => setCol("panelChat", false);
-$("#chatBtn").onclick = () => setCol("panelChat", true);
+$("#chatHide").onclick = () => { setCol("panelChat", false); $("#chatBtn").focus(); };
+$("#chatBtn").onclick = () => { setCol("panelChat", true); $("#text").focus(); };
 for (const b of document.querySelectorAll(".colmax")) b.onclick = () => { colMax = colMax === b.dataset.col ? null : b.dataset.col; applyCols(); };
 
 // Widths: the grip sits on the column's inner edge. Arrows move it, double click goes back to the default width.

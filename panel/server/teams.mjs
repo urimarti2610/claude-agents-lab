@@ -194,7 +194,8 @@ export async function contextSweep() {
   for (const [project, url] of Object.entries(panelConfig.sharedDoc || {})) await projectContext.sync(project, url).catch(() => {});
 }
 // Setting up a workspace from its document: the folder name, what is already cloned somewhere, and the clone itself.
-export const ROLES = new Set(["dev", "qa", "em", "pm"]);
+// "solo": someone on their own with several projects. Not a team role: it gets the skills for everyone, and no other.
+export const ROLES = new Set(["dev", "qa", "em", "pm", "solo"]);
 // The team's board (Preferences → Equipo): where triage looks. Defaults to nothing until someone picks it.
 export const teamBoard = () => (BOARD_ID_RE.test(String(panelConfig.teamBoard?.id || "")) ? panelConfig.teamBoard : null);
 // The board a team's document gives, on this person's own Jira site only. A project uses its team's, else the one above.

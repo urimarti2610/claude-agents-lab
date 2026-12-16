@@ -9,10 +9,13 @@ import { LANGS, L, setUiLang } from "./i18n.mjs";
 import { chats } from "./chats.mjs";
 import { readBody, sendJSON } from "./http.mjs";
 import * as app from "./routes/app.mjs";
+import * as camino from "./routes/camino.mjs";
 import * as draft from "./routes/draft.mjs";
 import * as files from "./routes/static.mjs";
 import * as github from "./routes/github.mjs";
 import * as jira from "./routes/jira.mjs";
+import * as projectInfo from "./routes/project-info.mjs";
+import * as signals from "./routes/signals.mjs";
 import * as taskFolder from "./routes/task-folder.mjs";
 import * as taskSettings from "./routes/task-settings.mjs";
 import * as taskTalk from "./routes/task-talk.mjs";
@@ -20,7 +23,7 @@ import * as tasks from "./routes/tasks.mjs";
 import * as team from "./routes/team.mjs";
 import * as tools from "./routes/tools.mjs";
 
-const MODULES = [app, tasks, taskTalk, taskSettings, taskFolder, tools, github, jira, team, draft, files];
+const MODULES = [app, tasks, taskTalk, taskSettings, taskFolder, tools, github, jira, team, draft, signals, projectInfo, camino, files];
 
 // One table out of every module's. The same path twice is a mistake, so it stops the server from starting.
 export function merge(modules, kind) {

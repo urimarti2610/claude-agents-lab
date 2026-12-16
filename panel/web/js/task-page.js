@@ -42,7 +42,7 @@ function histStep(d) {
 
 // The conversation follows its end while new text arrives, until the user scrolls up;
 // scrolling back to the end (or "Ir al final") follows again.
-let follow = true, userScrollAt = 0;
+let follow = true, userScrollAt = -Infinity; // not 0: in the page's first second that would count as a scroll of yours
 function toEnd() { const sc = $("#scroller"); sc.scrollTop = sc.scrollHeight; }
 function updToBottom() {
   const sc = $("#scroller"), gap = sc.scrollHeight - sc.scrollTop - sc.clientHeight;
@@ -59,7 +59,7 @@ new ResizeObserver(() => { if (follow) toEnd(); }).observe($("#log"));
 new ResizeObserver(() => { if (follow) toEnd(); }).observe($("#scroller"));
 // The right panel scrolls on its own, as tall as the conversation's visible area.
 new ResizeObserver(([e]) => $("#scroller").style.setProperty("--sc-h", e.contentRect.height + "px")).observe($("#scroller"));
-$("#toBottom").onclick = () => { follow = true; userScrollAt = 0; const sc = $("#scroller"); sc.scrollTo({ top: sc.scrollHeight, behavior: "smooth" }); };
+$("#toBottom").onclick = () => { follow = true; userScrollAt = -Infinity; const sc = $("#scroller"); sc.scrollTo({ top: sc.scrollHeight, behavior: "smooth" }); };
 
 // Opening another task: right away, drop what the side panel shows of the previous one (another project's Jira,
 // another repo's GitHub, its context and tokens) instead of leaving it there until the new data arrives.
@@ -85,7 +85,7 @@ function openProject(p) {
   saveDraft();
   sideSwitching({ id: "project:" + p, project: p });
   $("#sbDetails").setAttribute("aria-busy", "false");
-  current = null; projView = p; location.hash = "";
+  current = null; projView = p; pageOpened(p); location.hash = pageNow.name === "proyecto" ? "p/" + encodeURIComponent(p) : "";
   $("#composer").classList.remove("archived"); $("#archBar").hidden = true; // left by a task just archived
   closeGitMenu(); renderAgentsSide(); // the dock and the "Subagentes" list belonged to the task left behind
   if (termUI.open) { $("#termPane").hidden = true; $("#mainWrap").classList.remove("withTerm"); }
@@ -107,13 +107,17 @@ function closeFolder(p) {
 async function openChat(id) {
   if (attention.delete(id)) renderSide();
   if (current?.id !== id) saveDraft();
-  const switching = current?.id !== id;
+  const switching = current?.id !== id; let opened;
   if (switching) sideSwitching(state.chats.find((c) => c.id === id));
-  try { current = await api(`/api/chats/${id}?tail=${LOG_TAIL}`); }
+  try {
+    // News that arrived while it was being read are not in it: once more, and then the last known status counts.
+    for (let i = 0, since; i < 3 && !(since && !(liveAt.get(id) > since)); i++) { since = performance.now(); opened = await api(`/api/chats/${id}?tail=${LOG_TAIL}`); }
+    current = opened;
+  }
   catch (e) { $("#sbDetails").setAttribute("aria-busy", "false"); if (current) { refreshJira(); refreshGh(); refreshProject(); } return toast(e.message, "error"); }
   $("#sbDetails").setAttribute("aria-busy", "false");
   location.hash = id;
-  projView = null; $("#main").classList.remove("projmode");
+  projView = null; $("#main").classList.remove("projmode"); pageOpened(current.project);
   $("#welcome").hidden = true; $("#main").hidden = false;
   setTab("conv"); renderChat(true); renderSide(); refreshRepos(); refreshJira(); refreshGh(); refreshProject(); loadDraft(); updToBottom(); $("#text").focus();
   if (termUI.open) { $("#termPane").hidden = false; $("#mainWrap").classList.add("withTerm"); $("#consoleBtn").setAttribute("aria-pressed", "true"); termEnsure(); termAttach(); }

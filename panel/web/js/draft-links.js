@@ -56,7 +56,7 @@ async function openFromHash(id) {
 }
 window.addEventListener("hashchange", () => {
   if (location.hash.startsWith(DRAFT_LINK)) return void importDrafts();
-  openFromHash(location.hash.slice(1));
+  if (!pageFromHash(location.hash)) openFromHash(location.hash.slice(1));
 });
 
 // Self-update when the app opens: if main has something new, pull it and restart the server, with the window covered meanwhile.

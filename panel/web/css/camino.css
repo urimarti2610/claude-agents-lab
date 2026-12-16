@@ -1,0 +1,162 @@
+  /* the ticket's path (package F): classes start with .cm- */
+  /* Each role has its colour here: it says whose stretch it is, never how something is going. */
+  #pageCamino { --cm: #7a45d6; --cm-bg: #f5efff; container: cm / inline-size; }
+  body[data-role="dev"] #pageCamino { --cm: #0969da; --cm-bg: #eaf5ff; }
+  body[data-role="qa"] #pageCamino { --cm: #136f78; --cm-bg: #e3f6f6; }
+  body[data-role="pm"] #pageCamino { --cm: #b02f7c; --cm-bg: #fff0f8; }
+  @media (prefers-color-scheme: dark) {
+    #pageCamino { --cm: #b795fa; --cm-bg: #211a35; }
+    body[data-role="dev"] #pageCamino { --cm: #58a6ff; --cm-bg: #0f2136; }
+    body[data-role="qa"] #pageCamino { --cm: #4cc3cc; --cm-bg: #0c2629; }
+    body[data-role="pm"] #pageCamino { --cm: #f283bf; --cm-bg: #301827; }
+  }
+  .cm-page { min-height: 100%; --cm-x: 32px; }
+  .cm-head { background: var(--cm-bg); padding: 28px var(--cm-x) 0; --cm-soft: color-mix(in srgb, var(--fg) 76%, var(--cm-bg)); }
+  .cm-top { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 16px 24px; }
+  .cm-say { min-width: min(100%, 300px); flex: 1; }
+  .cm-say h1 { margin: 0; font-size: 26px; line-height: 1.25; font-weight: 600; letter-spacing: -.012em; text-wrap: balance; }
+  .cm-say p { margin: 4px 0 0; color: var(--cm-soft); font-variant-numeric: tabular-nums; }
+  .cm-say p:empty { display: none; }
+  .cm-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .cm-tools p { margin: 0 8px 0 0; color: var(--cm-soft); }
+  .cm-tools p:empty { display: none; }
+  /* one tab per project, at the very top, when there is more than one */
+  .cm-strip { display: flex; align-items: center; height: 41px; padding: 0 var(--cm-x); border-bottom: 1px solid var(--border-muted); background: var(--canvas); }
+  .cm-strip .pj-scroll { flex: 1; }
+  .cm-strip .pj-one[aria-current] { background: var(--cm-bg); border-color: color-mix(in srgb, var(--cm) 45%, var(--border)); }
+  .cm-strip .pj-one:focus-visible { outline-color: var(--cm); }
+  .cm-of { margin: 16px 0 -14px; font-weight: 600; font-size: 13px; overflow-wrap: anywhere; }
+
+  /* the path: one piece per status, as many as the document says */
+  .cm-path { display: grid; grid-template-columns: repeat(var(--n), minmax(112px, 1fr)); gap: 4px; margin-top: 22px; }
+  .cm-step { font: inherit; text-align: left; color: var(--cm-soft); background: color-mix(in srgb, var(--fg) 6%, var(--cm-bg)); border: 0; padding: 10px 12px; min-width: 0; min-height: 66px; cursor: pointer;
+    display: flex; flex-direction: column; justify-content: space-between; gap: 4px; transition: background-color .15s ease-out; }
+  .cm-step:first-child { border-radius: 8px 0 0 8px; } .cm-step:last-child { border-radius: 0 8px 8px 0; } .cm-step:only-child { border-radius: 8px; }
+  .cm-step > span { font-size: 13px; line-height: 1.35; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .cm-step > b { font-size: 16px; font-weight: 600; color: var(--fg); display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .cm-step:hover { background: color-mix(in srgb, var(--fg) 11%, var(--cm-bg)); }
+  .cm-step.mine, .cm-step.mine > b { background: var(--cm); color: var(--canvas); }
+  .cm-step.mine:hover, .cm-step.mine:hover > b { background: color-mix(in srgb, var(--cm) 88%, var(--fg)); }
+  .cm-step[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--fg); }
+  .cm-step.mine[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--cm), inset 0 0 0 4px var(--canvas); }
+  .cm-step:focus-visible { outline: 2px solid var(--fg); outline-offset: -4px; }
+  .cm-step.mine:focus-visible { outline-color: var(--canvas); }
+  /* With a ticket open the head keeps everything in little room; of several paths, only the ticket's. */
+  .cm-page.tight .cm-head { padding-top: 10px; }
+  .tight .cm-top { align-items: center; flex-wrap: nowrap; gap: 6px 16px; } .tight .cm-say { min-width: 0; } .cm-page.tight .cm-say h1 { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .tight #cmSub, .tight .cm-of, .tight .cm-route.other { display: none; }
+  .tight .cm-tools .btn, .tight .cm-tools .input { min-height: 28px; padding-block: 2px; font-size: 13px; }
+  .cm-page.tight .cm-tools { width: auto; flex-wrap: nowrap; flex: none; } .tight #cmNew { white-space: nowrap; }
+  @container cm (max-width: 1000px) { .tight #cmSprint { display: none; } }
+  .tight .cm-path { margin-top: 8px; }
+  .tight .cm-step { flex-direction: row; align-items: center; min-height: 38px; padding: 3px 8px; gap: 6px; }
+  .tight .cm-step > span { font-size: 12px; line-height: 1.25; -webkit-line-clamp: 2; } .tight .cm-step > b { font-size: 14px; flex: none; }
+  .tight .cm-tabs { margin-top: 2px; } .tight .cm-tabs [role="tab"] { padding: 7px 0 8px; font-size: 13px; }
+  .cm-bad { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: var(--danger); }
+
+  .cm-tabs { display: flex; gap: 28px; margin-top: 18px; overflow-x: auto; scrollbar-width: none; }
+  .cm-tabs::-webkit-scrollbar { display: none; }
+  .cm-tabs [role="tab"] { font: inherit; font-weight: 500; flex: none; white-space: nowrap; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--cm-soft); padding: 10px 0 11px; cursor: pointer; }
+  .cm-tabs [role="tab"]:hover { color: var(--fg); border-bottom-color: color-mix(in srgb, var(--cm) 40%, transparent); }
+  .cm-tabs [role="tab"][aria-selected="true"] { color: var(--cm); border-bottom-color: var(--cm); font-weight: 600; }
+  .cm-tabs [role="tab"]:focus-visible { outline-color: var(--cm); border-radius: 6px; }
+
+  /* an error of Jira's, or where the steps come from when there is no document */
+  #cmNotes:not(:empty) { display: grid; gap: 8px; padding: 16px var(--cm-x) 0; }
+  .cm-note { margin: 0; color: var(--fg); font-size: 13px; padding: 10px 14px; border-radius: 8px; background: var(--canvas-subtle); overflow-wrap: anywhere; }
+  .cm-note.bad { display: flex; align-items: center; gap: 10px; background: var(--danger-subtle); }
+  .cm-note.bad > svg { color: var(--danger); } .cm-note.bad p { margin: 0; flex: 1; min-width: 0; }
+  .cm-note > summary { cursor: pointer; border-radius: 4px; }
+  .cm-note > div { max-width: 78ch; padding: 8px 0 4px; }
+  .cm-note > div > p { margin: 0 0 8px; }
+  .cm-note pre { margin: 0 0 12px; font: 12px/1.5 var(--mono); white-space: pre-wrap; }
+  .cm-note .proempty { max-width: none; border: 0; padding: 12px 0 0; }
+  .cm-links { display: flex; flex-wrap: wrap; gap: 8px; }
+
+  /* my stretch: what waits on the left, the ticket or how the project is doing on the right */
+  .cm-mio { display: grid; grid-template-columns: 352px minmax(0, 1fr); align-items: start; }
+  .cm-side { padding: 20px 8px 64px 20px; min-width: 0; }
+  .cm-find { display: flex; gap: 8px; padding: 0 4px 12px 12px; }
+  .cm-find .input { flex: 1; min-width: 0; }
+  .cm-find .btn[aria-pressed="true"] { color: var(--cm); border-color: color-mix(in srgb, var(--cm) 45%, var(--border)); background: var(--cm-bg); }
+  .cm-group + .cm-group, .cm-none + .cm-group, .cm-clear + .cm-group { margin-top: 8px; }
+  .cm-group > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 6px; }
+  .cm-group > summary::-webkit-details-marker { display: none; }
+  .cm-group > summary:hover { background: var(--row-hover); }
+  .cm-group > summary > svg { color: var(--fg-muted); transition: transform .15s ease-out; }
+  .cm-group[open] > summary > svg { transform: rotate(90deg); }
+  .cm-group h2 { margin: 0; font-size: 14px; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+  .cm-group .counter { margin-left: auto; }
+  .cm-group.attention .counter { background: var(--attention-subtle); color: var(--attention); }
+  .cm-group.danger .counter { background: var(--danger-subtle); color: var(--danger); }
+  .cm-hint { margin: 0 12px 6px 36px; font-size: 13px; color: var(--fg-muted); overflow-wrap: anywhere; }
+  .cm-item { font: inherit; color: inherit; width: 100%; text-align: left; cursor: pointer; background: none; border: 1px solid transparent; border-radius: 8px; padding: 9px 11px;
+    display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 10px; align-items: start; transition: background-color .15s ease-out; }
+  .cm-item:hover { background: var(--row-hover); }
+  .cm-item[aria-current] { background: var(--cm-bg); border-color: color-mix(in srgb, var(--cm) 45%, var(--border)); }
+  .cm-item:focus-visible, .cm-card:focus-visible { outline-color: var(--cm); }
+  .cm-icon { padding-top: 2px; }
+  .cm-text { display: grid; gap: 2px; min-width: 0; }
+  .cm-name { font-weight: 500; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .cm-why { font-size: 13px; color: var(--fg-muted); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-variant-numeric: tabular-nums; }
+  .cm-item[aria-current] .cm-why { color: color-mix(in srgb, var(--fg) 76%, var(--cm-bg)); }
+  .cm-item.needs .cm-why { color: var(--attention); } .cm-item .cm-why.bad { color: var(--danger); }
+  .cm-item .identicon { margin-top: 1px; }
+  .cm-more, .cm-clear { padding: 6px 12px 6px 38px; font-size: 13px; } .cm-clear { padding-left: 12px; display: inline-flex; gap: 6px; align-items: center; }
+  .cm-none { margin: 0; padding: 8px 12px 12px; color: var(--fg-muted); overflow-wrap: anywhere; }
+  .cm-detail { min-width: 0; padding: 24px var(--cm-x) 80px 32px; }
+  .cm-back { display: none; align-items: center; gap: 4px; margin: 0 0 12px; padding: 4px 0; } .cm-back svg { transform: rotate(180deg); }
+
+  /* how the project is doing: the sections of the Proyecto tab, two abreast when they fit */
+  .cm-howhead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 16px; }
+  .cm-howhead h2 { margin: 0 auto 0 0; font-size: 18px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+  .cm-how { columns: 2 400px; column-gap: 20px; max-width: 1320px; }
+  .cm-how > * { break-inside: avoid; margin-bottom: 14px; }
+  .cm-how .pvbox > summary { padding: 10px 14px; font-size: 14px; } .cm-how .pvbody { padding-inline: 14px; }
+  .cm-how .esacts { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+  .cm-for { display: flex; align-items: center; gap: 8px; font-weight: 500; } .cm-for .input { min-width: 0; max-width: 100%; }
+  .cm-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .cm-start { max-width: 62ch; } .cm-start h2 { margin: 0; font-size: 18px; overflow-wrap: anywhere; } .cm-start > p { margin: 4px 0 0; color: var(--fg-muted); }
+  .cm-start ol { margin: 20px 0 0; padding-left: 20px; display: grid; gap: 22px; } .cm-start h3 { margin: 0; font-size: 14px; } .cm-start li p { margin: 2px 0 10px; color: var(--fg-muted); }
+  .cm-start .cm-for { margin-bottom: 8px; }
+
+  /* the whole path: a column per status */
+  .cm-board { display: grid; grid-template-columns: repeat(var(--n), minmax(158px, 1fr)); gap: 10px; align-items: start; overflow-x: auto; padding: 24px var(--cm-x) 64px; }
+  .cm-all .cm-of { margin: 20px var(--cm-x) -12px; }
+  .cm-col { background: var(--canvas-subtle); border-radius: 10px; padding: 12px 6px 6px; min-height: 160px; min-width: 0; }
+  .cm-col.mine { background: var(--cm-bg); }
+  .cm-col h2 { margin: 0; padding: 0 8px 10px; font-size: 13px; font-weight: 600; display: flex; justify-content: space-between; gap: 8px; overflow-wrap: anywhere; } .cm-col h2 span { font-weight: 500; }
+  .cm-card { font: inherit; color: inherit; width: 100%; text-align: left; cursor: pointer; display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--border-muted); border-radius: 8px; background: var(--canvas); transition: border-color .15s ease-out; }
+  .cm-card + .cm-card { margin-top: 6px; }
+  .cm-card:hover { border-color: var(--fg-muted); }
+  .cm-cardtop { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--fg-muted); } .cm-cardtop .identicon { margin-left: auto; }
+  .cm-card .cm-name { -webkit-line-clamp: 3; }
+  .cm-who { font-size: 13px; color: var(--fg-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cm-warn { font-size: 13px; color: var(--attention); display: flex; gap: 6px; align-items: center; }
+  .cm-all .cm-none { padding: 24px var(--cm-x); }
+  .cm-norms { padding: 24px var(--cm-x) 80px; } #cmNormasFor:not(:empty) { margin-bottom: 20px; }
+  .cm-tasks { padding: 24px var(--cm-x) 80px; } .cm-tasks .cm-links { margin-bottom: 20px; }
+
+  /* By the page's own width: the open task's conversation can take half of the window. */
+  .cm-path.before { --l: 28px; } .cm-path.after { --r: 28px; } /* it goes on that way */
+  .cm-path:is(.before, .after) { mask-image: linear-gradient(to right, transparent, #000 var(--l, 0px), #000 calc(100% - var(--r, 0px)), transparent); }
+  @container cm (max-width: 1000px) and (min-width: 681px) {
+    .cm-path { grid-template-columns: repeat(var(--n), minmax(74px, 1fr)); }
+    .cm-step { padding-inline: 7px 5px; } .cm-step > span { font-size: 12px; letter-spacing: -.01em; -webkit-line-clamp: 3; }
+  }
+  @container cm (max-width: 1000px) { .cm-mio { grid-template-columns: 300px minmax(0, 1fr); } .cm-detail { padding-left: 20px; } .cm-page { --cm-x: 24px; } .cm-side { padding-left: 12px; } }
+  @container cm (max-width: 760px) {
+    .cm-page { --cm-x: 16px; }
+    .cm-head { padding-top: 20px; } .cm-say h1 { font-size: 22px; }
+    .tight #cmNew { font-size: 0; gap: 0; } /* its icon */
+    .cm-tools { width: 100%; } .cm-tools p { width: 100%; }
+    .cm-strip .pj-name { max-width: 150px; }
+    .cm-path { margin-inline: calc(-1 * var(--cm-x)); padding-inline: var(--cm-x); scroll-padding-inline: var(--cm-x); } .cm-step { min-height: 62px; }
+    .cm-tabs { gap: 22px; margin-inline: calc(-1 * var(--cm-x)); padding-inline: var(--cm-x); }
+    .cm-mio { grid-template-columns: minmax(0, 1fr); }
+    .cm-side { padding: 16px 8px 0; } .cm-find { padding-inline: 8px; } .cm-find .input { font-size: 16px; }
+    .cm-detail { padding: 24px var(--cm-x) 64px; }
+    .cm-mio.opened .cm-side { display: none; } .cm-mio.opened .cm-detail { padding-top: 12px; } .cm-back:not([hidden]) { display: inline-flex; }
+    .cm-board { grid-template-columns: repeat(var(--n), 240px); padding-block: 16px 48px; }
+    .cm-item { padding-block: 11px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .cm-step, .cm-item, .cm-card, .cm-group > summary > svg { transition: none; } }

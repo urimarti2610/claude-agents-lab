@@ -32,7 +32,7 @@ function copilotBlock(project, repo, g, p, target) {
       }
     }
     if (st.state === "none" || (st.state === "done" && st.stale)) parts.push(askBtn(st.state === "done"));
-    if (st.reviewed && st.count && st.state === "done") {
+    if (target?.id && st.reviewed && st.count && st.state === "done") { // with no task, "Address comments" opens one
       const go = el("button", "btn sm"); go.type = "button"; go.append(oct("sparkle-fill"), document.createTextNode(L("common.let_claude_review")));
       go.title = L("copilot.hands_copilots_comments_x_fixes", { x: target.title || L("copilot.task") });
       go.onclick = async () => {

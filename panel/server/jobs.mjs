@@ -6,6 +6,7 @@ import { panelConfig } from "./config.mjs";
 import { busyChats, loadVersion, restartSelf, runUpdate, update } from "./update.mjs";
 import { CONTEXT_EVERY, contextSweep, loadMe, refreshProjectTeams } from "./teams.mjs";
 import { ACCOUNT_FILE, account, forgetAccount } from "./usage-plan.mjs";
+import { signalsSweep } from "./signals.mjs";
 import { reviewSweep, securitySweep } from "./sweeps.mjs";
 import { purgeWorktrees } from "./copies.mjs";
 import { purgeUploads } from "./files.mjs";
@@ -41,6 +42,8 @@ export function startJobs() {
   setInterval(() => reviewSweep().catch(() => {}), 5 * 60_000);
   setTimeout(() => securitySweep().catch(() => {}), 30_000);
   setInterval(() => securitySweep().catch(() => {}), 30 * 60_000);
+  setTimeout(() => signalsSweep().catch(() => {}), 20_000);
+  setInterval(() => signalsSweep().catch(() => {}), 5 * 60_000);
 }
 
 // Once the server listens.

@@ -149,7 +149,7 @@ refreshState().then(() => {
   for (const c of state.chats) lastStatus[c.id] = c.status;
   if (location.hash.startsWith(DRAFT_LINK)) return void importDrafts();
   if (!state.onboarded) openSetup();
-  openFromHash(location.hash.slice(1));
+  if (!pageFromHash(location.hash)) openFromHash(location.hash.slice(1));
 });
 // Every <select> opens our own list (see .selpop): same look in the desktop app (WebKitGTK) and in the browser.
 // The native select stays underneath, so its value, its change events and arrow keys on it work as before.

@@ -11,18 +11,23 @@ import { githubForProject, prDetail, projectRepo } from "../github.mjs";
 import { sendJSON } from "../http.mjs";
 import { L } from "../i18n.mjs";
 import { hideReview, reviewsWithProjects } from "../reviews.mjs";
+import { signalsSoon } from "../signals.mjs";
 import { jiraMerged } from "../status-panel.mjs";
+import { myRole } from "../teams.mjs";
 import { short } from "../util.mjs";
+
+const product = () => myRole() === "pm"; // sees nothing of GitHub, so it isn't even asked
 
 export const get = {
   async "/api/repos"({ res, url }) {
     const q = (k) => String(url.searchParams.get(k) || ""), chat = q("chat") ? chats.get(q("chat")) : null;
     if (q("chat") && !chat) return sendJSON(res, 404, { error: L("common.task_not_found") });
-    try { return sendJSON(res, 200, await repoBar(chat ? chat.project : q("project"), chat, q("repo"), url.searchParams.has("full"))); }
+    try { return sendJSON(res, 200, await repoBar(chat ? chat.project : q("project"), chat, q("repo"), url.searchParams.has("full") && !product())); }
     catch (e) { return sendJSON(res, 400, { error: short(e.message, 300) }); }
   },
   async "/api/gh"({ res, url }) {
     const project = String(url.searchParams.get("project") || "");
+    if (product()) return sendJSON(res, 200, { project, repo: "", repos: [] });
     try {
       return sendJSON(res, 200, await githubForProject(project, String(url.searchParams.get("repo") || ""), url.searchParams.has("fresh")));
     } catch (e) {
@@ -30,6 +35,7 @@ export const get = {
     }
   },
   async "/api/reviews"({ res }) {
+    if (product()) return sendJSON(res, 200, { reviews: [] });
     try { return sendJSON(res, 200, { reviews: await reviewsWithProjects() }); }
     catch (e) { return sendJSON(res, 200, { reviews: [], error: short(e.message, 300) }); }
   },
@@ -71,6 +77,7 @@ export const post = {
       if (!r) return sendJSON(res, 400, { error: L("github.project_no_github_repo") });
       const number = Number(body.number);
       const okNumber = Number.isInteger(number) && number > 0;
+      res.once("finish", () => { if (res.statusCode === 200) signalsSoon(project); }); // what the page with every project says of it
       if (parts[2] === "merge") {
         const method = String(body.method || "");
         if (!okNumber) return sendJSON(res, 400, { error: L("github.invalid_pr") });
@@ -85,7 +92,7 @@ export const post = {
         let jiraStatus = null, jiraNote = null, jiraError = null;
         const key = String(body.jiraKey || "");
         if (key && JIRA_ISSUE_RE.test(key)) {
-          try { const m = await jiraMerged(key); jiraStatus = m.status || null; jiraNote = m.note || null; } catch (e) { jiraError = short(e.message, 200); }
+          try { const m = await jiraMerged(project, key); jiraStatus = m.status || null; jiraNote = m.note || null; } catch (e) { jiraError = short(e.message, 200); }
         }
         for (const c of chats.values()) if (c.delivery?.prs?.some((p) => p.repo === r.repo && p.number === number)) handOver(c);
         return sendJSON(res, 200, { ok: true, jiraKey: key || null, jiraStatus, jiraNote, jiraError });

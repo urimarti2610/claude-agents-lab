@@ -292,8 +292,10 @@ by hand, it stays there.
 
 ## Closing the loop
 
-When you merge a PR from the [GitHub tab](github.md) and its title or branch names a Jira issue (`ABC-12`), the panel moves
-that issue on:
+When you merge a PR from the [GitHub tab](github.md) or from the ticket's page (its *PRs en GitHub* box shows each PR's
+state, who approved it, its comments and checks, and lets you mark it ready or merge it), and its title or branch names a
+Jira issue (`ABC-12`), the panel moves that issue on once none of its PRs is still open (with several, the last merge
+moves it):
 
 - With the team's workflow: as above.
 - Without one, to the first *done* status, unless the project has statuses that look like they come after the merge (QA,

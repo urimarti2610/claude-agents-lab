@@ -102,7 +102,8 @@ function qaSetupFor(project, fresh) {
 // With a Playwright config in the project: "Escribir el test e2e de este ticket" and "Ejecutar los e2e", next to "Probar (QA)".
 function qaE2eButtons(row, project, setup) {
   if (!setup?.playwright?.length || row.querySelector(".qr-e2e")) return;
-  let btns = row.querySelector(".jbtns");
+  const pop = row.querySelector(".jr-pop"); // the new pages: two more lines of its "···"
+  let btns = pop || row.querySelector(".jbtns");
   if (!btns) { btns = el("div", "jbtns"); row.append(btns); }
   const key = row.dataset.key, summary = row.querySelector(".jsum")?.textContent || "";
   const where = setup.playwright.map((x) => (x.repo ? `${x.repo}/` : "") + x.config).join(", ");
@@ -111,11 +112,11 @@ function qaE2eButtons(row, project, setup) {
     ["e2e-run", "play", "qa.run_e2e_tests", "qa.opens_task_where_claude_runs"],
   ]) {
     const t = linkedTask(project, (c) => c.qaKind === mode && jiraKeyOf(c) === key);
-    const b = el("button", "btn sm qr-e2e"); b.type = "button";
+    const b = el("button", pop ? "qr-e2e" : "btn sm qr-e2e"); b.type = "button";
     b.append(oct(icon), document.createTextNode(t && !t.archived ? L(mode === "e2e-write" ? "qa.open_e2e_test" : "qa.open_e2e_run") : L(label)));
     b.title = t && !t.archived ? L("qa.open_task_k", { k: key }) : L(help, { w: where });
     b.onclick = () => (t && !t.archived ? openLinked(t) : qaE2e({ key, summary }, b, mode));
-    btns.append(b);
+    if (pop) { b.addEventListener("click", () => { pop.parentNode.open = false; }); pop.lastChild.before(b); } else btns.append(b);
   }
 }
 // Testing skills or plugins switched off in this project: one line above the list, with a one-click enable.
