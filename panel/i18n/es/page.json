@@ -2034,6 +2034,7 @@
     "prs_refresh": "Actualizar",
     "prs_loading": "Mirando sus PRs en GitHub…",
     "prs_error": "No se pudieron leer sus PRs: {e}",
+    "prs_none": "Este ticket todavía no tiene PRs.",
     "prs_on_merge": "Cuando estén mergeadas todas sus PRs desde aquí, el panel la pasa a «{s}».",
     "pr_review": "Ver cambios",
     "pr_v_approved": "Aprobada",
