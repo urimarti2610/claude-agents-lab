@@ -298,6 +298,8 @@ function tkNowBox(v, s) {
   box.append(acts);
   if (tkMoving === ticket.key) box.append(tkMove(v, s, issue));
   if (v.tasks.length > 1) box.append(tkOthers(v));
+  // What people said on the ticket in Jira: read and answered here.
+  box.append(tkCmtBox("jira:" + ticket.key, "jira", ticket.key, L("ticket.jira_talk")));
   if (task) box.append(tkButton("whole", "tk-link tk-more", "", L("ticket.open_task"), () => { closeTicket(false); goPage("proyecto", { project, chat: task.id }); }));
   else box.append(tkForm("ask:" + ticket.key, L("ticket.ask_label", { k: ticket.key }), L("ticket.ask_place"), L("ticket.ask_send"), (text) =>
     startIn(project, `${text}\n\n${L("ticket.ask_about", { k: ticket.key, s: ticket.summary })} ${issue.url}`.trim(), { title: `${ticket.key} · ${ticket.summary}`.slice(0, 80) })));
@@ -314,92 +316,6 @@ function tkRepo({ project, ticket }, repos) {
   return sel;
 }
 // The Jira tab's own ways to start: they work on the project that is open, so it is, while they run.
-// ---- its PRs on GitHub: state, approvals, comments, checks, and what can be done with them from here ----
-const tkPrMem = new Map(); // "project|KEY" -> { t, data } of /api/jira/ticket, the PRs with what the panel can do with them
-let tkPrBusy = "";
-function tkPrData(project, key, fresh) {
-  const k = `${project}|${key}`, got = tkPrMem.get(k);
-  if (!fresh && (tkPrBusy === k || (got && Date.now() - got.t < 60_000))) return got?.data;
-  tkPrBusy = k;
-  api(`/api/jira/ticket?project=${encodeURIComponent(project)}&key=${encodeURIComponent(key)}${fresh ? "&fresh=1" : ""}`)
-    .then((r) => tkPrMem.set(k, { t: Date.now(), data: r }), (e) => tkPrMem.set(k, { t: Date.now(), data: { error: e.message } }))
-    .finally(() => { if (tkPrBusy === k) tkPrBusy = ""; if (ticketNow?.project === project && ticketNow.key === key) renderPages(); });
-  return got?.data;
-}
-let tkSpunAt = 0; // when "Refresh" was pressed: it spins for at least 700 ms, however quick GitHub is
-function tkSpin(b) { b.disabled = true; b.setAttribute("aria-busy", "true"); b.querySelector("svg")?.classList.add("spin"); }
-function tkPrBox(v) {
-  const { project, ticket } = v, r = tkPrData(project, ticket.key), prs = (r?.prs || []).filter((p) => p.state !== "CLOSED");
-  if (!r) return ticket.pr?.number ? el("p", "tk-quiet", L("ticket.prs_loading")) : null;
-  if (r.error && !prs.length) return el("p", "tk-quiet", L("ticket.prs_error", { e: r.error }));
-  if (!prs.length) return null;
-  const box = el("section", "tk-prs"), head = el("div", "tk-prs-head");
-  // Spins while GitHub answers (the button is made again when the answer comes, still spinning if it is not over).
-  const fresh = tkButton("prs-fresh", "btn sm", "sync", L("ticket.prs_refresh"), (b) => {
-    tkSpunAt = Date.now(); tkSpin(b); tkPrData(project, ticket.key, true);
-    setTimeout(() => { if (ticketNow?.project === project && ticketNow.key === ticket.key) renderPages(); }, 750);
-  });
-  if (tkPrBusy === `${project}|${ticket.key}` || Date.now() - tkSpunAt < 700) tkSpin(fresh);
-  head.append(el("h3", null, L("ticket.prs_title")), fresh);
-  box.append(head);
-  for (const p of prs) box.append(tkPr(v, p));
-  const merge = flowMem.get(project)?.data?.steps?.find((s) => s.panel === "merge");
-  if (merge && prs.some((p) => p.state === "OPEN")) box.append(el("p", "tk-quiet", L("ticket.prs_on_merge", { s: merge.name })));
-  return box;
-}
-function tkPr(v, p) {
-  const merged = p.state === "MERGED", row = el("div", "tk-pr"), top = el("div", "tk-pr-top");
-  const name = extLink(p.url, `${String(p.repo).split("/").pop()}#${p.number}`); name.title = p.repo;
-  top.append(gchip(merged ? "done" : p.draft ? "muted" : "ok", merged ? "git-merge" : p.draft ? "pencil" : "git-pull-request", L(merged ? "common.merged" : p.draft ? "common.draft_2" : "common.open")), name, el("span", "tk-pr-title", p.title || ""));
-  row.append(top);
-  if (!merged) {
-    const said = [];
-    if (p.approvals?.length) said.push(L("ticket.pr_approved_by", { p: p.approvals.join(", ") }));
-    else if (p.review === "CHANGES_REQUESTED") said.push(L("common.changes_requested"));
-    else said.push(L("ticket.pr_no_approvals"));
-    if (p.comments) said.push(L(p.comments === 1 ? "jira_prs.1_comment" : "jira_prs.n_comments", { n: p.comments }));
-    if (p.ci?.state === "failure") said.push(L("ticket.pr_ci_fail", { f: (p.ci.failed || []).join(", ") || p.ci.fail }));
-    else if (p.ci?.state === "pending") said.push(L("common.n_running", { n: p.ci.pending }));
-    else if (p.ci?.state === "success") said.push(L("ticket.pr_ci_ok"));
-    if (p.conflicts) said.push(L("jira_prs.conflicts"));
-    if (p.error) said.push(L("qa.no_data"));
-    row.append(el("p", "tk-pr-st", said.join(" · ")));
-    if (p.state === "OPEN" && p.gh && state.role !== "pm") row.append(tkPrActs(v, p));
-  }
-  return row;
-}
-function tkPrActs(v, p) {
-  const { project, ticket } = v, acts = el("div", "tk-acts"), body = { project, repo: p.gh.folder, number: p.number }, k = `${p.repo}#${p.number}`;
-  const done = (msg, warn) => { toast(msg, warn ? 8000 : 5000, warn ? "warning" : "success"); tkPrData(project, ticket.key, true); refreshCamino(true); };
-  if (p.draft) acts.append(tkButton("pr-ready:" + k, "btn sm", "eye", L("github.ready_review"), (b) => ghLock(b, L("github.ready_review"), async () => { await api("/api/gh/ready", body); done(L("github.n_ready_review", { n: p.number })); })));
-  else if (p.gh.methods.length && !p.conflicts) {
-    const method = p.gh.methods.includes(prefs.merge) ? prefs.merge : p.gh.methods[0];
-    const said = (r) => { const [msg, , kind] = mergeSaid(p.number, r); done(msg, kind !== "success" && kind !== "info"); };
-    if (p.autoMerge) { const on = gst("ok", "clock", L("github.auto_merge_on")); on.title = L("github.auto_merge_on_title"); acts.append(on); }
-    else if (p.behind) {
-      // The repo wants the branch up to date with its base: bring it in, and (if the repo allows) let GitHub merge it after.
-      acts.append(tkButton("pr-update:" + k, "btn sm", "sync", L("common.update_branch"), (b) => ghLock(b, L("common.update_branch"), async () => {
-        await api("/api/gh/update-branch", body); done(L("github.n_branch_updated", { n: p.number }));
-      })));
-      if (p.gh.autoMerge) acts.append(tkButton("pr-auto:" + k, "btn sm primary", "git-merge", L("github.update_auto_merge"), (b) => ghLock(b, L("github.update_auto_merge"), async () => {
-        said(await api("/api/gh/merge", { ...body, method, deleteBranch: true, auto: true, jiraKey: ticket.key }));
-      })));
-    } else {
-      const merge = armedButton(MERGE_LABEL[method], p.ci?.state === "failure" ? L("github.sure_there_red_checks") : L("github.confirm_m", { m: MERGE_LABEL[method].toLowerCase() }), () => ghLock(merge, L("github.merging"), async () => {
-        said(await api("/api/gh/merge", { ...body, method, deleteBranch: true, jiraKey: ticket.key }));
-      }), "btn sm" + (p.approvals?.length && p.ci?.state !== "failure" ? " primary" : ""));
-      merge.dataset.k = "pr-merge:" + k;
-      acts.append(merge);
-      // Checks still running: GitHub can merge it on its own once they pass.
-      if (p.gh.autoMerge && p.ci?.state === "pending") acts.append(tkButton("pr-auto:" + k, "btn sm", "clock", L("github.auto_merge"), (b) => ghLock(b, L("github.auto_merge"), async () => {
-        said(await api("/api/gh/merge", { ...body, method, deleteBranch: true, auto: true, jiraKey: ticket.key }));
-      })));
-    }
-  }
-  acts.append(extLink(p.url + "/files", L("ticket.pr_review"), "btn sm"));
-  return acts;
-}
-
 async function tkGive(fn, issue, btn) {
   const { project } = ticketNow, was = projView;
   if (!current) projView = project;

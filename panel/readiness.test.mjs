@@ -7,6 +7,7 @@ import path from "node:path";
 import * as quality from "./quality.mjs";
 import {
   approvers,
+  askingChanges,
   QUALITY_MARKER, isReadyText, lastStatusChange, readyComment, ciSummary, parseQualityComment, devChecks, verdict,
   createReadiness, allMerged, readyForQa, compact, findPlaywright, testingTools,
 } from "./readiness.mjs";
@@ -308,4 +309,6 @@ test("approvers: each reviewer's last say counts, and a comment doesn't take bac
   assert.deepEqual(approvers([r("ana", "APPROVED"), r("bo", "CHANGES_REQUESTED"), r("ana", "COMMENTED"), r("cy", "APPROVED"), r("cy", "CHANGES_REQUESTED"), r("bo", "APPROVED")]), ["ana", "bo"]);
   assert.deepEqual(approvers([r("ana", "APPROVED"), r("ana", "DISMISSED")]), []);
   assert.deepEqual(approvers(undefined), []);
+  assert.deepEqual(askingChanges([r("ana", "CHANGES_REQUESTED"), r("bo", "CHANGES_REQUESTED"), r("bo", "APPROVED"), r("ana", "COMMENTED")]), ["ana"]);
+  assert.deepEqual(askingChanges(undefined), []);
 });

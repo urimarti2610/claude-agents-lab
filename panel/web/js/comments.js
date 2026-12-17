@@ -137,11 +137,12 @@ async function cmtFill(body, x, fresh) {
     if (had && !fresh && !t.unread) t.keep = had; // the marks you saw the first time
     cmt.threads.set(x.id, t);
     if (body.isConnected) cmtDraw(body, x, t);
+    body.onThread?.(t); // whoever shows it elsewhere (a ticket's PR) updates its counts
     if (x.unread) {
       await api("/api/comments/read", { id: x.id });
       x.unread = 0; body.closest(".cmt-item")?.classList.remove("unread");
       const pill = body.closest(".cmt-item")?.querySelector(".cmt-pill"); if (pill) pill.replaceWith(el("span", "counter num", String(x.count)));
-      cmtPaint(false);
+      cmtPaint(false); body.onThread?.(t);
     }
   } catch (e) { if (!had) body.replaceChildren(el("div", "jnote", e.message)); else toast(e.message, "error"); }
 }
