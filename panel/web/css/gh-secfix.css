@@ -1,0 +1,20 @@
+  /* GitHub → Security: the card that fixes every alert, or a few groups at a time (gh-secfix.js). */
+  .gh-secfix { margin: 8px 0 12px; padding: 12px 14px; border: 1px solid var(--border-muted); border-radius: var(--radius); }
+  .gh-secfix-head { display: flex; align-items: center; gap: 8px; }
+  .gh-secfix-head .oct { color: var(--accent); flex: none; }
+  .gh-secfix h4 { margin: 0; font-size: 14px; font-weight: 600; }
+  .gh-secfix > p { margin: 4px 0 8px; }
+  .gh-secfix-picks { display: flex; flex-wrap: wrap; gap: 0 14px; }
+  .gh-secfix-picks .linkbtn { margin: 0; padding: 0; min-height: 32px; font-size: 13px; }
+  .gh-secfix-list { margin: 4px 0 10px; border-top: 1px solid var(--border-muted); }
+  .gh-secfix-row { padding: 6px 0; border-bottom: 1px solid var(--border-muted); min-width: 0; }
+  .gh-secfix-row label { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: 32px; cursor: pointer; min-width: 0; }
+  .gh-secfix-row input { margin: 0; width: 16px; height: 16px; flex: none; }
+  .gh-secfix-row input:disabled + .gst, .gh-secfix-row input:disabled ~ .gh-secfix-what { opacity: .7; }
+  .gh-secfix-row .gst { flex: none; }
+  .gh-secfix-what { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; flex: 1 1 160px; min-width: 0; }
+  .gh-secfix-what b { overflow-wrap: anywhere; min-width: 0; }
+  .gh-secfix-what .muted { overflow-wrap: anywhere; min-width: 0; }
+  .gh-secfix-row .jowner { box-sizing: border-box; width: calc(100% - 26px); margin: 4px 0 0 26px; }
+  .gh-secfix .gbtns { display: flex; flex-wrap: wrap; gap: 8px; }
+  .gh-secfix .gbtns .btn { white-space: normal; text-align: left; }

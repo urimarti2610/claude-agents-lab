@@ -5,6 +5,7 @@ import { git } from "./git.mjs";
 import { L } from "./i18n.mjs";
 import { jiraConfig } from "./jira-core.mjs";
 import { projectTarget, projects } from "./projects.mjs";
+import { securityGroups } from "./sec-groups.mjs";
 import { short } from "./util.mjs";
 
 // GitHub repos of a project: its own, or every repo of a workspace (a worktree of a sibling shares its repo).
@@ -214,7 +215,7 @@ export async function githubForProject(projectName, repoName, fresh) {
     }),
     issues,
     runs: runs.map((x) => ({ id: x.databaseId, workflow: x.workflowName, title: x.displayTitle, status: x.status, conclusion: x.conclusion, branch: x.headBranch, event: x.event, url: x.url, created: x.createdAt })),
-    security: { ...sec, autoFix, code: codeScan, secrets },
+    security: { ...sec, autoFix, code: codeScan, secrets, groups: securityGroups(r.repo, { ...sec, code: codeScan, secrets }) },
     release, branches,
     dependabot,
   };
