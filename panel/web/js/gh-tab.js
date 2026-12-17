@@ -129,14 +129,31 @@ function ghFolded(key, title, note, children) {
   d.addEventListener("toggle", () => (d.open ? ghFolds.add(key) : ghFolds.delete(key)));
   return d;
 }
-// The other repos of the folder that have something, one click away.
+// What another repo of the folder has, worst first: [[kind, icon, text]].
+function ghWhy(x) {
+  const out = [], deploy = typeof x.deploy === "string" ? x.deploy : "";
+  if (x.failing) out.push(["fail", "git-pull-request", L(x.failing === 1 ? "signals.pr_failing" : "signals.prs_failing", { n: x.failing })]);
+  if (x.deploy) out.push(["fail", "x-circle-fill", deploy && !SIGNAL_DEPLOY.test(deploy) ? L("signals.run_failed", { n: deploy }) : L("signals.deploy_failed")]);
+  if (x.alerts) out.push(["pend", "alert", L(x.alerts === 1 ? "signals.alert_open" : "signals.alerts_open", { n: x.alerts })]);
+  if (x.ready) out.push(["ok", "git-pull-request", L(x.ready === 1 ? "signals.pr_ready" : "signals.prs_ready", { n: x.ready })]);
+  return out;
+}
+// The other repos of the folder that have something: what each has, and a button to go there. Broken ones first.
 function ghElsewhere(project, repo) {
-  const by = signalsOf(project)?.byRepo || {}, names = Object.keys(by).filter((n) => n !== repo);
+  const by = signalsOf(project)?.byRepo || {}, rank = (x) => (x.failing || x.deploy ? 0 : x.alerts ? 1 : 2);
+  const names = Object.keys(by).filter((n) => n !== repo).sort((a, b) => rank(by[a]) - rank(by[b]) || a.localeCompare(b));
   if (!names.length) return [];
-  const box = el("div", "gh-else"); box.append(el("span", null, L("signals.gh_elsewhere")));
+  const box = el("section", "gh-else"), h = el("h3", null, L("signals.gh_elsewhere")); h.id = "gh-h-else";
+  box.setAttribute("aria-labelledby", h.id); box.append(h);
   for (const n of names) {
-    const x = by[n], b = el("button", "linkbtn"), bad = x.failing || x.deploy; b.type = "button";
-    b.append(gst(bad ? "fail" : x.alerts ? "pend" : "ok", bad ? "x-circle-fill" : x.alerts ? "alert" : "git-pull-request", n)); b.onclick = () => selectRepo(n);
+    const why = ghWhy(by[n]), b = el("button", "gh-else-row"), name = el("span", "gh-else-name"), states = el("span", "gh-else-why"), go = el("span", "gh-else-go");
+    b.type = "button"; b.dataset.tone = why[0]?.[0] || "ok";
+    b.setAttribute("aria-label", L("signals.gh_elsewhere_aria", { r: n, why: why.map((w) => w[2]).join(", ") }));
+    name.append(oct("repo"), el("span", null, n));
+    states.append(...why.map(([kind, icon, text]) => gst(kind, icon, text)));
+    go.append(el("span", null, L("signals.gh_elsewhere_go")), oct("chevron-right"));
+    const what = el("span", "gh-else-what"); what.append(name, states);
+    b.append(what, go); b.onclick = () => selectRepo(n);
     box.append(b);
   }
   return [box];

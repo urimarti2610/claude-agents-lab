@@ -61,7 +61,7 @@ test("reads every project, one `gh` at a time, and tells the page only what chan
   assert.deepEqual(Object.keys(s).sort(), ["blog", "shop"]);
   assert.deepEqual([s.blog.repos, s.blog.prs, s.blog.error], [1, { open: 1, ready: 1, failing: 0 }, ""]);
   assert.deepEqual([s.shop.repos, s.shop.alerts, s.shop.deploy], [2, 1, { repo: "web", name: "Deploy", url: "u" }]);
-  assert.deepEqual(s.shop.byRepo, { api: { ready: 0, failing: 0, deploy: false, alerts: 1 }, web: { ready: 0, failing: 1, deploy: true, alerts: 0 } });
+  assert.deepEqual(s.shop.byRepo, { api: { ready: 0, failing: 0, deploy: "", alerts: 1 }, web: { ready: 0, failing: 1, deploy: "Deploy", alerts: 0 } });
   assert.ok(calls().every((x, i) => x === (i % 2 ? "end" : "start")), "two calls overlapped");
   assert.deepEqual(sent.splice(0).map((x) => x.project || x.reading).sort(), ["blog", false, "shop"]); // and once, that the first look is over
   assert.equal(signalsReading(), false);
