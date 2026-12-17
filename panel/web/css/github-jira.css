@@ -12,7 +12,6 @@
   /* While a GitHub action runs (a task being created, a setting turned on) the pane is inert: dim it, keep the busy button readable */
   #ghPane.busy { cursor: progress; }
   #ghPane.busy :is(.btn, .linkbtn, .iconbtn, input, select, summary, .gtabs button):not(.working) { opacity: .45; transition: opacity .15s ease-out; }
-  #ghPane.busy [aria-busy="true"] { opacity: 1; } /* the list reloading inside: already dimmed by the pane */
   .btn.working:disabled { opacity: 1; color: var(--fg); cursor: progress; }
   .btn.primary.working:disabled { color: #fff; }
   .dbsetup .dbform { flex-basis: 100%; }

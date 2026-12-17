@@ -7,7 +7,8 @@ async function api(url, body) {
   if (!r.ok) throw new Error(j.error || "Error");
   return j;
 }
-// While a right-panel box reloads: its refresh button spins and the old content dims.
+// While a box reloads: its refresh button spins and the content stays as it is (no dimming: refreshes run on
+// their own every little while, and dimming a whole page or panel each time made the screen flicker darker).
 function setBusy(btn, box, on) { btn.classList.toggle("busy", on); box.setAttribute("aria-busy", String(on)); }
 const loading = (text) => { const d = el("div", "jnote loading"); d.append(oct("sync", "spin"), document.createTextNode(text)); return d; };
 // Toasts stack in the bottom-right corner, coloured by kind: success (default), info, warning, error.
