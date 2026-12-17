@@ -1,14 +1,13 @@
 
-  /* Jira tab (package E): classes start with .jr-. Only the new pages draw them; "clásica" keeps .jissue as it was. */
-  body[data-page="clasica"] .jr-lbl { display: none; }
-  body:not([data-page="clasica"]) #jira #jiraAdd { width: auto; display: inline-flex; align-items: center; gap: 6px; padding: 0 8px; font-size: 13px; color: var(--accent); white-space: nowrap; }
+  /* Jira tab (package E): classes start with .jr-. */
+  #jira #jiraAdd { width: auto; display: inline-flex; align-items: center; gap: 6px; padding: 0 8px; font-size: 13px; color: var(--accent); white-space: nowrap; }
   /* A narrow side panel has no room for the view, "Nueva incidencia" and "···" in one line: the view gets its own */
-  body:not([data-page="clasica"]) #jira { container-type: inline-size; }
-  body:not([data-page="clasica"]) #jira .jseg { flex: none; }
+  #jira { container-type: inline-size; }
+  #jira .jseg { flex: none; }
   @container (max-width: 400px) {
-    body:not([data-page="clasica"]) #jira:not(.unlinked) .jhead { flex-wrap: wrap; row-gap: 8px; }
+    #jira:not(.unlinked) .jhead { flex-wrap: wrap; row-gap: 8px; }
     #jira .jhead #jiraAdd { order: -3; margin-left: -8px; } #jira .jhead #jiraRefresh { order: -2; } #jira .jhead #jrMenu { order: -1; }
-    body:not([data-page="clasica"]) #jira .jseg { flex: 1 0 100%; } body:not([data-page="clasica"]) #jira .jseg .jscope { flex: 1; justify-content: center; }
+    #jira .jseg { flex: 1 0 100%; } #jira .jseg .jscope { flex: 1; justify-content: center; }
   }
   #jira.unlinked #jiraAdd, #jira.unlinked #jrMenu { display: none; }
 

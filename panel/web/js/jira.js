@@ -29,8 +29,8 @@ async function refreshJira(fresh) {
   const epic = jiraEpics.get(project) || "";
   const filt = (jiraQ.trim() ? "&q=" + encodeURIComponent(jiraQ.trim()) : "") + (epic ? "&epic=" + encodeURIComponent(epic) : "") + (!jiraSprint && jiraOpenCat ? "&cat=" + jiraOpenCat : "");
   setBusy($("#jiraRefresh"), box, true);
-  // The new pages pick each ticket's main action from the team's workflow, so it is read first.
-  const flow = pagesOn() && loadFlow(project).catch(() => {});
+  // Each ticket picks its main action from the team's workflow, so it is read first.
+  const flow = loadFlow(project).catch(() => {});
   let j;
   try { j = await api(`/api/jira?project=${encodeURIComponent(project)}&scope=${jiraScope}${jiraSprint ? "&sprint=1" : ""}${filt}${fresh ? "&fresh=1" : ""}`).finally(() => seq === jiraSeq && setBusy($("#jiraRefresh"), box, false)); }
   catch (e) {
@@ -65,12 +65,6 @@ async function refreshJira(fresh) {
     const row = el("div", "jrow"); row.append(sel, ok);
     box.replaceChildren(el("div", "jnote", L("common.p_no_jira_project_yet", { p: project })), row); return;
   }
-  const pages = pagesOn(), links = el("div", "jlinks");
-  const link = (href, text, title) => { const a = extLink(href, text); a.title = title; return a; };
-  links.append(link(j.boardUrl, L("jira.board"), L("jira.x_board", { x: j.linked })));
-  if (j.backlogUrl) links.append(link(j.backlogUrl, "Backlog", "Backlog " + j.linked));
-  const tools = el("div", "jtools"); if (!pages) tools.append(flowSlot(project), links);
-
   const list = el("div", "jlist"), note = (text, ...more) => { const n = el("div", "jnote", text); n.append(...more); return n; };
   if (jiraSprint && !j.error) list.append(note(j.sprints?.length
     ? j.sprints.map((x) => x.end ? L("jira.s_ends_d", { s: x.name, d: new Date(x.end).toLocaleDateString(LANG, { day: "numeric", month: "short" }) }) : x.name).join(" · ")
@@ -94,7 +88,7 @@ async function refreshJira(fresh) {
     head.addEventListener("click", () => { jiraFold[key] = !g.open; localStorage.setItem("panelJiraFold", JSON.stringify(jiraFold)); });
     list.append(g);
     for (const i of cmtFirst(issues)) {
-      const row = pages ? jrRow(i, project) : issueRow(i, project);
+      const row = jrRow(i, project);
       g.append(row);
       qaDecorateRow(row, i, project); // role QA: "Listo para probar" and the e2e buttons (its own block below)
     }
@@ -102,17 +96,12 @@ async function refreshJira(fresh) {
   if (j.more) list.append(note(L("jira.there_more_than_fit_here")));
   list.prepend(...[...jiraMaking.values()].filter((m) => m.project === project).map((m) => makingRow(m.summary)));
 
-  const foot = el("div", "jfoot", L("jira.jira_project_k", { k: j.linked }) + " · ");
-  const unlink = el("button", "linkbtn", L("common.change")); unlink.type = "button"; unlink.style.margin = "0";
-  unlink.onclick = async () => { try { await api("/api/jira/link", { project, key: "" }); refreshJira(true); } catch (e) { toast(e.message, 6000, "error"); } };
-  foot.append(unlink);
-
-  if (jiraForm?.project !== project || jiraForm.key !== j.linked || jiraForm.pages !== pages) jiraForm = { project, key: j.linked, pages, el: newIssueForm(project, j.linked) };
+  if (jiraForm?.project !== project || jiraForm.key !== j.linked) jiraForm = { project, key: j.linked, el: newIssueForm(project, j.linked) };
   $("#jiraAdd").setAttribute("aria-expanded", String(!jiraForm.el.hidden));
   // Reading the list again must not take the cursor out of the ticket being written.
   const typing = jiraForm.el.contains(document.activeElement) && document.activeElement;
-  const back = pages && jrKeep(box);
-  box.replaceChildren(jiraForm.el, ...(pages ? [list] : [tools, list, foot]));
+  const back = jrKeep(box);
+  box.replaceChildren(jiraForm.el, list);
   if (typing) typing.focus(); else if (back) back();
   qaAfterJira(list, project, fresh);
   devPrsAfterJira(list, project, fresh); // the other roles: how each open ticket's PRs are doing (jira-prs.js)
@@ -135,53 +124,6 @@ function jiraTypeIcon(type) {
   s.innerHTML = `<title></title>${JTYPE[kind]}`; s.firstChild.textContent = type || ""; // constant markup; the name only as text
   return s;
 }
-// A ticket: its title and one line about it. The main action is at hand; the rest (and moving it) opens with a click.
-function issueRow(i, project) {
-  const row = el("div", "jissue"), step = flowStep(project, i.status);
-  row.dataset.key = i.key; row.dataset.cat = i.category;
-  const sum = el("button", "jsum", i.summary); sum.type = "button";
-  const top = el("div", "jtop");
-  const key = el("a", "jkey", i.key); key.href = i.url; key.target = "_blank"; key.rel = "noopener noreferrer"; key.title = L("jira.open_jira");
-  top.append(jiraTypeIcon(i.type), key, cmtBadge("jira:" + i.key), el("span", "jmeta", [i.assignee || L("common.unassigned")].filter(Boolean).join(" · ")));
-  const act = (icon, label, title, fn, cls = "") => { const b = el("button", "btn sm" + cls); b.type = "button"; b.append(oct(icon), document.createTextNode(label)); b.title = title; b.onclick = () => fn(b); return b; };
-  const btns = el("div", "jbtns"), main = []; // [the same button twice: on the ticket and inside]
-  // Already with a Claude task: say so and open it, instead of offering to start another.
-  // Archived: still linked, and "Dar a Claude" stays to start a new one.
-  const owner = linkedTask(project, (c) => jiraKeyOf(c) === i.key && !c.qa);
-  const own = owner && ownerButton(owner, i.key, i.key);
-  const give = (cls) => act("play", L(owner?.archived ? "common.new_task" : "common.give_claude"), L("jira.marks_progress_assigns_opens_new"), (b) => giveToClaude(i, b), cls);
-  const canGive = !(owner && !owner.archived) && i.category !== "done";
-  // Archived: its own conversation is picked up again; a new task stays as the second choice.
-  const again = owner?.archived && ((cls) => act("history", L("jira.continue_claude"), L("jira.reactivates_archived_task_k_conversation", { k: i.key }), (b) => reopenTask(owner, b), cls));
-  if (owner) row.classList.add("owned");
-  // QA: for every issue, the main action when its status waits for QA. An open QA task is opened instead.
-  const qaTask = linkedTask(project, (c) => c.qa && !c.qaKind && jiraKeyOf(c) === i.key), qaOpen = qaTask && !qaTask.archived; // e2e tasks (qaKind) have their own buttons
-  const qaNow = step?.kind ? ["ready", "qa"].includes(step.kind) : i.category !== "done" && QA_STATUS_RE.test(i.status);
-  const qa = (cls) => act("checklist", L(qaOpen ? "jira.open_qa" : "jira.test_qa"), qaOpen ? L("jira.open_qa_task_k", { k: i.key })
-    : L("jira.opens_task_where_claude_tests"), (b) => (qaOpen ? openLinked(qaTask) : qaIssue(i, b)), cls);
-  if (qaRole() && i.category !== "done") main.push(qa(" jquick" + (qaNow ? " keep" : "")));
-  else if (again) main.push(again(" jquick"));
-  else if (!qaRole() && canGive) main.push(give(" jquick"));
-  const qaFirst = qaRole() || qaNow;
-  btns.append(...[again && again(qaFirst ? "" : " primary"), canGive && give(qaFirst || again ? "" : " primary"), qa(qaFirst ? " primary" : "")].filter(Boolean));
-  if (qaFirst && btns.children.length > 1) btns.prepend(btns.lastChild);
-  if (i.category === "new") btns.append(act("person", L("jira.start"), L("jira.only_marks_progress_assigns"), (b) => startIssue(i, b).then(() => refreshJira(true), () => {})));
-  top.append(...main);
-  const more = el("div", "jmore"), moves = el("div", "jmoves"); more.append(btns, moves);
-  const show = (on) => {
-    more.hidden = !on; row.classList.toggle("open", on); sum.setAttribute("aria-expanded", String(on));
-    if (on) issueMoves(i, moves);
-  };
-  sum.onclick = () => {
-    const on = more.hidden;
-    // One at a time: the list stays short.
-    document.querySelectorAll("#jira .jissue.open .jsum").forEach((x) => { if (x !== sum) x.click(); });
-    jiraOpenKey = on ? i.key : ""; show(on);
-  };
-  row.append(sum, top, ...[own, owner && deliveryLine(owner)].filter(Boolean), more);
-  show(jiraOpenKey === i.key);
-  return row;
-}
 // A ticket being created: a row at the top of the Jira list until Jira answers.
 function makingRow(summary) {
   const row = el("div", "jissue making"); row.setAttribute("role", "status"); row.setAttribute("aria-busy", "true");
@@ -194,7 +136,7 @@ function newIssueForm(project, linked) {
   const sum = el("input", "input"); sum.placeholder = L("common.title"); sum.setAttribute("aria-label", L("jira.issue_title"));
   const desc = el("textarea", "input"); desc.rows = 3; desc.placeholder = L("common.description_optional"); desc.setAttribute("aria-label", L("common.description"));
   const btn = (label, cls, fn) => { const b = el("button", "btn sm" + cls, label); b.type = "button"; b.onclick = fn; return b; };
-  const extra = pagesOn() && jrFields(project); // the new pages also ask its type and epic
+  const extra = jrFields(project); // its type and epic
   const create = async (thenGive) => {
     if (!sum.value.trim()) return toast(L("common.give_title"), "warning");
     const all = form.querySelectorAll("button"); all.forEach((b) => (b.disabled = true));

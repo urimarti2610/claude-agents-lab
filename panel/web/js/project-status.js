@@ -162,4 +162,5 @@ function estadoRoleDefaults() {
   for (const k of ["qual", "ext"]) { const d = document.querySelector(`details.sb[data-k="${k}"]`); if (d) d.open = !mgr; }
   if (mgr) localStorage.setItem("panelRoleFolded", "1"); else localStorage.removeItem("panelRoleFolded");
 }
+new MutationObserver(estadoRoleDefaults).observe(document.body, { attributes: true, attributeFilter: ["data-role"] });
 

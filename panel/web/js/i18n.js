@@ -20,6 +20,6 @@ if (LANG !== "es" || IS_MAC) {
   for (let n; (n = w.nextNode());) { if (n.parentElement.closest("script, style")) continue; const t = there(n.nodeValue); if (t !== n.nodeValue) n.nodeValue = t; }
   for (const a of ["title", "placeholder", "aria-label"]) document.querySelectorAll(`[${a}]`).forEach((e) => { const v = e.getAttribute(a), t = there(v); if (t !== v) e.setAttribute(a, t); });
 }
-const PREFS_DEFAULT = { model: "", autoModel: "", autoAccept: false, effort: "", mode: localStorage.getItem("panelMode") || "default", worktree: "busy", plus: "direct", merge: "squash", mascot: true };
+const PREFS_DEFAULT = { model: "", autoModel: "", autoAccept: false, effort: "", mode: localStorage.getItem("panelMode") || "default", worktree: "busy", merge: "squash", mascot: true };
 let prefs = { ...PREFS_DEFAULT, ...JSON.parse(localStorage.getItem("panelPrefs") || "{}") };
 $("#pLang").replaceChildren(...Object.keys(I18N).map((code) => new Option(langLabel(code), code)));

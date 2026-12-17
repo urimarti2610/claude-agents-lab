@@ -1,15 +1,5 @@
 <nav id="strip" hidden aria-label="{{pages.projects}}"></nav>
 <div class="layout">
-  <aside id="side" aria-label="{{common.tasks}}">
-    <div class="colhead tabbar">
-      <div class="filters" role="tablist" id="filters"></div>
-      <span class="colbtns"><button type="button" class="iconbtn sm colmax" id="sideMax" data-col="side" aria-pressed="false" title="{{main.full_screen}}" aria-label="{{main.full_screen}}"><span data-oct="screen-full"></span></button><button type="button" class="iconbtn sm" id="sideHide" aria-label="{{main.hide_task_list}}" title="{{main.hide_task_list}}"><span data-oct="x"></span></button></span>
-    </div>
-    <div id="tasks"></div>
-    <div id="sideFoot" hidden></div>
-    <div class="colgrip" id="sideGrip" data-col="side" role="separator" aria-orientation="vertical" tabindex="0" aria-label="{{main.task_list_width_label}}" title="{{main.drag_change_width_double_click_title}}"></div>
-  </aside>
-
   <div id="mainWrap">
     <section id="termPane" hidden aria-label="{{common.console_2}}">
       <div class="thead"><span data-oct="terminal"></span><span class="path" id="termPath"></span>
@@ -76,11 +66,9 @@
         </div>
         <aside class="sidebar" id="memory" aria-label="{{main.details}}">
           <div class="sbtabs tabbar" role="tablist">
-            <button type="button" role="tab" id="sbtCtx" aria-selected="false" hidden>{{common.context}}</button>
-            <button type="button" role="tab" id="sbtDet" aria-selected="true">{{main.details}}</button>
+            <button type="button" role="tab" id="sbtCtx" aria-selected="true">{{common.context}}</button>
+            <button type="button" role="tab" id="sbtDet" aria-selected="false">{{pages.task_tab}}</button>
             <button type="button" role="tab" id="sbtJira" aria-selected="false" hidden>Jira <span class="counter num" id="cntJira" hidden></span></button>
-            <button type="button" role="tab" id="sbtGh" aria-selected="false" disabled title="{{main.open_task_see_github_repo_title}}"><span class="tablbl">GitHub</span> <span class="counter num" id="cntGh" hidden></span></button>
-            <button type="button" role="tab" id="sbtPro" aria-selected="false" hidden>{{common.project}}</button>
             
             <span class="colbtns"><button type="button" class="iconbtn sm colmax" id="rightMax" data-col="right" aria-pressed="false" title="{{main.full_screen}}" aria-label="{{main.full_screen}}"><span data-oct="screen-full"></span></button><button type="button" class="iconbtn sm" id="sbClose" aria-label="{{common.hide_panel}}" title="{{common.hide_panel}}"><span data-oct="x"></span></button></span>
           </div>

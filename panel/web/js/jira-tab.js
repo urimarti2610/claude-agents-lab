@@ -1,5 +1,5 @@
 // ---------- Jira tab in the new pages: one main action per ticket, the rest in "···" ----------
-// jira.js still reads Jira and groups the tickets; here is what each one looks like when pagesOn(). "Clásica" keeps issueRow().
+// jira.js reads Jira and groups the tickets; here is what each one looks like.
 const jrPr = () => state.role !== "pm"; // whoever works in product sees nothing from GitHub
 // What a status is for: the team's workflow says it; without one, its name does.
 function jrKind(i, step) {
@@ -149,9 +149,8 @@ function jrKeep(box) {
 // ---- around the list: its own "···", choosing the Jira project, and what there is below it ----
 let jrOf = ""; // "project key role" those belong to
 function jrAround(project, j) {
-  const pages = pagesOn();
   $("#jrMenu")?.remove();
-  if (!pages || !j.linked) { $("#jrMore").hidden = true; $("#jrPick").replaceChildren(); jrOf = ""; return; }
+  if (!j.linked) { $("#jrMore").hidden = true; $("#jrPick").replaceChildren(); jrOf = ""; return; }
   const open = (k) => () => { const d = $(`#jrMore [data-k="${k}"]`); d.open = true; d.scrollIntoView({ block: "start" }); d.firstChild.focus(); };
   const more = !proRole(); // the team's roles have these in Proyecto
   const m = jrMenu(L("jira.more_jira"), [

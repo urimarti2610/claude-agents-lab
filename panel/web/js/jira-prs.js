@@ -3,7 +3,7 @@
 // CI and conflicts of each open PR; a merged one is only said. Tickets without PRs show nothing.
 // What is already known shows at once; a ticket not read yet shows a skeleton line until the server answers.
 async function devPrsAfterJira(list, project, fresh) {
-  if (qaRole() || (pagesOn() && !jrPr())) return;
+  if (qaRole() || !jrPr()) return;
   const rows = [...list.querySelectorAll(".jissue[data-key]")].filter((r) => r.dataset.cat !== "done");
   if (!rows.length) return;
   const seq = (devPrsAfterJira.seq = (devPrsAfterJira.seq || 0) + 1);

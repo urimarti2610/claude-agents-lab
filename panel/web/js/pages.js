@@ -1,11 +1,8 @@
 // ---------- pages: all the projects, the team's path, and a project open ----------
-// "clasica" is the panel as it always was: the task list beside the task. A role gets the new pages when HOME_PAGE gives it one.
 const HOME_PAGE = { solo: "todos", dev: "camino", qa: "camino", em: "camino", pm: "camino" }; // role -> the page it starts on
-let pageNow = { name: "clasica", project: null, tab: null };
+let pageNow = { name: "", project: null, tab: null }; // no page until the role is known
 const soloMode = () => state.role === "solo";
 document.body.dataset.page = pageNow.name;
-// Whether this role sees the new pages. A team role only while it is in them (from #camino), until HOME_PAGE has it.
-const pagesOn = () => !!HOME_PAGE[state.role] || pageNow.name !== "clasica";
 // Each project's colour: one no other project has while there are free ones, kept in this browser so it never changes.
 // In this order the first ones are the easiest to tell apart.
 const HUES = [212, 28, 280, 160, 350, 50, 190, 320, 120, 250, 8, 85];
@@ -29,7 +26,6 @@ const PAGES = {
   todos: () => renderTodos($("#pageTodos")),
   camino: () => renderCamino($("#pageCamino")),
   proyecto: () => { renderStrip($("#strip")); renderProjectHead($("#projHead")); if (sbTab === "ctx") renderCtxTab($("#ctxPane"), pageNow.project); },
-  clasica: () => {},
 };
 function setPage(name, project = null) {
   if (pageNow.name !== name || pageNow.project !== project) pageNow = { name, project, tab: sbTab };
@@ -41,16 +37,12 @@ function setPage(name, project = null) {
   renderTabs();
 }
 // Draws the page on screen again. renderSide() calls it at the end, so every live change reaches it.
-function renderPages() { if (state.ready) { renderTabs(); PAGES[pageNow.name](); } }
-// The right panel's tabs: the new pages add Contexto, call Detalles "Tarea" and leave out what the project or the role doesn't have.
+function renderPages() { if (state.ready && pageNow.name) { renderTabs(); PAGES[pageNow.name](); } }
+// The right panel's tabs: Contexto, Tarea and, when the project has a Jira project, Jira.
 function renderTabs() {
-  const on = pagesOn(), project = sideChat()?.project;
-  $("#sbtCtx").hidden = !on;
-  $("#sbtDet").textContent = L(on ? "pages.task_tab" : "main.details");
-  $("#sbtGh").hidden = on && state.role === "pm";
-  $("#sbtJira").hidden = !jiraStatus.configured || (on && !!project && !state.jiraLinks?.[project]);
-  const gone = { ctx: "#sbtCtx", jira: "#sbtJira", gh: "#sbtGh" }[sbTab];
-  if (gone && $(gone).hidden && (on || sbTab === "ctx")) setSbTab(firstTab(), false);
+  const project = sideChat()?.project;
+  $("#sbtJira").hidden = !jiraStatus.configured || (!!project && !state.jiraLinks?.[project]);
+  if (sbTab === "jira" && $("#sbtJira").hidden) setSbTab("ctx", false);
 }
 // Goes to a page: goPage("todos"), goPage("camino"), goPage("proyecto", { project, chat, tab }). With a chat it opens that task.
 async function goPage(name, { project, chat, tab } = {}) {
@@ -73,14 +65,14 @@ function leaveTask() {
 // openChat() and openProject() call this once they know what they opened.
 function pageOpened(project) {
   if (ticketStays()) return; // the open ticket's own task: its conversation shows beside it, on the path
-  setPage(pagesOn() ? "proyecto" : "clasica", project);
+  setPage("proyecto", project);
 }
 // From an address: true when it was a page's.
 function pageFromHash(hash) {
   const m = hash.match(PAGE_HASH);
   if (!m) return false;
   let project = ""; try { project = decodeURIComponent(m[2] || ""); } catch {}
-  if (m[2]) { if (!pagesOn()) return false; if (!state.projects.some((p) => p.name === project)) goPage(HOME_PAGE[state.role] || "camino"); else if (projView !== project || pageNow.name !== "proyecto") openProject(project); }
+  if (m[2]) { if (!state.projects.some((p) => p.name === project)) goPage(HOME_PAGE[state.role] || "camino"); else if (projView !== project || pageNow.name !== "proyecto") openProject(project); }
   else if (m[1] === "todos" && !soloMode()) return false;
   else if (pageNow.name !== m[1]) goPage(m[1]);
   return true;
@@ -90,10 +82,9 @@ let pagesRole = null;
 function applyPages() {
   if (pagesRole === state.role) return;
   const first = pagesRole === null; pagesRole = state.role;
-  const home = HOME_PAGE[state.role];
-  if (home && first && location.hash.length > 1) return setPage(home); // what the address says opens on top
-  if (home) return void goPage(home);
-  if (!home && pageNow.name !== "clasica") { const c = current; setPage("clasica", sideChat()?.project || null); if (!c && PAGE_HASH.test(location.hash)) location.hash = ""; }
+  const home = HOME_PAGE[state.role] || "camino";
+  if (first && location.hash.length > 1) return setPage(home); // what the address says opens on top
+  goPage(home);
 }
 
 // Starts a task with its first message and returns its id, or null if it couldn't (the person is told). stay: without leaving this page.

@@ -46,20 +46,6 @@ function flowBody(d) {
   if (!d.defined) out.push(prefs());
   return out;
 }
-// A folded box on top of the issues; it loads on its own and doesn't hold the list.
-function flowSlot(project) {
-  const box = el("details", "flowbox"), sum = el("summary"), body = el("div", "pvbody", loading(L("common.loading")));
-  sum.append(oct("chevron-down"), oct("git-branch"), document.createTextNode(L("common.jira_workflow")));
-  box.append(sum, body); box.open = localStorage.getItem("panelFlowOpen") === "1";
-  sum.addEventListener("click", () => localStorage.setItem("panelFlowOpen", box.open ? "0" : "1"));
-  const had = flowMem.has(project);
-  loadFlow(project).then((d) => {
-    const why = d.steps ? L("jira_flow.what_each_status_means_who") : d.defined ? L("jira_flow.project_works_another_way") : L("jira_flow.not_defined");
-    sum.append(el("small", null, why)); body.replaceChildren(...flowBody(d));
-    if (!had && d.steps && box.isConnected) refreshJira(); // the statuses' tooltips
-  }, (e) => body.replaceChildren(el("div", "jnote", e.message)));
-  return box;
-}
 // Inside an open ticket: its status → the ones Jira allows from here, and a button to confirm. Nothing moves until then.
 let jiraMove = { key: "", id: "" }; // what is picked and not confirmed yet, kept when the list is read again
 async function issueMoves(i, box, done) { // done: once it has moved

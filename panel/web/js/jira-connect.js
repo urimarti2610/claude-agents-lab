@@ -6,9 +6,9 @@ function setJiraStatus(st) {
   $("#jiraBtnLabel").textContent = st.configured ? "Jira" : L("common.connect_jira");
   $("#jiraBtn").title = st.configured ? L("jira.jira_connected_s", { s: st.site }) : L("common.connect_jira");
   renderTabs();
-  // First time: the tab you used last (GitHub excepted: it doesn't open by itself). Later: stay where you are.
-  const want = jiraFirst ? lastTab() || firstTab() : sbTab; jiraFirst = false;
-  setSbTab(want === "gh" && sbTab !== "gh" ? "det" : want, false);
+  // First time: the tab you used last. Later: stay where you are.
+  const want = jiraFirst ? lastTab() : sbTab; jiraFirst = false;
+  setSbTab(want, false);
 }
 let jiraFirst = true;
 async function loadJiraStatus() { try { setJiraStatus(await api("/api/jira/status")); } catch {} }
@@ -31,7 +31,7 @@ $("#jSave").onclick = async (e) => {
     $("#jToken").value = "";
     $("#jiraDlg").close();
     toast(L("jira.jira_connected_n", { n: r.name }));
-    await loadJiraStatus(); setSbTab($("#sbtJira").hidden && pagesOn() ? "ctx" : "jira"); // not linked yet: that is in Contexto
+    await loadJiraStatus(); setSbTab($("#sbtJira").hidden ? "ctx" : "jira"); // not linked yet: that is in Contexto
   } catch (err) { toast(err.message, 6000, "error"); }
   finally { $("#jSave").disabled = false; }
 };

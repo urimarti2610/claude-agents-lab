@@ -62,8 +62,6 @@
   #main.projmode .pagehead .actions > :not(#panelBtn), #main.projmode .submeta > :not(#repoBar), #main.projmode .tabnav,
   #main.projmode #log, #main.projmode #askTab, #main.projmode #title, #main.projmode .crumbs .sep { display: none !important; }
   #main.projmode .pagehead { padding-bottom: 12px; border-bottom: 1px solid var(--border-muted); }
-  .task.pempty { color: var(--fg-muted); }
-  .task.pempty .what { font-style: italic; }
   .content { display: grid; grid-template-columns: minmax(0, 1fr) var(--right-w); gap: 24px; padding: 0 24px; min-height: 0; overflow: auto; }
   .brand, .meter b, .meter .reset { white-space: nowrap; }
   /* Narrow: the right panel becomes a drawer over the conversation, opened from its button. */

@@ -22,7 +22,6 @@
   .repoadd:hover { color: var(--fg); border-color: var(--fg-muted); }
   .repoadd .oct { width: 14px; height: 14px; }
   @media (max-width: 600px) { .repocard .qword { display: none; } .repocard > * { padding: 4px 6px; } }
-  .task .meta { flex-wrap: wrap; row-gap: 0; } .task .meta > * { white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
   .meta .qbad { color: var(--danger); } .meta .qtodo { color: var(--attention); }
   .qsec h3 { margin: 0 0 2px; font-size: 13px; display: flex; gap: 8px; align-items: baseline; }
   .qsec h3 small { font-weight: 400; color: var(--fg-muted); }
@@ -53,11 +52,7 @@
   .sw:checked { background: var(--accent); }
   .sw:checked::after { left: 16px; }
   .sw:disabled { opacity: .5; cursor: progress; }
-  .pgroup .task { padding-left: 24px; }
-  .task .wt { font: 11px var(--mono); color: var(--accent); }
   .wtopt { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; margin: 4px 0 8px; }
   .wtopt small { display: block; color: var(--fg-muted); }
   .task { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 8px; min-width: 0; padding: calc(10px * var(--pane-sp, 1)) 16px; border: 0; border-bottom: 1px solid var(--border-muted);
     cursor: pointer; text-align: left; width: 100%; background: none; font: inherit; color: inherit; }
-  .task:hover { background: var(--row-hover); }
-  .taskrow { position: relative; }

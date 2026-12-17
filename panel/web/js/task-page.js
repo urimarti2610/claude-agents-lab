@@ -99,11 +99,6 @@ function openProject(p) {
   if (!narrow.matches && $("#scroller").classList.contains("noside")) setRight(true);
   renderSide(); refreshRepos(); refreshJira(); refreshGh(); refreshProject(); $("#text").focus();
 }
-function closeFolder(p) {
-  openFolders.delete(p); localStorage.setItem("panelOpenFolders", JSON.stringify([...openFolders]));
-  if (projView === p) { projView = null; $("#main").classList.remove("projmode"); $("#main").hidden = true; $("#welcome").hidden = false; }
-  renderSide();
-}
 async function openChat(id) {
   if (attention.delete(id)) renderSide();
   closeTaskToasts(id);
