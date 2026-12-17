@@ -35,18 +35,16 @@ let tkSpunAt = 0; // when "Refresh" was pressed: it spins for at least 700 ms, h
 function tkSpin(b) { b.disabled = true; b.setAttribute("aria-busy", "true"); b.querySelector("svg")?.classList.add("spin"); }
 function tkPrBox(v) {
   const { project, ticket } = v, r = tkPrData(project, ticket.key), prs = (r?.prs || []).filter((p) => p.state !== "CLOSED");
+  // Always its place with its head: a card the size of one while GitHub answers (Jira seldom knows beforehand whether there
+  // is one), and a box that says so when there are none, so what is below does not move when the answer comes.
+  const box = el("section", "tk-prs"), head = el("div", "tk-prs-head");
   if (!r) {
-    if (!ticket.pr?.number) return null;
-    // Its place, with the head and a card the size of one, while GitHub answers.
-    const box = el("section", "tk-prs"), head = el("div", "tk-prs-head"), card = el("div", "ghpr tk-skel-card");
+    const card = el("div", "ghpr tk-skel-card");
     box.setAttribute("aria-busy", "true"); head.append(el("h3", null, L("ticket.prs_title")));
     card.append(el("span", "cm-sr", L("ticket.prs_loading")), tkSkel("", [45, 40, 18, 100]));
     box.append(head, card);
     return box;
   }
-  if (r.error && !prs.length) return el("p", "tk-quiet", L("ticket.prs_error", { e: r.error }));
-  if (!prs.length) return null;
-  const box = el("section", "tk-prs"), head = el("div", "tk-prs-head");
   // Spins while GitHub answers (the button is made again when the answer comes, still spinning if it is not over).
   const fresh = tkButton("prs-fresh", "btn sm", "sync", L("ticket.prs_refresh"), (b) => {
     tkSpunAt = Date.now(); tkSpin(b); tkPrData(project, ticket.key, true);
@@ -55,6 +53,7 @@ function tkPrBox(v) {
   if (tkPrBusy === `${project}|${ticket.key}` || Date.now() - tkSpunAt < 700) tkSpin(fresh);
   head.append(el("h3", null, L("ticket.prs_title")), fresh);
   box.append(head);
+  if (!prs.length) { box.append(el("p", "tk-prs-none", L(r.error ? "ticket.prs_error" : "ticket.prs_none", { e: r.error }))); return box; }
   for (const p of prs) box.append(tkPr(v, p));
   const merge = flowMem.get(project)?.data?.steps?.find((s) => s.panel === "merge");
   if (merge && prs.some((p) => p.state === "OPEN")) box.append(el("p", "tk-quiet", L("ticket.prs_on_merge", { s: merge.name })));

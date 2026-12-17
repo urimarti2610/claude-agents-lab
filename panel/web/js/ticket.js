@@ -121,10 +121,27 @@ function tkDraw(box, sig, make) {
   if (box.dataset.sig === sig && box.firstChild) return false;
   box.dataset.sig = sig;
   const at = box.contains(document.activeElement) ? document.activeElement : null, k = at?.dataset.k;
+  const keep = tkAnchor(box);
   box.replaceChildren(...make());
   if (at?.isConnected) at.focus({ preventScroll: true });
   else if (k) box.querySelector(`[data-k="${CSS.escape(k)}"]`)?.focus({ preventScroll: true });
+  keep();
   return true;
+}
+// Everything is drawn anew, so the browser loses what it kept in sight: what is on screen stays where it was when something above
+// it (the PRs, the description) comes or changes size. Held by the first thing with a data-k at the top of what is seen.
+function tkAnchor(box) {
+  let sc = box.parentElement;
+  while (sc && !(sc.scrollHeight > sc.clientHeight && /auto|scroll/.test(getComputedStyle(sc).overflowY))) sc = sc.parentElement;
+  sc ||= document.scrollingElement;
+  if (!sc?.scrollTop) return () => {};
+  const top = sc === document.scrollingElement ? 0 : sc.getBoundingClientRect().top, seen = new Set(), twice = new Set();
+  const all = [...box.querySelectorAll("[data-k]")];
+  for (const n of all) (seen.has(n.dataset.k) ? twice : seen).add(n.dataset.k);
+  const a = all.find((n) => !twice.has(n.dataset.k) && n.getClientRects().length && n.getBoundingClientRect().top >= top);
+  if (!a) return () => {};
+  const k = a.dataset.k, was = a.getBoundingClientRect().top;
+  return () => { const b = box.querySelector(`[data-k="${CSS.escape(k)}"]`); if (b?.getClientRects().length) sc.scrollTop += b.getBoundingClientRect().top - was; };
 }
 function tkButton(k, cls, icon, label, fn) {
   const b = el("button", cls); b.type = "button"; b.dataset.k = k;

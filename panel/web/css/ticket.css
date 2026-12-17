@@ -115,6 +115,7 @@
   .tk-prs { display: grid; gap: 10px; width: 100%; padding-top: 14px; border-top: 1px solid var(--border-muted); }
   .tk-prs-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .tk-prs-head h3 { font-size: 14px; margin: 0; }
+  .tk-prs-none { margin: 0; padding: 12px; border: 1px dashed var(--border); border-radius: 8px; color: var(--fg-muted); font-size: 13px; text-align: center; }
   /* its comments (and the ticket's on Jira), folded under it */
   .tk-talk { width: 100%; min-width: 0; border: 1px solid var(--border); border-radius: 8px; background: var(--canvas); }
   .tk-talk.has-new { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); }
