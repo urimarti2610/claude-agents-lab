@@ -150,6 +150,9 @@ test("a whole page as one skill", () => {
   assert.deepEqual([k.role, k.name, k.description], ["all", "definition-of-done", "Un ticket está hecho cuando está en producción."]);
   assert.ok(k.body.startsWith("## Resumen"));
   assert.equal(pageSkill({ title: "How to test", section: "Team › QA", markdown: "x" }).role, "qa");
+  // A page the team document links: the innermost role on its way counts.
+  assert.equal(pageSkill({ title: "Code review", section: "Equipo › DEV › Code review", markdown: "x" }).role, "dev");
+  assert.equal(pageSkill({ title: "Commits", section: "Equipo › Skills", markdown: "x" }).role, "all");
 });
 
 test("what an update did to the skills: new, gone and changed ones, by title", () => {

@@ -6,8 +6,10 @@
 //
 // The document is a set of links under free section titles (Team, Product, QA, Epics…): each link keeps its section and
 // its text. Three names are special: "Repos" (org/repo lines), "Enlaces"/"Links", and "Contexto" (free text: its links
-// don't count when there is an Enlaces heading). Only one level deep: linked pages' own links are not followed. A link to
-// a Confluence folder stands for every page inside it, subfolders included. What
+// don't count when there is an Enlaces heading). Only one level deep: linked pages' own links are not followed, except
+// those of the pages under the Team section (the team document links its skills: a folder, other pages), which bring
+// their linked pages, folders and Markdown files one level more. A link to a Confluence folder stands for every page
+// inside it, subfolders included. What
 // can't be downloaded (Figma, Google Docs, PDFs…) stays listed as a link, for Claude to open if it has a connector for it.
 import { sourceL } from "./i18n/index.mjs";
 import fs from "node:fs";
@@ -35,6 +37,9 @@ const AREAS = [
   { name: "common.qa", re: /\b(qa|test(ing|s)?|pruebas?|uat|acceptance)\b/i },
 ];
 const JIRA_KEY_RE = /^[A-Z][A-Z0-9_]{0,19}-\d{1,9}$/;
+// The document's Team section: its pages become the team's skills, and what they link to is downloaded too.
+const TEAM_SECTION_RE = /^(the |el )?(team|equipo|squad)\b/i;
+const TEAM_FOLLOW = new Set(["confluence", "folder", "github"]);
 
 // ---------- Atlassian Document Format (Confluence pages and Jira descriptions) → Markdown ----------
 
@@ -586,93 +591,118 @@ export function createContext({ dir, atlassian, L = sourceL, fetchImpl = (...a) 
     }
 
   // 2. What it links to.
-    const wanted = [];
     let omitted = 0;
-    const direct = new Set(doc.links.map((l) => classify(l, cfg?.site)).filter((c) => c?.kind === "confluence" && c.id).map((c) => c.id));
-    for (const link of doc.links) {
-      const c = classify(link, cfg?.site);
-      if (!c) continue;
-      if (c.kind === "folder") {
-        const section = doc.about[link]?.section || "";
-        let inside;
+    const seen = new Set(), mainKey = main.kind === "github" ? ghKey(main) : null;
+    // Links → the sources to check, each with its section and text. `only` keeps some kinds (the team's pages follow
+    // only pages, folders and Markdown files: the rest is already a link inside their skill).
+    async function collect(links, about, { prefix = "", only = null, via } = {}) {
+      const wanted = [];
+      const sectionOf = (link) => [prefix, about[link]?.section].filter(Boolean).join(" › ");
+      const room = () => Math.max(0, MAX_ITEMS - seen.size - wanted.length);
+      const direct = new Set(links.map((l) => classify(l, cfg?.site)).filter((c) => c?.kind === "confluence" && c.id).map((c) => c.id));
+      for (const link of links) {
+        const c = classify(link, cfg?.site);
+        if (!c || (only && !only.has(c.kind))) continue;
+        const extra = { section: sectionOf(link), ...(via && { via }) };
+        if (c.kind === "folder") {
+          let inside;
+          try {
+            const f = await folderItems(cfg, c);
+            inside = f.items.map((i) => ({ ...i, ...extra, folder: link, label: i.title, section: [extra.section, f.title].filter((x, n, all) => x && (n === 0 || x !== all[0].split(" › ").pop())).join(" › ") }));
+          } catch (e) {
+            // It can't be listed now: say it, and keep the pages it had.
+            inside = [{ kind: "folder", id: c.id, url: link, ...extra, error: e.message }, ...(prev?.items || []).filter((i) => i.folder === link).map((i) => ({ ...i, label: i.title }))];
+          }
+          // A page the document also links on its own goes where that link is.
+          inside = inside.filter((i) => i.kind !== "confluence" || !direct.has(i.id));
+          const n = room();
+          omitted += Math.max(0, inside.length - n);
+          wanted.push(...inside.slice(0, n));
+          continue;
+        }
+        if (!room()) { omitted++; continue; }
+        const label = about[link]?.label || "";
+        if (c.kind === "confluence" && c.tiny) {
+          const known = old.get(link);
+          const id = known?.id || await resolveTiny(cfg, c.tiny).catch(() => null);
+          if (id) wanted.push({ kind: "confluence", id, url: link, label, ...extra });
+          else if (!only || only.has("link")) wanted.push({ kind: "link", url: link, label, ...extra });
+        } else wanted.push({ ...c, url: link, label, ...extra });
+      }
+      // Each source once, where it is first linked; never the document itself.
+      return wanted.filter((w) => {
+        const k = w.kind + (w.kind === "github" ? ghKey(w) : w.id || w.key || w.url);
+        if (seen.has(k) || (w.kind === "confluence" && w.id === mainId) || (w.kind === "github" && ghKey(w) === mainKey)) return false;
+        seen.add(k); return true;
+      });
+    }
+
+    // Downloads what changed, a few at a time, in the document's order, each with its section and (when it has no
+    // title of its own) its text there.
+    async function fetchAll(items) {
+      const missing = items.filter((i) => i.kind === "confluence" && !vers.has(i.id)).map((i) => i.id);
+      if (cfg) for (const [k, v] of await versions(cfg, missing)) vers.set(k, v);
+      for (const [k, v] of await ghVersions(items.filter((i) => i.kind === "github" && !ghVers.has(ghKey(i))))) ghVers.set(k, v);
+
+      const jiraKeys = items.filter((i) => i.kind === "jira").map((i) => i.key);
+      let jiraData = new Map(), jiraErr = "";
+      try { jiraData = await jiraIssues(cfg, jiraKeys); } catch (e) { jiraErr = e.message; }
+
+      const one = async (it) => {
+        const was = old.get(it.url);
         try {
-          const f = await folderItems(cfg, c);
-          inside = f.items.map((i) => ({ ...i, folder: link, section: [section, f.title].filter(Boolean).join(" › ") }));
+          if (it.kind === "confluence") {
+            const file = `confluence/${it.id}.md`;
+            if (was?.file === file && was.version != null && vers.get(it.id) === was.version && fs.existsSync(path.join(base, file))) return was;
+            const p = await page(cfg, it.id);
+            write(path.join(base, file), pageMd(p));
+            return { kind: "confluence", id: it.id, url: it.url, title: p.title, version: p.version, file };
+          }
+          if (it.kind === "jira") {
+            if (jiraErr) throw new Error(jiraErr);
+            const d = jiraData.get(it.key);
+            if (!d?.issue) throw new Error(d?.error || L("context.doesnt_exist_account_no_access"));
+            const file = `jira/${it.key}.md`, sig = jiraSig(d);
+            if (was?.file !== file || was.version !== sig || !fs.existsSync(path.join(base, file))) write(path.join(base, file), jiraMd(cfg, d));
+            return { kind: "jira", key: it.key, url: it.url, title: `${it.key} · ${d.issue.fields?.summary || ""}`, version: sig, file, children: d.children.length, ...(isEpic(d.issue, it.section) && { epic: true }), ...(d.issue.fields?.status?.statusCategory?.key === "done" && { done: true }) };
+          }
+          if (it.kind === "github") {
+            const file = ghLocal(it), sha = ghVers.get(ghKey(it));
+            if (was?.file === file && was.version != null && sha === was.version && fs.existsSync(path.join(base, file))) return was;
+            const g = await ghFile(it);
+            write(path.join(base, file), ghMd(g));
+            return { kind: "github", owner: it.owner, repo: it.repo, ref: it.ref, path: it.path, url: it.url, title: g.title, version: g.version, file };
+          }
+          if (it.kind === "folder") throw new Error(it.error);
+          return { kind: "link", url: it.url };
         } catch (e) {
-          // It can't be listed now: say it, and keep the pages it had.
-          inside = [{ kind: "folder", id: c.id, url: link, error: e.message }, ...(prev?.items || []).filter((i) => i.folder === link)];
+          // Keep the copy we had: stale with a warning is better than nothing.
+          return { ...(was || { kind: it.kind, url: it.url }), error: e.message };
         }
-        // A page the document also links on its own goes where that link is.
-        inside = inside.filter((i) => i.kind !== "confluence" || !direct.has(i.id));
-        const room = Math.max(0, MAX_ITEMS - wanted.length);
-        omitted += Math.max(0, inside.length - room);
-        wanted.push(...inside.slice(0, room));
-        continue;
+      };
+      const out = [];
+      for (let i = 0; i < items.length; i += PARALLEL) {
+        const some = items.slice(i, i + PARALLEL), got = await Promise.all(some.map(one));
+        for (const [n, { error, section: _, folder: __, via: ___, ...r }] of got.entries()) {
+          const it = some[n];
+          out.push({ ...r, title: (r.file && r.title) || it.label || r.url, ...(it.section && { section: it.section }), ...(it.folder && { folder: it.folder }), ...(it.via && { via: it.via }), ...(error && { error }) });
+        }
       }
-      if (wanted.length >= MAX_ITEMS) { omitted++; continue; }
-      if (c.kind === "confluence" && c.tiny) {
-        const known = old.get(link);
-        const id = known?.id || await resolveTiny(cfg, c.tiny).catch(() => null);
-        wanted.push(id ? { kind: "confluence", id, url: link } : { kind: "link", url: link });
-      } else wanted.push({ ...c, url: link });
-    }
-    const seen = new Set();
-    const mainKey = main.kind === "github" ? ghKey(main) : null;
-    const items = wanted.filter((w) => {
-      const k = w.kind + (w.kind === "github" ? ghKey(w) : w.id || w.key || w.url);
-      if (seen.has(k) || (w.kind === "confluence" && w.id === mainId) || (w.kind === "github" && ghKey(w) === mainKey)) return false;
-      seen.add(k); return true;
-    });
-    const missing = items.filter((i) => i.kind === "confluence" && !vers.has(i.id)).map((i) => i.id);
-    if (cfg) for (const [k, v] of await versions(cfg, missing)) vers.set(k, v);
-    for (const [k, v] of await ghVersions(items.filter((i) => i.kind === "github" && !ghVers.has(ghKey(i))))) ghVers.set(k, v);
-
-    const jiraKeys = items.filter((i) => i.kind === "jira").map((i) => i.key);
-    let jiraData = new Map(), jiraErr = "";
-    try { jiraData = await jiraIssues(cfg, jiraKeys); } catch (e) { jiraErr = e.message; }
-
-    const one = async (it) => {
-      const was = old.get(it.url);
-      try {
-        if (it.kind === "confluence") {
-          const file = `confluence/${it.id}.md`;
-          if (was?.file === file && was.version != null && vers.get(it.id) === was.version && fs.existsSync(path.join(base, file))) return was;
-          const p = await page(cfg, it.id);
-          write(path.join(base, file), pageMd(p));
-          return { kind: "confluence", id: it.id, url: it.url, title: p.title, version: p.version, file };
-        }
-        if (it.kind === "jira") {
-          if (jiraErr) throw new Error(jiraErr);
-          const d = jiraData.get(it.key);
-          if (!d?.issue) throw new Error(d?.error || L("context.doesnt_exist_account_no_access"));
-          const file = `jira/${it.key}.md`, sig = jiraSig(d);
-          if (was?.file !== file || was.version !== sig || !fs.existsSync(path.join(base, file))) write(path.join(base, file), jiraMd(cfg, d));
-          return { kind: "jira", key: it.key, url: it.url, title: `${it.key} · ${d.issue.fields?.summary || ""}`, version: sig, file, children: d.children.length, ...(isEpic(d.issue, doc.about[it.url]?.section) && { epic: true }), ...(d.issue.fields?.status?.statusCategory?.key === "done" && { done: true }) };
-        }
-        if (it.kind === "github") {
-          const file = ghLocal(it), sha = ghVers.get(ghKey(it));
-          if (was?.file === file && was.version != null && sha === was.version && fs.existsSync(path.join(base, file))) return was;
-          const g = await ghFile(it);
-          write(path.join(base, file), ghMd(g));
-          return { kind: "github", owner: it.owner, repo: it.repo, ref: it.ref, path: it.path, url: it.url, title: g.title, version: g.version, file };
-        }
-        if (it.kind === "folder") throw new Error(it.error);
-        return { kind: "link", url: it.url };
-      } catch (e) {
-        // Keep the copy we had: stale with a warning is better than nothing.
-        return { ...(was || { kind: it.kind, url: it.url }), error: e.message };
-      }
-    };
-    // A few at a time, in the document's order, each with its section and (when it has no title of its own) its text there.
-    const out = [];
-    for (let i = 0; i < items.length; i += PARALLEL) {
-      const some = items.slice(i, i + PARALLEL), got = await Promise.all(some.map(one));
-      for (const [n, { error, section: _, folder: __, ...r }] of got.entries()) {
-        const it = some[n], a = it.folder ? { section: it.section, label: it.title } : doc.about[r.url] || {};
-        out.push({ ...r, title: (r.file && r.title) || a.label || r.url, ...(a.section && { section: a.section }), ...(it.folder && { folder: it.folder }), ...(error && { error }) });
-      }
+      return out;
     }
 
+    const out = await fetchAll(await collect(doc.links, doc.about));
+    // The team's pages (those under its Team section) bring what they link to, one level more: the team document's
+    // folder of skills, its other pages. Each one goes under the team page's section, so it becomes a skill too.
+    const teamLinked = [];
+    for (const i of out.filter((x) => x.file && !x.folder && (x.kind === "confluence" || x.kind === "github") && TEAM_SECTION_RE.test(x.section || ""))) {
+      let text = "";
+      try { text = fs.readFileSync(path.join(base, i.file), "utf8"); } catch { continue; }
+      // Without its title and source line (the panel's own, not the page's).
+      const d = parseMarkdown(text.replace(/^\s*# [^\n]*\n+[^\n]*\n/, ""), i.url);
+      teamLinked.push(...await collect(d.links, d.about, { prefix: i.section, only: TEAM_FOLLOW, via: i.url }));
+    }
+    out.push(...await fetchAll(teamLinked));
     // 3. Files that are no longer linked go away.
     const keep = new Set(["proyecto.md", "index.json", "INDEX.md", ...out.map((i) => i.file).filter(Boolean)]);
     for (const sub of ["confluence", "jira", "github", "figma"]) {
@@ -797,7 +827,7 @@ export function createContext({ dir, atlassian, L = sourceL, fetchImpl = (...a) 
     },
     // The pages under its Team section, from the local copy: the team's document and its other pages.
     teamPages(project) {
-      return (readIndex(project)?.items || []).filter((i) => i.file && (i.kind === "confluence" || i.kind === "github") && /^(the |el )?(team|equipo|squad)\b/i.test(i.section || "")).flatMap((i) => {
+      return (readIndex(project)?.items || []).filter((i) => i.file && (i.kind === "confluence" || i.kind === "github") && TEAM_SECTION_RE.test(i.section || "")).flatMap((i) => {
         try { return [{ file: i.file, url: i.url, title: i.title, section: i.section, version: String(i.version ?? ""), markdown: fs.readFileSync(path.join(folder(project), i.file), "utf8") }]; } catch { return []; }
       });
     },

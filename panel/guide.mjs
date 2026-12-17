@@ -62,11 +62,12 @@ const addTo = (f) => `1. **Pin down what "this" is**: the text, decision or link
    | Linked from | Becomes |
    | --- | --- |
    | Shared document, "Team" / "Equipo" section | A skill per page or GitHub file, and per page of a linked folder (the team document there: one per heading). Every task carries one line of it; Claude reads the rest when it applies. An empty page gives none |
+   | A page under "Team" (the team document too) | Its linked pages, folders and GitHub files: skills too, by its heading ("DEV" → DEV) |
    | Shared document, any other section | A local copy in INDEX.md, one line in the task's map; read when needed |
-   | Only the team document | A link inside a skill: Claude must open it with the connector, slower and it can fail |
+   | Only a team document from Preferencias | A link inside a skill: Claude must open it with the connector, slower and it can fail |
    | Figma, Google Docs, PDF | A link |
 
-   One level deep: a page that only lists its subpages comes empty (link the subpages). A linked folder comes whole, 10 levels down; 200 links per project. A page linked twice goes where the shared document first links it. The team document's links are never downloaded, so a page linked from both follows its section in the shared document.
+   One level deep (Team pages: two): a page that only lists its subpages comes empty (link the subpages). A linked folder comes whole, 10 levels down; 200 links per project. A page linked twice goes where the shared document first links it.
 
    Download it (under Team if it is the team's) if Claude must apply it on its own and it is stable and used often: a skill's full steps, commit or PR title conventions, rollback, bug taxonomy. A team skill that is a sentence and a link needs that page downloaded, or Claude knows when but not what. Leave only a link for drafts and proposals with open decisions (they would read as rules), empty index pages, plans, OKRs, long documents read now and then. Removing a link saves one line per task and loses reading it at once: never remove one just to save weight.
 

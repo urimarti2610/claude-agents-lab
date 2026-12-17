@@ -568,3 +568,40 @@ test("the review says what is missing, left over, too short or too long, and wha
   assert.ok(has("largo", /«Specs \(draft\)» es muy larga \(~\d+ k tokens\)/));
   assert.equal(r.biggest.file, "confluence/200.md");
 });
+
+test("the team's pages bring what they link to, one level more: the team document's folder of skills and its pages", async () => {
+  const { ctx, url, apis } = setup(), folder = `https://${SITE}/wiki/spaces/UM/folder/600`;
+  const page = (id) => ({ id, type: "page", status: "current", title: "Skill " + id });
+  apis.folders = { 600: { title: "Skills", items: [page("602"), page("603")] } };
+  for (const i of [301, 304, 602, 603]) apis.pages[i] = { title: "Página " + i, version: 1, adf: { type: "doc", content: [p(t("texto " + i))] } };
+  // Page 304 links further: that is not followed (one level more, no more).
+  apis.pages[304].adf = { type: "doc", content: [p(link(wiki(305)))] };
+  apis.pages[300] = { title: "Carbon Squad", version: 1, adf: { type: "doc", content: [
+    heading(2, "Skills"), p(a("Carpeta de skills", folder)),
+    heading(2, "DEV"), ul(li(a("Code review", wiki(301))), li(a("Specs", wiki(200)))),
+    heading(2, "Configuración"), ul(li(link(`https://${SITE}/browse/UM-12`)), li(link("https://docs.google.com/document/d/abc"))),
+    heading(2, "Otros"), ul(li(a("Rollback", wiki(304))), li(a("El proyecto", wiki(100)))),
+  ] } };
+  apis.folders[600].items.push(page("301"));
+  apis.pages[100].adf = { type: "doc", content: [heading(2, "Equipo"), ul(li(a("Equipo", wiki(300)))), heading(2, "QA"), ul(li(a("Specs", wiki(200))))] };
+  await ctx.sync("um", url);
+  const sections = Object.fromEntries(ctx.files("um").files.map((f) => [f.file, f.section || ""]));
+  assert.deepEqual(sections, {
+    "INDEX.md": "", "proyecto.md": "", "confluence/300.md": "Equipo", "confluence/200.md": "QA",
+    // The folder's pages, except one the team page links on its own, which goes where that link is.
+    "confluence/602.md": "Equipo › Skills", "confluence/603.md": "Equipo › Skills",
+    "confluence/301.md": "Equipo › DEV", "confluence/304.md": "Equipo › Otros",
+  });
+  // Jira and other links in the team page stay links inside its skill: they are not listed apart.
+  assert.deepEqual(ctx.files("um").others, []);
+  assert.ok(!apis.calls.some((c) => c.includes("/pages/305")));
+  assert.deepEqual(ctx.teamPages("um").map((x) => x.file).sort(), ["confluence/300.md", "confluence/301.md", "confluence/304.md", "confluence/602.md", "confluence/603.md"]);
+  // A second check downloads nothing again, and unlinking the folder from the team page removes its pages.
+  const before = apis.calls.length;
+  await ctx.sync("um", url);
+  assert.ok(!apis.calls.slice(before).some((c) => /\/pages\/\d+\?body/.test(c)));
+  apis.pages[300] = { ...apis.pages[300], version: 2, adf: { type: "doc", content: [heading(2, "DEV"), ul(li(a("Code review", wiki(301))))] } };
+  await ctx.sync("um", url);
+  assert.deepEqual(ctx.teamPages("um").map((x) => x.file).sort(), ["confluence/300.md", "confluence/301.md"]);
+  assert.ok(!fs.existsSync(path.join(ctx.folder("um"), "confluence/602.md")));
+});
