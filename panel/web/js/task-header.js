@@ -34,6 +34,7 @@ function renderHeader() {
 }
 // The Detalles tab. With an open folder and no task yet, c is just { project }: it shows its empty state.
 function renderDetails(c) {
+  renderTaskPrs(c);
   const ctx = $("#sbContext"); ctx.replaceChildren();
   if (c.context) {
     const pct = c.context.pct;

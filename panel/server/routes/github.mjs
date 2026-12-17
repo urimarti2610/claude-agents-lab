@@ -11,6 +11,7 @@ import { REMOTE_BRANCH_RE } from "../git.mjs";
 import { githubForProject, prDetail, projectRepo } from "../github.mjs";
 import { sendJSON } from "../http.mjs";
 import { L } from "../i18n.mjs";
+import { prCards } from "../qa-panel.mjs";
 import { hideReview, reviewsWithProjects } from "../reviews.mjs";
 import { signalsSoon } from "../signals.mjs";
 import { jiraMerged } from "../status-panel.mjs";
@@ -49,6 +50,13 @@ export const get = {
     } catch (e) {
       return sendJSON(res, 502, { error: short(e.message, 300) });
     }
+  },
+  // A task's PRs in full (urls=a,b), as a ticket shows them: state, checks, reviews, comments and what the panel can do with them.
+  async "/api/gh/prs"({ res, url }) {
+    if (product()) return sendJSON(res, 200, { prs: [] });
+    const urls = String(url.searchParams.get("urls") || "").split(",").filter(Boolean).slice(0, 10);
+    try { return sendJSON(res, 200, { prs: await prCards(String(url.searchParams.get("project") || ""), urls, url.searchParams.has("fresh")) }); }
+    catch (e) { return sendJSON(res, 502, { error: short(e.message, 300) }); }
   },
   async "/api/gh/copilot"({ res, url }) {
     const number = Number(url.searchParams.get("number"));

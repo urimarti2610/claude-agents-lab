@@ -350,6 +350,7 @@
     "could_not_move_e": "No se pudo mover: {e}",
     "created_1_pr": "Ha creado 1 PR",
     "created_n_prs": "Ha creado {n} PR",
+    "see_prs": "Ver en detalles",
     "error_t": "Error → {t}",
     "if_fails": "Si falla",
     "if_passes": "Si va bien",
@@ -466,7 +467,6 @@
   },
   "github": {
     "1_new_commit_b": "1 commit nuevo en {b}",
-    "1_unresolved_comment": "1 comentario sin resolver",
     "active": "activo",
     "address_comments": "Atender comentarios",
     "assigns_opens_new_claude_task": "Te lo asigna y abre una tarea nueva de Claude para él, en su propia rama; el PR lo cerrará al mergearse",
@@ -549,7 +549,6 @@
     "n_ready_review": "#{n} listo para revisar",
     "n_red_checks": ", {n} con checks en rojo",
     "n_security_alerts": ", {n} alertas de seguridad",
-    "n_unresolved_comments": "{n} comentarios sin resolver",
     "new_issue": "+ Nuevo issue",
     "no_github_actions_runs": "Sin ejecuciones de GitHub Actions.",
     "no_known_vulnerabilities_dependencies": "Sin vulnerabilidades conocidas en las dependencias.",
@@ -721,10 +720,7 @@
     "move_to_x_title": "Pasa {k} al siguiente estado del flujo: {x}"
   },
   "jira_prs": {
-    "1_comment": "1 comentario",
-    "conflicts": "conflictos",
-    "n_comments": "{n} comentarios",
-    "waiting_review": "pendiente de revisión"
+    "conflicts": "conflictos"
   },
   "left_panel": {
     "archive_x": "Archivar {x}",
@@ -1877,7 +1873,6 @@
     "gh_running": "Comprobaciones en marcha: {n}",
     "gh_draft": "Borrador",
     "gh_unknown": "GitHub aún lo está calculando",
-    "gh_approved": "Aprobada",
     "gh_mine": "esta tarea",
     "gh_fix": "Que la arregle Claude",
     "gh_review": "Que Claude la revise",
@@ -2053,6 +2048,10 @@
     "pr_t_ci_ok": "checks en verde",
     "pr_t_ci_fail": "checks en rojo",
     "pr_t_ci_running": "{n} checks en marcha",
+    "pr_v_ci_fail": "Checks en rojo",
+    "pr_v_ready": "Lista para merge",
+    "pr_t_thread": "hilo abierto",
+    "pr_t_threads": "hilos abiertos",
     "pr_talk": "Comentarios y revisiones",
     "jira_talk": "Comentarios en Jira",
     "thread_open_1": "1 hilo sin resolver",

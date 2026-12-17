@@ -23,6 +23,8 @@
   #delivery[hidden] { display: none; }
   #delivery.done { border-color: var(--success); }
   #delivery .dvhead { font-size: 12px; font-weight: 600; color: var(--fg-muted); }
+  #delivery .dvhead:has(.dvsee) { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+  #delivery .dvsee { margin-left: auto; font-size: 12px; font-weight: 500; }
   #delivery .dvrow { display: flex; align-items: center; gap: 6px; min-width: 0; line-height: 22px; }
   #delivery .dvrow > .oct { width: 14px; height: 14px; flex: none; color: var(--fg-muted); }
   #delivery .dvrow.ok > .oct { color: var(--success); }

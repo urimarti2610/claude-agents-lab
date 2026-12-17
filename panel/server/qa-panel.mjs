@@ -54,13 +54,26 @@ export async function jiraTicket(projectName, key, fresh) {
   const [ready, description] = await Promise.all([jiraReady(projectName, [key], fresh), ticketDescription(key, fresh)]);
   const r = ready[key] && { ...ready[key], description };
   if (!r?.prs?.length) return r;
+  return { ...r, prs: await withGh(projectName, r.prs) };
+}
+// A task's own PRs (by URL), read the same way as a ticket's, with what the panel can do with each one. Needs only GitHub.
+export async function prCards(projectName, urls, fresh) {
+  if (!projects().some((p) => p.name === projectName)) throw new Error(L("common.unknown_project"));
+  return withGh(projectName, await readiness.forPrs(urls, { fresh }));
+}
+// For each PR of a repo of the project: the folder /api/gh/* takes, the repo's merge methods and whether you may merge past its
+// protection, whether GitHub would offer "Update branch" and its open review threads. Other repos: only the link.
+async function withGh(projectName, prs) {
   const { proj } = projectTarget(projectName, "");
   const names = proj?.workspace ? proj.repos.filter((x) => !x.worktreeOf).map((x) => x.name) : [""];
   const mine = new Map((await Promise.all(names.map(async (n) => [n, await projectRepo(projectName, n).catch(() => null)]))).filter(([, g]) => g).map(([n, g]) => [g.repo, { folder: n, methods: g.methods, canBypass: g.canBypass, autoMerge: g.autoMerge }]));
-  // Whether GitHub would offer "Update branch" (behind its base, even when the repo does not require it): the same cached query as the PR list.
-  const extras = new Map(await Promise.all([...mine.keys()].filter((repo) => r.prs.some((p) => p.repo === repo && p.state === "OPEN"))
+  // Behind its base even when the repo does not require it, and its threads: the same cached query as the PR list.
+  const extras = new Map(await Promise.all([...mine.keys()].filter((repo) => prs.some((p) => p.repo === repo && p.state === "OPEN"))
     .map(async (repo) => [repo, await ghCached("prx:" + repo, 20_000, () => prExtras(repo))])));
-  return { ...r, prs: r.prs.map((p) => ({ ...p, ...(mine.get(p.repo) && { gh: mine.get(p.repo), canUpdate: p.behind || !!extras.get(p.repo)?.[p.number]?.canUpdate }) })) };
+  return prs.map((p) => {
+    const x = extras.get(p.repo)?.[p.number];
+    return { ...p, ...(mine.get(p.repo) && { gh: mine.get(p.repo), canUpdate: p.behind || !!x?.canUpdate, unresolved: x?.unresolved || 0 }) };
+  });
 }
 // What the ticket says it is about: its description, cached like the rest of the ticket (60 s), "" when it has none.
 async function ticketDescription(key, fresh) {

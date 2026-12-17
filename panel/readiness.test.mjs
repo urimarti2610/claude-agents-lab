@@ -266,6 +266,19 @@ test("readiness of the tickets on screen: one Jira search, one PR list per repo,
   assert.ok(f.calls.gh.every((a) => a[0] === "pr" && ["list", "view"].includes(a[1])));
 });
 
+test("a task's PRs by link: read like a ticket's, without Jira; bad links dropped, `fresh` reads them again", async () => {
+  const f = fakes();
+  const rd = createReadiness({ search: f.search, gh: f.gh, devPrs: f.devPrs });
+  const prs = await rd.forPrs(["https://github.com/acme/web/pull/8", "https://evil.example/acme/web/pull/1", "https://github.com/acme/web/pull/8"]);
+  assert.equal(f.calls.search.length, 0);
+  assert.deepEqual(prs.map((p) => [p.repo, p.number, p.state, p.ci.state, p.conflicts, p.review]), [["acme/web", 8, "OPEN", "failure", true, "CHANGES_REQUESTED"]]);
+  const views = () => f.calls.gh.filter((a) => a[1] === "view").length;
+  await rd.forPrs(["https://github.com/acme/web/pull/8"]);
+  assert.equal(views(), 1, "cached");
+  await rd.forPrs(["https://github.com/acme/web/pull/8"], { fresh: true });
+  assert.equal(views(), 2);
+});
+
 test("Playwright configs: at the root or two folders down, never in node_modules", () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "pw-test-"));
   const mk = (p) => { fs.mkdirSync(path.dirname(path.join(root, p)), { recursive: true }); fs.writeFileSync(path.join(root, p), ""); };

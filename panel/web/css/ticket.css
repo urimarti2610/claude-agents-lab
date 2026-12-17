@@ -88,36 +88,10 @@
   .tk-say { display: flex; gap: 10px; align-items: flex-start; }
   .tk-say > .oct { margin-top: 2.5px; } .tk-say > .oct:not([class*="st-"]) { color: var(--fg-muted); }
   .tk-acts { display: flex; flex-wrap: wrap; gap: 8px; }
-  /* A PR's "···" (gh-tab.js ghActs) hangs from the whole line of buttons, as in the GitHub tab, not from its own 32 px */
-  .tk-pr .tk-acts { position: relative; } .tk-pr .tk-acts > .gh-acts { position: static; margin-top: 0; }
   .tk-acts select.input { max-width: 100%; }
   .tk-prs { display: grid; gap: 10px; width: 100%; padding-top: 14px; border-top: 1px solid var(--border-muted); }
   .tk-prs-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .tk-prs-head h3 { font-size: 14px; margin: 0; }
-  /* one PR: a colour for where it is (merged, approved, changes asked, waiting, draft), tiles with its numbers, its comments */
-  /* calm by default: a neutral card, the colour only in a thin edge, the verdict pill and the numbers that need you */
-  .tk-pr { --v: var(--attention); display: grid; gap: 8px; min-width: 0; padding: 8px 12px; border: 1px solid var(--border); border-left: 3px solid var(--v); border-radius: 8px; background: var(--canvas); }
-  .tk-pr.v-merged { --v: var(--done); padding: 4px 10px; font-size: 13px; } .tk-pr.v-approved { --v: var(--success); } .tk-pr.v-draft { --v: var(--fg-muted); }
-  .tk-pr-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
-  .tk-pr-top > a { flex: none; font-weight: 600; }
-  .tk-pr-v { display: inline-flex; align-items: center; gap: 5px; flex: none; padding: 1px 9px; border: 1px solid color-mix(in srgb, var(--v) 35%, transparent); border-radius: 2em; background: color-mix(in srgb, var(--v) 10%, var(--canvas)); color: var(--v); font-size: 12px; font-weight: 600; line-height: 18px; }
-  .tk-pr-v .oct { width: 14px; height: 14px; }
-  .tk-pr-title { flex: 1 1 12em; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg-muted); }
-  .tk-pr-st { margin: 0; color: var(--fg-muted); font-size: 13px; }
-  .tk-pr a.btn { text-decoration: none; }
-  .tk-tiles { display: flex; flex-wrap: wrap; gap: 6px; }
-  .tk-tile { --c: var(--fg-muted); display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; padding: 1px 9px; border: 1px solid var(--border-muted); border-radius: 2em; background: var(--canvas-subtle); color: var(--fg); font: inherit; text-align: left; }
-  button.tk-tile { cursor: pointer; } button.tk-tile:hover { border-color: var(--c); }
-  .tk-tile.ok { --c: var(--success); } .tk-tile.fail { --c: var(--danger); } .tk-tile.pend { --c: var(--attention); } .tk-tile.info { --c: var(--accent); }
-  .tk-tile.new { border-color: var(--accent); }
-  .tk-tile-n { display: flex; align-items: center; gap: 4px; color: var(--c); }
-  .tk-tile-n .oct { width: 14px; height: 14px; }
-  .tk-tile-n b { font-size: 13px; line-height: 20px; font-variant-numeric: tabular-nums; }
-  .tk-tile.muted .tk-tile-n b { color: var(--fg-muted); }
-  .tk-tile-l { font-size: 12px; color: var(--fg-muted); }
-  .tk-tile-who { min-width: 0; font-size: 12px; color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .tk-cibar { display: flex; flex: none; width: 36px; height: 5px; border-radius: 3px; overflow: hidden; background: var(--border-muted); }
-  .tk-cibar > .ok { background: var(--success); } .tk-cibar > .fail { background: var(--danger); } .tk-cibar > .pend { background: var(--attention); }
   /* its comments (and the ticket's on Jira), folded under it */
   .tk-talk { width: 100%; min-width: 0; border: 1px solid var(--border); border-radius: 8px; background: var(--canvas); }
   .tk-talk.has-new { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); }

@@ -350,6 +350,7 @@
     "could_not_move_e": "Could not move it: {e}",
     "created_1_pr": "Created 1 PR",
     "created_n_prs": "Created {n} PRs",
+    "see_prs": "See in details",
     "error_t": "Error → {t}",
     "if_fails": "If it fails",
     "if_passes": "If it passes",
@@ -466,7 +467,6 @@
   },
   "github": {
     "1_new_commit_b": "1 new commit on {b}",
-    "1_unresolved_comment": "1 unresolved comment",
     "active": "active",
     "address_comments": "Address comments",
     "assigns_opens_new_claude_task": "Assigns it to you and opens a new Claude task for it on its own branch; its PR closes it when merged",
@@ -549,7 +549,6 @@
     "n_ready_review": "#{n} ready for review",
     "n_red_checks": ", {n} with red checks",
     "n_security_alerts": ", {n} security alerts",
-    "n_unresolved_comments": "{n} unresolved comments",
     "new_issue": "+ New issue",
     "no_github_actions_runs": "No GitHub Actions runs.",
     "no_known_vulnerabilities_dependencies": "No known vulnerabilities in the dependencies.",
@@ -721,10 +720,7 @@
     "move_to_x_title": "Moves {k} to the next status of the workflow: {x}"
   },
   "jira_prs": {
-    "1_comment": "1 comment",
-    "conflicts": "conflicts",
-    "n_comments": "{n} comments",
-    "waiting_review": "waiting for review"
+    "conflicts": "conflicts"
   },
   "left_panel": {
     "archive_x": "Archive {x}",
@@ -1877,7 +1873,6 @@
     "gh_running": "Checks running: {n}",
     "gh_draft": "Draft",
     "gh_unknown": "GitHub is still working it out",
-    "gh_approved": "Approved",
     "gh_mine": "this task",
     "gh_fix": "Let Claude fix it",
     "gh_review": "Let Claude review it",
@@ -2053,6 +2048,10 @@
     "pr_t_ci_ok": "checks passing",
     "pr_t_ci_fail": "checks failing",
     "pr_t_ci_running": "{n} checks running",
+    "pr_v_ci_fail": "Checks failing",
+    "pr_v_ready": "Ready to merge",
+    "pr_t_thread": "open thread",
+    "pr_t_threads": "open threads",
     "pr_talk": "Comments and reviews",
     "jira_talk": "Comments on Jira",
     "thread_open_1": "1 unresolved thread",

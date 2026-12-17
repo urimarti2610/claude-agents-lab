@@ -65,11 +65,10 @@ function ghFill(row, key, { lead, title, url, sub, states, own, acts, rest = [] 
 // Copilot's block reads GitHub by itself, so it only shows on this task's PR and where a review was asked from the menu.
 const ghCopilotTask = (g, p, myBranch, task) =>
   (p.branch === myBranch || copilotSt.has(g.repo + "#" + p.number)) && (chatForBranch(p.branch) || (task && !task.archived && task) || {});
+// The PR is the same GithubPr as under a ticket or in a task's details (gh-pr.js); here with this tab's buttons and its detail.
 function ghPrRow(row, { p, g, project, repo, pick, acts, more, bypass, own, cop, detail, mine }) {
-  const { main, states } = ghPrNeed(p), name = "#" + p.number;
+  const { main } = ghPrNeed(p), name = "#" + p.number, picking = row.classList.contains("pick");
   if (acts.fix) acts.fix.replaceChildren(oct("sparkle-fill"), document.createTextNode(L("signals.gh_fix")));
-  const changes = el("span"); changes.append(el("span", "add", "+" + p.additions), " ", el("span", "del", "−" + p.deletions));
-  const branch = el("code", null, p.branch); branch.title = `${p.branch} → ${p.base}`;
   const method = acts.method && el("label", "gh-how"); if (method) method.append(L("signals.gh_merge_how"), acts.method);
   const copilot = !cop && !p.draft && ghButton(L("signals.gh_copilot"), (b) => ghAction(b, L("copilot.requesting"), async () => {
     copilotSt.set(g.repo + name, await api("/api/gh/copilot-review", { project, repo, number: p.number }));
@@ -81,14 +80,21 @@ function ghPrRow(row, { p, g, project, repo, pick, acts, more, bypass, own, cop,
   }), { danger: true, confirm: L("signals.gh_close_sure", { n: p.number }) });
   // The first of them that this PR has is the main one; a merge past the rules is never it.
   const all = { merge: !bypass && acts.merge, fix: acts.fix, answer: acts.answer, ready: acts.ready, update: acts.update, more };
-  const first = all[main] || more, inMenu = (b, stay) => b && b !== first && [b, stay];
-  ghFill(row, name, {
-    lead: pick, title: p.title, url: p.url, states: [...states, ...(p.review === "APPROVED" ? [["ok", "check", L("signals.gh_approved")]] : [])],
-    sub: [name, cmtBadge(`gh:${g.repo}#${p.number}`), mine && el("b", "gh-mine", L("signals.gh_mine")), p.jiraKey && (p.jiraUrl ? extLink(p.jiraUrl, p.jiraKey) : p.jiraKey), p.author, changes, ago(p.updated), branch],
-    own, rest: [cop, detail],
-    acts: ghActs(first, [inMenu(more), inMenu(acts.merge, true), method && [method, true], inMenu(acts.update, true), inMenu(acts.ready, true),
-      inMenu(acts.fix), inMenu(acts.answer), [review], copilot && [copilot, true], ghLink(p.url), [close, true]], name),
+  // In sight beside it, as under a ticket: merge, update the branch, merge on its own. The rest in "···".
+  const inline = [!bypass && acts.merge, acts.update, acts.auto].filter((b) => b && b !== all[main]);
+  const first = all[main] || more, inMenu = (b, stay) => b && b !== first && !inline.includes(b) && [b, stay];
+  const box = ghActs(first, [inMenu(more), inMenu(acts.merge, true), method && [method, true], inMenu(acts.update, true), inMenu(acts.ready, true),
+    inMenu(acts.fix), inMenu(acts.answer), [review], copilot && [copilot, true], ghLink(p.url), [close, true]], name);
+  for (const b of inline) b.className = "btn" + (b.classList.contains("primary") ? " primary" : "");
+  const lead = box.querySelector(".gh-main");
+  if (lead) lead.after(...inline); else box.prepend(...inline);
+  GithubPr(p, {
+    repo: g.repo, into: row, named: false, lead: pick,
+    sub: [cmtBadge(`gh:${g.repo}#${p.number}`), mine && el("b", "gh-mine", L("signals.gh_mine")), p.jiraKey && (p.jiraUrl ? extLink(p.jiraUrl, p.jiraKey) : el("span", null, p.jiraKey))],
+    acts: box,
+    rest: [own, cop, detail],
   });
+  row.classList.toggle("pick", picking); row.dataset.key = name;
 }
 
 // ---------- issues, runs and alerts ----------

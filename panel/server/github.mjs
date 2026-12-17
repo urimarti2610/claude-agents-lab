@@ -87,15 +87,22 @@ export async function localRepos() {
   return out;
 }
 
-// Unresolved review threads per open PR (number -> count). One query for the whole list.
-// Per open PR, from one GraphQL call: unresolved review threads, and whether GitHub would show its "Update branch"
-// button (the head is behind the base and you can push to it), which mergeStateStatus only says when the repo
-// requires branches to be up to date (BEHIND).
+// Per open PR, from one GraphQL call: unresolved review threads, whether GitHub would show its "Update branch"
+// button (the head is behind the base and you can push to it, which mergeStateStatus only says when the repo
+// requires branches to be up to date: BEHIND), how many comments it has and who approves it or asks for changes now.
 export async function prExtras(repo) {
   try {
-    const d = await ghGraphQL(`query($owner:String!,$name:String!){repository(owner:$owner,name:$name){pullRequests(states:OPEN,first:30,orderBy:{field:UPDATED_AT,direction:DESC}){nodes{number viewerCanUpdateBranch reviewThreads(first:100){nodes{isResolved}}}}}}`, ownerName(repo));
-    return Object.fromEntries((d?.repository?.pullRequests?.nodes || []).map((p) => [p.number, { unresolved: p.reviewThreads.nodes.filter((t) => !t.isResolved).length, canUpdate: !!p.viewerCanUpdateBranch }]));
+    const d = await ghGraphQL(`query($owner:String!,$name:String!){repository(owner:$owner,name:$name){pullRequests(states:OPEN,first:30,orderBy:{field:UPDATED_AT,direction:DESC}){nodes{number viewerCanUpdateBranch comments{totalCount} latestOpinionatedReviews(first:20){nodes{state author{login}}} reviewThreads(first:100){nodes{isResolved comments{totalCount}}}}}}}`, ownerName(repo));
+    return Object.fromEntries((d?.repository?.pullRequests?.nodes || []).map((p) => [p.number, prExtra(p)]));
   } catch { return {}; }
+}
+export function prExtra(p) {
+  const threads = p.reviewThreads?.nodes || [], said = (st) => (p.latestOpinionatedReviews?.nodes || []).filter((r) => r.state === st && r.author?.login).map((r) => r.author.login);
+  return {
+    unresolved: threads.filter((t) => !t.isResolved).length, canUpdate: !!p.viewerCanUpdateBranch,
+    comments: (p.comments?.totalCount || 0) + threads.reduce((n, t) => n + (t.comments?.totalCount || 0), 0),
+    approvals: said("APPROVED"), changesBy: said("CHANGES_REQUESTED"),
+  };
 }
 async function prThreads(repo, number) {
   const d = await ghGraphQL(`query($owner:String!,$name:String!,$n:Int!){repository(owner:$owner,name:$name){pullRequest(number:$n){reviewThreads(first:100){nodes{isResolved isOutdated path line comments(first:20){nodes{author{login} body url}}}}}}}`, { ...ownerName(repo), n: number });
@@ -209,6 +216,7 @@ export async function githubForProject(projectName, repoName, fresh) {
         review: p.reviewDecision || "", state: p.mergeStateStatus, checks: checkSummary(p.statusCheckRollup),
         additions: p.additions, deletions: p.deletions, files: p.changedFiles, updated: p.updatedAt,
         jiraKey: key, jiraUrl: key && site ? `https://${site}/browse/${key}` : null, unresolved: threads[p.number]?.unresolved || 0,
+        comments: threads[p.number]?.comments ?? null, approvals: threads[p.number]?.approvals || [], changesBy: threads[p.number]?.changesBy || [],
         canUpdate: !!threads[p.number]?.canUpdate || p.mergeStateStatus === "BEHIND",
         autoMerge: !!p.autoMergeRequest, // already set to merge on its own
       };
