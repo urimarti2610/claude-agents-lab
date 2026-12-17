@@ -51,6 +51,7 @@ const addTo = (f) => `1. **Pin down what "this" is**: the text, decision or link
    | What it is | Where |
    | --- | --- |
    | A link (page, design, spec, epic, ticket) | The shared document, under the section it belongs to (Product, QA, Epics…), with a clear text. A new section is fine if none fits |
+   | A page of the team's that Claude must apply (a skill's steps, conventions) | The shared document, section "Team" / "Equipo": it becomes a skill |
    | A repo | The shared document, section "Repos", as \`org/repo\` |
    | A short fact, rule or decision about the project | The shared document, section "Contexto" |
    | Detail on a subject that already has a linked page | That page, not the shared document |
@@ -58,9 +59,22 @@ const addTo = (f) => `1. **Pin down what "this" is**: the text, decision or link
    | How the team works (process, Definition of Done, Jira workflow, roles, board) | The team document: see below |
    | Something only for someone coding in one repo | That repo's CLAUDE.md or docs, not the shared context |
 
+   | Linked from | Becomes |
+   | --- | --- |
+   | Shared document, "Team" / "Equipo" section | A skill per page or GitHub file, and per page of a linked folder (the team document there: one per heading). Every task carries one line of it; Claude reads the rest when it applies. An empty page gives none |
+   | Shared document, any other section | A local copy in INDEX.md, one line in the task's map; read when needed |
+   | Only the team document | A link inside a skill: Claude must open it with the connector, slower and it can fail |
+   | Figma, Google Docs, PDF | A link |
+
+   One level deep: a page that only lists its subpages comes empty (link the subpages). A linked folder comes whole, 10 levels down; 200 links per project. A page linked twice goes where the shared document first links it. The team document's links are never downloaded, so a page linked from both follows its section in the shared document.
+
+   Download it (under Team if it is the team's) if Claude must apply it on its own and it is stable and used often: a skill's full steps, commit or PR title conventions, rollback, bug taxonomy. A team skill that is a sentence and a link needs that page downloaded, or Claude knows when but not what. Leave only a link for drafts and proposals with open decisions (they would read as rules), empty index pages, plans, OKRs, long documents read now and then. Removing a link saves one line per task and loses reading it at once: never remove one just to save weight.
+
+   Before adding or removing a link, read the page (local copy or live) and its size: a near-empty copy is an index page. Say what it will become and what changes for tasks; when removing, what will no longer be at hand.
+
 3. **Write it** short and self-contained, in the language the document is written in, in its style, with absolute dates. No passwords, tokens or personal data.
 4. **Save it.** "Add this to the context" is already the permission to add it; don't ask again. Ask first if you would delete or rewrite what someone else wrote.
-5. **Say what you did**: the text added, the section and the link to the page.
+5. **Say what you did**: the text added, the section and the link to the page. If you added or removed a link, ask the person to check with Actualizar in Preferencias → Proyectos that the skills and INDEX.md are as expected.
 
 ### Saving it
 
@@ -72,7 +86,7 @@ If what has to change is a linked page kept somewhere else, ${sourceOf(f.doc.url
 
 Never edit the files in the local copy: the panel overwrites them. It downloads the change by itself within 5 minutes, or at once with Actualizar in Preferencias → Proyectos. Tasks read the new content from then on; a task that was already running keeps its old map of files until its session starts again.
 
-The document is links under free section titles. The panel downloads Confluence pages, Jira issues and GitHub Markdown files it links, one level deep, and every page inside a Confluence folder it links; anything else (Figma, Google Docs, PDF) stays as a link. If it has an "Enlaces" / "Links" heading, links written in the introduction or in "Contexto" are not downloaded: put those under a section.`;
+The document is links under free section titles. If it has an "Enlaces" / "Links" heading, links written in the introduction or in "Contexto" are not downloaded: put those under a section.`;
 
 const teamPart = (f) => `${f.team ? `It is ${line(f.team.url)}` : "No team document is linked: it is set in Preferencias → Equipo (which has a template), or by linking it from the \"Team\" section of the shared document"}. Other projects may share it, so show the change and get a yes before saving. Then save it like any other page${f.team && f.doc && sourceOf(f.team.url) === sourceOf(f.doc.url) ? " (as above)" : f.team ? (sourceOf(f.team.url) === "github" ? ", with a pull request" : ":\n\n" + CONFLUENCE) : ""}.
 
