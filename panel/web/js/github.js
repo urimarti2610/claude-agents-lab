@@ -500,7 +500,7 @@ async function loadGh(fresh) {
     repoBox.push(row);
   }
   const typing = ghPrBar.contains(document.activeElement) && document.activeElement; // a refresh must not take the cursor out of the search
-  ghSections(box, { g, project, prBox, issueBox, runBox, secBox, repoBox, stale });
+  ghSections(box, { g, project, prBox, issueBox, runBox, secBox, repoBox, stale, secFix: ghSecFix({ g, project, repo }) });
   ghShown = key;
   if (typing) typing.focus();
 }

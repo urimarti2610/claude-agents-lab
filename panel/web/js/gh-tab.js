@@ -165,7 +165,7 @@ function ghElsewhere(project, repo) {
   }
   return [box];
 }
-function ghSections(box, { g, project, prBox, issueBox, runBox, secBox, repoBox, stale }) {
+function ghSections(box, { g, project, prBox, issueBox, runBox, secBox, repoBox, stale, secFix }) {
   const isRow = (x) => x.classList.contains("gh-row"), rowsOf = (list) => list.filter(isRow), out = [];
   // Where the keyboard was, to leave it there after the redraw.
   const at = box.contains(document.activeElement) && document.activeElement.closest("[data-key]")?.dataset.key;
@@ -185,7 +185,8 @@ function ghSections(box, { g, project, prBox, issueBox, runBox, secBox, repoBox,
     // A heading with nothing under it (on, and its alerts already in sight) is left out.
     setup = secBox.filter((x) => !isRow(x) && !x.classList.contains("gempty")).filter((x, i, l) => !x.matches(".ghsec") || (l[i + 1] && !l[i + 1].matches(".ghsec")));
   const off = setup.reduce((n, x) => n + x.matches(".gsoff") + x.querySelectorAll(".gsoff").length, 0);
-  out.push(ghSection("sec", L("signals.gh_security"), { count: alerts.length, rows: [...(alerts.length ? alerts : off === 3 ? [] : [ghQuiet(L("signals.gh_security_fine"))]),
+  // Two alerts or more: on top, the card that fixes them all or a few groups at a time (gh-secfix.js).
+  out.push(ghSection("sec", L("signals.gh_security"), { count: alerts.length, rows: [...(secFix ? [secFix] : []), ...(alerts.length ? alerts : off === 3 ? [] : [ghQuiet(L("signals.gh_security_fine"))]),
     ghFolded("sec", L("signals.gh_settings"), off ? L("signals.gh_settings_off", { n: off }) : "", setup)], urgent: alerts.length }));
 
   if (g.issues) {
