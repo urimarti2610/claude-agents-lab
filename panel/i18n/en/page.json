@@ -2417,6 +2417,13 @@
     "defect_x": "Open: {k} {s} ({t})",
     "pre_by": "Verified in PRE by {a} on {d}",
     "again": "Check again",
-    "foot": "It only says what is missing: the ticket is moved by whoever the team's workflow says."
+    "foot": "It only says what is missing: the ticket is moved by whoever the team's workflow says.",
+    "record_title": "Change Quality Record",
+    "record_copy": "Copy",
+    "record_copied": "Copied: paste it as a ticket comment",
+    "record_claude": "Complete it with Claude",
+    "record_prompt": "Help me complete the Change Quality Record of {k} ({s}), a high-risk change. Fill only what the ticket, its PRs and the code say; ask me for what you don't know (why it is high risk, environment and test data, the rollback plan): never invent a rollback plan. Leave it ready to paste as a comment; don't post it. What the panel already filled:",
+    "record_when": "Only for high-risk changes: they block a critical journey, affect data correctness or impact many vendors. What says TO FILL IN is for a person; the panel never writes the rollback plan.",
+    "record_todo_n": "{n} sections left to fill in."
   }
 }

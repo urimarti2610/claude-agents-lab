@@ -36,3 +36,23 @@ test("no PR, or GitHub didn't answer", () => {
   assert.equal(dodCheck({ issue: issue(), prs: [PR], details: { [PR.url]: null } }).items.tests, "unknown");
   assert.equal(dodCheck({ issue: issue({ comment: { comments: [{ body: doc("Tested in prod") }] } }), prs: [PR] }).items.qa_pre, "fail", "prod is not PRE");
 });
+
+test("changeRecord: fills what the ticket and its PRs say, leaves the rest (the rollback plan always) for a person", async () => {
+  const { changeRecord } = await import("./dod.mjs");
+  const dod = dodCheck({
+    issue: issue({ description: doc("Known gap: no retries, follow-up CBNVX-12."), comment: { comments: [{ author: { displayName: "Ana" }, created: "2026-12-16T10:00:00Z", body: doc("Verified in PRE with vendor 123, works") }] } }),
+    prs: [PR], details: {},
+  });
+  const r = changeRecord({ dod, summary: "Upload photos", url: "https://acme.atlassian.net/browse/CBNVX-7" });
+  assert.match(r.markdown, /^### Change Quality Record — CBNVX-7/);
+  assert.match(r.markdown, /Upload photos \(Ticket: https:\/\/acme\.atlassian\.net\/browse\/CBNVX-7\)/);
+  assert.match(r.markdown, /https:\/\/github\.com\/acme\/web\/pull\/3 \(merged; approved by luis\)/);
+  assert.match(r.markdown, /Verified in PRE by Ana on 2026-12-16: “Verified in PRE with vendor 123, works”/);
+  assert.match(r.markdown, /\*\*Rollback plan\*\*\n\n_TO FILL IN_/);
+  assert.match(r.markdown, /- Known gap: no retries, follow-up CBNVX-12\./);
+  assert.deepEqual(r.todo, ["risk", "env", "rollback"]);
+  const empty = changeRecord({ dod: dodCheck({ issue: issue(), prs: [] }), lang: "es" });
+  assert.deepEqual(empty.todo, ["summary", "risk", "env", "validation", "rollback"]);
+  assert.match(empty.markdown, /Plan de vuelta atrás\*\*\n\n_POR RELLENAR_/);
+  assert.match(empty.markdown, /El ticket no menciona ninguno\./);
+});

@@ -2,7 +2,7 @@
 import { parseQaPlan } from "../flow.mjs";
 import { adfToMarkdown } from "../context.mjs";
 import { createQa } from "../qa.mjs";
-import { dodCheck } from "../dod.mjs";
+import { changeRecord, dodCheck } from "../dod.mjs";
 import { createReadiness, findPlaywright, testingTools } from "../readiness.mjs";
 import { catalogCache } from "./caches.mjs";
 import { QA_DIR } from "./config.mjs";
@@ -11,7 +11,7 @@ import { prExtras, projectRepo } from "./github.mjs";
 import { L } from "./i18n.mjs";
 import { jira, jiraApi, jiraCached, jiraConfig } from "./jira-core.mjs";
 import { projectTarget, projects } from "./projects.mjs";
-import { teamFor } from "./teams.mjs";
+import { publishLang, teamFor } from "./teams.mjs";
 import { toolCatalog } from "./tools.mjs";
 import { short } from "./util.mjs";
 
@@ -116,5 +116,8 @@ export async function jiraDod(projectName, key, fresh) {
     try { const v = JSON.parse(await gh(["pr", "view", p.url, "--json", "body,files"]) || "{}"); details[p.url] = { body: String(v.body || "").slice(0, 20_000), files: (v.files || []).map((x) => x.path).slice(0, 300) }; }
     catch { details[p.url] = null; }
   }));
-  return dodCheck({ issue: { ...issue, key }, prs: r.prs, details });
+  const dod = dodCheck({ issue: { ...issue, key }, prs: r.prs, details });
+  // The Change Quality Record for a high-risk change, in the language of what the project publishes.
+  const lang = publishLang(projectName) === "es" ? "es" : "en";
+  return { ...dod, record: changeRecord({ dod, summary: issue?.fields?.summary || "", url: `https://${cfg.site}/browse/${key}`, lang }) };
 }

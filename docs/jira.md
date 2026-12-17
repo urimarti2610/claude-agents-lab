@@ -121,6 +121,14 @@ verified in PRE; test files changed in the PR (*check yourself* otherwise: only 
 key in the same line, or a linked ticket). It only says what is missing; the ticket is moved by whoever the workflow says.
 Its PRs as the QA check reads them, the issue's comments and links, and `gh pr view --json body,files` per PR.
 
+**Change Quality Record** (inside the Definition of Done, folded). For high-risk changes (they block a critical journey,
+affect data correctness or impact many vendors): the record ready to paste as a ticket comment, in the language the project
+publishes in (English by default). The panel fills only what the ticket and its PRs say: the change summary with the
+ticket's link, each PR with whether it is merged and who approved it, the PRE verification comment, and the known gaps the
+ticket names. Why it is high risk, the environment and test data and the rollback plan are left *TO FILL IN* for a person;
+the panel never writes a rollback plan. **Copiar** copies it; **Completarlo con Claude** starts a task with it that fills
+what the code says and asks the person for the rest, without posting anything.
+
 **The team's numbers: Targets.** A *Targets* (or *Objetivos*, *Umbrales*, *Thresholds*) heading in the team document,
 with a `Key | Value | Source` table (or `key: value` lines). The panel reads the first number of each value, a range's
 end (`1–1.5`) and whether it is a %:

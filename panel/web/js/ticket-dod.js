@@ -35,7 +35,27 @@ function tkDod({ project, ticket }) {
     if (r.data.preComment) body.append(el("p", "tk-quiet", L("dod.pre_by", { a: r.data.preComment.author, d: pvDate(r.data.preComment.at) })));
     const again = tkButton("dod-again", "tk-link", "sync", L("dod.again"), () => tkDodLoad(project, key, true));
     body.append(el("p", "tk-foot", L("dod.foot")), again);
+    if (r.data.record) body.append(tkRecord(project, ticket, r.data.record));
   }
   d.append(body);
+  return d;
+}
+
+// The Change Quality Record, for high-risk changes: what the panel could fill, the rest marked for a person, to paste as a
+// ticket comment. Claude can help complete it in a task, asking for what only the person knows (the risk, the rollback plan).
+const tkRecordOpen = new Set();
+function tkRecord(project, ticket, rec) {
+  const d = el("details", "tk-record"), s = el("summary");
+  s.dataset.k = "record"; s.append(oct("chevron-right", "tk-talk-chev"), oct("shield-check"), el("span", null, L("dod.record_title")));
+  d.open = tkRecordOpen.has(ticket.key);
+  d.addEventListener("toggle", () => { if (d.open) tkRecordOpen.add(ticket.key); else tkRecordOpen.delete(ticket.key); });
+  const pre = el("pre", "tk-record-md", rec.markdown);
+  const copy = tkButton("record-copy", "btn sm", "copy", L("dod.record_copy"), async () => {
+    try { await navigator.clipboard.writeText(rec.markdown); toast(L("dod.record_copied"), 2500, "success"); } catch (e) { toast(e.message, 4000, "error"); }
+  });
+  const ask = tkButton("record-claude", "btn sm", "sparkle-fill", L("dod.record_claude"), () =>
+    startIn(project, L("dod.record_prompt", { k: ticket.key, s: ticket.summary }) + "\n\n" + rec.markdown, { title: `${ticket.key} · ${L("dod.record_title")}`.slice(0, 80) }));
+  const acts = el("div", "tk-acts"); acts.append(copy, ask);
+  d.append(s, el("p", "tk-quiet", L("dod.record_when")), pre, el("p", "tk-quiet", L("dod.record_todo_n", { n: rec.todo.length })), acts);
   return d;
 }

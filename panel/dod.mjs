@@ -54,3 +54,34 @@ export function dodCheck({ issue, prs = [], details = {} }) {
     defects, gaps: gaps.slice(0, 5).map((l) => l.trim().slice(0, 200)),
   };
 }
+
+// ---------- Change Quality Record (F5b) ----------
+// For high-risk changes (it blocks a critical journey, affects data correctness or impacts many vendors), the record the
+// Definition of Done asks for, ready to paste as a ticket comment. Filled only with what the ticket and its PRs say; the rest is
+// left for a person, marked as such. The rollback plan is never written by the panel.
+const RECORD = {
+  en: { title: "Change Quality Record", summary: "Change summary", risk: "Why it is high risk", env: "Environment and test data", validation: "Validation performed",
+    rollback: "Rollback plan", gaps: "Known gaps and follow-ups", fill: "TO FILL IN", prs: "PRs", pre: "Verified in PRE by {a} on {d}", none: "None stated in the ticket.",
+    approved: "approved by {x}", notApproved: "not approved yet", merged: "merged", open: "open", ticket: "Ticket" },
+  es: { title: "Change Quality Record", summary: "Resumen del cambio", risk: "Por qué es de alto riesgo", env: "Entorno y datos de prueba", validation: "Validación realizada",
+    rollback: "Plan de vuelta atrás", gaps: "Huecos conocidos y seguimientos", fill: "POR RELLENAR", prs: "PRs", pre: "Verificado en PRE por {a} el {d}", none: "El ticket no menciona ninguno.",
+    approved: "aprobada por {x}", notApproved: "sin aprobar aún", merged: "mergeada", open: "abierta", ticket: "Ticket" },
+};
+const fill = (t, v) => t.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? "");
+/** The record as Markdown, and which fields a person still has to fill in. `dod`: dodCheck's result. Pure. */
+export function changeRecord({ dod, summary = "", url = "", lang = "en" }) {
+  const t = RECORD[lang] || RECORD.en, todo = [], blank = (k) => { todo.push(k); return `_${t.fill}_`; };
+  const prs = dod.prs.map((p) => `- ${p.url} (${p.state === "MERGED" ? t.merged : t.open}; ${p.approvals.length ? fill(t.approved, { x: p.approvals.join(", ") }) : t.notApproved})`);
+  const validation = [dod.preComment && `- ${fill(t.pre, { a: dod.preComment.author || "?", d: String(dod.preComment.at || "").slice(0, 10) })}: “${dod.preComment.text.replace(/\s+/g, " ").trim()}”`].filter(Boolean);
+  const gaps = dod.gaps.map((g) => `- ${g}`);
+  const md = [
+    `### ${t.title} — ${dod.key}`, "",
+    `**${t.summary}**`, "", `${summary || blank("summary")}${url ? ` (${t.ticket}: ${url})` : ""}`, ...(prs.length ? ["", `${t.prs}:`, ...prs] : []), "",
+    `**${t.risk}**`, "", blank("risk"), "",
+    `**${t.env}**`, "", blank("env"), "",
+    `**${t.validation}**`, "", ...(validation.length ? validation : [blank("validation")]), "",
+    `**${t.rollback}**`, "", blank("rollback"), "",
+    `**${t.gaps}**`, "", ...(gaps.length ? gaps : [t.none]), "",
+  ].join("\n");
+  return { markdown: md, todo };
+}
