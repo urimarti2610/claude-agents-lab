@@ -2440,6 +2440,13 @@
     "defect_x": "Abierto: {k} {s} ({t})",
     "pre_by": "Verificado en PRE por {a} el {d}",
     "again": "Comprobar otra vez",
-    "foot": "Solo dice lo que falta: el ticket lo mueve quien diga el flujo del equipo."
+    "foot": "Solo dice lo que falta: el ticket lo mueve quien diga el flujo del equipo.",
+    "record_title": "Change Quality Record",
+    "record_copy": "Copiar",
+    "record_copied": "Copiado: pégalo como comentario del ticket",
+    "record_claude": "Completarlo con Claude",
+    "record_prompt": "Ayúdame a completar el Change Quality Record de {k} ({s}), un cambio de alto riesgo. Rellena solo lo que digan el ticket, sus PRs y el código; lo que no sepas (por qué es de alto riesgo, entorno y datos de prueba, el plan de vuelta atrás) pregúntamelo: nunca te inventes un plan de vuelta atrás. Déjalo listo para pegar como comentario; no lo publiques. Lo que el panel ya rellenó:",
+    "record_when": "Solo para cambios de alto riesgo: bloquean un recorrido crítico, afectan a la corrección de los datos o a muchos vendors. Lo marcado POR RELLENAR lo pone una persona; el plan de vuelta atrás nunca lo escribe el panel.",
+    "record_todo_n": "Quedan {n} apartados por rellenar."
   }
 }

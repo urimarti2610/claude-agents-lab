@@ -239,3 +239,10 @@
     body[data-ticket="chat"] .pagehead { padding: 8px 16px; } body[data-ticket="chat"] .content { padding: 0 16px; } body[data-ticket="chat"] #composer { padding: 6px 12px 12px; }
   }
   @media (prefers-reduced-motion: reduce) { .tk-norms summary .oct { transition: none; } }
+  /* The Change Quality Record inside the Definition of Done: the text to paste, wrapped, never wider than the ticket */
+  .tk-record { margin-top: 8px; border-top: 1px solid var(--border-muted); padding-top: 4px; }
+  .tk-record > summary { cursor: pointer; display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--fg-muted); padding: 4px 0; list-style: none; }
+  .tk-record > summary::-webkit-details-marker { display: none; }
+  .tk-record[open] > summary .tk-talk-chev { transform: rotate(90deg); }
+  .tk-record-md { margin: 6px 0; padding: 8px 12px; font: 12px/1.5 var(--mono); background: var(--canvas-subtle); border: 1px solid var(--border-muted); border-radius: 6px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 320px; overflow-y: auto; }
+  .tk-desc[open] .tk-record:not([open]) > summary .tk-talk-chev { transform: none; }
