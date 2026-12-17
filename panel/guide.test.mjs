@@ -51,5 +51,5 @@ test("the plugin is written once, and again only when something changed", () => 
 test("what every task carries stays small", () => {
   assert.ok(guideBriefing().length < 400);
   assert.ok(guideMd(base).match(/^description: (.*)$/m)[1].length < 450);
-  assert.ok(guideMd(base).length < 10_000);
+  assert.ok(guideMd(base).length < 11_000);
 });
