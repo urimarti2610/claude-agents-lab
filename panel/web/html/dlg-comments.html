@@ -1,0 +1,12 @@
+<dialog id="cmtDlg" aria-labelledby="cmtTitle">
+  <form class="dlg" method="dialog">
+    <header><h2 id="cmtTitle">{{comments.title}}</h2><p>{{comments.dialog_help}}</p>
+      <div class="cmt-bar">
+        <div class="cmt-views" role="group" aria-label="{{comments.show}}">
+          <button type="button" class="jscope" data-cv="new" aria-pressed="true">{{comments.to_read}} <span class="counter num" id="cmtNewN"></span></button>
+          <button type="button" class="jscope" data-cv="all" aria-pressed="false">{{comments.all}}</button></div>
+        <button type="button" class="iconbtn sm" id="cmtRefresh" title="{{comments.refresh}}" aria-label="{{comments.refresh}}"><span data-oct="sync"></span></button></div></header>
+    <div class="main" id="cmtList" aria-live="polite"><div class="jnote">{{common.loading}}</div></div>
+    <footer><button class="btn primary" value="ok">{{common.done_2}}</button></footer>
+  </form>
+</dialog>

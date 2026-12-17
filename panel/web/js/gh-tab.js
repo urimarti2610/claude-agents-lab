@@ -84,7 +84,7 @@ function ghPrRow(row, { p, g, project, repo, pick, acts, more, bypass, own, cop,
   const first = all[main] || more, inMenu = (b, stay) => b && b !== first && [b, stay];
   ghFill(row, name, {
     lead: pick, title: p.title, url: p.url, states: [...states, ...(p.review === "APPROVED" ? [["ok", "check", L("signals.gh_approved")]] : [])],
-    sub: [name, mine && el("b", "gh-mine", L("signals.gh_mine")), p.jiraKey && (p.jiraUrl ? extLink(p.jiraUrl, p.jiraKey) : p.jiraKey), p.author, changes, ago(p.updated), branch],
+    sub: [name, cmtBadge(`gh:${g.repo}#${p.number}`), mine && el("b", "gh-mine", L("signals.gh_mine")), p.jiraKey && (p.jiraUrl ? extLink(p.jiraUrl, p.jiraKey) : p.jiraKey), p.author, changes, ago(p.updated), branch],
     own, rest: [cop, detail],
     acts: ghActs(first, [inMenu(more), inMenu(acts.merge, true), method && [method, true], inMenu(acts.update, true), inMenu(acts.ready, true),
       inMenu(acts.fix), inMenu(acts.answer), [review], copilot && [copilot, true], ghLink(p.url), [close, true]], name),

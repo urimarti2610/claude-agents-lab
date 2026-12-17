@@ -34,6 +34,8 @@ the panel task that works on its branch.
 Why a PR can't be merged yet is spelled out: *has conflicts*, *behind the base branch*, *blocked by repo rules*, *a
 check is failing*, *draft*.
 
+Your own PRs with comments you haven't read yet (conversation, reviews or review threads) carry a small red badge and go first in the list; click the badge to read them, answer in the conversation or in a thread, and resolve threads, without leaving the panel (see [Panel reference](panel.md)).
+
 **Per PR**
 
 | Action | What it does |

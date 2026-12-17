@@ -78,7 +78,7 @@ function jrRow(i, project) {
   const row = el("div", "jissue jr-row"), step = flowStep(project, i.status), kind = jrKind(i, step);
   row.dataset.key = i.key; row.dataset.cat = i.category;
   const top = el("div", "jtop"), key = extLink(i.url, i.key, "jkey"); key.title = L("jira.open_jira"); key.dataset.jrf = "key:" + i.key;
-  top.append(jiraTypeIcon(i.type), key, el("span", "jmeta", i.assignee || L("common.unassigned")));
+  top.append(jiraTypeIcon(i.type), key, cmtBadge("jira:" + i.key), el("span", "jmeta", i.assignee || L("common.unassigned")));
   // While one of its actions runs: the ticket says so, whichever button it came from.
   const run = (fn) => async (b) => {
     if (row.getAttribute("aria-busy") === "true") return;

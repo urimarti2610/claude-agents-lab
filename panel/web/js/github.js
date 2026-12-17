@@ -48,6 +48,7 @@ async function loadGh(fresh) {
   $("#cntGh").title = L("github.n_open_prs", { n: g.prs.length }) + (failing ? L("github.n_red_checks", { n: failing }) : "") + (g.issues?.length ? L("github.n_open_issues", { n: g.issues.length }) : "") + (g.security?.code?.alerts?.length || g.security?.secrets?.alerts?.length || alerts.length ? L("github.n_security_alerts", { n: alerts.length + (g.security?.code?.alerts?.length || 0) + (g.security?.secrets?.alerts?.length || 0) }) : "");
 
   if (pages) g.prs = ghByNeed(g.prs);
+  g.prs = cmtFirst(g.prs, (p) => `gh:${g.repo}#${p.number}`); // new comments on it: first
   // Pull requests
   if (prSelFor !== ghFor) { prSel.clear(); prSelFor = ghFor; prPicking = false; }
   for (const n of [...prSel]) if (!g.prs.some((p) => p.number === n)) prSel.delete(n);
@@ -65,7 +66,7 @@ async function loadGh(fresh) {
     const pick = el("input", "prsel"); pick.hidden = !(multi && prPicking); pick.type = "checkbox"; pick.checked = prSel.has(p.number);
     pick.setAttribute("aria-label", L("github.select_n", { n: p.number }));
     pick.onchange = () => { pick.checked ? prSel.add(p.number) : prSel.delete(p.number); renderBulk(); };
-    top.append(pick, gchip(p.draft ? "muted" : "ok", p.draft ? "pencil" : "git-pull-request", L(p.draft ? "common.draft_2" : "common.open")), extLink(p.url, "#" + p.number));
+    top.append(pick, gchip(p.draft ? "muted" : "ok", p.draft ? "pencil" : "git-pull-request", L(p.draft ? "common.draft_2" : "common.open")), extLink(p.url, "#" + p.number), cmtBadge(`gh:${g.repo}#${p.number}`));
     if (p.jiraKey) top.append(p.jiraUrl ? extLink(p.jiraUrl, p.jiraKey) : el("span", null, p.jiraKey));
     top.append(el("span", null, `${p.author || ""} · ${ago(p.updated)}`));
     const title = el("div", "gtitle" + (p.branch === myBranch ? " mine" : ""), p.title);

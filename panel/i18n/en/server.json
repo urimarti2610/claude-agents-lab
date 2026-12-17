@@ -576,5 +576,11 @@
     "repos": "Repos",
     "team": "Team",
     "technical_design": "Technical design"
+  },
+  "comments": {
+    "no_github_user": "Your GitHub user is unknown: check gh auth status.",
+    "no_github_for_role": "With the PM role the panel doesn't read GitHub.",
+    "not_found": "That conversation can't be found.",
+    "empty": "Write the reply before sending it."
   }
 }

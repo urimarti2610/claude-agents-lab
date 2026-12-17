@@ -254,13 +254,14 @@ function cmRow(r) {
   icon.append(r.chat ? statusIcon(r.chat) : jiraTypeIcon(r.type));
   text.append(el("span", "cm-name", r.title), el("span", "cm-why" + (r.bad ? " bad" : ""), (r.key ? r.key + " · " : "") + r.why));
   b.append(icon, text);
+  if (r.key) b.append(cmtBadge("jira:" + r.key, true));
   if (!cm.project) { const i = pjIcon(r.project); i.title = r.project; b.append(i); }
   return b;
 }
-const cmTicketRow = (t, pre) => { const c = cmChat(t); return { k: `${pre}:${t.project}:${t.key}`, project: t.project, key: t.key, title: t.summary, why: cmWhy(t, c), type: t.type, bad: t.blocked && c?.status !== "waiting", needs: c?.status === "waiting", on: cmHas(t, cm.open), chat: c,
+const cmTicketRow = (t, pre) => { const c = cmChat(t); return { k: `${pre}:${t.project}:${t.key}`, project: t.project, key: t.key, title: t.summary, why: cmWhy(t, c), type: t.type, bad: t.blocked && c?.status !== "waiting", needs: c?.status === "waiting", on: cmHas(t, cm.open), chat: c, cmt: cmtUnread("jira:" + t.key),
   go: () => goCamino({ project: t.project, ticket: t.key }) }; };
 function cmDrawMine() {
-  const groups = cmGroups().map((g) => ({ ...g, rows: g.tickets.map((t) => cmTicketRow(t, "t")) })), known = cmShown().some((p) => cm.data.has(p)), fold = (id, open) => cmFold[`${state.role}:${id}`] ?? open;
+  const groups = cmGroups().map((g) => ({ ...g, rows: cmtFirst(g.tickets).map((t) => cmTicketRow(t, "t")) })), known = cmShown().some((p) => cm.data.has(p)), fold = (id, open) => cmFold[`${state.role}:${id}`] ?? open;
   const loose = cm.stage ? [] : cmLoose();
   if (loose.length) groups.push({ id: "loose", title: L("camino.loose"), hint: "", tone: "", open: fold("loose", true),
     rows: loose.map((c) => ({ k: "c:" + c.id, project: c.project, title: cmTitle(c), key: jiraKeyOf(c), needs: c.status === "waiting", chat: c, why: c.status === "waiting" ? cmAsks(c) : [!cm.project && c.project, statusText(c), ago(c.updated)].filter(Boolean).join(" · "), go: () => goPage("proyecto", { chat: c.id }) })) });
