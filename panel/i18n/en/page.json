@@ -2142,7 +2142,9 @@
     "propose_task": "Change in the team's rules",
     "propose_prompt": "I want to propose a change in the team's rules:\n\n{t}\n\nRead the team document first and tell me which section it belongs to. Show me how the text would look, in the same language and format as the rest. Don't change the document until I say yes.",
     "no_description": "This ticket has no description.",
-    "desc_error": "Couldn't read the description from Jira."
+    "desc_error": "Couldn't read the description from Jira.",
+    "desc_more": "Read more",
+    "desc_less": "Read less"
   },
   "comments": {
     "title": "Comments",

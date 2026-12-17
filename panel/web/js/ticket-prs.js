@@ -13,11 +13,37 @@ function tkPrData(project, key, fresh) {
     .finally(() => { if (tkPrBusy === k) tkPrBusy = ""; if (ticketNow?.project === project && ticketNow.key === key) renderPages(); });
   return got?.data;
 }
+// Its description comes apart: Jira answers it at once, while the PRs can wait seconds on GitHub.
+const tkDescMem = new Map(); // "project|KEY" -> { t, data: { description } | { error } }
+const tkDescBusy = new Set();
+function tkDescData(project, key) {
+  const k = `${project}|${key}`, got = tkDescMem.get(k);
+  if (tkDescBusy.has(k) || (got && Date.now() - got.t < 60_000)) return got?.data;
+  tkDescBusy.add(k);
+  api(`/api/jira/description?key=${encodeURIComponent(key)}`)
+    .then((r) => tkDescMem.set(k, { t: Date.now(), data: r }), (e) => tkDescMem.set(k, { t: Date.now(), data: { error: e.message } }))
+    .finally(() => { tkDescBusy.delete(k); if (ticketNow?.project === project && ticketNow.key === key) renderPages(); });
+  return got?.data;
+}
+// Grey lines where something is still on its way, about as tall as what comes, so nothing below it jumps when it arrives.
+function tkSkel(cls, widths) {
+  const box = el("div", "tk-skel " + cls); box.setAttribute("aria-hidden", "true");
+  for (const w of widths) { const line = el("div"), bar = el("span", "tk-skel-bar", "\u00a0"); bar.style.width = w + "%"; line.append(bar); box.append(line); }
+  return box;
+}
 let tkSpunAt = 0; // when "Refresh" was pressed: it spins for at least 700 ms, however quick GitHub is
 function tkSpin(b) { b.disabled = true; b.setAttribute("aria-busy", "true"); b.querySelector("svg")?.classList.add("spin"); }
 function tkPrBox(v) {
   const { project, ticket } = v, r = tkPrData(project, ticket.key), prs = (r?.prs || []).filter((p) => p.state !== "CLOSED");
-  if (!r) return ticket.pr?.number ? el("p", "tk-quiet", L("ticket.prs_loading")) : null;
+  if (!r) {
+    if (!ticket.pr?.number) return null;
+    // Its place, with the head and a card the size of one, while GitHub answers.
+    const box = el("section", "tk-prs"), head = el("div", "tk-prs-head"), card = el("div", "ghpr tk-skel-card");
+    box.setAttribute("aria-busy", "true"); head.append(el("h3", null, L("ticket.prs_title")));
+    card.append(el("span", "cm-sr", L("ticket.prs_loading")), tkSkel("", [45, 70, 90]));
+    box.append(head, card);
+    return box;
+  }
   if (r.error && !prs.length) return el("p", "tk-quiet", L("ticket.prs_error", { e: r.error }));
   if (!prs.length) return null;
   const box = el("section", "tk-prs"), head = el("div", "tk-prs-head");

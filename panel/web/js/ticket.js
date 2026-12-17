@@ -165,7 +165,7 @@ function renderTicket(box, ticket, data) {
   const v = { project, ticket, data, info, holds, id, doc: flowMem.get(project)?.data?.doc || null, quality: quality.map(({ name, kind, run, state: s }) => ({ name, kind, run, state: s })),
     tasks: tasks.map((c) => ({ id: c.id, title: c.title, status: c.status, qa: !!c.qa || / · QA · /.test(c.title || ""), on: current?.id === c.id })) };
   const sig = JSON.stringify([v.ticket, data.states, data.mine, data.flow, data.error, info?.docs?.length, info?.skills?.length, info?.hasDoc, info?.instructions?.length, holds, id, v.doc, v.quality, v.tasks,
-    tkPrMem.get(`${project}|${ticket.key}`)?.t || 0, tkWide.matches, tkBeside(), tkFocus, tkMoving, tkPast.has(ticket.key), state.role, data.tickets.map((t) => t.key).join()]);
+    tkPrMem.get(`${project}|${ticket.key}`)?.t || 0, tkDescMem.get(`${project}|${ticket.key}`)?.t || 0, !!cxInfo.get(project)?.error, tkWide.matches, tkBeside(), tkFocus, tkMoving, tkPast.has(ticket.key), tkDescMore.has(ticket.key), state.role, data.tickets.map((t) => t.key).join()]);
   box.classList.add("tk");
   if (tkDraw(box, sig, () => tkView(v)) && tkBackTo) { const b = box.querySelector(`[data-k="${CSS.escape(tkBackTo)}"]`); tkBackTo = ""; b?.focus(); b?.scrollIntoView({ block: "center" }); }
 }
@@ -183,16 +183,32 @@ function tkView(v) {
   bar.append(focus);
   return [tkFocus && bar, head, tkDesc(v), tkKnows(v), tkSteps(v, at)].filter(Boolean);
 }
-// What the ticket asks, as Jira has it: open unless you folded it (remembered for every ticket). Read with the ticket's PRs.
+// What the ticket asks, as Jira has it: open unless you folded it (remembered for every ticket). Read on its own, not with the PRs.
 let tkDescOpen = localStorage.getItem("panelTkDesc") !== "0";
+const tkDescMore = new Set(); // tickets whose long description you unfolded
+// About how many lines it takes (80 characters a line): over 6, it is cut. A picture or a table counts as several.
+const tkDescLong = (md) => md.split("\n").reduce((n, l) => n + (/^\s*(!\[|\|)/.test(l) ? 3 : Math.max(1, Math.ceil(l.length / 80))), 0) > 6;
 function tkDesc({ project, ticket }) {
-  const r = tkPrData(project, ticket.key), d = el("details", "tk-desc"), s = el("summary");
+  const r = tkDescData(project, ticket.key), d = el("details", "tk-desc"), s = el("summary");
   s.dataset.k = "desc"; s.append(oct("chevron-right", "tk-talk-chev"), oct("file"), el("span", null, L("common.description")));
   d.open = tkDescOpen; d.append(s);
   d.addEventListener("toggle", () => { tkDescOpen = d.open; localStorage.setItem("panelTkDesc", d.open ? "1" : "0"); });
   const body = el("div", "tk-desc-body");
-  if (!r) body.append(el("p", "tk-quiet", L("common.loading")));
-  else if (r.description) body.append(renderMarkdown(r.description));
+  if (!r) { body.setAttribute("aria-busy", "true"); body.append(el("span", "cm-sr", L("common.loading")), tkSkel("tk-skel-desc", [92, 84, 96, 58])); }
+  else if (r.description) {
+    body.append(renderMarkdown(r.description));
+    // A long one shows its first lines, with "Read more": told from its text, not measured, so the button is there from the start.
+    if (tkDescLong(r.description)) {
+      const open = tkDescMore.has(ticket.key), more = tkButton("desc-more", "tk-link tk-desc-more", "chevron-down", L(open ? "ticket.desc_less" : "ticket.desc_more"), () => {
+        if (!tkDescMore.delete(ticket.key)) tkDescMore.add(ticket.key);
+        renderPages();
+      });
+      more.setAttribute("aria-expanded", String(open));
+      body.classList.toggle("clamped", !open);
+      d.append(body, more);
+      return d;
+    }
+  }
   else body.append(el("p", "tk-quiet", L(r.error ? "ticket.desc_error" : "ticket.no_description")));
   d.append(body);
   return d;
@@ -224,7 +240,8 @@ function tkTrail(states, at, status) {
 }
 // What Claude has in this ticket's tasks, each thing with its detail in «Contexto y normas».
 function tkKnows({ project, ticket, info, data }) {
-  if (!info) return null;
+  // Still on its way: its row, empty, so the steps below stay where they are. If it could not be read, nothing.
+  if (!info) { if (cxInfo.get(project)?.error) return null; const b = el("div", "tk-knows"); b.setAttribute("aria-busy", "true"); b.append(tkSkel("", [55])); return b; }
   const list = (x) => (Array.isArray(x) ? x : []), box = el("div", "tk-knows"), skills = list(info.skills).filter((s) => s.team).length, files = list(info.instructions).filter((f) => f.exists).length;
   const go = (k, icon, label) => tkButton("knows:" + k, "tk-link", icon, label, () => tkToNorm({ project, part: k, key: ticket.key, from: "knows:" + k }));
   const items = [info.hasDoc && go("docs", "file", L("ticket.knows_doc", { p: project })), skills && go("skills", "light-bulb", L(skills === 1 ? "ticket.knows_skill" : "ticket.knows_skills", { n: skills })),

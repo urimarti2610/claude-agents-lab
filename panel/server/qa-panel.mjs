@@ -48,11 +48,11 @@ export async function jiraReady(projectName, keys, fresh) {
   const repos = await qaRepos(projectName, "");
   return readiness.forIssues(keys, { repos, fresh });
 }
-// One ticket in full: its description (as Markdown) and, for each PR of a repo of the project, what the panel can do with it
-// there: the folder /api/gh/* takes, the repo's merge methods and whether you may merge past its protection. Other repos: only the link.
+// One ticket in full: for each PR of a repo of the project, what the panel can do with it there: the folder /api/gh/* takes, the
+// repo's merge methods and whether you may merge past its protection. Other repos: only the link. Its description comes apart
+// (ticketDescription): it needs only Jira, so it shows without waiting for GitHub.
 export async function jiraTicket(projectName, key, fresh) {
-  const [ready, description] = await Promise.all([jiraReady(projectName, [key], fresh), ticketDescription(key, fresh)]);
-  const r = ready[key] && { ...ready[key], description };
+  const r = (await jiraReady(projectName, [key], fresh))[key];
   if (!r?.prs?.length) return r;
   return { ...r, prs: await withGh(projectName, r.prs) };
 }
@@ -75,13 +75,12 @@ async function withGh(projectName, prs) {
     return { ...p, ...(mine.get(p.repo) && { gh: mine.get(p.repo), canUpdate: p.behind || !!x?.canUpdate, unresolved: x?.unresolved || 0 }) };
   });
 }
-// What the ticket says it is about: its description, cached like the rest of the ticket (60 s), "" when it has none.
-async function ticketDescription(key, fresh) {
+// What the ticket says it is about: its description as Markdown, cached like the rest of the ticket (60 s), "" when it has none.
+export async function ticketDescription(key, fresh) {
   const cfg = jiraConfig();
-  if (!cfg) return "";
+  if (!cfg) throw new Error(L("common.jira_not_set_up"));
   const path = `/rest/api/3/issue/${encodeURIComponent(key)}?fields=description`;
-  try { return adfToMarkdown((await jiraCached(cfg, path, fresh ? 0 : 60_000))?.fields?.description).slice(0, 20_000); }
-  catch { return ""; } // the rest of the ticket still shows
+  return adfToMarkdown((await jiraCached(cfg, path, fresh ? 0 : 60_000))?.fields?.description).slice(0, 20_000);
 }
 // Where the project's Playwright configs are (its repo, or each repo of a workspace) and its testing skills and plugins.
 // The tool catalog needs an idle Claude Code (no model call), cached 10 min; `wait` caps how long to wait for it.

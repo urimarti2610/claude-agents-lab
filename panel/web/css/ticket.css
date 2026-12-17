@@ -51,6 +51,17 @@
   .tk-desc[open] .tk-talk-chev { transform: rotate(90deg); }
   .tk-desc-body { padding: 0 16px 12px; max-height: 360px; overflow: auto; font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; }
   .tk-desc-body > :first-child { margin-top: 0; } .tk-desc-body > :last-child { margin-bottom: 0; }
+  /* A long description: its first lines, fading out, and "Read more" under them. */
+  .tk-desc-body.clamped { max-height: calc(14px * 1.55 * 6); overflow: hidden; mask-image: linear-gradient(to bottom, #000 60%, transparent); }
+  .tk-desc-more { margin: -4px 16px 10px; font-size: 13px; } .tk-desc-more[aria-expanded="true"] > .oct { transform: rotate(180deg); }
+  /* Something still on its way (tkSkel): grey lines as tall as the text that comes. */
+  .tk-skel > div { line-height: 1.55; }
+  .tk-skel-bar { display: inline-block; height: .7em; max-width: 100%; vertical-align: middle; border-radius: 4px; background: var(--border-muted); color: transparent; animation: tkskel 1.2s ease-in-out infinite; }
+  .tk-knows .tk-skel { flex: 1; font-size: 14px; }
+  .tk-skel-card { border-color: var(--border-muted); }
+  .tk-skel-card .tk-skel > div:first-child .tk-skel-bar { height: .9em; }
+  @keyframes tkskel { 50% { opacity: .45; } }
+  @media (prefers-reduced-motion: reduce) { .tk-skel-bar { animation: none; } }
   .tk-knows { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; margin-top: 20px; padding: 12px 16px; border-radius: 6px; background: var(--canvas-subtle); }
   .tk-knows > span { color: color-mix(in srgb, var(--fg) 74%, var(--canvas-subtle)); }
   .tk-knows .tk-link { font-size: 14px; }

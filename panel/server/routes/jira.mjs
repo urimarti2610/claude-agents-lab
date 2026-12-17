@@ -12,7 +12,7 @@ import { L } from "../i18n.mjs";
 import { JIRA_CONFIG, JIRA_LINKS_FILE, jira, jiraCache, jiraCached, jiraConfig, jiraLinks } from "../jira-core.mjs";
 import { jiraCreate, jiraFlow, jiraForProject, jiraOverview, jiraProjects, jiraStart, jiraTransition, jiraTransitions, jiraTypes, triage } from "../jira-panel.mjs";
 import { projects } from "../projects.mjs";
-import { jiraQa, jiraReady, jiraTicket, qaSetup } from "../qa-panel.mjs";
+import { jiraQa, jiraReady, jiraTicket, qaSetup, ticketDescription } from "../qa-panel.mjs";
 import { prepareStatus, projectStatus, statusForPage } from "../status-panel.mjs";
 import { boardFor, loadMe, setJiraMe, triageSkill } from "../teams.mjs";
 import { short, writeJSON } from "../util.mjs";
@@ -74,6 +74,13 @@ export const get = {
       const got = await jiraReady(project, keys, url.searchParams.has("fresh"));
       return sendJSON(res, 200, { items: Object.fromEntries(Object.entries(got).map(([k, v]) => [k, readyCompact(v)])) });
     } catch (e) { return sendJSON(res, 502, { error: short(e.message, 300) }); }
+  },
+  // One ticket's description, apart from its PRs: Jira answers it quickly, GitHub can take seconds.
+  async "/api/jira/description"({ res, url }) {
+    const key = String(url.searchParams.get("key") || "");
+    if (!JIRA_ISSUE_RE.test(key)) return sendJSON(res, 400, { error: L("common.invalid_issue") });
+    try { return sendJSON(res, 200, { description: await ticketDescription(key, url.searchParams.has("fresh")) }); }
+    catch (e) { return sendJSON(res, 502, { error: short(e.message, 300) }); }
   },
   async "/api/qa/setup"({ res, url }) {
     try { return sendJSON(res, 200, await qaSetup(String(url.searchParams.get("project") || ""))); }
