@@ -22,13 +22,16 @@ function toast(msg, ms, kind) {
   showToast(msg, ms, kind);
 }
 // act: { label, fn } adds a button to it ("Deshacer"); pressing it closes the toast.
-function showToast(msg, ms, kind, act) {
-  ms = Math.max(ms || 0, kind === "error" ? 7000 : kind === "warning" ? 5000 : 2800);
+// ms = Infinity: it stays until closed. task: the task it is about; opening that task closes it (see closeTaskToasts).
+function showToast(msg, ms, kind, act, task) {
+  if (ms !== Infinity) ms = Math.max(ms || 0, kind === "error" ? 7000 : kind === "warning" ? 5000 : 2800);
   const box = $("#toasts");
   // The same message again (a reconnect loop, a double click) refreshes the one on screen instead of stacking.
   let t = !act && [...box.children].find((x) => x._msg === msg && x._kind === kind);
+  if (task) { t = [...box.children].find((x) => x._task === task); t?.remove(); t = null; }
   if (!t) {
-    t = el("div", "toast " + kind); t._msg = msg; t._kind = kind;
+    t = el("div", "toast " + kind); t._msg = msg; t._kind = kind; t._task = task; t._sticky = ms === Infinity;
+    t.classList.toggle("sticky", t._sticky);
     t.setAttribute("role", kind === "error" ? "alert" : "status");
     const x = el("button", "tx"); x.type = "button"; x.setAttribute("aria-label", L("common.close")); x.append(oct("x"));
     t.append(oct(TOAST_ICON[kind]), el("span", "tmsg", msg), x);
@@ -37,10 +40,12 @@ function showToast(msg, ms, kind, act) {
     t._close = close; x.onclick = close;
     // Hovering keeps it open, to read or copy a long error.
     t.onmouseenter = () => clearTimeout(t._t);
-    t.onmouseleave = () => { t._t = setTimeout(close, 2000); };
+    t.onmouseleave = () => { if (!t._sticky) t._t = setTimeout(close, 2000); };
     box.append(t);
-    while (box.children.length > 4) box.firstElementChild.remove();
+    // At most four: the ones that go away on their own leave first.
+    while (box.children.length > 4) ([...box.children].find((x) => !x._sticky) || box.firstElementChild).remove();
   }
-  clearTimeout(t._t); t._t = setTimeout(t._close, ms);
+  clearTimeout(t._t); if (ms !== Infinity) t._t = setTimeout(t._close, ms);
 }
-
+// The task was opened (here or from the list) or got back to work: its "ha terminado" is no longer news.
+function closeTaskToasts(id) { for (const t of $("#toasts").children) if (t._task === id) t._close(); }

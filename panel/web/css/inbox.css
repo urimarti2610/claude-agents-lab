@@ -37,7 +37,14 @@
   .toast.warning { --tc: var(--attention); --tb: var(--attention-subtle); }
   .toast.error { --tc: var(--danger); --tb: var(--danger-subtle); }
   @keyframes toastIn { from { opacity: 0; transform: translateX(24px); } }
-  @media (prefers-reduced-motion: reduce) { .toast { animation: none; transition: none; } }
+  /* A task finished (stays until it is opened): it springs in, its icon pops and a ring pulses a few times. */
+  .toast.sticky { animation: toastPop .45s cubic-bezier(.2, 1.4, .4, 1), toastPing 1.4s ease-out .45s 4; }
+  .toast.sticky > .oct { animation: toastIcon .6s cubic-bezier(.2, 1.6, .4, 1) .15s backwards; }
+  @keyframes toastPop { from { opacity: 0; transform: translateX(48px) scale(.92); } }
+  @keyframes toastIcon { from { transform: scale(0) rotate(-90deg); } }
+  @keyframes toastPing { from { box-shadow: var(--shadow-overlay), 0 0 0 0 color-mix(in srgb, var(--tc) 60%, transparent); }
+    to { box-shadow: var(--shadow-overlay), 0 0 0 14px color-mix(in srgb, var(--tc) 0%, transparent); } }
+  @media (prefers-reduced-motion: reduce) { .toast, .toast.sticky, .toast.sticky > .oct { animation: none; transition: none; } }
 
   @media (max-width: 1080px) { .meter { grid-template-columns: auto 64px auto; } .meter .reset, .plan { display: none; } }
   @media (max-width: 820px) {
