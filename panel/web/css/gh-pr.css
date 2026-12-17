@@ -32,7 +32,8 @@
   .ghpr-cibar { display: flex; flex: none; width: 36px; height: 5px; border-radius: 3px; overflow: hidden; background: var(--border-muted); }
   .ghpr-cibar > .ok { background: var(--success); } .ghpr-cibar > .fail { background: var(--danger); } .ghpr-cibar > .pend { background: var(--attention); }
   /* its buttons; the "···" (ghActs) hangs from the whole line, as in the GitHub tab, not from its own 32 px */
-  .ghpr-acts { position: relative; display: flex; flex-wrap: wrap; gap: 8px; }
+  .ghpr-acts { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .ghpr-acts > .btn { display: inline-flex; align-items: center; } /* in the sidebar a .btn is inline-block: a link would keep its text at the top */
   .ghpr-acts > .gh-acts { position: static; margin-top: 0; }
   .ghpr > .gh-acts { margin-top: 0; flex-wrap: wrap; }
   /* where there is room (the GitHub tab): the title in full, as the PR's name */

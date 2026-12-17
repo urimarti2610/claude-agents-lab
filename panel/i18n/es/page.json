@@ -2146,7 +2146,9 @@
     "propose_task": "Cambio en las normas del equipo",
     "propose_prompt": "Quiero proponer un cambio en las normas del equipo:\n\n{t}\n\nLee primero el documento del equipo y dime en qué apartado va. Enséñame cómo quedaría el texto, en el mismo idioma y formato que el resto. No cambies el documento hasta que te diga que sí.",
     "no_description": "El ticket no tiene descripción.",
-    "desc_error": "No se pudo leer la descripción en Jira."
+    "desc_error": "No se pudo leer la descripción en Jira.",
+    "desc_more": "Leer más",
+    "desc_less": "Leer menos"
   },
   "comments": {
     "title": "Comentarios",

@@ -51,6 +51,29 @@
   .tk-desc[open] .tk-talk-chev { transform: rotate(90deg); }
   .tk-desc-body { padding: 0 16px 12px; max-height: 360px; overflow: auto; font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; }
   .tk-desc-body > :first-child { margin-top: 0; } .tk-desc-body > :last-child { margin-bottom: 0; }
+  /* A long description: its first lines, fading out, and "Read more" under them. */
+  .tk-desc-body.clamped { max-height: calc(14px * 1.55 * 6); overflow: hidden; mask-image: linear-gradient(to bottom, #000 60%, transparent); }
+  /* Open, always as tall as a long one cut with "Read more" (and its skeleton): a short one does not pull the page up when it comes. */
+  .tk-desc[open] { min-height: 197px; }
+  .tk-desc-more { margin: -4px 16px 10px; font-size: 13px; } .tk-desc-more[aria-expanded="true"] > .oct { transform: rotate(180deg); }
+  /* Something still on its way (tkSkel): grey lines as tall as the text that comes. */
+  .tk-skel > div { line-height: 1.55; }
+  .tk-skel-bar { display: inline-block; height: .7em; max-width: 100%; vertical-align: middle; border-radius: 4px; background: var(--border-muted); color: transparent; animation: tkskel 1.2s ease-in-out infinite; }
+  /* As tall as what comes: a long description cut with "Read more", the row's links, a PR card with its tiles and comments. */
+  .tk-skel-desc { padding-bottom: 17px; }
+  .tk-knows .tk-skel { flex: 1; font-size: 14px; } .tk-knows .tk-skel > div { padding: 2px 0; }
+  .tk-prs-head { min-height: 28px; }
+  .tk-skel-card { border-color: var(--border-muted); }
+  .tk-skel-card .tk-skel { display: grid; gap: 8px; } .tk-skel-card .tk-skel > div { display: flex; align-items: center; height: 23px; }
+  .tk-skel-card .tk-skel > div:first-child .tk-skel-bar { height: .9em; }
+  .tk-knows .tk-skel > div + div { display: none; }
+  /* Narrow, the row's links and the card's title, branch and comments take two lines each. */
+  @container cm (max-width: 560px) {
+    .tk-knows .tk-skel > div + div { display: block; margin-top: 4px; }
+    .tk-skel-card .tk-skel > div:not(:nth-child(3)) { height: 46px; align-items: flex-start; padding-top: 6px; }
+  }
+  @keyframes tkskel { 50% { opacity: .45; } }
+  @media (prefers-reduced-motion: reduce) { .tk-skel-bar { animation: none; } }
   .tk-knows { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; margin-top: 20px; padding: 12px 16px; border-radius: 6px; background: var(--canvas-subtle); }
   .tk-knows > span { color: color-mix(in srgb, var(--fg) 74%, var(--canvas-subtle)); }
   .tk-knows .tk-link { font-size: 14px; }
@@ -176,6 +199,12 @@
   body[data-page="camino"][data-focus] [data-nofocus] { display: none; }
   #tkBack, #talkHide { display: none; }
   @media (min-width: 1181px) { body[data-ticket="chat"] #talkHide { display: inline-flex; } }
+  /* Its task still opening (tkGoing): the column is already there, with grey lines where the conversation comes. */
+  body[data-tk-wait] > .layout > * { visibility: hidden; }
+  body[data-tk-wait] > .layout::before { content: ""; grid-area: 1 / 1; z-index: 1; margin: 24px; height: 120px; border-radius: 10px; background:
+    linear-gradient(var(--border-muted) 0 0) 0 0 / 40% 12px no-repeat, linear-gradient(var(--border-muted) 0 0) 0 32px / 85% 10px no-repeat,
+    linear-gradient(var(--border-muted) 0 0) 0 56px / 70% 10px no-repeat, linear-gradient(var(--border-muted) 0 0) 0 80px / 78% 10px no-repeat; animation: tkskel 1.2s ease-in-out infinite; }
+  @media (prefers-reduced-motion: reduce) { body[data-tk-wait] > .layout::before { animation: none; } }
   body[data-ticket="chat"] :is(#welcome, .crumbs, .tabnav, #panelBtn, #chatBtn, #heroJira, .content > .sidebar, #rightGrip) { display: none; }
   body[data-role="pm"] :is(#repoBar, #delivery, #gitInit) { display: none !important; } /* nothing of GitHub for product */
   body[data-ticket="chat"] #renameBtn { display: none; } /* its name is the ticket's; in the whole task it can be changed */
