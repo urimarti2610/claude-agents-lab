@@ -68,8 +68,8 @@ function lnWaiting() {
   box.append(h, list);
   return box;
 }
-// Opens a project on its first tab: its stretch of the path, or its tasks when it has no Jira.
-function lnOpen(name) { cm.tab = cmLinked().includes(name) ? "mio" : "tareas"; cm.stage = ""; cmPickTab(name); $("#pageCamino").scrollTop = 0; }
+// Opens a project where it was left, or on its first tab: its stretch of the path, or its tasks when it has no Jira.
+function lnOpen(name) { goProject(name); $("#pageCamino").scrollTop = 0; }
 
 function lnDraw() {
   const box = $("#cmLanding"), all = state.projects.toSorted((a, b) => byName(a.name, b.name)), q = ghFold(lnQ.trim());
