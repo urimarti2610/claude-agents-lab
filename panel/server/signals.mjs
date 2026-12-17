@@ -1,6 +1,6 @@
 // What GitHub says of every project, read in the background for the page with all of them.
 // project -> { at, repos, prs: { open, ready, failing }, deploy: { repo, name, url } | null, alerts, byRepo, error }
-// byRepo: only the repos of a folder with something worth a look, { [name]: { ready, failing, deploy, alerts } }.
+// byRepo: only the repos of a folder with something worth a look, { [name]: { ready, failing, deploy: the broken workflow's name or "", alerts } }.
 import { broadcast } from "./events.mjs";
 import { checkSummary, ghCached, ghJSON, openPrs } from "./gh.mjs";
 import { dependabotAlerts, prExtras, projectRepo } from "./github.mjs";
@@ -66,7 +66,7 @@ async function readProject(p) {
     for (const k of ["open", "ready", "failing"]) s.prs[k] += one.prs[k];
     s.alerts += one.alerts;
     if (one.deploy && (!s.deploy || (DEPLOY_RE.test(one.deploy.name) && !DEPLOY_RE.test(s.deploy.name)))) s.deploy = { repo: name, ...one.deploy };
-    if (name && (one.prs.ready || one.prs.failing || one.deploy || one.alerts)) s.byRepo[name] = { ready: one.prs.ready, failing: one.prs.failing, deploy: !!one.deploy, alerts: one.alerts };
+    if (name && (one.prs.ready || one.prs.failing || one.deploy || one.alerts)) s.byRepo[name] = { ready: one.prs.ready, failing: one.prs.failing, deploy: one.deploy?.name || "", alerts: one.alerts };
   }
   if (s.error) s.at = signals.get(p.name)?.at || 0; // how old what it shows is
   return s.repos || s.error ? s : null;
