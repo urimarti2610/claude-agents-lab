@@ -82,20 +82,73 @@ when you go back to DEV or QA).
 | Section | What it shows | Where it comes from |
 | --- | --- | --- |
 | **Sprint** | The board's active sprint: name, goal, dates, days left; progress by status category (to do / in progress / done) in tickets and story points when the site has that field; scope added after it started (created later, or moved into it later per the changelog's *Sprint* field); blocked tickets in it; tickets in progress with no change for 3+ days. | Board and active sprint (agile API), 1 search `sprint = <id>` (plus the document's epics, when it lists some) with the changelog (paged by 100) |
-| **Ask Claude** | Two groups, both always there: **Producto** (stakeholder report, release notes, tickets without acceptance criteria or design, missing documentation) and **Equipo** (sprint report, prepare the daily, prepare the retro, what has been stuck for days and why, message to the team). PM sees *Producto* first; EM *Equipo* first. | — |
+| **Ask Claude** | Two groups, both always there: **Producto** (stakeholder report, release notes, tickets without acceptance criteria or design, missing documentation) and **Equipo** (sprint report, prepare the daily, prepare the retro, what has been stuck for days and why, message to the team, sprint health for the retro opener); *Producto* also has the ready check. PM sees *Producto* first; EM *Equipo* first. | — |
 | **Epics** | The overview's epics with progress. | Same as the project overview (shared cache) |
 | **Context health** | Whether the project has a shared document, its last check and error, links that fail, and the open epics it never mentions (by key or title, in the local copy of the document and what it links; not when the document lists its epics: the rest are other projects'). | The local copy (`context/<project>/`) |
 | **PRs** | Open PRs of the project's repos (every repo of a workspace) that are 3+ days old or have no review yet (drafts don't wait for review). | `gh pr list` per repo, in parallel |
 | **QA queue** | The overview's *For QA*. | Same as the project overview |
+| **Sprint health** (EM, PM) | One sprint (the running one, or any of the last 6 closed, in a select): **committed** (in it at the start), **delivered** (committed and done at its end), **carry-over** (in it at the end and not done) and **added mid-sprint**, each as % of the commitment, in story points when the tickets have them, else in tickets; each against the team's target (*Targets*, below) as *OK* or *Drifting*, never as one score. Delivered and carry-over get a verdict only once the sprint is closed. Tech debt's share shows only when Targets says which label marks it (`tech_debt_label`); otherwise *Unavailable*, not zero. Also the velocity: what was delivered on average in the last closed sprints (`velocity_window`, 3 by default), not adjusted to working days. Each number folds out into its tickets. | The board's sprints (agile API) and 1 search per sprint with the changelog: membership and status at the start and the end are rebuilt from each ticket's *Sprint* and *status* changes, so a closed sprint gives the same numbers as on the day it closed. Tickets removed from the sprint while it ran don't come back in that search, so they don't count. Sub-tasks and epics don't count. |
+| **Ready check** (PM, EM) | The tickets in the future sprint named like *Planning – Ready for a Sprint* (or the one Targets names in `ready_sprint`), each against the Definition of Ready: context (a *Context* field, a *Context* heading or an info panel in the description), acceptance criteria, design if it is UI (*Check* when none is found: the panel can't tell UI work apart), an estimate under `max_estimate_before_split`, and an owner for every open ticket it is blocked by or depends on. Whether QA reviewed the criteria can't be read from Jira yet, so it says so. Also how many sprints of work Ready holds (its estimate ÷ the velocity) against `ready_buffer`. Never moves a ticket. | 1 search of that sprint (first 100), 1 for the owners of the dependencies, and the velocity as above |
 
 Every section loads on its own (one failing shows its error), the whole screen is cached for 60 seconds per project and ↻
 reads it again. Nothing is written to Jira or GitHub.
+
+Sprint health and the ready check load on their own, when their section is drawn (they read closed sprints, which the
+rest doesn't need), cached for a minute; closed sprints' searches for an hour.
+
+**Bugs and quality** (QA, EM). The project's bugs (type *Bug*, or the one Targets names in `bug_type`) against the team's
+label rules: exactly one `quality-impact-*`, one `quality-discovery-*` and one `quality-component-*`, and a
+`quality-root-cause-*` before a bug is closed (`quality-escape`, `quality-known-issue` and `quality-recurrence` only when
+they apply; priority is the severity, so there is no severity label). It lists the open bugs and those that moved in the
+window whose labels miss or repeat a group, and the quality numbers over the window (the days in `reopen_rate_max`'s
+value, 28 by default): bugs escaped to production (created with `quality-escape`), the reopen rate (moved out of a done
+status ÷ moved into one, flagged at `reopen_rate_max`) and the recurrence (created with `quality-recurrence` ÷ created).
+CI health and observability have no source here and say *unavailable*, never zero. Three searches (open bugs, bugs updated
+in the window with their changelog, and the labels in use), first 100 each; it doesn't read the Jira dashboard's saved
+filters. Its Claude actions, in a **Calidad** group (QA sees only that one, EM it too): *Etiquetas de los bugs* proposes
+the missing labels from the ones the team already uses, and *Revisión de calidad* fills in the review record; neither
+labels anything (`bugs.json`).
+
+**Sprint close summary.** *Resumen del cierre del sprint* (Equipo, and in Sprint health once the sprint picked there is
+closed) drafts the summary for the team's channel: goal, what was delivered, what was carried over and which sprint each
+ticket is in now, and the numbers against the targets. The person posts it.
+
+**Definition of Done** (a ticket in Ready for QA, QA, deploy, verification or done; not for PM). Folded in the step the
+ticket is in, and read when you open it: a PR linked and every one merged; each approved by someone; a feature flag named in
+the PR or the ticket (*check yourself* otherwise: only user-facing work needs one); a ticket comment that says it was
+verified in PRE; test files changed in the PR (*check yourself* otherwise: only logic needs them); design conformity
+(always for a person); no open bug or blocker linked; and any known gap the ticket names comes with a follow-up ticket (a
+key in the same line, or a linked ticket). It only says what is missing; the ticket is moved by whoever the workflow says.
+Its PRs as the QA check reads them, the issue's comments and links, and `gh pr view --json body,files` per PR.
+
+**The team's numbers: Targets.** A *Targets* (or *Objetivos*, *Umbrales*, *Thresholds*) heading in the team document,
+with a `Key | Value | Source` table (or `key: value` lines). The panel reads the first number of each value, a range's
+end (`1–1.5`) and whether it is a %:
+
+| Key | Example | Used by |
+| --- | --- | --- |
+| `delivered_vs_committed_min` | 80% | Sprint health: delivered is OK at or above it |
+| `carry_over_max` | 20% of commitment | Sprint health: carry-over is OK at or below it |
+| `added_mid_sprint_max` | 10% of commitment | Sprint health: added is OK at or below it |
+| `tech_debt_share` | 15% of sprint | Sprint health: shown next to tech debt's share |
+| `tech_debt_label` | tech-debt | Sprint health: the Jira label that marks tech debt |
+| `velocity_window` | last 3 sprints | Velocity: how many closed sprints |
+| `ready_buffer` | 1–1.5 sprints of estimated work | Ready check: *OK*, *Too little* or *Too much* |
+| `max_estimate_before_split` | 8 points | Ready check: an estimate this size or bigger fails |
+| `ready_sprint` | Planning – Ready for a Sprint | Ready check: the sprint that holds Ready, by its exact name |
+| `reopen_rate_max` | 5% (28 days) | Bugs: the reopen rate is flagged at it; its days are the window |
+| `bug_type` | Bug | Bugs: the issue type of bugs |
+
+Other rows are kept and shown to Claude. Without the table the numbers show with no target and no verdict: the panel never
+makes a threshold up. The table may be in the team document or another page of the project's *Team* section.
 
 **Claude actions.** Each one starts a task in the project (at a workspace's root, in the main folder of a single repo).
 First the panel writes what it gathered into a folder of the data folder, `estado/<project>-<id>/`: `ESTADO.md` (a short
 summary, the list of files and the rules), `sprint.json`, `blockers.json`, `epics.json`, `qa.json`, `context.json`,
 `prs.json`, plus `tickets.json` (open tickets with whether they have acceptance criteria and a design reference) for the
-tickets action and `merged.json` (PRs merged in the last 14 days) for the release notes, and an empty `drafts/`. Claude
+tickets action, `merged.json` (PRs merged in the last 14 days) for the release notes, `health.json` for *Sprint health*
+and *Sprint close summary* (the table, the tickets behind each number and where carried-over work went), `ready.json` for
+*Ready check* and `bugs.json` for the Calidad actions, and an empty `drafts/`. Claude
 may read that folder without asking. Its first message is short (a few hundred characters): what to produce, the folder,
 and where to leave the draft (`drafts/<name>.md`). Anything that goes outward (Jira comments, Confluence pages, messages)
 is only a draft and Claude must ask before publishing it. The project's shared document still reaches Claude as its short

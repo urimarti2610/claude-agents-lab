@@ -67,3 +67,11 @@
   body[data-role="em"] #sbDetails:not([hidden]), body[data-role="pm"] #sbDetails:not([hidden]) { display: flex; flex-direction: column; }
   body[data-role="em"] #sbDetails > [data-k="qual"], body[data-role="pm"] #sbDetails > [data-k="qual"],
   body[data-role="em"] #sbDetails > [data-k="ext"], body[data-role="pm"] #sbDetails > [data-k="ext"] { order: 1; }
+  /* Sprint health and ready check: a small table that scrolls inside its box on a narrow screen, never the page */
+  .pvtag.ok { color: var(--success); background: var(--success-subtle); }
+  .shwrap { overflow-x: auto; margin: 4px 0; }
+  .shtable { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .shtable th, .shtable td { text-align: left; padding: 4px 8px 4px 0; border-bottom: 1px solid var(--border-muted); white-space: nowrap; }
+  .shtable thead th { color: var(--fg-muted); font-weight: 600; }
+  .shtable tbody th { font-weight: 600; }
+  .shtable .num { font-variant-numeric: tabular-nums; }

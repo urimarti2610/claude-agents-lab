@@ -3,6 +3,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { parseFlow } from "../flow.mjs";
+import { parseTargets } from "../health.mjs";
 import { GUIDE_SKILL, writeGuide } from "../guide.mjs";
 import { pageSkill, parseTeamConfig, parseTeamDoc, roleInTeam, skillsFor, writePlugin } from "../team.mjs";
 import { BOARD_ID_RE } from "../triage.mjs";
@@ -52,6 +53,8 @@ export async function loadMe() {
 export const projectTeams = new Map(); // project -> { url, title, config, skills, flow, files, dir, plugin, sig, builtFor }
 export const globalTeam = () => (panelConfig.teamDoc && team?.url === panelConfig.teamDoc ? team : null);
 export const teamFor = (project) => projectTeams.get(project) || globalTeam();
+// The team's numbers (its document's Targets table): { key: { raw, num, max, pct, source } }, empty without one.
+export const teamTargets = (project) => teamFor(project)?.targets || {};
 const projectTeamDir = (project) => path.join(DATA, "project-teams", crypto.createHash("sha1").update(project).digest("hex").slice(0, 12));
 export function refreshProjectTeam(project) {
   const pages = sharedDoc(project) ? projectContext.teamPages(project) : [];
@@ -73,7 +76,9 @@ export function refreshProjectTeam(project) {
       for (let n = 2, name = k.name; names.has(k.name); n++) k.name = `${name}-${n}`;
       names.add(k.name); skills.push(k);
     }
-    projectTeams.set(project, { ...from, skills, flow: parseFlow(skills), files: pages.map((p) => p.file), dir: projectTeamDir(project), sig });
+    // The Targets table: in the team document, else in another of the team's pages, else the one in Preferences.
+    const targets = [doc, ...parsed].map((p) => p && parseTargets(p.markdown)).find((t) => t && Object.keys(t).length) || (!doc && base?.targets) || {};
+    projectTeams.set(project, { ...from, targets, skills, flow: parseFlow(skills), files: pages.map((p) => p.file), dir: projectTeamDir(project), sig });
   }
   buildTeams();
 }
@@ -131,8 +136,8 @@ export function teamSync(force = false) {
   teamInflight = (async () => {
     try {
       const d = await projectContext.readDoc(url);
-      if (force || !team || team.config === undefined || team.url !== url || team.version !== d.version || !fs.existsSync(TEAM_PLUGIN)) {
-        team = { url, title: d.title, version: d.version, skills: parseTeamDoc(d.markdown, d.title), config: parseTeamConfig(d.markdown), checkedAt: Date.now() };
+      if (force || !team || team.config === undefined || team.targets === undefined || team.url !== url || team.version !== d.version || !fs.existsSync(TEAM_PLUGIN)) {
+        team = { url, title: d.title, version: d.version, skills: parseTeamDoc(d.markdown, d.title), config: parseTeamConfig(d.markdown), targets: parseTargets(d.markdown), checkedAt: Date.now() };
         refreshProjectTeams(); buildTeams();
       } else team.checkedAt = Date.now();
       fs.mkdirSync(TEAM_DIR, { recursive: true });
@@ -158,7 +163,7 @@ function flowSkill(project) {
   const t = teamFor(project), flow = teamFlow(project);
   return flow && t?.plugin && skillsFor(t.skills, myRole()).some((x) => x.name === flow.skill) ? `${t.plugin}:${flow.skill}` : "";
 }
-const configStatus = (t) => t?.config && { board: boardOf(t)?.id || "", lang: t.config.lang, people: t.config.people.length, me: roleInTeam(t.config.people, jiraMe), unknown: t.config.unknown };
+const configStatus = (t) => t?.config && { board: boardOf(t)?.id || "", lang: t.config.lang, people: t.config.people.length, me: roleInTeam(t.config.people, jiraMe), unknown: t.config.unknown, targets: Object.keys(t.targets || {}).length };
 // The short version, for every project on each refresh of the page.
 export const projectTeamsInfo = () => Object.fromEntries([...projectTeams].map(([p, t]) => [p, { url: t.url, title: t.title, skills: skillsFor(t.skills, myRole()).length, flowSkill: flowSkill(p), config: configStatus(t) }]));
 // The plugin for a session, and its skills' full names (plugin:skill) for a project that only allows some skills.

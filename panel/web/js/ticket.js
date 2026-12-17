@@ -336,6 +336,7 @@ function tkNowBox(v, s) {
   } else if (s.kind !== "done") say.append(oct("person"), el("span", null, L(!path ? "ticket.not_started" : mine ? "ticket.yours" : "ticket.not_yours")));
   if (say.childNodes.length) box.append(say);
   if (!pm) { const prs = tkPrBox(v); if (prs) box.append(prs); }
+  if (!pm && ["ready", "qa", "deploy", "verify", "done"].includes(s.kind)) box.append(tkDod(v));
   const give = !pm && !task && ["todo", "progress", "review", ""].includes(s.kind || ""), test = !pm && qa && !v.tasks.some((t) => t.qa);
   const issue = { ...ticket, url: ticket.url || (state.jiraSite ? `https://${state.jiraSite}/browse/${ticket.key}` : ""), category: ticket.category || (s.kind === "done" ? "done" : s.kind === "todo" ? "new" : "indeterminate") };
   const repos = state.projects.find((p) => p.name === project && p.workspace)?.repos || [];

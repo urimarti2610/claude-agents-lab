@@ -12,8 +12,8 @@ import { L } from "../i18n.mjs";
 import { JIRA_CONFIG, JIRA_LINKS_FILE, jira, jiraCache, jiraCached, jiraConfig, jiraLinks } from "../jira-core.mjs";
 import { jiraCreate, jiraFlow, jiraForProject, jiraOverview, jiraProjects, jiraStart, jiraTransition, jiraTransitions, jiraTypes, triage } from "../jira-panel.mjs";
 import { projects } from "../projects.mjs";
-import { jiraQa, jiraReady, jiraTicket, qaSetup, ticketDescription } from "../qa-panel.mjs";
-import { prepareStatus, projectStatus, statusForPage } from "../status-panel.mjs";
+import { jiraDod, jiraQa, jiraReady, jiraTicket, qaSetup, ticketDescription } from "../qa-panel.mjs";
+import { bugReport, prepareStatus, projectStatus, readyCheck, sprintHealth, statusForPage } from "../status-panel.mjs";
 import { boardFor, loadMe, setJiraMe, triageSkill } from "../teams.mjs";
 import { short, writeJSON } from "../util.mjs";
 
@@ -50,6 +50,26 @@ export const get = {
     try { return sendJSON(res, 200, statusForPage(await projectStatus(project, url.searchParams.has("fresh"), url.searchParams.has("light")))); }
     catch (e) { return sendJSON(res, 502, { error: short(e.message, 300) }); }
   },
+  // Sprint health (a sprint by id, the running one by default) and the ready check: what the page shows of them.
+  async "/api/estado/health"({ res, url }) {
+    const project = String(url.searchParams.get("project") || ""), sprint = String(url.searchParams.get("sprint") || "");
+    if (!projects().some((p) => p.name === project)) return sendJSON(res, 400, { error: L("common.unknown_project") });
+    if (sprint && !/^\d{1,12}$/.test(sprint)) return sendJSON(res, 400, { error: L("common.invalid_sprint") });
+    try { return sendJSON(res, 200, await sprintHealth(project, sprint)); }
+    catch (e) { return sendJSON(res, 502, { error: short(e.message, 300) }); }
+  },
+  async "/api/estado/bugs"({ res, url }) {
+    const project = String(url.searchParams.get("project") || "");
+    if (!projects().some((p) => p.name === project)) return sendJSON(res, 400, { error: L("common.unknown_project") });
+    try { return sendJSON(res, 200, await bugReport(project)); }
+    catch (e) { return sendJSON(res, 502, { error: short(e.message, 300) }); }
+  },
+  async "/api/estado/ready"({ res, url }) {
+    const project = String(url.searchParams.get("project") || "");
+    if (!projects().some((p) => p.name === project)) return sendJSON(res, 400, { error: L("common.unknown_project") });
+    try { return sendJSON(res, 200, await readyCheck(project)); }
+    catch (e) { return sendJSON(res, 502, { error: short(e.message, 300) }); }
+  },
   async "/api/jira/flow"({ res, url }) {
     const project = String(url.searchParams.get("project") || "");
     if (!projects().some((p) => p.name === project)) return sendJSON(res, 400, { error: L("common.unknown_project") });
@@ -76,6 +96,14 @@ export const get = {
     } catch (e) { return sendJSON(res, 502, { error: short(e.message, 300) }); }
   },
   // One ticket's description, apart from its PRs: Jira answers it quickly, GitHub can take seconds.
+  // A ticket's Definition of Done: what is still missing, read from Jira and GitHub.
+  async "/api/jira/dod"({ res, url }) {
+    const project = String(url.searchParams.get("project") || ""), key = String(url.searchParams.get("key") || "");
+    if (!projects().some((p) => p.name === project)) return sendJSON(res, 400, { error: L("common.unknown_project") });
+    if (!JIRA_ISSUE_RE.test(key)) return sendJSON(res, 400, { error: L("common.invalid_issue") });
+    try { return sendJSON(res, 200, await jiraDod(project, key, url.searchParams.has("fresh"))); }
+    catch (e) { return sendJSON(res, 502, { error: short(e.message, 300) }); }
+  },
   async "/api/jira/description"({ res, url }) {
     const key = String(url.searchParams.get("key") || "");
     if (!JIRA_ISSUE_RE.test(key)) return sendJSON(res, 400, { error: L("common.invalid_issue") });
@@ -134,7 +162,9 @@ export const post = {
     const project = String(body.project || ""), action = String(body.action || "");
     if (!projects().some((p) => p.name === project)) return sendJSON(res, 400, { error: L("common.unknown_project") });
     if (!Object.hasOwn(ESTADO_ACTIONS, action)) return sendJSON(res, 400, { error: L("common.invalid_action") });
-    try { return sendJSON(res, 200, await prepareStatus(project, action)); }
+    const sprint = String(body.sprint || "");
+    if (sprint && !/^\d{1,12}$/.test(sprint)) return sendJSON(res, 400, { error: L("common.invalid_sprint") });
+    try { return sendJSON(res, 200, await prepareStatus(project, action, { sprint })); }
     catch (e) { return sendJSON(res, 502, { error: short(e.message, 300) }); }
   },
   async "/api/jira/*"({ res, parts, body }) {

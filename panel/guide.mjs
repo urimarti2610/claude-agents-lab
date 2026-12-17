@@ -8,7 +8,7 @@ import path from "node:path";
 
 export const GUIDE_PLUGIN = "panel", GUIDE_SKILL = `${GUIDE_PLUGIN}:guide`;
 const DESCRIPTION = "Claude Panel, the app this chat runs in. Use it BEFORE adding, changing or saving something in the project's context " +
-  "(\"añade esto al contexto del proyecto\", \"add this to the project docs\"), in the team's document or way of working, or when asked what this app can do or where something is set.";
+  "(\"añade esto al contexto del proyecto\", \"add this to the project docs\"), in the team's document or way of working, or when asked what this app can do, where something is, what each role sees or how to hand work to Claude.";
 
 // Titles and names come from documents and folders: one line, so they can't open a section of their own.
 const line = (s) => String(s ?? "").replace(/[\s`]+/g, " ").trim().slice(0, 300);
@@ -78,7 +78,8 @@ const teamPart = (f) => `${f.team ? `It is ${line(f.team.url)}` : "No team docum
 
 - "Configuración": the Jira board, the language of communications and who has which role.
 - "Para todos", "DEV", "QA", "EM", "PM": each heading inside is a skill for those people, and its first sentence is what Claude uses to pick it. Keep that sentence specific.
-- "Flujo de Jira": a table with the statuses in order. The panel moves tickets by it, so keep its columns and the exact status names.`;
+- "Flujo de Jira": a table with the statuses in order. The panel moves tickets by it, so keep its columns and the exact status names.
+- "Targets": a Key | Value | Source table with the team's numbers (delivered_vs_committed_min, carry_over_max, ready_buffer…) that sprint health and the ready check use. Keep the keys as they are.`;
 
 export function guideMd(f) {
   return `---
@@ -106,21 +107,33 @@ ${teamPart(f)}
 
 | They ask for | What to do |
 | --- | --- |
-| Something from Jira | Local copy first, if the ticket is there. To create or change tickets, the Jira connector and the team's skills. Don't move a ticket unless asked: the panel moves the ones its workflow says |
-| A pull request | \`gh pr create\`: the panel sees it and shows it in the task, with its checks. If the task comes from a ticket, start the title with its key |
-| A check every task must pass | The repo's \`.claude/quality.json\`, or ⋯ → Estándares de calidad. After it changes, the person has to trust it in the panel |
-| A rule for Claude in one repo | That repo's CLAUDE.md |
-| "Remember this" | If the whole team needs it, offer the project's context; your own memory is only for this person |
+| Something from Jira | Local copy first. To create or change tickets, the Jira connector and the team's skills. Move a ticket only if asked, and only as the team's workflow says |
+| A pull request | \`gh pr create\`: the panel shows it in the task with its checks. From a ticket, start the title with its key |
+| A check every task must pass | The repo's \`.claude/quality.json\`, or ⋯ → Estándares de calidad. The person then has to trust it |
+| A rule for Claude in one repo | That repo's CLAUDE.md (also editable in «Contexto y normas») |
+| "Remember this" | If the whole team needs it, offer the project's context; your memory is only for this person |
+| A report, retro, daily or Jira check | Point to the «Proyecto» tab's «Pedir a Claude»: the panel gathers the data first |
 
-## What only the person can do, in the panel
+## The app, so you can point the way
 
-You can't press its buttons. Say where it is:
+You can't press its buttons: say where each thing is.
 
-- **Preferencias → Proyectos**: the shared document, language of what gets published, set up a project from a document, create a project's document.
-- **Preferencias → Equipo**: team document and board.
-- **Top bar**: role (DEV, QA, EM, PM), spending, Nueva tarea (with its own branch and copy of the code).
-- **Side panel**: Detalles (context, quality), Jira (Dar a Claude, Probar (QA)), GitHub (PRs, Actions, security), Proyecto (sprint, epics, blockers, by role).
-- **Task menu (⋯)**: MCP, plugins y skills del proyecto; Estándares de calidad; Ajustes de la tarea.
+- **Start**: «Elige un proyecto» (one card per project, «Te esperan» = tasks waiting for the person). The strip's «Inicio» goes back.
+- **A project's page** (El camino del ticket), tabs: «Mi tramo» (the role's tickets by step), «Todo el camino» (board), «Proyecto», «GitHub» (not for PM), «Contexto y normas», «Tareas». Without Jira, only the last ones.
+- **Roles** («Yo soy», top bar): DEV, QA, EM, PM or «Yo solo». The role picks your team skills, the tickets in «Mi tramo» and what «Proyecto» shows: DEV the sprint, blockers, epics; QA what waits for QA; QA also bugs and quality; EM and PM also sprint health, ready check, workflow, PRs, context health and «Pedir a Claude»; PM sees no GitHub. A ticket past code review shows its Definition of Done (what is missing; it moves nothing). The team document's Configuración gives each person's role.
+- **A task**: «Atrás», its tabs, ⋯ (Ajustes de la tarea, MCP, plugins y skills del proyecto, Estándares de calidad, Bifurcar, Archivar), and a right column with «Contexto» (what you know: CLAUDE.md, documents, skills, Jira) and «Tarea» (its PRs, quality checks, tokens, subagents).
+- **Top bar**: Conectar Jira, Yo soy, Te piden revisión, Puertos abiertos, Consumo, Preferencias (Proyectos: shared document, Ver contexto, set up or create a project's document; Equipo: team document, board, triage), Nueva tarea.
+
+## Ways the person hands work to Claude
+
+Each starts a task (often its own branch and copy) with a short first message; the data, when there is any, is in a folder you may read:
+
+- A ticket: «Dar a Claude» (branch \`KEY-slug\`, plan first, then a PR), «Probar con Claude» (QA: files with the issue, comments and PRs), «Preguntar».
+- «Proyecto» → «Pedir a Claude»: stakeholder report, release notes, tickets without criteria, missing docs, ready check, sprint report, daily, retro, what is stuck, message to the team, sprint health, sprint close summary, bug labels, quality review. Files in \`estado/…\`, start with ESTADO.md; everything outward is a draft.
+- Triage of the team's board («Que Claude haga el triaje»): a proposal, Jira untouched.
+- GitHub: fix a PR, answer its review, review it, a failed run, security alerts (one PR for all, or one per group), issues.
+- «Contexto y normas» → «Proponer un cambio»: a task that drafts a change to the team's rules; nothing changes until the person approves.
+- Calidad → «Pedir a Claude que lo arregle», in the same task.
 
 Don't read or edit the panel's own files (\`~/.config/claude-panel\`, \`~/.local/share/claude-panel\`) except the folders you were given: they hold credentials and the state of other tasks. Don't stop or restart its server: this chat runs inside it.
 
