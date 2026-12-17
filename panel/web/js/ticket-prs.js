@@ -38,8 +38,8 @@ function tkPrBox(v) {
 function tkPrVerdict(p) {
   if (p.state === "MERGED") return ["merged", "git-merge", L("common.merged")];
   if (p.draft) return ["draft", "pencil", L("common.draft_2")];
-  if (p.changesBy?.length || p.review === "CHANGES_REQUESTED") return ["changes", "file-diff", L("ticket.pr_v_changes")];
-  if (p.conflicts) return ["changes", "alert", L("ticket.pr_v_conflicts")];
+  if (p.changesBy?.length || p.review === "CHANGES_REQUESTED") return ["todo", "file-diff", L("ticket.pr_v_changes")];
+  if (p.conflicts) return ["todo", "alert", L("ticket.pr_v_conflicts")];
   if (p.approvals?.length || p.review === "APPROVED") return ["approved", "check-circle-fill", L("ticket.pr_v_approved")];
   return ["waiting", "eye", L("ticket.pr_v_waiting")];
 }
@@ -61,16 +61,16 @@ function tkCiBar(ci) {
 function tkPrTiles(p, talk) {
   const box = el("div", "tk-tiles"), ap = p.approvals || [], ch = p.changesBy || [], ci = p.ci;
   box.append(tkTile(ap.length ? "ok" : "muted", ap.length ? "check-circle-fill" : "person", ap.length, L(ap.length === 1 ? "ticket.pr_t_approval" : "ticket.pr_t_approvals"), ap));
-  if (ch.length || p.review === "CHANGES_REQUESTED") box.append(tkTile("fail", "file-diff", ch.length || "!", L("ticket.pr_t_changes"), ch));
+  if (ch.length || p.review === "CHANGES_REQUESTED") box.append(tkTile("pend", "file-diff", ch.length || "!", L("ticket.pr_t_changes"), ch));
   const n = p.comments || 0, open = () => { talk.open = true; talk.scrollIntoView({ block: "nearest", behavior: "smooth" }); talk.querySelector("summary")?.focus({ preventScroll: true }); };
-  box.append(tkTile(cmtUnread(`gh:${p.repo}#${p.number}`) ? "fail" : n ? "info" : "muted", "comment-discussion", n, L(n === 1 ? "ticket.pr_t_comment" : "ticket.pr_t_comments"), null, open));
+  box.append(tkTile(cmtUnread(`gh:${p.repo}#${p.number}`) ? "info new" : n ? "info" : "muted", "comment-discussion", n, L(n === 1 ? "ticket.pr_t_comment" : "ticket.pr_t_comments"), null, open));
   if (ci && ci.state !== "none") {
     const t = ci.state === "failure" ? tkTile("fail", "x-circle-fill", `${ci.fail}/${ci.total}`, L("ticket.pr_t_ci_fail"), ci.failed)
       : ci.state === "pending" ? tkTile("pend", "clock", `${ci.ok}/${ci.total}`, L("ticket.pr_t_ci_running", { n: ci.pending }))
       : tkTile("ok", "check-circle-fill", `${ci.ok}/${ci.total}`, L("ticket.pr_t_ci_ok"));
     t.append(tkCiBar(ci)); box.append(t);
   } else if (ci) box.append(tkTile("muted", "circle", "–", L("common.no_checks")));
-  if (p.conflicts) box.append(tkTile("fail", "alert", "!", L("jira_prs.conflicts")));
+  if (p.conflicts) box.append(tkTile("pend", "alert", "!", L("jira_prs.conflicts")));
   return box;
 }
 function tkPr(v, p) {
@@ -88,7 +88,7 @@ function tkPr(v, p) {
   return row;
 }
 
-// ---- comments, kept through redraws: a fold that reads the conversation when it opens (and opens itself when something is new) ----
+// ---- comments, kept through redraws: a fold that reads the conversation when it opens. It starts closed, always: its line says what is new ----
 const tkCmtOwn = new Map(); // id -> the item for a ticket or PR that is not in the comments list (not yours, or older)
 const tkCmtItem = (id, kind, ref) => cmt.items.find((x) => x.id === id) || tkCmtOwn.get(id) || tkCmtOwn.set(id, { id, kind, ref, unread: 0, count: 0 }).get(id);
 const tkPeeking = new Set();
@@ -116,8 +116,6 @@ function tkCmtBox(id, kind, ref, title) {
     tkNodes.set(k, d);
   }
   tkCmtSum(d); tkCmtPeek(d);
-  // Something new in it opens it, once: closing it again is yours.
-  if (tkCmtItem(id, kind, ref).unread && !d.dataset.auto) { d.dataset.auto = "1"; d.open = true; }
   return d;
 }
 // Its line when folded: how many comments, how many new, review threads still open or all resolved.
@@ -136,16 +134,19 @@ function tkCmtSum(d) {
 function tkPrActs(v, p) {
   const { project, ticket } = v, acts = el("div", "tk-acts"), body = { project, repo: p.gh.folder, number: p.number }, k = `${p.repo}#${p.number}`;
   const done = (msg, warn) => { toast(msg, warn ? 8000 : 5000, warn ? "warning" : "success"); tkPrData(project, ticket.key, true); refreshCamino(true); };
-  if (p.draft) acts.append(tkButton("pr-ready:" + k, "btn sm", "eye", L("github.ready_review"), (b) => ghLock(b, L("github.ready_review"), async () => { await api("/api/gh/ready", body); done(L("github.n_ready_review", { n: p.number })); })));
-  else if (p.gh.methods.length && !p.conflicts) {
+  const update = () => tkButton("pr-update:" + k, "btn sm", "sync", L("common.update_branch"), (b) => ghLock(b, L("common.update_branch"), async () => {
+    await api("/api/gh/update-branch", body); done(L("github.n_branch_updated", { n: p.number }));
+  }));
+  if (p.draft) {
+    acts.append(tkButton("pr-ready:" + k, "btn sm", "eye", L("github.ready_review"), (b) => ghLock(b, L("github.ready_review"), async () => { await api("/api/gh/ready", body); done(L("github.n_ready_review", { n: p.number })); })));
+    if (p.canUpdate && !p.conflicts) acts.append(update());
+  } else if (p.gh.methods.length && !p.conflicts) {
     const method = p.gh.methods.includes(prefs.merge) ? prefs.merge : p.gh.methods[0];
     const said = (r) => { const [msg, , kind] = mergeSaid(p.number, r); done(msg, kind !== "success" && kind !== "info"); };
     if (p.autoMerge) { const on = gst("ok", "clock", L("github.auto_merge_on")); on.title = L("github.auto_merge_on_title"); acts.append(on); }
     else if (p.behind) {
       // The repo wants the branch up to date with its base: bring it in, and (if the repo allows) let GitHub merge it after.
-      acts.append(tkButton("pr-update:" + k, "btn sm", "sync", L("common.update_branch"), (b) => ghLock(b, L("common.update_branch"), async () => {
-        await api("/api/gh/update-branch", body); done(L("github.n_branch_updated", { n: p.number }));
-      })));
+      acts.append(update());
       if (p.gh.autoMerge) acts.append(tkButton("pr-auto:" + k, "btn sm primary", "git-merge", L("github.update_auto_merge"), (b) => ghLock(b, L("github.update_auto_merge"), async () => {
         said(await api("/api/gh/merge", { ...body, method, deleteBranch: true, auto: true, jiraKey: ticket.key }));
       })));
@@ -155,6 +156,7 @@ function tkPrActs(v, p) {
       }), "btn sm" + (p.approvals?.length && p.ci?.state !== "failure" ? " primary" : ""));
       merge.dataset.k = "pr-merge:" + k;
       acts.append(merge);
+      if (p.canUpdate) acts.append(update()); // behind its base, though the repo does not require it
       // Checks still running: GitHub can merge it on its own once they pass.
       if (p.gh.autoMerge && p.ci?.state === "pending") acts.append(tkButton("pr-auto:" + k, "btn sm", "clock", L("github.auto_merge"), (b) => ghLock(b, L("github.auto_merge"), async () => {
         said(await api("/api/gh/merge", { ...body, method, deleteBranch: true, auto: true, jiraKey: ticket.key }));

@@ -4,8 +4,8 @@ import { createQa } from "../qa.mjs";
 import { createReadiness, findPlaywright, testingTools } from "../readiness.mjs";
 import { catalogCache } from "./caches.mjs";
 import { QA_DIR } from "./config.mjs";
-import { gh } from "./gh.mjs";
-import { projectRepo } from "./github.mjs";
+import { gh, ghCached } from "./gh.mjs";
+import { prExtras, projectRepo } from "./github.mjs";
 import { L } from "./i18n.mjs";
 import { jira, jiraApi, jiraCached, jiraConfig } from "./jira-core.mjs";
 import { projectTarget, projects } from "./projects.mjs";
@@ -55,7 +55,10 @@ export async function jiraTicket(projectName, key, fresh) {
   const { proj } = projectTarget(projectName, "");
   const names = proj?.workspace ? proj.repos.filter((x) => !x.worktreeOf).map((x) => x.name) : [""];
   const mine = new Map((await Promise.all(names.map(async (n) => [n, await projectRepo(projectName, n).catch(() => null)]))).filter(([, g]) => g).map(([n, g]) => [g.repo, { folder: n, methods: g.methods, canBypass: g.canBypass, autoMerge: g.autoMerge }]));
-  return { ...r, prs: r.prs.map((p) => ({ ...p, ...(mine.get(p.repo) && { gh: mine.get(p.repo) }) })) };
+  // Whether GitHub would offer "Update branch" (behind its base, even when the repo does not require it): the same cached query as the PR list.
+  const extras = new Map(await Promise.all([...mine.keys()].filter((repo) => r.prs.some((p) => p.repo === repo && p.state === "OPEN"))
+    .map(async (repo) => [repo, await ghCached("prx:" + repo, 20_000, () => prExtras(repo))])));
+  return { ...r, prs: r.prs.map((p) => ({ ...p, ...(mine.get(p.repo) && { gh: mine.get(p.repo), canUpdate: p.behind || !!extras.get(p.repo)?.[p.number]?.canUpdate }) })) };
 }
 // Where the project's Playwright configs are (its repo, or each repo of a workspace) and its testing skills and plugins.
 // The tool catalog needs an idle Claude Code (no model call), cached 10 min; `wait` caps how long to wait for it.

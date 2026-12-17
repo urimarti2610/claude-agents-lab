@@ -184,7 +184,7 @@ function isGithubUrl(u) {
 }
 function cmtEntry(e, fresh, answer) {
   const d = el("div", "cmt-c" + (fresh.has(e.id) ? " fresh" : "") + (e.mine ? " mine" : "")), h = el("div", "cmt-ch");
-  const when = el("time", null, ago(e.at)); when.dateTime = e.at; when.title = new Date(e.at).toLocaleString(LANG);
+  const t = new Date(e.at), when = el("time", null, `${t.toLocaleDateString(LANG, { day: "numeric", month: "short", ...(t.getFullYear() !== new Date().getFullYear() && { year: "numeric" }) })} · ${ago(e.at)}`); when.dateTime = e.at; when.title = new Date(e.at).toLocaleString(LANG);
   h.append(el("b", null, e.mine ? L("comments.you") : e.author), when);
   if (e.edited) h.append(el("span", "cmt-ed", L("comments.edited")));
   if (e.review) h.append(el("span", "cmt-rv " + e.review, cmtVerdict(e.review)));
