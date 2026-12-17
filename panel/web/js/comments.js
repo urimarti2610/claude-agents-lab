@@ -178,6 +178,9 @@ function cmtDraw(body, x, t) {
   body.replaceChildren(...out, acts);
   if (keep) body.querySelector(`[data-k="${CSS.escape(keep)}"]`)?.focus();
 }
+function isGithubUrl(u) {
+  try { return new URL(u).hostname === "github.com"; } catch { return false; }
+}
 function cmtEntry(e, fresh, answer) {
   const d = el("div", "cmt-c" + (fresh.has(e.id) ? " fresh" : "") + (e.mine ? " mine" : "")), h = el("div", "cmt-ch");
   const when = el("time", null, ago(e.at)); when.dateTime = e.at; when.title = new Date(e.at).toLocaleString(LANG);
@@ -185,7 +188,7 @@ function cmtEntry(e, fresh, answer) {
   if (e.edited) h.append(el("span", "cmt-ed", L("comments.edited")));
   if (e.review) h.append(el("span", "cmt-rv " + e.review, cmtVerdict(e.review)));
   if (fresh.has(e.id)) h.append(el("span", "cmt-newtag", L("comments.new_tag")));
-  if (e.url) { const a = extLink(e.url, "", "cmt-link"); a.append(oct("link-external")); a.title = L(e.url.includes("github.com") ? "comments.open_github" : "comments.open_jira"); a.setAttribute("aria-label", a.title); h.append(a); }
+  if (e.url) { const a = extLink(e.url, "", "cmt-link"); a.append(oct("link-external")); a.title = L(isGithubUrl(e.url) ? "comments.open_github" : "comments.open_jira"); a.setAttribute("aria-label", a.title); h.append(a); }
   if (answer) { const b = el("button", "linkbtn cmt-ans", L("comments.answer")); b.type = "button"; b.title = L("comments.answer_x", { x: e.author }); b.onclick = answer; h.append(b); }
   d.append(h);
   if (e.body.trim()) d.append(renderMarkdown(e.body));
