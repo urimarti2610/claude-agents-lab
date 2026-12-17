@@ -5,7 +5,7 @@ import { mergeOrQueue, watchAutoMerge } from "../auto-merge.mjs";
 import { copilotRequest, copilotReview, copilotToClaude } from "../copilot-panel.mjs";
 import { handOver } from "../delivery-flow.mjs";
 import { DEFAULT_CHECKS, dependabotApply } from "../dependabot.mjs";
-import { gh, ghCache } from "../gh.mjs";
+import { gh, ghCache, updateBranchArgs } from "../gh.mjs";
 import { repoBar } from "../git-state.mjs";
 import { REMOTE_BRANCH_RE } from "../git.mjs";
 import { githubForProject, prDetail, projectRepo } from "../github.mjs";
@@ -182,7 +182,7 @@ export const post = {
       if (parts[2] === "update-branch") {
         // Brings the base branch into the PR branch (a merge commit), the same as GitHub's "Update branch".
         if (!okNumber) return sendJSON(res, 400, { error: L("github.invalid_pr") });
-        await gh(["pr", "update-branch", String(number), "-R", r.repo], { timeout: 60_000 });
+        await gh(updateBranchArgs(r.repo, number), { timeout: 60_000 });
         ghCache.clear();
         return sendJSON(res, 200, { ok: true });
       }
