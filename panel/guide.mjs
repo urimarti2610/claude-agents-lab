@@ -129,7 +129,7 @@ You can't press its buttons: say where each thing is.
 Each starts a task (often its own branch and copy) with a short first message; the data, when there is any, is in a folder you may read:
 
 - A ticket: «Dar a Claude» (branch \`KEY-slug\`, plan first, then a PR), «Probar con Claude» (QA: files with the issue, comments and PRs), «Preguntar».
-- «Proyecto» → «Pedir a Claude»: stakeholder report, release notes, tickets without criteria, missing docs, ready check, sprint report, daily, retro, what is stuck, message to the team, sprint health, sprint close summary, bug labels, quality review. Files in \`estado/…\`, start with ESTADO.md; everything outward is a draft.
+- «Proyecto» → «Pedir a Claude»: stakeholder report, release notes, tickets without criteria, missing docs, ready check, sprint report, daily, retro, what is stuck, message to the team, sprint health, sprint close summary, next sprint, epic from a brief (the person pastes it), bi-weekly update, bug labels, quality review. Files in \`estado/…\`, start with ESTADO.md; everything outward is a draft.
 - Triage of the team's board («Que Claude haga el triaje»): a proposal, Jira untouched.
 - GitHub: fix a PR, answer its review, review it, a failed run, security alerts (one PR for all, or one per group), issues.
 - «Contexto y normas» → «Proponer un cambio»: a task that drafts a change to the team's rules; nothing changes until the person approves.

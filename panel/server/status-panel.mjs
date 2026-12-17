@@ -40,13 +40,14 @@ const estadoCache = new Map(); // project (with "dev:" before for the light one)
 async function gatherStatus(project, light) {
   const cfg = jiraConfig(), key = cfg ? jiraLinks[project] || null : null;
   const part = (p) => p.then((data) => ({ data }), (e) => ({ error: short(e.message, 300) }));
-  const listed = docEpics(project);
+  const listed = docEpics(project), days = teamTargets(project).stuck_days?.num;
+  const stuck = Number.isFinite(days) && days >= 1 ? { staleDays: Math.min(60, Math.round(days)) } : {};
   const ovP = cfg && key ? part(jiraApi.overview(cfg, key, { docEpics: listed })) : Promise.resolve({ data: null });
   const reposP = light ? Promise.resolve([]) : projectRepos(project);
   const [ov, sp, pr] = await Promise.all([
     ovP,
-    cfg && key ? part(statusApi.sprint(cfg, key, ovP.then((r) => (r.data?.blocked?.issues || []).map((i) => i.key)), listed)) : Promise.resolve({ data: null }),
-    part(reposP.then((repos) => statusApi.prs(repos))),
+    cfg && key ? part(statusApi.sprint(cfg, key, ovP.then((r) => (r.data?.blocked?.issues || []).map((i) => i.key)), listed, stuck)) : Promise.resolve({ data: null }),
+    part(reposP.then((repos) => statusApi.prs(repos, undefined, { cfg, jiraKey: key || "" }))),
   ]);
   const qa = light ? null : await qaByPrs(ov.data?.qa || null, await reposP);
   const url = sharedDoc(project), st = url ? projectContext.status(project) : null;
@@ -91,6 +92,8 @@ export async function prepareStatus(project, action, opts = {}) {
   if (a.needs?.includes("tickets") && cfg && key) extra.tickets = await statusApi.tickets(cfg, key, d.sprint?.id, docEpics(project)).catch((e) => ({ error: short(e.message, 300) }));
   if (a.needs?.includes("merged")) extra.merged = await statusApi.merged(d.prs?.repos || []).catch(() => []);
   if (a.needs?.includes("health")) extra.health = { targets: teamTargets(project), ...(await sprintHealth(project, opts.sprint || a.sprint || "").catch((e) => ({ error: short(e.message, 300) }))) };
+  if (a.needs?.includes("done") && cfg && key) extra.done = await statusApi.done(cfg, key, docEpics(project)).catch((e) => ({ error: short(e.message, 300) }));
+  if (a.input) extra.input = String(opts.input || "").slice(0, 2000);
   if (a.needs?.includes("bugs")) extra.bugs = await bugReport(project).catch((e) => ({ error: short(e.message, 300) }));
   if (a.needs?.includes("ready")) extra.ready = { targets: teamTargets(project), ...(await readyCheck(project).catch((e) => ({ error: short(e.message, 300) }))) };
   const w = statusApi.write(project, action, {

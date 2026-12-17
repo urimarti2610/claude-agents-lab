@@ -95,6 +95,22 @@ Object.assign(esSections, {
       const tag = shVerdict(b.verdict); if (tag) line.append(tag);
       out.push(line);
       if (!r.tickets.length) out.push(el("div", "jnote", L("health.ready_empty")));
+      // The next sprint, as it would fit: the top of Ready while it fits the velocity. Only a proposal.
+      const p = r.plan;
+      if (p && r.tickets.length) {
+        const box = el("div", "shplan"), keys = new Set(p.tickets);
+        box.append(el("h4", null, L("health.next_sprint")));
+        box.append(el("div", "jnote", p.capacity == null ? L("health.next_no_velocity") : L("health.next_fits", { n: p.tickets.length, u: shUnit(p.unit, p.used), c: shUnit(p.unit, p.capacity) })
+          + (p.next ? " " + L("health.next_stops_at", { k: p.next }) : "")));
+        const flags = [p.noEstimate.length && L("health.next_no_estimate", { x: p.noEstimate.join(", ") }), p.noOwner.length && L("health.next_no_owner", { x: p.noOwner.join(", ") }),
+          p.notReady.length && L("health.next_not_ready", { x: p.notReady.join(", ") })].filter(Boolean);
+        for (const f of flags) box.append(el("div", "pvby", f));
+        if (keys.size) box.append(esMore(L("health.next_list_n", { n: keys.size }), r.tickets.filter((x) => keys.has(x.key)).map((x) => pvIssue(x, [], [x.assignee || L("common.unassigned"), x.points != null && L("status.n_pt", { n: x.points })]))));
+        const b = el("button", "esact"); b.type = "button";
+        b.append(el("b", null, L("status.next_sprint")), el("span", null, L("status.next_sprint_what")));
+        b.onclick = () => estadoAction("next", "status.next_sprint", b);
+        box.append(b); out.push(box);
+      }
       // A ticket: what fails, what to look at by hand, and what the panel can't read yet.
       for (const x of r.tickets) {
         const fail = Object.entries(x.items).filter(([, v]) => v === "fail").map(([k]) => L(SH_ITEM[k]) + (k === "estimate" && x.points != null && r.split != null ? ` (${x.points} ≥ ${r.split})` : ""));

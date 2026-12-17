@@ -1,7 +1,7 @@
 // node --test: the team's Targets table, sprint health rebuilt from the changelog, velocity and the ready check, with fake data.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseTargets, targetValue, memberAt, categoryAt, sprintHealth, velocityOf, readyCheck, createHealth } from "./health.mjs";
+import { parseTargets, targetValue, memberAt, categoryAt, sprintHealth, velocityOf, readyCheck, nextSprint, createHealth } from "./health.mjs";
 
 const TEAM = `# VX Carbon — Team settings
 
@@ -160,4 +160,15 @@ test("sprintHealth: carried-over tickets say which sprint they are in now", () =
   const issues = [issue("C-1", "indeterminate", 3, [], { customfield_10020: [{ id: 42, name: "Sprint 7", state: "closed" }, { id: 61, name: "Planning – Ready for a Sprint", state: "future" }] })];
   const h = sprintHealth({ sprint: SPRINT, issues, categories: CATS, spFields: ["customfield_10016"], sprintField: "customfield_10020" });
   assert.deepEqual(h.metrics.find((m) => m.key === "carry_over").tickets[0].nowIn, ["Planning – Ready for a Sprint"]);
+});
+
+test("nextSprint: the top of Ready in its order while it fits; no estimate stays out, no owner is flagged", () => {
+  const t = (key, points, extra = {}) => ({ key, points, assignee: "Ana", ready: true, ...extra });
+  const p = nextSprint([t("R-1", 5), t("R-2", null), t("R-3", 3, { assignee: "" }), t("R-4", 5), t("R-5", 1)], { unit: "points", value: 10 });
+  assert.deepEqual(p.tickets, ["R-1", "R-3"]);
+  assert.equal(p.used, 8); assert.equal(p.next, "R-4", "it stops there: R-5 would fit but comes after");
+  assert.deepEqual(p.noEstimate, ["R-2"]); assert.deepEqual(p.noOwner, ["R-3"]);
+  assert.deepEqual(nextSprint([t("R-1", 5, { ready: false })], { unit: "points", value: 10 }).notReady, ["R-1"]);
+  assert.deepEqual(nextSprint([t("R-1", 5)], null).tickets, [], "no velocity, no proposal");
+  assert.deepEqual(nextSprint([t("A", null), t("B", null), t("C", null)], { unit: "issues", value: 2 }).tickets, ["A", "B"], "in tickets when there are no points");
 });

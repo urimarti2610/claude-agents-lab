@@ -427,7 +427,16 @@
     "bug_labels": "Bug labels",
     "bug_labels_p": "Propose the quality-* labels for {p}'s bugs that break the rules (bugs.json): one impact, one discovery and one component, a root-cause before closing, and escape, known-issue or recurrence when they apply, from the ones the team already uses. No severity label: priority is the severity. Don't label anything.",
     "quality_review": "Quality review",
-    "quality_review_p": "Fill in {p}'s quality review record from bugs.json: bugs escaped to production, reopen rate (flag it at the team's maximum) and recurrence, with their tickets. Anything without a source (CI, observability) is unavailable, never zero. Use the team's template if you have it."
+    "quality_review_p": "Fill in {p}'s quality review record from bugs.json: bugs escaped to production, reopen rate (flag it at the team's maximum) and recurrence, with their tickets. Anything without a source (CI, observability) is unavailable, never zero. Use the team's template if you have it.",
+    "next_sprint": "Next sprint",
+    "next_sprint_p": "Propose {p}'s next sprint from ready.json (plan): the list that fits the velocity, a draft sprint goal, and the tickets without an owner or an estimate. Only propose: the refinement owner and the EM change Jira.",
+    "epic_draft": "Epic from a brief",
+    "epic_draft_p": "Draft an epic with its stories for {p} from the brief or PRD below: each story with Context and testable acceptance criteria (happy path and main errors). Product only, no technical tasks. Don't create anything in Jira without asking.",
+    "biweekly": "Bi-weekly update",
+    "biweekly_p": "Draft {p}'s bi-weekly stakeholder update: epic progress (epics.json), what was finished (done.json) and merged (merged.json) in 14 days, risks and next steps. Follow past updates' format if they are in the context; if not, say so.",
+    "input_x": "What the person gave me: {x}",
+    "input_too_long": "Too long: 2000 characters at most",
+    "input_needed": "Write or paste the brief first"
   },
   "task": {
     "allowed": "Allowed",

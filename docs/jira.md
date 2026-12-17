@@ -109,6 +109,30 @@ filters. Its Claude actions, in a **Calidad** group (QA sees only that one, EM i
 the missing labels from the ones the team already uses, and *Revisión de calidad* fills in the review record; neither
 labels anything (`bugs.json`).
 
+**Next sprint** (inside Ready check, and an Equipo action). The top of Ready, in its order, while it fits the average velocity:
+it stops at the first ticket that doesn't fit, leaves out tickets with no estimate (they can't be sized), and flags those with
+no owner and those that don't pass the Definition of Ready yet. Not adjusted to working days or absences (nowhere to read
+them from yet). The action *Próximo sprint* has Claude draft a sprint goal and the proposal from `ready.json`; only the
+refinement owner and the EM change Jira.
+
+**Stuck work.** Tickets in progress with no change for `stuck_days` (Targets; 3 by default) are in the Sprint section, with
+the ones **waiting for QA** (in the workflow's step before QA), the longest first, and the scope added mid-sprint, for the
+"same size goes out" decision.
+
+**PR hygiene** (PRs section, and the GitHub tab's PR cards). An open PR whose title doesn't start with the project's Jira key
+(`CBNVX-12: …` or `[CBNVX-12] …`) is flagged; the team needs it for the ticket to move to Code Review. The PRs section also
+checks in Jira, in one bulk request, that the ticket it names (in the title, else the branch) exists, and flags a PR with no
+ticket. Drafts are left alone. Conventional commits are not checked.
+
+**Epic from a brief** (Producto). Opens a field for the brief or PRD (a link or a few lines, up to 2000 characters) and has
+Claude draft an epic with its stories, each with Context and testable acceptance criteria (happy path and main errors), as
+the PM writes them: product epics and stories only, no technical tasks. Nothing is created in Jira without asking. The open
+epics are in `epics.json`, so it doesn't repeat one.
+
+**Bi-weekly update** (Producto). A draft for stakeholders: epic progress, the tickets finished in the last 14 days (`done.json`)
+and the PRs merged in them (`merged.json`), risks and next steps, in the format of past updates when the project's context has
+them (it says so when it doesn't).
+
 **Sprint close summary.** *Resumen del cierre del sprint* (Equipo, and in Sprint health once the sprint picked there is
 closed) drafts the summary for the team's channel: goal, what was delivered, what was carried over and which sprint each
 ticket is in now, and the numbers against the targets. The person posts it.
@@ -138,6 +162,7 @@ end (`1–1.5`) and whether it is a %:
 | `ready_sprint` | Planning – Ready for a Sprint | Ready check: the sprint that holds Ready, by its exact name |
 | `reopen_rate_max` | 5% (28 days) | Bugs: the reopen rate is flagged at it; its days are the window |
 | `bug_type` | Bug | Bugs: the issue type of bugs |
+| `stuck_days` | 3 | Sprint: a ticket in progress with no change for this long is stuck |
 
 Other rows are kept and shown to Claude. Without the table the numbers show with no target and no verdict: the panel never
 makes a threshold up. The table may be in the team document or another page of the project's *Team* section.

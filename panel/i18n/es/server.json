@@ -427,7 +427,16 @@
     "bug_labels": "Etiquetas de los bugs",
     "bug_labels_p": "Propón las etiquetas quality-* de los bugs de {p} que no cumplen las reglas (bugs.json): una de impact, discovery y component, root-cause antes de cerrar, y escape, known-issue o recurrence si aplican, de las que ya usa el equipo. No etiquetes nada.",
     "quality_review": "Revisión de calidad",
-    "quality_review_p": "Rellena la revisión de calidad de {p} con bugs.json: escapados a producción, tasa de reapertura (marca si llega al máximo) y recurrencia, con sus tickets. Sin fuente (CI, observabilidad) = no disponible, nunca cero. Usa la plantilla del equipo si la hay."
+    "quality_review_p": "Rellena la revisión de calidad de {p} con bugs.json: escapados a producción, tasa de reapertura (marca si llega al máximo) y recurrencia, con sus tickets. Sin fuente (CI, observabilidad) = no disponible, nunca cero. Usa la plantilla del equipo si la hay.",
+    "next_sprint": "Próximo sprint",
+    "next_sprint_p": "Propón el próximo sprint de {p} con ready.json (plan): la lista que cabe en la velocidad, un objetivo de sprint en borrador y los tickets sin dueño o sin estimación. Solo propones: Jira lo cambian quien lleva el refinamiento y el EM.",
+    "epic_draft": "Épica desde un brief",
+    "epic_draft_p": "Redacta una épica con sus historias para {p} desde el brief o PRD de abajo: cada historia con Contexto y criterios de aceptación comprobables (camino feliz y errores principales). Solo producto, sin tareas técnicas. No crees nada en Jira sin preguntar.",
+    "biweekly": "Actualización quincenal",
+    "biweekly_p": "Redacta la actualización quincenal para stakeholders de {p}: avance de épicas (epics.json), lo terminado (done.json) y lo mergeado (merged.json) en 14 días, riesgos y siguientes pasos. Sigue el formato de las anteriores si están en el contexto; si no, dilo.",
+    "input_x": "Lo que me ha dado la persona: {x}",
+    "input_too_long": "Demasiado largo: 2000 caracteres como mucho",
+    "input_needed": "Escribe o pega el brief primero"
   },
   "task": {
     "allowed": "Permitido",
