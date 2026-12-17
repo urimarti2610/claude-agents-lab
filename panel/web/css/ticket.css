@@ -83,13 +83,43 @@
   .tk-prs { display: grid; gap: 10px; width: 100%; padding-top: 14px; border-top: 1px solid var(--border-muted); }
   .tk-prs-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .tk-prs-head h3 { font-size: 14px; margin: 0; }
-  .tk-pr { display: grid; gap: 6px; min-width: 0; }
-  .tk-pr + .tk-pr { padding-top: 10px; border-top: 1px dashed var(--border-muted); }
-  .tk-pr-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  /* one PR: a colour for where it is (merged, approved, changes asked, waiting, draft), tiles with its numbers, its comments */
+  .tk-pr { --v: var(--attention); display: grid; gap: 10px; min-width: 0; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--v) 35%, var(--border)); border-left: 4px solid var(--v); border-radius: 8px; background: color-mix(in srgb, var(--v) 4%, var(--canvas)); }
+  .tk-pr.v-merged { --v: var(--done); } .tk-pr.v-approved { --v: var(--success); } .tk-pr.v-changes { --v: var(--danger); } .tk-pr.v-draft { --v: var(--fg-muted); }
+  .tk-pr-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
   .tk-pr-top > a { flex: none; font-weight: 600; }
-  .tk-pr-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg-muted); }
+  .tk-pr-v { display: inline-flex; align-items: center; gap: 5px; flex: none; padding: 2px 10px; border-radius: 2em; background: var(--v); color: #fff; font-size: 12px; font-weight: 600; line-height: 18px; }
+  .tk-pr-v .oct { width: 14px; height: 14px; }
+  @media (prefers-color-scheme: dark) { .tk-pr-v { color: var(--canvas); } }
+  .tk-pr-title { flex: 1 1 12em; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg-muted); }
   .tk-pr-st { margin: 0; color: var(--fg-muted); font-size: 13px; }
   .tk-pr a.btn { text-decoration: none; }
+  .tk-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
+  .tk-tile { --c: var(--fg-muted); display: grid; align-content: start; gap: 2px; min-width: 0; padding: 8px 10px; border: 1px solid color-mix(in srgb, var(--c) 30%, var(--border-muted)); border-radius: 8px; background: color-mix(in srgb, var(--c) 8%, var(--canvas)); color: var(--fg); font: inherit; text-align: left; }
+  button.tk-tile { cursor: pointer; } button.tk-tile:hover { border-color: var(--c); }
+  .tk-tile.ok { --c: var(--success); } .tk-tile.fail { --c: var(--danger); } .tk-tile.pend { --c: var(--attention); } .tk-tile.info { --c: var(--accent); }
+  .tk-tile-n { display: flex; align-items: center; gap: 6px; color: var(--c); }
+  .tk-tile-n b { font-size: 20px; line-height: 24px; font-variant-numeric: tabular-nums; }
+  .tk-tile.muted .tk-tile-n b { color: var(--fg-muted); }
+  .tk-tile-l { font-size: 12px; color: var(--fg-muted); }
+  .tk-tile-who { font-size: 12px; color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tk-cibar { display: flex; height: 6px; margin-top: 4px; border-radius: 3px; overflow: hidden; background: var(--border-muted); }
+  .tk-cibar > .ok { background: var(--success); } .tk-cibar > .fail { background: var(--danger); } .tk-cibar > .pend { background: var(--attention); }
+  /* its comments (and the ticket's on Jira), folded under it */
+  .tk-talk { width: 100%; min-width: 0; border: 1px solid var(--border); border-radius: 8px; background: var(--canvas); }
+  .tk-talk.has-new { border-color: color-mix(in srgb, var(--danger) 55%, var(--border)); }
+  .tk-talk > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 8px 12px; cursor: pointer; list-style: none; font-size: 13px; font-weight: 600; border-radius: 8px; }
+  .tk-talk > summary::-webkit-details-marker { display: none; }
+  .tk-talk > summary:hover { background: var(--row-hover); }
+  .tk-talk > summary > .oct { color: var(--fg-muted); }
+  .tk-talk-chev { transition: transform .15s; } .tk-talk[open] .tk-talk-chev { transform: rotate(90deg); }
+  .tk-talk-chip { display: inline-flex; align-items: center; gap: 4px; padding: 0 8px; border-radius: 2em; font-size: 11px; font-weight: 600; line-height: 18px; }
+  .tk-talk-chip .oct { width: 12px; height: 12px; }
+  .tk-talk-chip.new { background: var(--danger); color: #fff; }
+  .tk-talk-chip.open { background: var(--attention-subtle); color: var(--attention); border: 1px solid color-mix(in srgb, var(--attention) 40%, transparent); }
+  .tk-talk-chip.done { background: var(--success-subtle); color: var(--success); }
+  @media (prefers-color-scheme: dark) { .tk-talk-chip.new { color: var(--canvas); } }
+  .tk-talk-body.cmt-body { padding: 4px 12px 12px; }
   .tk-move { display: grid; gap: 10px; padding-top: 14px; border-top: 1px solid var(--border-muted); }
   .tk-left { color: var(--attention); }
   .tk-move .jtrans { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }

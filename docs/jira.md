@@ -293,8 +293,11 @@ by hand, it stays there.
 
 ## Closing the loop
 
-When you merge a PR from the [GitHub tab](github.md) or from the ticket's page (its *PRs en GitHub* box shows each PR's
-state, who approved it, its comments and checks, and lets you mark it ready or merge it), and its title or branch names a
+When you merge a PR from the [GitHub tab](github.md) or from the ticket's page (its *PRs en GitHub* box gives each PR a
+colour for where it is — merged, approved, changes requested, waiting for review, draft —, tiles with who approved it, who
+asks for changes, its comments and its checks as a bar, lets you mark it ready or merge it, and folds its conversation and
+review threads underneath to read, answer and resolve; the ticket's Jira comments are folded the same way, open when
+something is new), and its title or branch names a
 Jira issue (`ABC-12`), the panel moves that issue on once none of its PRs is still open (with several, the last merge
 moves it):
 
