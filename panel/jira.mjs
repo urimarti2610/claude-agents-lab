@@ -3,7 +3,7 @@
 // shows to QA, product and engineering managers. Kept apart from server.mjs so it can be tested with a fake fetch.
 
 import { sourceL } from "./i18n/index.mjs";
-import { AFTER_MERGE, kindOf, matchFlow, mergedState, reviewState, skipped, startState, stateIndex, stateOf, statusIn, statusOrder, testedState } from "./flow.mjs";
+import { AFTER_MERGE, kindOf, matchFlow, mergedState, nextStatus, reviewState, skipped, startState, stateIndex, stateOf, statusIn, statusOrder, testedState } from "./flow.mjs";
 
 export const JIRA_KEY_RE = /^[A-Z][A-Z0-9_]{0,19}$/;
 export const JIRA_ISSUE_RE = /^[A-Z][A-Z0-9_]{0,19}-\d{1,9}$/;
@@ -219,12 +219,18 @@ export function createJira({ L = sourceL, configPath = "jira.json", fetchImpl = 
   }
 
   // Where an issue can go from here, with what the team's workflow says of each status and what the move would skip.
-  async function transitions(cfg, issueKey) {
-    const list = (await transitionsOf(cfg, issueKey)).map((t) => ({ id: String(t.id), name: t.name, to: t.to?.name || t.name, category: t.to?.statusCategory?.key || "new" }));
-    const flow = await flowFor(cfg, projectOf(issueKey)).catch(() => null);
-    if (!flow) return list;
-    const cur = await issueStatus(cfg, issueKey);
-    return list.map((t) => { const s = stateOf(flow, t.to); return { ...t, meaning: s?.meaning || "", checks: s?.checks || [], skips: skipped(flow, cur.name, t.to) }; });
+  // `next`: the one that goes to the status right after this one, by the team's workflow or else the board's columns
+  // (`boardIds`, as in order()). The "Move to …" button; a done ticket has none.
+  async function transitions(cfg, issueKey, boardIds = []) {
+    const key = projectOf(issueKey);
+    const [raw, flow, cur] = await Promise.all([transitionsOf(cfg, issueKey), flowFor(cfg, key).catch(() => null), issueStatus(cfg, issueKey)]);
+    let list = raw.map((t) => ({ id: String(t.id), name: t.name, to: t.to?.name || t.name, category: t.to?.statusCategory?.key || "new" }));
+    if (flow) list = list.map((t) => { const s = stateOf(flow, t.to); return { ...t, meaning: s?.meaning || "", checks: s?.checks || [], skips: skipped(flow, cur.name, t.to) }; });
+    const tos = list.map((t) => t.to).filter((n) => n !== cur.name);
+    let to = cur.category === "done" ? null : flow && stateIndex(flow, cur.name) >= 0 ? nextStatus(flow.states.filter((s) => s.id).map((s) => s.name), cur.name, tos) : null;
+    if (!to && cur.category !== "done") to = nextStatus(await order(cfg, key, boardIds).catch(() => []), cur.name, tos);
+    const next = list.find((t) => t.to === to && !t.skips?.length) || list.find((t) => t.to === to);
+    return list.map((t) => (t === next ? { ...t, next: true } : t));
   }
 
   // ---------- project overview: blockers, epics with progress, QA ----------

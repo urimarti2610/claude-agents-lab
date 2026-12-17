@@ -628,7 +628,17 @@
     "w_workflow_failed_branch_b": "Ha fallado el workflow \"{w}\" en la rama {b} de {repo} ({url}). Mira `gh run view {id} --log-failed` y explica la causa.\nSi es del código, arréglalo en esta carpeta (es una copia aparte) partiendo de `origin/{b}`: si {b} es la rama de un PR, súbelo con `git push origin HEAD:{b}`; si es la rama principal, abre un PR nuevo. No hagas merge.",
     "work_issue_n_repo_t": "Trabaja en el issue #{n} de {repo}: \"{t}\". {url}\n1. Léelo con `gh issue view {n} --comments`, resume qué pide y propón un plan antes de tocar código.\n2. Cuando esté hecho y probado: commit, push de esta rama y abre un PR con `gh pr create` con \"Closes #{n}\" en la descripción y cómo lo has probado.\n3. No hagas merge: lo hago yo desde el panel.",
     "workflow_w_fails_b": "Workflow «{w}» falla en {b}",
-    "youre_repo_admin_merges_even": "Eres admin del repo: mergea aunque falten aprobaciones o checks"
+    "youre_repo_admin_merges_even": "Eres admin del repo: mergea aunque falten aprobaciones o checks",
+    "auto_merge": "Auto-merge",
+    "update_auto_merge": "Actualizar y auto-merge",
+    "auto_merge_title": "GitHub lo mergea solo cuando pasen sus checks ({m})",
+    "update_auto_merge_title": "Trae lo último de {b} a la rama (el repo exige que esté al día) y GitHub la mergea sola cuando pasen sus checks",
+    "auto_merge_on": "Auto-merge activo",
+    "auto_merge_on_title": "GitHub lo mergeará solo cuando pasen sus checks",
+    "n_auto_merge": "#{n}: auto-merge activado. GitHub lo mergea cuando pasen sus checks",
+    "n_updated_auto_merge": "#{n}: rama actualizada; GitHub la mergea sola cuando pasen sus checks",
+    "n_updated_merge_later": "#{n}: el repo exige la rama al día. Se ha actualizado: mergéala cuando pasen sus checks (el repo no permite auto-merge)",
+    "n_auto_merged": "#{n} mergeado por auto-merge"
   },
   "github_bulk": {
     "actions_selected_prs": "Acciones con los PR seleccionados",
@@ -759,7 +769,9 @@
     "x_assigned": "{x} asignada a ti",
     "x_new_agent": "{x}: agente nuevo",
     "x_new_agent_branch_b": "{x}: agente nuevo en su rama {b}",
-    "x_qa_task_n_pr": "{x}: tarea de QA con {n} PR"
+    "x_qa_task_n_pr": "{x}: tarea de QA con {n} PR",
+    "move_to_x": "Mover a {x}",
+    "move_to_x_title": "Pasa {k} al siguiente estado del flujo: {x}"
   },
   "jira_prs": {
     "1_comment": "1 comentario",

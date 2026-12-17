@@ -628,7 +628,17 @@
     "w_workflow_failed_branch_b": "The \"{w}\" workflow failed on branch {b} of {repo} ({url}). Check `gh run view {id} --log-failed` and explain the cause.\nIf it is in the code, fix it in this folder (a separate copy) starting from `origin/{b}`: if {b} is a PR's branch, push with `git push origin HEAD:{b}`; if it is the main branch, open a new PR. Don't merge.",
     "work_issue_n_repo_t": "Work on issue #{n} of {repo}: \"{t}\". {url}\n1. Read it with `gh issue view {n} --comments`, sum up what it asks for and propose a plan before touching code.\n2. When it's done and tested: commit, push this branch and open a PR with `gh pr create` with \"Closes #{n}\" in the description and how you tested it.\n3. Don't merge: I do that from the panel.",
     "workflow_w_fails_b": "Workflow “{w}” fails on {b}",
-    "youre_repo_admin_merges_even": "You're a repo admin: merges even with missing approvals or checks"
+    "youre_repo_admin_merges_even": "You're a repo admin: merges even with missing approvals or checks",
+    "auto_merge": "Auto-merge",
+    "update_auto_merge": "Update and auto-merge",
+    "auto_merge_title": "GitHub merges it on its own once its checks pass ({m})",
+    "update_auto_merge_title": "Brings the latest of {b} into the branch (the repo requires it to be up to date) and GitHub merges it on its own once its checks pass",
+    "auto_merge_on": "Auto-merge on",
+    "auto_merge_on_title": "GitHub will merge it on its own once its checks pass",
+    "n_auto_merge": "#{n}: auto-merge on. GitHub merges it once its checks pass",
+    "n_updated_auto_merge": "#{n}: branch updated; GitHub merges it on its own once its checks pass",
+    "n_updated_merge_later": "#{n}: the repo requires the branch to be up to date. It was updated: merge it once its checks pass (the repo doesn't allow auto-merge)",
+    "n_auto_merged": "#{n} merged by auto-merge"
   },
   "github_bulk": {
     "actions_selected_prs": "Actions on the selected PRs",
@@ -759,7 +769,9 @@
     "x_assigned": "{x} assigned to you",
     "x_new_agent": "{x}: new agent",
     "x_new_agent_branch_b": "{x}: new agent on its branch {b}",
-    "x_qa_task_n_pr": "{x}: QA task with {n} PR(s)"
+    "x_qa_task_n_pr": "{x}: QA task with {n} PR(s)",
+    "move_to_x": "Move to {x}",
+    "move_to_x_title": "Moves {k} to the next status of the workflow: {x}"
   },
   "jira_prs": {
     "1_comment": "1 comment",

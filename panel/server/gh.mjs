@@ -20,7 +20,7 @@ export function ghInput(args, input, { cwd = DEV, timeout = 60_000 } = {}) {
 // One entry per repo the task works in (plus the one in view): its branch, what is not pushed or committed, the
 // branch's PR and how many standards it has. `full` also asks GitHub; without it only git is read, which is instant.
 export const openPrs = (repo) => ghCached("prs:" + repo, 20_000, () => ghJSON(["pr", "list", "-R", repo, "--state", "open", "--limit", "30", "--json",
-  "number,title,headRefName,baseRefName,author,isDraft,url,reviewDecision,mergeStateStatus,statusCheckRollup,additions,deletions,changedFiles,updatedAt"]));
+  "number,title,headRefName,baseRefName,author,isDraft,url,reviewDecision,mergeStateStatus,autoMergeRequest,statusCheckRollup,additions,deletions,changedFiles,updatedAt"]));
 
 export const REPO_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 export const ghCache = new Map(); // key -> { t, data }

@@ -179,10 +179,10 @@ export const post = {
       if (parts[2] === "transitions" || parts[2] === "transition") {
         const key = String(body.key || "");
         if (!JIRA_ISSUE_RE.test(key)) return sendJSON(res, 400, { error: L("common.invalid_issue") });
-        if (parts[2] === "transitions") return sendJSON(res, 200, { transitions: await jiraTransitions(key) });
-        const id = String(body.id || "");
-        if (!/^\d{1,10}$/.test(id)) return sendJSON(res, 400, { error: L("jira.invalid_status") });
-        return sendJSON(res, 200, await jiraTransition(key, id));
+        if (parts[2] === "transitions") return sendJSON(res, 200, { transitions: await jiraTransitions(key, project) });
+        const id = String(body.id || ""), to = String(body.to || "");
+        if (id ? !/^\d{1,10}$/.test(id) : !to || to.length > 100) return sendJSON(res, 400, { error: L("jira.invalid_status") });
+        return sendJSON(res, 200, await jiraTransition(key, id, to, project));
       }
       if (parts[2] === "qa") {
         const key = String(body.key || "");

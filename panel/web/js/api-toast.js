@@ -9,7 +9,14 @@ async function api(url, body) {
 }
 // While a box reloads: its refresh button spins and the content stays as it is (no dimming: refreshes run on
 // their own every little while, and dimming a whole page or panel each time made the screen flicker darker).
-function setBusy(btn, box, on) { btn.classList.toggle("busy", on); box.setAttribute("aria-busy", String(on)); }
+// A refresh button spins while it works, for at least a turn: a quick answer must still show it was pressed.
+function setBusy(btn, box, on) {
+  clearTimeout(btn.busyT);
+  const set = () => { btn.classList.toggle("busy", on); box.setAttribute("aria-busy", String(on)); };
+  if (on) { btn.busyAt = Date.now(); return set(); }
+  const left = 700 - (Date.now() - (btn.busyAt || 0));
+  if (left > 0) btn.busyT = setTimeout(set, left); else set();
+}
 const loading = (text) => { const d = el("div", "jnote loading"); d.append(oct("sync", "spin"), document.createTextNode(text)); return d; };
 // Toasts stack in the bottom-right corner, coloured by kind: success (default), info, warning, error.
 // toast(msg), toast(msg, ms), toast(msg, "error") or toast(msg, ms, "error"). Errors stay longer and are announced right away.

@@ -49,6 +49,13 @@ es.onmessage = (ev) => {
     if (sideChat()?.project === s.project) refreshGh(true);
     return;
   }
+  if (msg.autoMerged) {
+    // GitHub merged a PR left to auto-merge from here: its Jira ticket moved as if merged here.
+    const a = msg.autoMerged, j = a.jiraStatus ? ` · ${a.jiraKey} → ${a.jiraStatus}` : a.jiraError ? ` · Jira: ${a.jiraError}` : a.jiraNote ? ` · ${a.jiraNote}` : "";
+    alertUser(L("github.n_auto_merged", { n: a.number }) + j, a.repo);
+    if (sideChat()?.project === a.project) { refreshGh(true); refreshJira(true); }
+    return;
+  }
   if (msg.reviews) {
     const r = msg.reviews;
     alertUser(L(r.count > 1 ? "common.n_prs_need_review" : "common.pr_needs_review", { n: r.count }), `${r.top.repo}#${r.top.number} · ${r.top.title}`);

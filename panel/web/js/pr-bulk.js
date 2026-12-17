@@ -78,9 +78,10 @@ function bulkDirect(action, sel, btn) {
         const body = { project, repo, number: p.number };
         if (action === "merge") {
           if (p.draft) throw new Error(L("github_bulk.draft"));
-          if (!MERGEABLE.has(p.state)) throw new Error(STATE_NOTE[p.state] || L("github_bulk.github_wont_merge_right_now"));
+          // Behind its base: the server brings it in and leaves it to auto-merge (when the repo allows it).
+          if (!MERGEABLE.has(p.state) && !(p.state === "BEHIND" && g.autoMerge)) throw new Error(STATE_NOTE[p.state] || L("github_bulk.github_wont_merge_right_now"));
           const r = await api("/api/gh/merge", { ...body, method, deleteBranch: true, jiraKey: p.jiraKey || "" });
-          ok.push(`#${p.number}${r.jiraStatus ? ` (${r.jiraKey} → ${r.jiraStatus})` : r.jiraNote ? ` (${r.jiraNote})` : ""}`);
+          ok.push(`#${p.number}${r.merged === false ? ` (${L(r.auto ? "github.auto_merge_on" : "common.update_branch")})` : r.jiraStatus ? ` (${r.jiraKey} → ${r.jiraStatus})` : r.jiraNote ? ` (${r.jiraNote})` : ""}`);
         } else {
           await api(`/api/gh/${action}`, body);
           ok.push("#" + p.number);

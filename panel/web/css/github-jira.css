@@ -58,6 +58,10 @@
   #jira .jmoves .jpick { flex: 1 1 180px; display: flex; gap: 8px; align-items: center; min-width: 0; }
   #jira .jmoves select { flex: 1; min-width: 0; }
   #jira .jmoves .jpick .btn { flex: none; }
+  /* "Move to …" first, on its own line; the list for any other status below it. */
+  .jpick:has(.jnext) { flex-wrap: wrap; }
+  #jira .jmoves .jpick .jnext, .tk-move .jpick .jnext { flex: 1 1 100%; justify-content: center; white-space: normal; overflow-wrap: anywhere; }
+  .jr-next { max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: start; }
   #jira .jmoves .jwhat { flex-basis: 100%; }
   #jira .jfoot { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--border-muted); font-size: 12px; color: var(--fg-muted); }
   .gtabs .iconbtn { margin: 0 0 2px auto; align-self: center; flex: none; }
