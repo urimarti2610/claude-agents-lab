@@ -50,6 +50,7 @@ flowchart LR
 - Links to the project's **board** and, on scrum boards, its **backlog**; *Change*, to link another Jira project, is at the bottom.
 - **Which agent works on what**: an issue that a panel task works on shows *Claude: <task>*; click it to open that
   task. The task, in turn, shows *This task works on ABC-12*.
+- **Comments for you**: a ticket you created or have, with comments someone wrote since you last read them in the panel, shows a small red badge with how many and goes first in its status group. Click the badge to read and answer them (see [Panel reference](panel.md)).
 
 ## The Proyecto tab
 

@@ -93,7 +93,7 @@ async function refreshJira(fresh) {
     g.open = jiraFold[key] ?? !(jiraSprint && issues[0].category === "done");
     head.addEventListener("click", () => { jiraFold[key] = !g.open; localStorage.setItem("panelJiraFold", JSON.stringify(jiraFold)); });
     list.append(g);
-    for (const i of issues) {
+    for (const i of cmtFirst(issues)) {
       const row = pages ? jrRow(i, project) : issueRow(i, project);
       g.append(row);
       qaDecorateRow(row, i, project); // role QA: "Listo para probar" and the e2e buttons (its own block below)
@@ -142,7 +142,7 @@ function issueRow(i, project) {
   const sum = el("button", "jsum", i.summary); sum.type = "button";
   const top = el("div", "jtop");
   const key = el("a", "jkey", i.key); key.href = i.url; key.target = "_blank"; key.rel = "noopener noreferrer"; key.title = L("jira.open_jira");
-  top.append(jiraTypeIcon(i.type), key, el("span", "jmeta", [i.assignee || L("common.unassigned")].filter(Boolean).join(" · ")));
+  top.append(jiraTypeIcon(i.type), key, cmtBadge("jira:" + i.key), el("span", "jmeta", [i.assignee || L("common.unassigned")].filter(Boolean).join(" · ")));
   const act = (icon, label, title, fn, cls = "") => { const b = el("button", "btn sm" + cls); b.type = "button"; b.append(oct(icon), document.createTextNode(label)); b.title = title; b.onclick = () => fn(b); return b; };
   const btns = el("div", "jbtns"), main = []; // [the same button twice: on the ticket and inside]
   // Already with a Claude task: say so and open it, instead of offering to start another.
