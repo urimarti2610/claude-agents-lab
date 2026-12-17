@@ -62,7 +62,9 @@ else if (a === "api") {
 function graphql() {
   const vars = Object.fromEntries(args.filter((x) => /^(owner|name|n)=/.test(x)).map((x) => x.split("="))), r = db.repos[vars.owner + "/" + vars.name];
   const prs = r?.prs || [], p = prs.find((x) => String(x.number) === vars.n);
-  out({ data: { repository: {
+  // The repo's own settings (github.mjs reads them with GraphQL since older gh CLIs miss fields of `gh repo view --json`).
+  const name = vars.owner + "/" + vars.name, info = r && { nameWithOwner: name, url: "https://github.com/" + name, visibility: "PRIVATE", defaultBranchRef: { name: "main" }, squashMergeAllowed: true, mergeCommitAllowed: true, rebaseMergeAllowed: false, deleteBranchOnMerge: true, autoMergeAllowed: true, viewerPermission: "ADMIN" };
+  out({ data: { repository: { ...info,
     pullRequests: { nodes: prs.map((x) => ({ number: x.number, viewerCanUpdateBranch: !!x.canUpdate, reviewThreads: { nodes: x.threads || [] } })) },
     refs: { nodes: r?.branches || [] },
     pullRequest: { reviewThreads: { nodes: p?.threads || [] }, reviewRequests: { nodes: p?.copilot === "requested" ? [{ requestedReviewer: { login: "copilot-pull-request-reviewer" } }] : [] } },

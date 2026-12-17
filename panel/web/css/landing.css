@@ -1,0 +1,45 @@
+  /* no project open: one card per project to choose it (landing.js); classes start with .ln- */
+  .ln-page { max-width: 1440px; padding: 32px 32px 96px; }
+  .ln-top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px 24px; margin-bottom: 24px; }
+  .ln-top h1 { margin: 0; font-size: 26px; line-height: 1.25; font-weight: 600; letter-spacing: -.012em; text-wrap: balance; }
+  .ln-top p { margin: 4px 0 0; color: var(--fg-muted); font-variant-numeric: tabular-nums; }
+  .ln-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .ln-acts .input { width: 220px; max-width: 100%; }
+  .ln-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 16px; }
+  .ln-card { --td-tint: color-mix(in srgb, hsl(var(--td-hue) 62% 42%) 10%, var(--canvas)); font: inherit; color: inherit; text-align: left; cursor: pointer; min-width: 0;
+    display: flex; flex-direction: column; padding: 0; border: 1px solid var(--border); border-radius: 10px; background: var(--canvas); overflow: hidden;
+    transition: border-color .15s ease-out, box-shadow .15s ease-out; }
+  .ln-card:hover { border-color: color-mix(in srgb, hsl(var(--td-hue) 62% 42%) 55%, var(--border)); box-shadow: 0 1px 6px color-mix(in srgb, var(--fg) 8%, transparent); }
+  .ln-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .ln-card.needs { border-color: color-mix(in srgb, var(--attention) 55%, var(--border)); }
+  .ln-head { display: flex; align-items: center; gap: 10px; padding: 14px 16px; background: var(--td-tint); min-width: 0; }
+  .ln-name { font-size: 16px; font-weight: 600; line-height: 1.4; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+  .ln-key { flex: none; font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 99px; background: var(--canvas); color: var(--fg-muted); font-family: var(--mono, ui-monospace, monospace); }
+  .ln-rows { display: grid; align-content: start; gap: 8px; padding: 14px 16px 12px; flex: 1; }
+  .ln-row { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 10px; align-items: start; font-size: 14px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+  .ln-row > svg { margin-top: 2px; color: var(--fg-muted); }
+  .ln-row.quiet { color: var(--fg-muted); }
+  .ln-row.strong { font-weight: 600; } .ln-row.strong > svg { color: var(--accent); }
+  .ln-row.attention { font-weight: 600; } .ln-row.attention > svg { color: var(--attention); }
+  .ln-row.working > svg { color: var(--accent); }
+  .ln-signals { display: flex; flex-wrap: wrap; gap: 4px 12px; padding-left: 26px; }
+  .ln-signal { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; color: var(--fg); }
+  .ln-signal.ok svg { color: var(--success); } .ln-signal.bad svg { color: var(--danger); } .ln-signal.warn svg { color: var(--attention); }
+  .ln-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 10px 16px; border-top: 1px solid var(--border-muted); font-size: 13px; color: var(--fg-muted); }
+  .ln-foot span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  @media (prefers-color-scheme: dark) {
+    .ln-card { --td-tint: color-mix(in srgb, hsl(var(--td-hue) 62% 48%) 24%, var(--canvas)); }
+  }
+  @media (max-width: 640px) {
+    .ln-page { padding: 20px 12px 64px; }
+    .ln-top h1 { font-size: 22px; }
+    .ln-acts { width: 100%; } .ln-acts .input { flex: 1 1 100%; width: auto; }
+  }
+
+  /* the project open: which one it is, above the path's title */
+  .cm-who { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 6px; font-size: 14px; min-width: 0; }
+  .cm-who b { font-weight: 600; overflow-wrap: anywhere; }
+  .cm-who:empty { display: none; }
+  .cm-chip { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 500; padding: 1px 8px; border-radius: 99px; background: color-mix(in srgb, var(--canvas) 70%, var(--cm-bg)); color: var(--fg); text-decoration: none; border: 1px solid color-mix(in srgb, var(--cm) 25%, var(--border)); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  a.cm-chip:hover { border-color: var(--cm); }
+  .tight .cm-who { display: none; }

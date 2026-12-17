@@ -1,0 +1,54 @@
+  /* «Contexto y normas»: an index, and every part in its own card with the buttons that change it (normas.js). */
+  .tk.tk-rules > .nm-page { max-width: 1320px; margin-inline: 0; }
+  .nm-page { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 28px; align-items: start; }
+  .nm-nav { position: sticky; top: 12px; display: grid; gap: 2px; }
+  .nm-link { font: inherit; font-size: 14px; color: var(--fg-muted); text-align: left; background: none; border: 0; border-radius: 6px; padding: 7px 10px; cursor: pointer;
+    display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .nm-link span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .nm-link:hover { background: var(--row-hover); color: var(--fg); }
+  .nm-link:focus-visible { outline: 2px solid var(--cm, var(--accent)); outline-offset: -2px; }
+  .nm-body { display: grid; gap: 16px; min-width: 0; }
+  .nm-card { border: 1px solid var(--border); border-radius: 10px; padding: 18px 20px; min-width: 0; scroll-margin-top: 16px; }
+  .nm-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px 16px; margin-bottom: 8px; }
+  .nm-head > div:first-child { min-width: min(100%, 280px); flex: 1; }
+  .nm-head h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 17px; line-height: 1.35; font-weight: 600; outline: none; }
+  .nm-head h2 > svg { color: var(--cm, var(--accent)); flex: none; }
+  .nm-head .tk-src { margin: 4px 0 0 !important; }
+  .nm-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .nm-acts .btn { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+  .nm-acts small { color: var(--fg-muted); }
+  /* the team's flow, step by step: a numbered line down the left */
+  .nm-steps { list-style: none; margin: 14px 0 0; padding: 0; }
+  .nm-step { position: relative; padding: 0 0 22px 40px; }
+  .nm-step::before { content: ""; position: absolute; left: 13px; top: 28px; bottom: 0; border-left: 2px solid var(--border-muted); }
+  .nm-step:last-child { padding-bottom: 4px; } .nm-step:last-child::before { display: none; }
+  .nm-stepname { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+  .nm-stepname h3 { margin: 0; font-size: 15px; font-weight: 600; }
+  .nm-num { position: absolute; left: 0; top: -2px; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 600;
+    background: var(--cm-bg, var(--canvas-subtle)); color: var(--cm, var(--fg)); border: 1px solid color-mix(in srgb, var(--cm, var(--fg)) 30%, transparent); }
+  .nm-by { font-size: 13px; color: var(--fg-muted); }
+  .nm-meaning { margin: 4px 0 0; color: var(--fg-muted); max-width: 70ch; }
+  .nm-step .tk-norms { margin-top: 8px; }
+  .nm-step .tk-norms > li { padding: 10px 0; }
+  .nm-card > .tk-norms { margin-top: 12px; }
+  .nm-card > .cx-row { margin-top: 8px; }
+  .nm-card .tk-form { margin-top: 8px; }
+  /* each repo's CLAUDE.md */
+  .nm-file { padding: 12px 0; border-top: 1px solid var(--border-muted); }
+  .nm-head + .nm-file { border-top: 0; }
+  .nm-filehead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+  .nm-filehead b { font-weight: 600; overflow-wrap: anywhere; }
+  .nm-filehead small { display: block; color: var(--fg-muted); font-size: 13px; }
+  .nm-rules { margin: 8px 0 0; padding-left: 20px; color: var(--fg-muted); }
+  .nm-rules li { overflow-wrap: anywhere; }
+  .nm-md { margin-top: 10px; max-height: 460px; overflow: auto; padding: 12px 16px; border-radius: 8px; background: var(--canvas-subtle); overflow-wrap: anywhere; }
+  .nm-md .md > :first-child { margin-top: 0; } .nm-md .md > :last-child { margin-bottom: 0; }
+  .nm-editor { margin-top: 10px; display: grid; gap: 8px; }
+  .nm-editor textarea { width: 100%; min-height: 200px; resize: vertical; font: 13px/1.55 var(--mono); padding: 10px 12px; tab-size: 2; }
+  @container cm (max-width: 760px) {
+    .nm-page { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+    .nm-nav { position: static; display: flex; overflow-x: auto; scrollbar-width: none; gap: 4px; }
+    .nm-link { flex: none; border: 1px solid var(--border-muted); }
+    .nm-card { padding: 14px; }
+  }
+  .nm-acts a.btn { color: var(--fg); }

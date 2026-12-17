@@ -2,7 +2,8 @@
 import { spawn } from "node:child_process";
 import { sendJSON } from "../http.mjs";
 import { L } from "../i18n.mjs";
-import { instructionsFile, instructionsOf, projectInfo } from "../project-info.mjs";
+import { instructionsFile, instructionsOf, projectInfo, saveInstructions } from "../project-info.mjs";
+import { myRole } from "../teams.mjs";
 import { projectTarget } from "../projects.mjs";
 import { vscodeBin } from "../system.mjs";
 import { short } from "../util.mjs";
@@ -26,6 +27,16 @@ export const get = {
 };
 
 export const post = {
+  // Saves a repo's CLAUDE.md as written in the page. Product sees no repos, so it can't write one either.
+  async "/api/project-info/save"({ res, body }) {
+    let r;
+    try {
+      if (myRole() === "pm") return sendJSON(res, 403, { error: L("context.product_cant_edit") });
+      r = saveInstructions(...known(body.project, body.repo), body.text);
+    } catch (e) { return sendJSON(res, 400, { error: short(e.message, 300) }); }
+    if (r.error) return sendJSON(res, r.error === "big" ? 413 : 409, { error: r.error });
+    return sendJSON(res, 200, r);
+  },
   // Opens a repo's CLAUDE.md in VS Code. Only the project and the repo come from the page, never a path.
   async "/api/project-info/open"({ res, body }) {
     let f;

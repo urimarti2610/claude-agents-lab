@@ -5,8 +5,9 @@ const qualApi = (what, body) => qualProject
   ? (what ? api(`/api/projects/quality/${what}`, { ...body, project: qualProject, repo: qualRepo }) : api(`/api/projects/quality?project=${encodeURIComponent(qualProject)}&repo=${encodeURIComponent(qualRepo)}`))
   : api(`/api/chats/${qualFor}/quality${what ? "/" + what : `?repo=${encodeURIComponent(qualRepo)}`}`, body && { ...body, repo: qualRepo });
 // `repo`: whose standards, in a workspace (the one in view when not given). "" is the workspace's own root folder.
-async function openQuality(repo) {
-  const c = sideChat();
+// `project`: a project's own checks from a page with no task open (its «Contexto y normas»).
+async function openQuality(repo, project) {
+  const c = project ? { id: "project:" + project, project, repo: "", pseudo: true } : sideChat();
   if (!c) return;
   const p = projectOf(c.project);
   repo = p?.workspace ? repo ?? repoInView(c) : "";
