@@ -10,8 +10,11 @@ function mascotMake(chat, enter) {
   const el = mascotTpl.content.firstElementChild.cloneNode(true), h = mascotHash(chat.id);
   el.style.setProperty("--mc", MASCOT_COLORS[h % MASCOT_COLORS.length]);
   el.dataset.acc = String((h >>> 8) % 5);
-  const m = { el, text: el.querySelector("text"), x: 8 + Math.random() * (mascotMax() - 8), dir: h & 1 ? 1 : -1, speed: 0, mode: "", partyUntil: 0 };
+  const m = { el, text: el.querySelector("text"), flag: el.querySelector(".flag"), held: false, x: 8 + Math.random() * (mascotMax() - 8), dir: h & 1 ? 1 : -1, speed: 0, mode: "", partyUntil: 0 };
   el.onclick = () => { openChat(chat.id); location.hash = chat.id; };
+  // Under the pointer it stops and raises its flag, to the left when there's no room on the right.
+  el.onmouseenter = () => { m.held = true; el.classList.toggle("flip-flag", m.x + 11 + m.flag.offsetWidth > mascotMax()); };
+  el.onmouseleave = () => { m.held = false; };
   if (enter) { el.classList.add("enter"); setTimeout(() => el.classList.remove("enter"), 800); }
   mascotBox.append(el); mascots.set(chat.id, m);
   return m;
@@ -45,6 +48,7 @@ function updateMascot() {
     else if (c.status === "working") { mode = "run"; title = L("mascots.p_working_click_open", { p: name }); }
     else { mode = "sleep"; bubble = "z"; title = L("mascots.p_resting_click_open", { p: name }); }
     m.el.title = title;
+    m.flag.textContent = c.project || "";
     if (mode !== m.mode) { m.mode = mode; m.el.classList.remove("run", "wait", "party", "sleep"); m.el.classList.add(mode); m.text.textContent = bubble; }
     m.el.classList.toggle("left", m.dir < 0);
     m.speed = Math.min(80, 40 + 8 * (working - 1)) * (0.85 + (mascotHash(c.id) % 30) / 100);
@@ -63,6 +67,7 @@ function mascotStep(t) {
   const dt = mascotLast ? Math.min(50, t - mascotLast) / 1000 : 0; mascotLast = t;
   const max = mascotMax();
   for (const m of runners) {
+    if (m.held) continue;
     m.x += m.dir * m.speed * dt; mascotPlace(m, max);
     // Turn at the edges, and now and then on its own so it doesn't look like a screensaver.
     if ((m.x <= 8 && m.dir < 0) || (m.x >= max && m.dir > 0) || Math.random() < dt * 0.04) { m.dir *= -1; m.el.classList.toggle("left", m.dir < 0); }

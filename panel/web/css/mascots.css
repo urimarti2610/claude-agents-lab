@@ -17,6 +17,13 @@
   .mascot[data-acc="1"] .a1, .mascot[data-acc="2"] .a2, .mascot[data-acc="3"] .a3, .mascot[data-acc="4"] .a4 { display: inline; }
   .mascot .a2 line { stroke: var(--mc); stroke-width: 1.4; stroke-linecap: round; }
   .mascot .a4 path { stroke: #4E9A51; stroke-width: 1.4; stroke-linecap: round; fill: none; } .mascot .a4 ellipse { fill: #4E9A51; }
+  /* The flag with its project's name, on hover: a pole from its head and the cloth beside it. */
+  .mascot .flag { position: absolute; left: 11px; bottom: 25px; max-width: 160px; padding: 2px 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 11px/14px var(--sans); color: var(--fg); background: var(--canvas); border: 1px solid var(--mc); border-left-width: 2px; border-radius: 0 4px 4px 0; pointer-events: none; visibility: hidden; }
+  .mascot::after { content: ""; position: absolute; left: 11px; bottom: 16px; width: 2px; height: 9px; background: var(--mc); visibility: hidden; }
+  .mascot.flip-flag .flag { left: auto; right: 9px; border-width: 1px 2px 1px 1px; border-radius: 4px 0 0 4px; }
+  .mascot:hover .flag:not(:empty), .mascot:hover::after { visibility: visible; }
+  .mascot:hover .bub { visibility: hidden; }
+  .mascot.exit .flag, .mascot.exit::after { display: none; }
   .mascot.run .legA { animation: mLeg .28s ease-in-out infinite alternate; }
   .mascot.run .legB { animation: mLeg .28s ease-in-out infinite alternate-reverse; }
   .mascot.run .bob { animation: mBob .14s ease-in-out infinite alternate; }
