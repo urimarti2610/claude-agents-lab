@@ -80,8 +80,9 @@ function ghPrRow(row, { p, g, project, repo, pick, acts, more, bypass, own, cop,
   }), { danger: true, confirm: L("signals.gh_close_sure", { n: p.number }) });
   // The first of them that this PR has is the main one; a merge past the rules is never it.
   const all = { merge: !bypass && acts.merge, fix: acts.fix, answer: acts.answer, ready: acts.ready, update: acts.update, more };
-  // In sight beside it, as under a ticket: merge, update the branch, merge on its own. The rest in "···".
-  const inline = [!bypass && acts.merge, acts.update, acts.auto].filter((b) => b && b !== all[main]);
+  // In sight beside it, as under a ticket: merge, update the branch, merge on its own, and an admin's merge past the rules
+  // ("Bypass and merge", after "Enable auto-merge"). The rest in "···".
+  const inline = [!bypass && acts.merge, acts.update, acts.auto, bypass && acts.merge].filter((b) => b && b !== all[main]);
   const first = all[main] || more, inMenu = (b, stay) => b && b !== first && !inline.includes(b) && [b, stay];
   const box = ghActs(first, [inMenu(more), inMenu(acts.merge, true), method && [method, true], inMenu(acts.update, true), inMenu(acts.ready, true),
     inMenu(acts.fix), inMenu(acts.answer), [review], copilot && [copilot, true], ghLink(p.url), [close, true]], name);

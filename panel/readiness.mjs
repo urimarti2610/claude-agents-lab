@@ -246,12 +246,12 @@ export function createReadiness({ search, devPrs = async () => ({ prs: [] }), fl
       p.checks = devChecks(v?.comments, p.head);
       // For the dev's view: what reviewers said and whether it merges cleanly.
       p.review = v?.reviewDecision || ""; p.conflicts = v?.mergeable === "CONFLICTING";
-      p.behind = v?.mergeStateStatus === "BEHIND"; p.autoMerge = !!v?.autoMergeRequest; p.base = v?.baseRefName || ""; // the base moved on / set to merge on its own
+      p.behind = v?.mergeStateStatus === "BEHIND"; p.mergeState = v?.mergeStateStatus || ""; p.autoMerge = !!v?.autoMergeRequest; p.base = v?.baseRefName || ""; // the base moved on / set to merge on its own
       p.comments = prComments(v); p.approvals = approvers(v?.reviews); p.changesBy = askingChanges(v?.reviews);
     } catch (e) { p.error = String(e.message || e).slice(0, 200); }
   }
-  const shape = ({ repo, number, title, state, url, branch, base, draft, head, mergedAt, ci, checks, review, conflicts, behind, autoMerge, comments, approvals, changesBy, error }) =>
-    ({ repo, number, title, state, url, branch, base: base || "", draft, head, mergedAt, ci, checks: checks || null, review, conflicts, behind: !!behind, autoMerge: !!autoMerge, comments, approvals: approvals || [], changesBy: changesBy || [], error });
+  const shape = ({ repo, number, title, state, url, branch, base, draft, head, mergedAt, ci, checks, review, conflicts, behind, mergeState, autoMerge, comments, approvals, changesBy, error }) =>
+    ({ repo, number, title, state, url, branch, base: base || "", draft, head, mergedAt, ci, checks: checks || null, review, conflicts, behind: !!behind, mergeState: mergeState || "", autoMerge: !!autoMerge, comments, approvals: approvals || [], changesBy: changesBy || [], error });
 
   async function load(keys, repos) {
     const r = await search({ jql: `key in (${keys.join(", ")})`, maxResults: keys.length, fields: ["status", "comment"], expand: "changelog" });

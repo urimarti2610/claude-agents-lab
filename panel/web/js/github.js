@@ -65,8 +65,8 @@ async function loadGh(fresh) {
 
     // All the buttons in one line: what GitHub does now (merge, update branch), then what a Claude task does.
     const btns = el("div", "gbtns"), acts = {}; // acts: the same buttons by name, for the project page (gh-tab.js)
-    // Blocked by branch protection, but an admin can merge anyway (gh pr merge --admin).
-    const bypass = p.state === "BLOCKED" && g.canBypass;
+    // Blocked by branch protection or behind its base, but an admin can merge anyway (gh pr merge --admin).
+    const bypass = (p.state === "BLOCKED" || p.state === "BEHIND") && g.canBypass && !p.draft;
     const label = bypass ? L("signals.gh_merge_bypass") : L("signals.gh_merge");
     // GitHub's "Update branch": shown whenever the PR is behind its base and you can push to it.
     const updateBtn = () => {
@@ -81,11 +81,16 @@ async function loadGh(fresh) {
       const ready = el("button", "btn sm", L("github.ready_review")); ready.type = "button";
       ready.onclick = () => ghAction(ready, L("github.ready_review"), async () => { await api("/api/gh/ready", { project, repo, number: p.number }); toast(L("github.n_ready_review", { n: p.number })); });
       btns.append(acts.ready = ready);
-    } else if (p.state === "BEHIND") {
+    } else if (p.state === "BEHIND" && !(bypass && g.methods.length)) {
       // Not mergeable until it has the base's latest commits: offer that instead of Merge, and both in one click.
       btns.append(acts.update = updateBtn());
       if (canAuto) btns.append(acts.auto = autoBtn(true));
     } else if (g.methods.length && (MERGEABLE.has(p.state) || bypass)) {
+      // Can't merge now: first let GitHub merge it once it can (auto-merge), then the admin's "Bypass and merge".
+      if (bypass) {
+        if (p.state === "BEHIND") btns.append(acts.update = updateBtn());
+        if (canAuto) btns.append(acts.auto = autoBtn(p.state === "BEHIND"));
+      }
       const sel = el("select", "input"); sel.setAttribute("aria-label", L("github.merge_type"));
       for (const m of g.methods) sel.append(new Option(MERGE_LABEL[m], m));
       sel.value = g.methods.includes(prefs.merge) ? prefs.merge : g.methods[0];
