@@ -417,7 +417,11 @@
     "tickets_without_acceptance_criteria_design": "Tickets sin criterios de aceptación o sin diseño",
     "what_been_stuck_days_why": "Qué lleva días parado y por qué",
     "write_sprint_report_p_progress": "Escribe el informe del sprint de {p}: avance, alcance añadido, bloqueos y riesgo de no llegar a la fecha.",
-    "write_stakeholder_report_p_epic": "Escribe un informe para stakeholders de {p}: avance de las épicas, riesgos y fechas, en lenguaje de negocio."
+    "write_stakeholder_report_p_epic": "Escribe un informe para stakeholders de {p}: avance de las épicas, riesgos y fechas, en lenguaje de negocio.",
+    "sprint_health": "Salud del sprint",
+    "ready_check": "Comprobar el Ready",
+    "sprint_health_p": "Prepara la apertura de la retro de {p} con health.json: tabla corta de comprometido, entregado, arrastrado y añadido (% de lo comprometido), OK o desviándose frente al objetivo, deuda técnica y los tickets de cada número. Sin fuente = no disponible.",
+    "ready_check_p": "Revisa la Definition of Ready del sprint Ready de {p} con ready.json: qué le falta a cada ticket y si el Ready cubre los sprints que pide el equipo. No muevas tickets."
   },
   "task": {
     "allowed": "Permitido",
@@ -584,5 +588,9 @@
     "propose_failed": "Claude no ha podido proponer una respuesta",
     "not_found": "No se encuentra esa conversación.",
     "empty": "Escribe la respuesta antes de enviarla."
+  },
+  "health": {
+    "no_ready_sprint": "No encuentro el sprint del Ready («Planning – Ready for a Sprint») entre los sprints futuros del tablero. Ponle ese nombre o di cuál es con una fila ready_sprint en la tabla Targets del documento del equipo.",
+    "no_jira_project": "Vincula un proyecto de Jira para medirlo."
   }
 }

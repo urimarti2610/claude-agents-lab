@@ -46,6 +46,8 @@ export const ESTADO_ACTIONS = {
   retro: { group: "team", title: "status.prepare_retro", out: "retro.md" },
   stuck: { group: "team", title: "status.what_been_stuck_days_why", out: "parado.md" },
   message: { group: "team", title: "status.message_team", out: "mensaje-equipo.md" },
+  health: { group: "team", title: "status.sprint_health", out: "salud-sprint.md", needs: ["health"] },
+  ready: { group: "product", title: "status.ready_check", out: "ready-check.md", needs: ["ready"] },
 };
 // What each action asks for. Short: the data is in the files.
 export const WHAT = {
@@ -58,6 +60,8 @@ export const WHAT = {
   retro: "status.prepare_sprint_retro_p_what",
   stuck: "status.find_out_what_been_stuck",
   message: "status.draft_message_p_team_about",
+  health: "status.sprint_health_p",
+  ready: "status.ready_check_p",
 };
 export const TAIL = "status.panel_already_gathered_data_dir";
 
@@ -368,6 +372,8 @@ export function createStatus({ jira, gh, dir, L = sourceL, now = () => Date.now(
       ["prs.json", `PRs abiertos de los repos, marcados si tienen ${pr.days ?? PR_DAYS}+ días o no tienen revisión`],
       ...(data.tickets ? [["tickets.json", "tickets abiertos con si tienen criterios de aceptación y diseño"]] : []),
       ...(data.merged ? [["merged.json", "PRs fusionados en los últimos 14 días"]] : []),
+      ...(data.health ? [["health.json", "salud del sprint: comprometido, entregado, arrastrado y añadido (cada uno en % de lo comprometido, con sus tickets), frente a los objetivos del equipo; deuda técnica y velocidad"]] : []),
+      ...(data.ready ? [["ready.json", "Definition of Ready de los tickets del sprint «Ready»: cada punto pass/fail/check/unknown por ticket, y cuántos sprints de trabajo hay listos"]] : []),
     ];
     return [
       `# Estado de ${project}`, "",
@@ -389,7 +395,7 @@ export function createStatus({ jira, gh, dir, L = sourceL, now = () => Date.now(
   }
 
   return {
-    sprint, tickets, way, prs, merged, contextText,
+    sprint, tickets, way, prs, merged, contextText, fields,
     /** Writes the gathered data for one action and returns its id, folder and Claude's first message. */
     write(project, action, data) {
       const a = ESTADO_ACTIONS[action];
@@ -402,6 +408,7 @@ export function createStatus({ jira, gh, dir, L = sourceL, now = () => Date.now(
         fileOf("sprint.json", data.sprint || null), fileOf("blockers.json", data.blocked || []), fileOf("epics.json", data.epics || []),
         fileOf("qa.json", data.qa || null), fileOf("context.json", data.context || null), fileOf("prs.json", data.prs || null),
         ...(data.tickets ? [fileOf("tickets.json", data.tickets)] : []), ...(data.merged ? [fileOf("merged.json", data.merged)] : []),
+        ...(data.health ? [fileOf("health.json", data.health)] : []), ...(data.ready ? [fileOf("ready.json", data.ready)] : []),
       ]);
       files["ESTADO.md"] = estadoMd(project, data, action, folder);
       for (const [name, text] of Object.entries(files)) fs.writeFileSync(path.join(folder, name), text);

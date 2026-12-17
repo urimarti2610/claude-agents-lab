@@ -3,10 +3,10 @@
 const PRO_ORDER = {
   dev: ["sprint", "blocked", "epics", "create"],
   qa: ["qa", "blocked", "epics", "create"],
-  em: ["sprint", "flow", "blocked", "actions", "prs", "epics", "qa", "context", "create"],
-  pm: ["epics", "sprint", "flow", "actions", "context", "blocked", "create"],
+  em: ["sprint", "health", "flow", "blocked", "actions", "prs", "epics", "ready", "qa", "context", "create"],
+  pm: ["epics", "ready", "sprint", "flow", "actions", "health", "context", "blocked", "create"],
 };
-const PRO_OPEN = { dev: 3, qa: 3, em: 4, pm: 4 }; // how many start open: what matters most to each role
+const PRO_OPEN = { dev: 3, qa: 3, em: 5, pm: 5 }; // how many start open: what matters most to each role
 let proProject = null;
 const proFold = JSON.parse(localStorage.getItem("panelProFold") || "{}"); // section -> open, once you fold or unfold it
 let pvDraft = {}; // the create form, kept while refreshing

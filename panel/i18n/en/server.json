@@ -417,7 +417,11 @@
     "tickets_without_acceptance_criteria_design": "Tickets without acceptance criteria or design",
     "what_been_stuck_days_why": "What has been stuck for days, and why",
     "write_sprint_report_p_progress": "Write the sprint report of {p}: progress, scope added, blockers and the risk of missing the date.",
-    "write_stakeholder_report_p_epic": "Write a stakeholder report for {p}: epic progress, risks and dates, in business language."
+    "write_stakeholder_report_p_epic": "Write a stakeholder report for {p}: epic progress, risks and dates, in business language.",
+    "sprint_health": "Sprint health",
+    "ready_check": "Ready check",
+    "sprint_health_p": "Prepare the retro opener for {p} from health.json: a short table of committed, delivered, carry-over and added (% of commitment), OK or drifting against the target (no single score), tech debt and the tickets behind each number. No source = unavailable, never zero.",
+    "ready_check_p": "Review the Definition of Ready of {p}'s Ready sprint from ready.json: what each ticket lacks and whether Ready covers the sprints the team wants. Don't move tickets."
   },
   "task": {
     "allowed": "Allowed",
@@ -584,5 +588,9 @@
     "propose_failed": "Claude couldn't suggest a reply",
     "not_found": "That conversation can't be found.",
     "empty": "Write the reply before sending it."
+  },
+  "health": {
+    "no_ready_sprint": "I can't find the Ready sprint («Planning – Ready for a Sprint») among the board's future sprints. Give it that name, or say which one with a ready_sprint row in the team document's Targets table.",
+    "no_jira_project": "Link a Jira project to measure it."
   }
 }

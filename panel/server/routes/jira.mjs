@@ -13,7 +13,7 @@ import { JIRA_CONFIG, JIRA_LINKS_FILE, jira, jiraCache, jiraCached, jiraConfig, 
 import { jiraCreate, jiraFlow, jiraForProject, jiraOverview, jiraProjects, jiraStart, jiraTransition, jiraTransitions, jiraTypes, triage } from "../jira-panel.mjs";
 import { projects } from "../projects.mjs";
 import { jiraQa, jiraReady, jiraTicket, qaSetup } from "../qa-panel.mjs";
-import { prepareStatus, projectStatus, statusForPage } from "../status-panel.mjs";
+import { prepareStatus, projectStatus, readyCheck, sprintHealth, statusForPage } from "../status-panel.mjs";
 import { boardFor, loadMe, setJiraMe, triageSkill } from "../teams.mjs";
 import { short, writeJSON } from "../util.mjs";
 
@@ -48,6 +48,20 @@ export const get = {
     const project = String(url.searchParams.get("project") || "");
     if (!projects().some((p) => p.name === project)) return sendJSON(res, 400, { error: L("common.unknown_project") });
     try { return sendJSON(res, 200, statusForPage(await projectStatus(project, url.searchParams.has("fresh"), url.searchParams.has("light")))); }
+    catch (e) { return sendJSON(res, 502, { error: short(e.message, 300) }); }
+  },
+  // Sprint health (a sprint by id, the running one by default) and the ready check: what the page shows of them.
+  async "/api/estado/health"({ res, url }) {
+    const project = String(url.searchParams.get("project") || ""), sprint = String(url.searchParams.get("sprint") || "");
+    if (!projects().some((p) => p.name === project)) return sendJSON(res, 400, { error: L("common.unknown_project") });
+    if (sprint && !/^\d{1,12}$/.test(sprint)) return sendJSON(res, 400, { error: L("common.invalid_sprint") });
+    try { return sendJSON(res, 200, await sprintHealth(project, sprint)); }
+    catch (e) { return sendJSON(res, 502, { error: short(e.message, 300) }); }
+  },
+  async "/api/estado/ready"({ res, url }) {
+    const project = String(url.searchParams.get("project") || "");
+    if (!projects().some((p) => p.name === project)) return sendJSON(res, 400, { error: L("common.unknown_project") });
+    try { return sendJSON(res, 200, await readyCheck(project)); }
     catch (e) { return sendJSON(res, 502, { error: short(e.message, 300) }); }
   },
   async "/api/jira/flow"({ res, url }) {

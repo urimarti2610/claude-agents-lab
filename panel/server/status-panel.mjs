@@ -8,10 +8,24 @@ import { L } from "./i18n.mjs";
 import { jiraApi, jiraCache, jiraConfig, jiraLinks } from "./jira-core.mjs";
 import { projectContext, sharedDoc } from "./project-context.mjs";
 import { jiraReady, qaByPrs } from "./qa-panel.mjs";
-import { docEpics } from "./teams.mjs";
+import { createHealth } from "../health.mjs";
+import { boardFor, docEpics, teamTargets } from "./teams.mjs";
 import { short } from "./util.mjs";
 
 export const statusApi = createStatus({ jira: jiraApi, gh: (args) => gh(args), dir: ESTADO_DIR, L });
+export const healthApi = createHealth({ jira: jiraApi, status: statusApi, L });
+// Sprint health and the ready check, against the team's Targets: on their own request, as they read closed sprints too.
+const healthArgs = (project) => ({ key: jiraLinks[project], board: boardFor(project)?.id || "", epics: docEpics(project), targets: teamTargets(project) });
+export function sprintHealth(project, sprintId = "") {
+  const cfg = jiraConfig();
+  if (!cfg || !jiraLinks[project]) return Promise.resolve({ none: L(cfg ? "health.no_jira_project" : "jira.connect_jira_first"), sprints: [] });
+  return healthApi.health(cfg, { ...healthArgs(project), sprintId });
+}
+export function readyCheck(project) {
+  const cfg = jiraConfig();
+  if (!cfg || !jiraLinks[project]) return Promise.resolve({ none: L(cfg ? "health.no_jira_project" : "jira.connect_jira_first") });
+  return healthApi.ready(cfg, healthArgs(project));
+}
 const estadoCache = new Map(); // project (with "dev:" before for the light one) -> { t, data, inflight }
 // Every section on its own: one that fails shows its error and the others still load. Cached a minute per project.
 // `light`: what a DEV sees (sprint, blockers, epics), from Jira alone: the PRs are in their GitHub tab.
@@ -67,6 +81,8 @@ export async function prepareStatus(project, action) {
   const extra = {};
   if (a.needs?.includes("tickets") && cfg && key) extra.tickets = await statusApi.tickets(cfg, key, d.sprint?.id, docEpics(project)).catch((e) => ({ error: short(e.message, 300) }));
   if (a.needs?.includes("merged")) extra.merged = await statusApi.merged(d.prs?.repos || []).catch(() => []);
+  if (a.needs?.includes("health")) extra.health = { targets: teamTargets(project), ...(await sprintHealth(project).catch((e) => ({ error: short(e.message, 300) }))) };
+  if (a.needs?.includes("ready")) extra.ready = { targets: teamTargets(project), ...(await readyCheck(project).catch((e) => ({ error: short(e.message, 300) }))) };
   const w = statusApi.write(project, action, {
     jiraKey: key, sprint: d.sprint, blocked: ov?.blocked?.issues || [], epics: ov?.epics?.items || [], qa: ov?.qa || null,
     context: d.context, prs: d.prs, ...extra,

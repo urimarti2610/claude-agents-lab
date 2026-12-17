@@ -7,6 +7,7 @@ const ES_ACTIONS = {
     ["release", "status.release_notes", "status.what_finished_merged_prs_users"],
     ["readiness", "status.tickets_without_acceptance_criteria_design", "status.proposes_criteria_who_ask_design"],
     ["docs", "status.missing_documentation", "status.drafts_what_missing_request_whoever"],
+    ["ready", "status.ready_check", "status.ready_check_what"],
   ],
   team: [
     ["sprint", "status.sprint_report", "status.progress_scope_added_blockers_risk"],
@@ -14,6 +15,7 @@ const ES_ACTIONS = {
     ["retro", "status.prepare_retro", "status.what_went_well_what_didnt"],
     ["stuck", "status.what_been_stuck_days_why", "status.tickets_progress_dont_move_prs"],
     ["message", "status.message_team", "status.short_draft_about_how_sprint"],
+    ["health", "status.sprint_health", "status.sprint_health_what"],
   ],
 };
 const ES_PRODUCT = { release: "status.finished_for_users", stuck: "status.tickets_dont_move" }; // the same, without naming PRs
