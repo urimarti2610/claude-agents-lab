@@ -26,7 +26,8 @@ export async function projectRepo(projectName, repo) {
     if (!remote.ok) return null;
     const m = remote.out.match(/github\.com[:/]([^/\s]+\/[^/\s]+?)(?:\.git)?\/?$/);
     if (!m || !REPO_RE.test(m[1])) return null;
-    const info = await ghJSON(["repo", "view", m[1], "--json", "nameWithOwner,url,defaultBranchRef,squashMergeAllowed,mergeCommitAllowed,rebaseMergeAllowed,deleteBranchOnMerge,autoMergeAllowed,visibility,viewerPermission"]);
+    // GraphQL rather than `gh repo view --json`: older gh CLIs don't know every field (autoMergeAllowed).
+    const { repository: info } = await ghGraphQL("query($owner:String!,$name:String!){repository(owner:$owner,name:$name){nameWithOwner url visibility defaultBranchRef{name} squashMergeAllowed mergeCommitAllowed rebaseMergeAllowed deleteBranchOnMerge autoMergeAllowed viewerPermission}}", ownerName(m[1]));
     return {
       repo: info.nameWithOwner, url: info.url, defaultBranch: info.defaultBranchRef?.name || "main", visibility: info.visibility,
       methods: [info.squashMergeAllowed && "squash", info.mergeCommitAllowed && "merge", info.rebaseMergeAllowed && "rebase"].filter(Boolean),

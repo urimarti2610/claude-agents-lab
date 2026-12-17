@@ -120,7 +120,7 @@ test("GitHub: a merge with a bad number, method or permission never reaches gh",
   const merge = (body) => post("/api/gh/merge", { project: "web", number: 7, method: "squash", ...body });
   for (const [body, status] of [[{ number: "7; x" }, 400], [{ number: -1 }, 400], [{ number: 1.5 }, 400], [{ method: "merge" }, 400], [{ method: "admin" }, 400], [{ admin: true }, 403]]) assert.equal((await merge(body)).status, status, JSON.stringify(body));
   for (const branches of [["main"], ["ok", "main"], ["../x"], ["-f"], []]) assert.equal((await post("/api/gh/branch-delete", { project: "web", branches })).status, 400, branches.join());
-  assert.ok(ghCalls().every((a) => a[0] === "repo"), "only looked at the repo");
+  assert.ok(ghCalls().every((a) => a[1] === "graphql" && a[3].includes("repository(")), "only looked at the repo");
 
   assert.equal((await merge({})).status, 200);
   assert.deepEqual(ghCalls().findLast((a) => a[1] === "merge"), ["pr", "merge", "7", "-R", "acme/web", "--squash"], "the branch stays unless asked");

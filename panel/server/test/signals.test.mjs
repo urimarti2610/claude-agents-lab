@@ -12,11 +12,12 @@ fs.mkdirSync(bin, { recursive: true });
 fs.writeFileSync(path.join(bin, "gh"), `#!/usr/bin/env node
 const fs = require("node:fs"), a = process.argv.slice(2), db = JSON.parse(fs.readFileSync(${JSON.stringify(DB)}, "utf8"));
 fs.appendFileSync(${JSON.stringify(CALLS)}, "start\\n");
-const name = a[0] === "repo" ? a[2] : a[0] === "api" ? a[1].split("/").slice(1, 3).join("/") : a[a.indexOf("-R") + 1], r = db.repos[name] || {};
+const repoQuery = a[1] === "graphql", val = (k) => a.find((x) => x.startsWith(k + "="))?.slice(k.length + 1);
+const name = repoQuery ? val("owner") + "/" + val("name") : a[0] === "api" ? a[1].split("/").slice(1, 3).join("/") : a[a.indexOf("-R") + 1], r = db.repos[name] || {};
 setTimeout(() => {
   fs.appendFileSync(${JSON.stringify(CALLS)}, "end\\n");
   if (db.down) { console.error("could not reach github.com"); process.exit(1); }
-  console.log(JSON.stringify(a[0] === "repo" ? { nameWithOwner: name, url: "", defaultBranchRef: { name: "main" } } : a[0] === "pr" ? r.prs || [] : a[0] === "run" ? r.runs || [] : r.alerts || []));
+  console.log(JSON.stringify(repoQuery ? { data: { repository: { nameWithOwner: name, url: "", defaultBranchRef: { name: "main" } } } } : a[0] === "pr" ? r.prs || [] : a[0] === "run" ? r.runs || [] : r.alerts || []));
 }, 15);
 `, { mode: 0o755 });
 process.env.PATH = bin + path.delimiter + process.env.PATH;
