@@ -105,10 +105,11 @@ export function roleInTeam(people = [], me = {}) {
   return part.length === 1 ? part[0].role : "";
 }
 
-/** A whole page of the team's (way of working, definition of done…) as one skill; its section may name a role ("Team › QA"). */
+/** A whole page of the team's (way of working, definition of done…) as one skill; its section may name a role ("Team › QA"),
+ * also further up when the page comes through the team document ("Equipo › DEV › Code review"): the innermost one counts. */
 export function pageSkill({ title, markdown, section = "" }) {
   const body = String(markdown || "").replace(/^\s*# [^\n]*\n/, "").replace(/^\s*(Fuente|Source): .*$/m, "").trim();
-  const role = roleOf(section.split("›").pop()) || "all";
+  const role = section.split("›").reverse().map(roleOf).find(Boolean) || "all";
   return { role, title, name: slug(title), description: firstSentence(body.split("\n").filter((l) => !/^#/.test(l)).join("\n")), body: body.slice(0, MAX_BODY) };
 }
 
