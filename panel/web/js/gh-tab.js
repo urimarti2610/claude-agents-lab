@@ -92,7 +92,7 @@ function ghPrRow(row, { p, g, project, repo, pick, acts, more, bypass, own, cop,
     repo: g.repo, into: row, named: false, lead: pick,
     sub: [cmtBadge(`gh:${g.repo}#${p.number}`), mine && el("b", "gh-mine", L("signals.gh_mine")), p.jiraKey && (p.jiraUrl ? extLink(p.jiraUrl, p.jiraKey) : el("span", null, p.jiraKey))],
     acts: box,
-    rest: [own, cop, detail],
+    rest: [own, cop, detail], hygiene: state.jiraLinks?.[project] || "",
   });
   row.classList.toggle("pick", picking); row.dataset.key = name;
 }

@@ -8,6 +8,8 @@ const ES_ACTIONS = {
     ["readiness", "status.tickets_without_acceptance_criteria_design", "status.proposes_criteria_who_ask_design"],
     ["docs", "status.missing_documentation", "status.drafts_what_missing_request_whoever"],
     ["ready", "status.ready_check", "status.ready_check_what"],
+    ["epic", "status.epic_draft", "status.epic_draft_what"],
+    ["biweekly", "status.biweekly", "status.biweekly_what"],
   ],
   team: [
     ["sprint", "status.sprint_report", "status.progress_scope_added_blockers_risk"],
@@ -17,12 +19,25 @@ const ES_ACTIONS = {
     ["message", "status.message_team", "status.short_draft_about_how_sprint"],
     ["health", "status.sprint_health", "status.sprint_health_what"],
     ["close", "status.sprint_close", "status.sprint_close_what"],
+    ["next", "status.next_sprint", "status.next_sprint_what"],
   ],
   quality: [
     ["bugs", "status.bug_labels", "status.bug_labels_what"],
     ["quality", "status.quality_review", "status.quality_review_what"],
   ],
 };
+// Actions that need a few words from the person first (the epic's brief): a field opens under the button.
+const ES_INPUT = { epic: "status.epic_brief_label" };
+function esAsk(btn, k, title) {
+  const next = btn.nextElementSibling;
+  if (next?.classList.contains("esask")) { next.remove(); btn.setAttribute("aria-expanded", "false"); return; }
+  const form = el("form", "esask"), id = "esask-" + k, label = el("label", null, L(ES_INPUT[k])), input = el("textarea", "input");
+  label.htmlFor = id; input.id = id; input.rows = 3; input.maxLength = 2000; input.required = true; input.placeholder = L("status.epic_brief_place");
+  const go = el("button", "btn sm primary", L("status.start")); go.type = "submit";
+  form.append(label, input, go);
+  form.onsubmit = (e) => { e.preventDefault(); if (input.value.trim()) estadoAction(k, title, go, "", input.value.trim()).then(() => { if (!go.isConnected) return; form.remove(); btn.setAttribute("aria-expanded", "false"); }); };
+  btn.after(form); btn.setAttribute("aria-expanded", "true"); input.focus();
+}
 // Which groups each role sees, its own first.
 const ES_GROUPS = { pm: ["product", "team"], qa: ["quality"], em: ["team", "quality", "product"], solo: ["team", "product", "quality"] };
 const ES_GROUP_NAME = { product: "status.product", team: "common.team", quality: "status.quality" };
@@ -71,6 +86,8 @@ const esSections = {
       s.added.map((a) => pvIssue(a, [], [a.how === "created" ? L("status.created_d", { d: pvDate(a.at) }) : L("status.added_d", { d: pvDate(a.at) }), a.points != null && L("status.n_pt", { n: a.points })]))));
     if (s.stale.length) body.append(esMore(L("status.stuck_n", { n: s.stale.length }),
       s.stale.map((x) => pvIssue({ ...x, category: "indeterminate" }, x.blocked ? [el("span", "pvtag danger", L("status.blocked_2"))] : [], [x.assignee || L("common.unassigned"), L("status.unchanged_n_days", { n: x.idleDays })]))));
+    if (s.waitingQa?.length) body.append(esMore(L("status.waiting_qa_n", { n: s.waitingQa.length }),
+      s.waitingQa.map((x) => pvIssue(x, [], [x.assignee || L("common.unassigned"), x.days != null && L("status.here_n_days", { n: x.days })]))));
     if (s.others?.length) body.append(el("div", "jnote", L("status.also_running_s", { s: s.others.join(", ") })));
     return box;
   },
@@ -102,7 +119,7 @@ const esSections = {
       for (const [k, title, what] of ES_ACTIONS[g]) {
         const b = el("button", "esact"); b.type = "button"; b.dataset.action = k;
         b.append(el("b", null, L(title)), el("span", null, L((state.role === "pm" && ES_PRODUCT[k]) || what)));
-        b.onclick = () => estadoAction(k, title, b);
+        b.onclick = ES_INPUT[k] ? () => esAsk(b, k, title) : () => estadoAction(k, title, b);
         grid.append(b);
       }
       body.append(grid);
@@ -143,6 +160,8 @@ const esSections = {
       top.append(a);
       if (x.draft) top.append(el("span", "jstat new", L("common.draft")));
       if (x.noReview) top.append(el("span", "pvtag attention", L("status.no_review")));
+      if (x.noKey) top.append(el("span", "pvtag attention", L("status.no_key_k", { k: p.jiraKey })));
+      if (x.noTicket) top.append(el("span", "pvtag attention", x.ticket ? L("status.ticket_not_found_k", { k: x.ticket }) : L("status.no_ticket")));
       if (x.old) top.append(el("span", "pvtag " + (x.ageDays >= 2 * p.days ? "danger" : "attention"), L("status.n_days", { n: x.ageDays })));
       top.append(el("span", "jmeta", [x.author, x.idleDays != null && L("status.last_change", { a: pvAgo(Date.now() - x.idleDays * 86_400_000) })].filter(Boolean).join(" · ")));
       row.append(top, el("div", "jsum", x.title));
@@ -154,12 +173,12 @@ const esSections = {
 };
 // A Claude action: the server writes the data into estado/<project>-<hex>/, then a task starts with a short message.
 // `sprint`: the one picked in the sprint health section, for the actions about one sprint.
-async function estadoAction(action, title, btn, sprint = "") {
+async function estadoAction(action, title, btn, sprint = "", input = "") {
   if (btn.disabled) return;
   const project = proProject, was = [...btn.childNodes];
   btn.disabled = true; btn.replaceChildren(el("b", null, L(title)), el("span", null, L("common.gathering")));
   try {
-    const g = await api("/api/estado/prepare", { project, action, ...(sprint && { sprint }) });
+    const g = await api("/api/estado/prepare", { project, action, ...(sprint && { sprint }), ...(input && { input }) });
     const { id } = await api("/api/chats", { project, repo: "", title: g.title, estado: g.id, text: g.text, mode: prefs.mode, ...newModel() });
     toast(L("status.x_new_task_p", { x: L(title), p: project }));
     await refreshState(); openChat(id); location.hash = id;

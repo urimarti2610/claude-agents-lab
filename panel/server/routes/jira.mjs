@@ -164,7 +164,10 @@ export const post = {
     if (!Object.hasOwn(ESTADO_ACTIONS, action)) return sendJSON(res, 400, { error: L("common.invalid_action") });
     const sprint = String(body.sprint || "");
     if (sprint && !/^\d{1,12}$/.test(sprint)) return sendJSON(res, 400, { error: L("common.invalid_sprint") });
-    try { return sendJSON(res, 200, await prepareStatus(project, action, { sprint })); }
+    const input = String(body.input || "");
+    if (input.length > 2000) return sendJSON(res, 400, { error: L("status.input_too_long") });
+    if (ESTADO_ACTIONS[action].input && !input.trim()) return sendJSON(res, 400, { error: L("status.input_needed") });
+    try { return sendJSON(res, 200, await prepareStatus(project, action, { sprint, input })); }
     catch (e) { return sendJSON(res, 502, { error: short(e.message, 300) }); }
   },
   async "/api/jira/*"({ res, parts, body }) {
