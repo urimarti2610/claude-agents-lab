@@ -41,6 +41,25 @@ test("a CLAUDE.md that links out of its repo is not read; one that links inside 
   assert.equal((await text("mail")).text, "Rules for every agent\n");
 });
 
+test("saved from the page: the file Claude reads, a new one at the root, never one out of the repo", async () => {
+  const save = (repo, text) => call("POST", "/api/project-info/save", { project: "shop", repo, text });
+  let r = await save("web", "# Web\r\n\n- One rule\n\n\n");
+  assert.equal(r.status, 200);
+  assert.equal(fs.readFileSync(path.join(DEV, "shop/web/CLAUDE.md"), "utf8"), "# Web\n\n- One rule\n");
+  assert.deepEqual(r.json().rules, ["One rule"]);
+  assert.equal((await save("", "- Root rule")).status, 200);
+  assert.equal(fs.readFileSync(path.join(DEV, "shop/CLAUDE.md"), "utf8"), "- Root rule\n");
+  assert.equal((await save("mail", "Rules, changed")).status, 200);
+  assert.equal(fs.readFileSync(path.join(DEV, "shop/mail/AGENTS.md"), "utf8"), "Rules, changed\n");
+  assert.equal((await save("api", "nope")).status, 409);
+  assert.equal(fs.readFileSync(path.join(HOME, "secret.txt"), "utf8"), "do not read me");
+  assert.equal((await save("big", "small now")).status, 413);
+  assert.equal((await call("POST", "/api/project-info/save", { project: "shop", repo: "../..", text: "x" })).status, 400);
+  fs.rmSync(path.join(DEV, "shop/CLAUDE.md"));
+  write("shop/web/CLAUDE.md", "# Web\n\nIntro\n\n- **Short** sentences\n- See [the guide](https://example.com)\n");
+  write("shop/mail/AGENTS.md", "Rules for every agent\n");
+});
+
 test("too big to show: it says so", async () => {
   const r = await text("big");
   assert.deepEqual([r.text, r.error], ["", "big"]);

@@ -108,8 +108,29 @@
   /* how the project is doing: the sections of the Proyecto tab, two abreast when they fit */
   .cm-howhead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 16px; }
   .cm-howhead h2 { margin: 0 auto 0 0; font-size: 18px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
-  .cm-how { columns: 2 400px; column-gap: 20px; max-width: 1320px; }
-  .cm-how > * { break-inside: avoid; margin-bottom: 14px; }
+  /* its numbers, then its sections with creating a ticket and its links beside them */
+  .cm-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; max-width: 1320px; margin-bottom: 20px; }
+  .cm-tile { font: inherit; color: inherit; text-align: left; min-width: 0; display: grid; align-content: start; gap: 4px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 10px; background: var(--canvas); }
+  button.cm-tile { cursor: pointer; transition: border-color .15s ease-out, background-color .15s ease-out; }
+  button.cm-tile:hover { border-color: color-mix(in srgb, var(--cm) 45%, var(--border)); background: color-mix(in srgb, var(--cm-bg) 50%, var(--canvas)); }
+  button.cm-tile:focus-visible { outline: 2px solid var(--cm); outline-offset: 2px; }
+  .cm-tile > b { font-size: 26px; line-height: 1.15; font-weight: 600; }
+  .cm-tlabel { font-size: 13px; font-weight: 500; color: var(--fg-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cm-tsub { font-size: 13px; color: var(--fg-muted); overflow-wrap: anywhere; }
+  .cm-tbar { display: block; height: 6px; border-radius: 3px; background: var(--border-muted); overflow: hidden; margin: 2px 0; }
+  .cm-tbar > i { display: block; height: 100%; background: var(--success); border-radius: 3px; }
+  .cm-tile.accent > b { color: var(--cm); } .cm-tile.attention > b { color: var(--attention); } .cm-tile.danger > b { color: var(--danger); }
+  .cm-how { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 360px); gap: 20px; align-items: start; max-width: 1320px; }
+  .cm-how-main, .cm-how-side { display: grid; gap: 14px; min-width: 0; }
+  .cm-side-box { border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; }
+  .cm-side-box h3 { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
+  .cm-linklist { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 10px; }
+  .cm-linklist li { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 10px; align-items: start; }
+  .cm-linklist li > svg { margin-top: 3px; color: var(--fg-muted); }
+  .cm-linklist a { font-weight: 500; overflow-wrap: anywhere; }
+  .cm-linklist small { display: block; color: var(--fg-muted); font-size: 12px; }
+  .cm-quiet { color: var(--fg-muted); display: block !important; }
+  @container cm (max-width: 900px) { .cm-how { grid-template-columns: minmax(0, 1fr); } }
   .cm-how .pvbox > summary { padding: 10px 14px; font-size: 14px; } .cm-how .pvbody { padding-inline: 14px; }
   .cm-how .esacts { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
   .cm-for { display: flex; align-items: center; gap: 8px; font-weight: 500; } .cm-for .input { min-width: 0; max-width: 100%; }
@@ -137,7 +158,7 @@
   /* Proyecto and GitHub: the project's status and its repo, at the path's level (a task's side panel has only Contexto and Tarea) */
   .cm-proyecto, .cm-github { padding: 24px var(--cm-x) 80px; }
   #cmGhFor:not(:empty) { margin-bottom: 16px; }
-  .cm-github #ghPane { max-width: 1100px; }
+  .cm-github #ghPane { max-width: 1320px; }
   /* "Mi tramo" with no ticket open: what to do, in the middle of the room the ticket would take */
   .cm-pick { display: grid; justify-items: center; gap: 8px; max-width: 46ch; margin: 64px auto 0; text-align: center; color: var(--fg-muted); }
   .cm-pick > .oct { width: 24px; height: 24px; }

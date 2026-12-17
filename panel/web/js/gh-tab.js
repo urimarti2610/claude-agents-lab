@@ -1,6 +1,7 @@
 // ---------- the path's GitHub tab: what needs you first, one main action per row (package D) ----------
-// github.js makes the list, its buttons and what they do; here they are laid out: one page with no sub-tabs, each row with
-// what is going on in words, its main action, and the rest in "···".
+// github.js makes the list, its buttons and what they do; here they are laid out: a tab per kind of thing (PRs, Actions,
+// issues, security, releases, branches), each row with what is going on in words, its main action and the rest in "···",
+// and beside them what the repo could do better (gh-advice.js).
 let ghShown = ""; // the list on screen
 const GH_ROW_BAD = new Set(["failure", "timed_out", "startup_failure", "action_required", "cancelled"]);
 
@@ -118,10 +119,17 @@ function ghSection(key, title, { count, action, rows, urgent }) {
   const s = el("section", "gh-sec"), head = el("div", "gh-head"), h = el("h3", null, title); s.id = "gh-" + key;
   h.id = "gh-h-" + key; s.setAttribute("aria-labelledby", h.id); if (count) h.append(el("span", "gh-n num", String(count)));
   head.append(h, ...(action ? [action] : [])); s.append(head, ...rows);
-  return { s, urgent };
+  return { s, urgent, key, title, count };
+}
+// The tab shown of the GitHub page, kept in this browser.
+let ghSub = localStorage.getItem("panelGhSub") || "";
+function ghGo(key) {
+  ghSub = key; localStorage.setItem("panelGhSub", key);
+  for (const t of document.querySelectorAll("#ghBody .gh-subtab")) { const on = t.dataset.sub === key; t.setAttribute("aria-selected", String(on)); t.tabIndex = on ? 0 : -1; }
+  for (const p of document.querySelectorAll("#ghBody .gh-sec[role=tabpanel]")) p.hidden = p.id !== "gh-" + key;
 }
 const ghQuiet = (text) => el("p", "gh-quiet", text);
-const ghFolds = new Set(); // the ones you opened
+const ghFolds = new Set(["sec"]); // the ones open: the security settings start so, in their own tab
 function ghFolded(key, title, note, children) {
   const d = el("details", "gh-fold"), sum = el("summary"); d.open = ghFolds.has(key);
   sum.append(oct("chevron-down"), el("span", null, title), ...(note ? [el("span", "gh-n", note)] : [])); d.append(sum, ...children);
@@ -182,14 +190,33 @@ function ghSections(box, { g, project, prBox, issueBox, runBox, secBox, repoBox,
 
   if (g.issues) {
     const [add, form] = issueBox; add.classList.remove("gempty");
-    out.push(ghSection("issues", "Issues", { count: g.issues.length, action: add, rows: [form, ...(g.issues.length ? rowsOf(issueBox) : [ghQuiet(L("github.no_open_issues"))])] }));
+    out.push(ghSection("issues", L("signals.gh_issues"), { count: g.issues.length, action: add, rows: [form, ...(g.issues.length ? rowsOf(issueBox) : [ghQuiet(L("github.no_open_issues"))])] }));
   }
-  const repo = ghSection("repo", L("signals.gh_repo"), { rows: [] });
-  repo.s.replaceChildren(ghFolded("repo", L("signals.gh_repo"), stale.length ? L(stale.length === 1 ? "signals.gh_branch_1" : "signals.gh_branches_n", { n: stale.length }) : "", repoBox));
-  repo.s.removeAttribute("aria-labelledby"); out.push(repo);
+  // Releases and branches, each in its own tab: github.js gives them one after the other, each under its heading.
+  const cut = repoBox.findIndex((x, i) => i > 0 && x.matches?.("h3.ghsec"));
+  out.push(ghSection("releases", "Releases", { rows: repoBox.slice(1, cut < 0 ? undefined : cut) }));
+  if (cut >= 0) out.push(ghSection("branches", L("signals.gh_branches"), { count: stale.length, rows: repoBox.slice(cut + 1) }));
 
+  // One tab per kind of thing; the one you chose stays, else the first that needs you.
+  const keys = out.map((x) => x.key);
+  if (!keys.includes(ghSub)) ghSub = out.find((x) => x.urgent)?.key || "prs";
+  const bar = el("div", "gh-subtabs"); bar.setAttribute("role", "tablist"); bar.setAttribute("aria-label", g.repo);
+  for (const x of out) {
+    const t = el("button", "gh-subtab" + (x.urgent ? " urgent" : "")); t.type = "button"; t.setAttribute("role", "tab"); t.id = "gh-t-" + x.key; t.dataset.sub = x.key;
+    t.setAttribute("aria-controls", "gh-" + x.key); t.append(el("span", null, x.title));
+    if (x.count) t.append(el("span", "counter num" + (x.urgent ? " alert" : ""), String(x.count)));
+    bar.append(t); x.s.setAttribute("role", "tabpanel"); x.s.setAttribute("aria-labelledby", t.id);
+  }
+  bar.onclick = (e) => { const t = e.target.closest("[data-sub]"); if (t) ghGo(t.dataset.sub); };
+  bar.onkeydown = (e) => {
+    const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!d) return;
+    e.preventDefault(); ghGo(keys[(keys.indexOf(ghSub) + d + keys.length) % keys.length]); bar.querySelector(`[data-sub="${ghSub}"]`).focus();
+  };
   const top = el("div", "gh-top"); top.append(oct("repo"), extLink(g.url, g.repo), ghRefresh);
-  const page = el("div", "gh-page"); page.append(top, ...ghElsewhere(project, ghRepoName), ...out.filter((x) => x.urgent).map((x) => x.s), ...out.filter((x) => !x.urgent).map((x) => x.s));
+  const main = el("div", "gh-main-col"); main.append(bar, ...out.map((x) => x.s));
+  const cols = el("div", "gh-cols"); cols.append(main, ghAdvice({ g, project, repo: ghRepoName, stale, failing: now.length, off, urgent: out }));
+  const page = el("div", "gh-page"); page.append(top, ...ghElsewhere(project, ghRepoName), cols);
   box.replaceChildren(page);
+  ghGo(ghSub);
   if (at) [...page.querySelectorAll("[data-key]")].find((x) => x.dataset.key === at)?.querySelector(".gh-main, summary")?.focus();
 }

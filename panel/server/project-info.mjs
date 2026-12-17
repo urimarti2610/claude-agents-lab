@@ -59,6 +59,19 @@ export function instructionsFile(project, repo) {
   return f && f.error !== "outside" ? { dir, file: path.join(dir, f.file) } : null;
 }
 
+// Writes a repo's CLAUDE.md from the page: the one Claude reads (also through a link inside the repo), or a new CLAUDE.md
+// at its root. Never one that points out of the repo, nor one too big to have been shown.
+export function saveInstructions(project, repo, text) {
+  text = String(text ?? "").replace(/\r\n/g, "\n");
+  if (Buffer.byteLength(text) > MAX_INSTRUCTIONS) return { error: "big" };
+  const dir = folderOf(project, repo), f = findInstructions(dir);
+  if (f?.error) return { error: f.error };
+  let target = f?.abs;
+  if (!target) { try { target = path.join(fs.realpathSync(dir), FILES[0]); } catch { return { error: "unreadable" }; } }
+  fs.writeFileSync(target, text.trim() ? text.replace(/\s*$/, "\n") : "");
+  return instructionsIn(repo, dir);
+}
+
 // The task it was left at: what was asked last and how Claude ended, as they are saved.
 function lastTask(project) {
   const c = [...chats.values()].filter((x) => x.project === project && x.asks?.length).sort((a, b) => b.updated - a.updated)[0];

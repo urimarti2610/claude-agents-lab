@@ -82,3 +82,30 @@
   .gh-page .gdetail pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; font: 12px var(--mono); max-height: 160px; overflow: auto; }
   .gh-page .gdetail .add { color: var(--success); } .gh-page .gdetail .del { color: var(--danger); }
   @media (prefers-reduced-motion: reduce) { .gh-fold > summary .oct { transition: none; } }
+  /* a tab per kind of thing, and what the repo could do better beside them */
+  .gh-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 340px); gap: 28px; align-items: start; margin-top: 8px; }
+  .gh-main-col { min-width: 0; }
+  .gh-subtabs { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--border-muted); }
+  .gh-subtabs::-webkit-scrollbar { display: none; }
+  .gh-subtab { font: inherit; font-size: 14px; font-weight: 500; flex: none; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; cursor: pointer;
+    background: none; border: 0; border-bottom: 2px solid transparent; color: var(--fg-muted); padding: 8px 10px 9px; margin-bottom: -1px; border-radius: 6px 6px 0 0; }
+  .gh-subtab:hover { color: var(--fg); background: var(--row-hover); }
+  .gh-subtab[aria-selected="true"] { color: var(--fg); font-weight: 600; border-bottom-color: var(--accent); }
+  .gh-subtab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .gh-sec[role="tabpanel"] { padding-top: 12px; }
+  .gh-sec[role="tabpanel"] > .gh-head h3 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .gh-sec[role="tabpanel"] > .gh-head:not(:has(> :not(h3))) { display: none; }
+  .gh-sec[role="tabpanel"] > .gh-head { justify-content: flex-end; }
+  .gh-advice { position: sticky; top: 12px; border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; background: var(--canvas-subtle); }
+  .gh-advice h3 { margin: 0; font-size: 15px; font-weight: 600; }
+  .gh-advice-sub { margin: 2px 0 10px; color: var(--fg-muted); }
+  .gh-advice ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+  .gh-tip { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 10px; align-items: start; }
+  .gh-tip > svg { margin-top: 2px; color: var(--fg-muted); }
+  .gh-tip.bad > svg { color: var(--danger); } .gh-tip.warn > svg { color: var(--attention); } .gh-tip.tip > svg { color: var(--accent); }
+  .gh-tip b { display: block; font-weight: 600; overflow-wrap: anywhere; }
+  .gh-tip p { margin: 2px 0 0; color: var(--fg-muted); overflow-wrap: anywhere; }
+  .gh-tip .linkbtn { display: inline-flex; margin: 2px 0 0; padding: 0; font-size: 13px; min-height: 24px; }
+  .gh-advice-ok { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; color: var(--fg-muted); }
+  .gh-advice-ok svg { color: var(--success); }
+  @container cm (max-width: 980px) { .gh-cols { grid-template-columns: minmax(0, 1fr); } .gh-advice { position: static; } }

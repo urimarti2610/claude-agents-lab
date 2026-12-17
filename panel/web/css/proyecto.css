@@ -24,6 +24,9 @@
   .pj-closable .pj-x { flex: none; margin-left: -31px; margin-right: 5px; }
   .pj-name { overflow: hidden; text-overflow: ellipsis; max-width: 240px; }
   .pj-next { flex: none; min-height: 30px; padding-block: 2px; }
+  /* back to the view the task came from: first, and never scrolled away */
+  .pj-back { flex: none; min-height: 30px; padding-block: 2px; position: relative; margin-right: 1px; }
+  .pj-back::after { content: ""; position: absolute; right: -8px; top: 4px; bottom: 4px; border-right: 1px solid var(--border-muted); }
   .btn.pj-next .oct { color: var(--attention); }
   .pj-one.fresh .pj-name, .pj-tab.fresh .pj-name { color: var(--fg); font-weight: 600; }
 
@@ -135,7 +138,7 @@
   body[data-page="proyecto"] .narrow .pagehead .actions .btn { padding: 5px 8px; }
   @media (max-width: 760px) {
     #strip { padding: 0 12px; gap: 8px; }
-    .pj-next .lbl { display: none; }
+    .pj-next .lbl, .pj-back .lbl { display: none; }
     #strip .pj-name { max-width: 150px; }
     .pj-tabs { gap: 14px; --pj-tab-w: 150px; }
     body[data-page="proyecto"] .narrow #projHead { padding-left: 16px; }

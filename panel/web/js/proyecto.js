@@ -70,16 +70,23 @@ function renderStrip(box) {
   const list = tabProjects(pageNow.project);
   const others = state.chats.filter((c) => c.status === "waiting" && c.id !== current?.id).length;
   const hint = (keys.nextWaiting || []).map(showCombo).join(" · ");
-  pjDraw(box, JSON.stringify([list, others, hint, state.role]), () => {
-    const row = el("div", "pj-scroll");
-    row.append(pjButton("home", "pj-one", [oct("tasklist"), el("span", null, L("camino.title"))], () => goPage("camino")));
+  const where = L("proyecto.back_to", { p: pageNow.project || "" });
+  pjDraw(box, JSON.stringify([list, others, hint, state.role, where]), () => {
+    // Back to the view the task was opened from, always in sight: the projects scroll beside it.
+    const row = el("div", "pj-scroll"), back = pjButton("back", "btn pj-back", [oct("arrow-left"), el("span", "lbl", L("proyecto.back"))], goBack);
+    back.title = where; back.setAttribute("aria-label", where);
     for (const p of list) row.append(pjProject(p, () => { if (!p.on) openFromStrip(p.name); }));
-    if (!others) return [row];
+    if (!others) return [back, row];
     const next = pjButton("next", "btn pj-next", [oct("alert-fill", "st-waiting"), el("span", "lbl", L("proyecto.next_waiting")), el("span", "counter num", String(others))], openNextWaiting);
     next.title = L("proyecto.next_waiting_help") + (hint ? ` (${hint})` : "");
     next.setAttribute("aria-label", `${L("proyecto.next_waiting")}: ${others}`);
-    return [row, next];
+    return [back, row, next];
   });
+}
+// Back from a task to the page of its project, on the tab it had (the ticket, its list, its tasks…).
+function goBack() {
+  if (pageNow.project && cm.project !== pageNow.project) cmPick(pageNow.project);
+  goPage("camino");
 }
 // A project's tab: its icon, its name, how its tasks are and how many; with none, a button to close it instead.
 // `p` is projectStatus(name) with { name, on }.

@@ -110,7 +110,8 @@
     "there_n_pages_same_title": "There are {n} pages with the same title, \"{t}\": is one repeated?",
     "tickets_n": "Tickets ({n})",
     "too_many_requests_429_retried": "Too many requests (429): it will be retried on the next check",
-    "version_v": "version {v}"
+    "version_v": "version {v}",
+    "product_cant_edit": "Product doesn't edit the repos."
   },
   "copies": {
     "commits_no_branch": "it has commits that are in no branch",

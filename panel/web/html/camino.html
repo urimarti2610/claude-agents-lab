@@ -1,9 +1,10 @@
 <main id="pageCamino" class="page" hidden aria-labelledby="cmTitle">
   <div class="cm-page">
     <nav id="cmStrip" class="cm-strip" aria-label="{{pages.projects}}" hidden></nav>
-    <header class="cm-head" data-nofocus>
+    <section id="cmLanding" class="ln-page" aria-labelledby="lnTitle" hidden></section>
+    <header class="cm-head" id="cmHead" data-nofocus>
       <div class="cm-top">
-        <div class="cm-say"><h1 id="cmTitle">{{camino.title}}</h1><p id="cmSub" aria-live="polite"></p></div>
+        <div class="cm-say"><p class="cm-who" id="cmWho"></p><h1 id="cmTitle">{{camino.title}}</h1><p id="cmSub" aria-live="polite"></p></div>
         <div class="cm-tools">
           <p id="cmSprint" class="num"></p>
           <button type="button" class="btn" id="cmNew" title="{{camino.new_ticket}}" aria-label="{{camino.new_ticket}}"><span data-oct="plus"></span>{{camino.new_ticket}}</button>
@@ -17,7 +18,7 @@
         <button type="button" role="tab" id="cmTab-proyecto" aria-controls="cmProyecto" data-tab="proyecto">{{common.project}}</button>
         <button type="button" role="tab" id="cmTab-github" aria-controls="cmGithub" data-tab="github">GitHub <span class="counter num" id="cntGh" hidden></span></button>
         <button type="button" role="tab" id="cmTab-normas" aria-controls="cmNormas" data-tab="normas">{{camino.norms}}</button>
-        <button type="button" role="tab" id="cmTab-tareas" aria-controls="cmTareas" data-tab="tareas">{{camino.projects_tasks}} <span class="counter num" id="cmTaskN"></span></button>
+        <button type="button" role="tab" id="cmTab-tareas" aria-controls="cmTareas" data-tab="tareas">{{camino.tasks}} <span class="counter num" id="cmTaskN"></span></button>
       </div>
     </header>
     <div id="cmNotes" data-nofocus></div>
