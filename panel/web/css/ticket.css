@@ -53,6 +53,8 @@
   .tk-desc-body > :first-child { margin-top: 0; } .tk-desc-body > :last-child { margin-bottom: 0; }
   /* A long description: its first lines, fading out, and "Read more" under them. */
   .tk-desc-body.clamped { max-height: calc(14px * 1.55 * 6); overflow: hidden; mask-image: linear-gradient(to bottom, #000 60%, transparent); }
+  /* Open, always as tall as a long one cut with "Read more" (and its skeleton): a short one does not pull the page up when it comes. */
+  .tk-desc[open] { min-height: 197px; }
   .tk-desc-more { margin: -4px 16px 10px; font-size: 13px; } .tk-desc-more[aria-expanded="true"] > .oct { transform: rotate(180deg); }
   /* Something still on its way (tkSkel): grey lines as tall as the text that comes. */
   .tk-skel > div { line-height: 1.55; }
