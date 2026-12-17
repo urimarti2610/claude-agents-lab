@@ -2,10 +2,14 @@
 function beep() { try { const c = new AudioContext(), o = c.createOscillator(), g = c.createGain(); o.frequency.value = 880; g.gain.value = .07; o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime + .18); } catch {} }
 // Page in front: a toast only. Page hidden or another window focused: system notification with sound.
 // cat: it also stays in the bell under that category (see INBOX_CATS); without one it does not.
-function alertUser(title, body, id, cat) {
+// done: a task finished. Its toast is green, has "Abrir" and stays until that task is opened, so it is not
+// missed while you look at another project; when the page is not in front it is there too when you come back.
+function alertUser(title, body, id, cat, done) {
   if (id && current?.id !== id) { attention.add(id); renderSide(); }
-  if (cat) inboxAdd({ kind: "info", cat, text: `${title}${body ? " · " + body : ""}`, act: id ? { chat: id } : null }, false);
-  if (document.visibilityState === "visible" && document.hasFocus()) { toast(`${title}${body ? " · " + body : ""}`, 5000, "info"); return; }
+  const text = `${title}${body ? " · " + body : ""}`;
+  if (cat) inboxAdd({ kind: "info", cat, text, act: id ? { chat: id } : null }, false);
+  if (done && id) showToast(text, Infinity, "success", { label: L("notifications.open"), fn: () => openChat(id) }, id);
+  if (document.visibilityState === "visible" && document.hasFocus()) { if (!done) toast(text, 5000, "info"); return; }
   if ("Notification" in window && Notification.permission === "granted") { const n = new Notification(title, { body, tag: id }); n.onclick = () => { window.focus(); openChat(id); }; }
   beep();
 }
@@ -69,8 +73,9 @@ es.onmessage = (ev) => {
   const watching = current?.id === chat.id && document.hasFocus();
   if (prev && prev !== chat.status && !watching) {
     if (chat.status === "waiting") alertUser(L("alerts.p_needs", { p: chat.project }), noEmoji(chat.pending?.title) || chat.title, chat.id, "ask");
-    else if (chat.status === "idle" && prev === "working") alertUser(L("common.p_done", { p: chat.project }), chat.title, chat.id);
+    else if (chat.status === "idle" && prev === "working") alertUser(L("common.p_done", { p: chat.project }), chat.title, chat.id, null, true);
   }
+  if (chat.status === "working" || chat.archived) closeTaskToasts(chat.id);
   if (prev === "working" && chat.status === "idle") { mascotParty(chat); refreshUsage(); if (current?.id === chat.id) refreshRepos(); }
   if (current?.id === chat.id) {
     // Chat updates carry the subagents without their steps: keep the ones already here.

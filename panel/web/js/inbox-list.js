@@ -46,13 +46,17 @@ document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && !$("#i
 addEventListener("storage", (ev) => { if (ev.key === "panelInbox") { try { inbox = JSON.parse(ev.newValue || "[]"); } catch {} renderInbox(); } });
 renderInbox();
 setInterval(renderInbox, 600_000); // read ones expire
-// The button and the toasts sit above the message box, not on top of the Send button.
+// The button and the toasts sit in the bottom-right corner. Only when the message box reaches under them (a narrow
+// window) do they go up above it, so they never cover the Send button; on a wide one the box ends before the right
+// panel and lifting them left them floating halfway up the screen.
 const composerLift = () => {
-  const c = $("#composer"), r = c.getBoundingClientRect();
-  const h = c.offsetParent && r.height ? Math.max(0, innerHeight - r.top) : 0;
-  document.documentElement.style.setProperty("--composer-lift", h + "px");
+  const c = $("#composer"), box = c.querySelector(".composer-inner") || c, r = box.getBoundingClientRect();
+  const corner = innerWidth - 16 - Math.min(420, innerWidth - 32); // where the widest toast starts
+  const under = c.offsetParent && r.height && r.right > corner;
+  document.documentElement.style.setProperty("--composer-lift", (under ? Math.max(0, innerHeight - c.getBoundingClientRect().top) : 0) + "px");
 };
 new ResizeObserver(composerLift).observe($("#composer"));
+if ($("#composer .composer-inner")) new ResizeObserver(composerLift).observe($("#composer .composer-inner"));
 addEventListener("resize", composerLift); composerLift();
 
 // Spend watch: every hour, the last 7 days of Claude Code's history (same numbers as Consumo). A connector that costs

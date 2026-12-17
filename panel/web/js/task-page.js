@@ -106,6 +106,7 @@ function closeFolder(p) {
 }
 async function openChat(id) {
   if (attention.delete(id)) renderSide();
+  closeTaskToasts(id);
   if (current?.id !== id) saveDraft();
   const switching = current?.id !== id; let opened;
   if (switching) sideSwitching(state.chats.find((c) => c.id === id));
