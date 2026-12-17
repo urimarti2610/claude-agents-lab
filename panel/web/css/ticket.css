@@ -197,6 +197,12 @@
   body[data-page="camino"][data-focus] [data-nofocus] { display: none; }
   #tkBack, #talkHide { display: none; }
   @media (min-width: 1181px) { body[data-ticket="chat"] #talkHide { display: inline-flex; } }
+  /* Its task still opening (tkGoing): the column is already there, with grey lines where the conversation comes. */
+  body[data-tk-wait] > .layout > * { visibility: hidden; }
+  body[data-tk-wait] > .layout::before { content: ""; grid-area: 1 / 1; z-index: 1; margin: 24px; height: 120px; border-radius: 10px; background:
+    linear-gradient(var(--border-muted) 0 0) 0 0 / 40% 12px no-repeat, linear-gradient(var(--border-muted) 0 0) 0 32px / 85% 10px no-repeat,
+    linear-gradient(var(--border-muted) 0 0) 0 56px / 70% 10px no-repeat, linear-gradient(var(--border-muted) 0 0) 0 80px / 78% 10px no-repeat; animation: tkskel 1.2s ease-in-out infinite; }
+  @media (prefers-reduced-motion: reduce) { body[data-tk-wait] > .layout::before { animation: none; } }
   body[data-ticket="chat"] :is(#welcome, .crumbs, .tabnav, #panelBtn, #chatBtn, #heroJira, .content > .sidebar, #rightGrip) { display: none; }
   body[data-role="pm"] :is(#repoBar, #delivery, #gitInit) { display: none !important; } /* nothing of GitHub for product */
   body[data-ticket="chat"] #renameBtn { display: none; } /* its name is the ticket's; in the whole task it can be changed */

@@ -34,9 +34,12 @@ function ticketStays() {
   tkShowTalk();
   return true;
 }
+// Its column is there from the start when its task is opening beside it, waiting for it: the ticket does not narrow later.
+const tkGoing = () => pageNow.name === "camino" && !!ticketNow && tkBeside() && !!tkOpening && ticketNow.want === tkOpening;
 function tkShowTalk() {
-  const on = ticketHolds() && (tkBeside() || ticketNow.talk);
+  const holds = ticketHolds() && (tkBeside() || ticketNow.talk), wait = !holds && tkGoing(), on = holds || wait;
   if (on) document.body.dataset.ticket = "chat"; else delete document.body.dataset.ticket;
+  if (wait) document.body.dataset.tkWait = "1"; else delete document.body.dataset.tkWait;
   let bar = $("#tkBack");
   if (!on) return bar?.remove();
   if (!bar) { bar = el("div"); bar.id = "tkBack"; $(".layout").before(bar); }
@@ -56,6 +59,7 @@ async function tkTalk(id, talk = false) {
     try { await openChat(last); } finally { tkOpening = ""; }
     if (current?.id !== last) { if (ticketNow) { ticketNow.failed = last; ticketNow.want = ""; } break; }
   }
+  if (ticketNow) tkShowTalk(); // its column, kept while it opened: now the conversation, or gone if it could not be opened
   if (pageNow.name !== "camino") return;
   if (last && current?.id === last && !(ticketHolds() && (tkBeside() || ticketNow.talk))) { // another ticket, or hidden while it opened
     leaveTask(); renderSide(); }
@@ -71,7 +75,7 @@ function tkWhole(go = (id) => goPage("proyecto", { chat: id })) { const { id } =
 function closeTicket(leave = true) {
   if (!ticketNow) return;
   const held = ticketHolds();
-  ticketNow = null; delete document.body.dataset.ticket; delete document.body.dataset.focus; $("#tkBack")?.remove();
+  ticketNow = null; delete document.body.dataset.ticket; delete document.body.dataset.tkWait; delete document.body.dataset.focus; $("#tkBack")?.remove();
   if (leave !== false && held) leaveTask();
 }
 
