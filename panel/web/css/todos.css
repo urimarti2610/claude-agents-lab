@@ -1,27 +1,31 @@
-  /* all the projects (package A): classes start with .td- */
-  .td-page { max-width: 1560px; margin: 0 auto; padding: 32px 32px 96px; }
-  .td-top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px 24px; margin-bottom: 24px; }
-  .td-top h1 { font-size: 26px; line-height: 1.25; font-weight: 600; letter-spacing: -.012em; margin: 0; text-wrap: balance; }
-  .td-top p { margin: 4px 0 0; color: var(--fg-muted); font-variant-numeric: tabular-nums; }
-  .td-links { display: flex; flex-wrap: wrap; gap: 8px; }
-  .td-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 20px; }
-  .td-grid.one { grid-template-columns: minmax(0, 680px); }
-  /* A project's colour only says which one it is: its header, never a state. */
-  .td-panel { --td-tint: color-mix(in srgb, hsl(var(--td-hue) 62% 42%) 10%, var(--canvas)); display: flex; flex-direction: column; min-width: 0;
-    border: 1px solid var(--border); border-radius: 10px; background: var(--canvas); }
-  .td-panel h2 { margin: 0; font-size: inherit; }
-  .td-head { font: inherit; color: var(--fg); width: 100%; border: 0; border-radius: 9px 9px 0 0; background: var(--td-tint); text-align: left; cursor: pointer; padding: 16px 18px 14px;
-    display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 6px 10px; transition: background-color .15s ease-out; }
-  .td-head:hover { background: color-mix(in srgb, hsl(var(--td-hue) 62% 42%) 16%, var(--canvas)); }
-  .td-name { font-size: 16px; font-weight: 600; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .td-where, .td-when { font-size: 13px; font-weight: 400; color: color-mix(in srgb, var(--fg) 74%, var(--td-tint)); }
-  .td-where { max-width: 120px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .td-when { grid-column: 1 / -1; }
-  .td-tasks { flex: 1; min-height: 104px; padding: 8px; }
-  .td-row { position: relative; border-radius: 6px; transition: background-color .15s ease-out; }
+  /* the open project's tasks, the path's "Tareas" tab (todos.js): .tq- the layout, .td- its pieces */
+  .tq { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 32px; align-items: start; max-width: 1376px; }
+  .tq-main { display: grid; gap: 24px; min-width: 0; }
+  .tq-side { display: grid; gap: 16px; position: sticky; top: 16px; min-width: 0; }
+
+  /* asking for something: the page's first thing */
+  .td-ask { display: grid; border: 1px solid var(--border); border-radius: 10px; background: var(--canvas); box-shadow: 0 1px 3px color-mix(in srgb, var(--fg) 6%, transparent);
+    transition: border-color .15s ease-out, box-shadow .15s ease-out; }
+  .td-ask:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+  .td-ask textarea { font: inherit; font-size: 15px; line-height: 22px; color: var(--fg); background: none; border: 0; outline: 0; resize: none; min-width: 0; padding: 14px 16px 6px; min-height: 64px; max-height: 240px; }
+  .td-ask textarea::placeholder { color: var(--fg-muted); opacity: 1; }
+  .td-ask-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 8px 8px 16px; }
+  .td-ask-hint { font-size: 12px; color: var(--fg-muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .td-ask .btn { min-height: 32px; flex: none; }
+
+  /* a group of tasks: what waits for you, what works, what hasn't started, what finished */
+  .tq-group { display: grid; gap: 8px; min-width: 0; }
+  .tq-gh { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 14px; font-weight: 600; }
+  .tq-gh > svg { color: var(--fg-muted); }
+  .tq-waiting .tq-gh > svg { color: var(--attention); } .tq-working .tq-gh > svg { color: var(--accent); } .tq-done .tq-gh > svg { color: var(--success); }
+  .tq-list { border: 1px solid var(--border); border-radius: 10px; background: var(--canvas); overflow: hidden; }
+  .tq-waiting .tq-list { border-color: color-mix(in srgb, var(--attention) 45%, var(--border)); }
+  .td-row { position: relative; transition: background-color .15s ease-out; }
+  .td-row + .td-row, .td-row + .td-more { border-top: 1px solid var(--border-muted); }
   .td-row:hover { background: var(--row-hover); }
-  .td-task { font: inherit; color: inherit; width: 100%; border: 0; border-radius: 6px; background: none; text-align: left; cursor: pointer; padding: 10px;
-    display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 2px 11px; }
+  .td-task { font: inherit; color: inherit; width: 100%; border: 0; background: none; text-align: left; cursor: pointer; padding: 12px 16px;
+    display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 2px 12px; }
+  .td-task:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   .td-task:disabled { cursor: default; color: var(--fg-muted); }
   .td-icon { grid-row: span 2; display: grid; place-items: start; padding-top: 2px; }
   .td-icon svg { width: 18px; height: 18px; }
@@ -29,36 +33,48 @@
   .td-meta { font-size: 13px; color: var(--fg-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .td-row.needs { background: var(--attention-subtle); }
   .td-row.needs .td-meta { color: var(--fg); }
-  .td-row + .td-row.needs, .td-row.needs + .td-row { margin-top: 2px; }
   .td-row.unseen .td-title { font-weight: 700; }
   .td-bad { color: var(--danger); }
-  .td-arch { position: absolute; top: 8px; right: 8px; }
-  .td-row:has(.td-arch:not([hidden])) .td-title { padding-right: 28px; }
-  .td-more { font: inherit; font-size: 13px; color: var(--accent); background: none; border: 0; border-radius: 6px; padding: 6px 10px 6px 39px; cursor: pointer; }
-  .td-more:hover { text-decoration: underline; }
-  .td-idle { padding: 10px; }
-  .td-idle b { font-weight: 500; }
-  .td-idle p { margin: 2px 0 0; color: var(--fg-muted); overflow-wrap: anywhere; }
+  .td-arch { position: absolute; top: 10px; right: 10px; opacity: 0; transition: opacity .15s ease-out; }
+  .td-row:hover .td-arch, .td-arch:focus-visible { opacity: 1; }
+  .td-row:has(.td-arch:not([hidden])) .td-task { padding-right: 48px; }
+  .td-more { display: block; width: 100%; font: inherit; font-size: 13px; color: var(--accent); background: none; border: 0; padding: 10px 16px 10px 46px; text-align: left; cursor: pointer; }
+  .td-more:hover { text-decoration: underline; background: var(--row-hover); }
+
+  /* nothing going on */
+  .td-idle { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 2px 12px; padding: 20px; border: 1px dashed var(--border); border-radius: 10px; }
+  .td-idle > svg { grid-row: span 2; width: 20px; height: 20px; color: var(--success); margin-top: 1px; }
+  .td-idle b { font-weight: 600; }
+  .td-idle p { margin: 0; color: var(--fg-muted); overflow-wrap: anywhere; }
   .td-idle .linkbtn { display: inline; padding: 0; margin: 0; font-size: inherit; text-align: left; white-space: normal; }
-  .td-signals { display: flex; flex-wrap: wrap; gap: 0 4px; padding: 0 10px 8px; }
-  .td-signal { font: inherit; font-size: 13px; color: var(--fg); background: none; border: 0; border-radius: 6px; padding: 5px 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+
+  /* beside: the project, with its colour only on the card's edge */
+  .tq-card { display: grid; gap: 10px; padding: 16px; border: 1px solid var(--border); border-top: 3px solid hsl(var(--td-hue) 62% 45%); border-radius: 10px; background: var(--canvas-subtle); min-width: 0; }
+  .tq-card h2 { margin: 0 0 2px; font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--fg-muted); }
+  .tq-fact { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 10px; margin: 0; font-size: 14px; }
+  .tq-fact > svg { margin-top: 2px; color: var(--fg-muted); }
+  .tq-fact span { overflow-wrap: anywhere; }
+  .td-signals { display: grid; gap: 2px; margin: 0 -8px; padding-top: 6px; border-top: 1px solid var(--border-muted); }
+  .td-signals[hidden] { display: none; }
+  .td-signal { font: inherit; font-size: 14px; color: var(--fg); background: none; border: 0; border-radius: 6px; padding: 6px 8px; cursor: pointer; display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 10px; align-items: start; text-align: left; }
+  .td-signal svg { margin-top: 2px; }
   .td-signal:hover { background: var(--row-hover); }
   .td-signal.ok svg { color: var(--success); } .td-signal.bad svg { color: var(--danger); } .td-signal.warn svg { color: var(--attention); }
-  .td-ask { display: flex; align-items: flex-end; gap: 8px; margin: 0 12px 12px; padding: 4px 4px 4px 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--canvas); }
-  .td-ask:focus-within { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: -1px; }
-  .td-ask textarea { font: inherit; line-height: 20px; color: var(--fg); background: none; border: 0; outline: 0; resize: none; flex: 1; min-width: 0; padding: 7px 0; max-height: 154px; }
-  .td-ask textarea::placeholder { color: var(--fg-muted); opacity: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .td-ask .btn { min-height: 34px; }
+  .tq-links { display: flex; flex-wrap: wrap; gap: 8px; }
+
   .td-empty { max-width: 560px; padding: 48px 0; }
   .td-empty h2 { font-size: 18px; margin: 0 0 6px; } .td-empty p { margin: 0 0 20px; color: var(--fg-muted); }
   @media (prefers-color-scheme: dark) {
-    .td-panel { --td-tint: color-mix(in srgb, hsl(var(--td-hue) 62% 48%) 24%, var(--canvas)); }
-    .td-head:hover { background: color-mix(in srgb, hsl(var(--td-hue) 62% 48%) 32%, var(--canvas)); }
+    .tq-card { border-top-color: hsl(var(--td-hue) 62% 55%); }
+  }
+  @media (max-width: 900px) {
+    .tq { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+    .tq-side { position: static; }
   }
   @media (max-width: 640px) {
-    .td-page { padding: 20px 12px 64px; }
-    .td-grid { gap: 14px; }
-    .td-tasks { min-height: 0; }
     .td-ask textarea { font-size: 16px; } /* smaller makes a phone zoom in */
+    .td-ask-hint { display: none; } .td-ask-bar { justify-content: flex-end; }
+    .td-task { padding: 12px; }
   }
-  @media (prefers-reduced-motion: reduce) { .td-head, .td-row { transition: none; } }
+  @media (hover: none) { .td-arch { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .td-ask, .td-row, .td-arch { transition: none; } }
