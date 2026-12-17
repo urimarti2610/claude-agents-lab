@@ -3,7 +3,8 @@
 // and how far you had scrolled, stay where they were.
 const byName = (a, b) => a.localeCompare(b, LANG, { sensitivity: "base", numeric: true });
 // A project's tasks, always in the same order as the classic list: by name, never by activity.
-const tasksOf = (project) => state.chats.filter((c) => c.project === project).sort((a, b) => byName(a.title || "", b.title || "") || a.created - b.created);
+const taskOrder = (a, b) => byName(a.title || "", b.title || "") || a.created - b.created;
+const tasksOf = (project) => state.chats.filter((c) => c.project === project).sort(taskOrder);
 const stripProjects = () => state.projects.map((p) => p.name).sort(byName);
 // The tabs closed in this browser: only for projects with no tasks. Opening the project, or a task in it, brings its tab back.
 const closedTabs = new Set(JSON.parse(localStorage.getItem("panelClosedTabs") || "[]"));
@@ -103,8 +104,11 @@ function openFromStrip(project) {
 function renderProjectHead(box) {
   const project = pageNow.project, open = current && !current.pseudo ? current : null;
   if (open && !open.archived && lastOpen[project] !== open.id) { lastOpen[project] = open.id; sessionStorage.setItem("panelLastOpen", JSON.stringify(lastOpen)); }
-  const tabs = tasksOf(project).map((c) => ({ id: c.id, key: jiraKeyOf(c), full: c.title || "", title: (c.title || "").replace(JIRA_IN_TITLE, "") || c.title || L("left_panel.untitled"), icon: statusIcon(c), text: statusText(c), on: open?.id === c.id, fresh: attention.has(c.id), arch: c.status === "idle" }));
-  if (open?.archived) tabs.push({ id: open.id, key: jiraKeyOf(open), title: (open.title || "").replace(JIRA_IN_TITLE, "") || L("left_panel.untitled"), icon: oct("archive"), text: L("common.archived"), on: true });
+  // An archived task open keeps its place among the others: at the end it jumped there for a moment when you archived it.
+  const list = open?.archived ? [...tasksOf(project).filter((c) => c.id !== open.id), open].sort(taskOrder) : tasksOf(project);
+  const tabs = list.map((c) => c.archived
+    ? { id: c.id, key: jiraKeyOf(c), title: (c.title || "").replace(JIRA_IN_TITLE, "") || L("left_panel.untitled"), icon: oct("archive"), text: L("common.archived"), on: true }
+    : { id: c.id, key: jiraKeyOf(c), full: c.title || "", title: (c.title || "").replace(JIRA_IN_TITLE, "") || c.title || L("left_panel.untitled"), icon: statusIcon(c), text: statusText(c), on: open?.id === c.id, fresh: attention.has(c.id), arch: c.status === "idle" });
   const coming = [...pendingTasks.values()].filter((t) => t.project === project);
   const sig = JSON.stringify([project, tabs.map(({ icon, ...t }) => [t, icon.getAttribute("class"), icon.innerHTML.length]), coming, !open]);
   if (!open) $("#pjEmpty").replaceChildren(el("h2", null, L("proyecto.new_in", { p: project })), el("p", null, L("proyecto.new_help")));
@@ -113,7 +117,7 @@ function renderProjectHead(box) {
     const h = el("h1", null, project); // only for who can't see the strip: it is marked there
     const row = el("nav", "pj-scroll pj-tabs"); row.setAttribute("aria-label", L("proyecto.tasks_of", { p: project }));
     for (const t of tabs) {
-      const b = pjButton("t:" + t.id, "pj-tab" + (t.fresh ? " fresh" : ""), [t.icon, el("span", "pj-name", t.title)], () => { if (!t.on) openChat(t.id); }, t.on);
+      const b = pjButton("t:" + t.id, "pj-tab pj-task" + (t.fresh ? " fresh" : ""), [t.icon, el("span", "pj-name", t.title)], () => { if (!t.on) openChat(t.id); }, t.on);
       b.title = [t.full || t.title, t.text].filter(Boolean).join(" · ") + (t.on && !open?.archived ? "\n" + L("proyecto.rename_hint") : "");
       if (t.on && !open?.archived) { b.ondblclick = renameTask; b.onkeydown = (e) => { if (e.key === "F2") { e.preventDefault(); renameTask(); } }; }
       if (!t.arch) { row.append(b); continue; }
@@ -122,7 +126,7 @@ function renderProjectHead(box) {
       a.title = L("common.archive"); a.setAttribute("aria-label", L("left_panel.archive_x", { x: t.title }));
       wrap.append(b, a); row.append(wrap);
     }
-    for (const t of coming) { const s = el("span", "pj-tab coming"); s.setAttribute("role", "status"); s.append(oct("sync", "spin"), el("span", "pj-name", t.title)); row.append(s); }
+    for (const t of coming) { const s = el("span", "pj-tab pj-task coming"); s.setAttribute("role", "status"); s.append(oct("sync", "spin"), el("span", "pj-name", t.title)); row.append(s); }
     row.append(pjButton("new", "pj-tab", [oct("plus"), el("span", null, L("common.new_task_2"))], () => { if (open) openProject(project); else $("#text").focus(); }, !open));
     return [h, row];
   });

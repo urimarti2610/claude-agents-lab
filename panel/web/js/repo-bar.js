@@ -92,7 +92,7 @@ function renderRepoBar() {
   };
   for (const x of list) {
     const on = d.workspace && x.name === seen;
-    const card = el("div", "repocard" + (on ? " active" : "")); card.dataset.repo = x.name; card.setAttribute("role", "group"); card.setAttribute("aria-label", x.label);
+    const card = el("div", "repocard" + (on ? " active" : d.workspace ? " other" : "")); card.dataset.repo = x.name; card.setAttribute("role", "group"); card.setAttribute("aria-label", x.label);
     if (d.workspace) {
       const live = !c.pseudo && c.status === "working" && c.workRepo === x.name;
       const b = part(card, "rname", "name", live ? L("repo_bar.claude_working_here_now") : x.working && !c.pseudo ? L("common.task_works_repo") : L("repo_bar.selected_repo"), () => { if (!on) selectRepo(x.name); }, oct("repo"), document.createTextNode(x.name));

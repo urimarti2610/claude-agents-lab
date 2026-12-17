@@ -30,20 +30,26 @@
   /* its head, tinted: where you are */
   body[data-page="proyecto"] #projHead { grid-area: 1 / 1 / 2 / -1; background: var(--pj-bg); padding: 0 calc(var(--acts-w, 300px) + 44px) 0 32px; height: 44px; display: grid; grid-template-columns: minmax(0, 1fr); align-items: end; }
   #projHead h1 { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
-  .pj-tabs { gap: 26px; }
+  .pj-tabs { gap: 20px; }
   .pj-tabs .pj-rename { flex: none; align-self: center; height: 30px; max-width: 70vw; padding: 2px 8px; font-weight: 600; }
   .pj-tab { border: 0; border-bottom: 2px solid transparent; height: 44px; padding: 2px 0 0; color: color-mix(in srgb, var(--fg) 76%, var(--pj-bg)); }
   button.pj-tab:hover { color: var(--fg); border-bottom-color: var(--pj-line); }
   .pj-tab[aria-current], button.pj-tab[aria-current]:hover { color: var(--pj); border-bottom-color: var(--pj); font-weight: 600; }
   .pj-tab.coming { cursor: default; }
-  /* Archive, beside the name: always on the open task's tab; on the others it shows in the gap between tabs, so nothing moves. */
-  .pj-tabwrap { display: inline-flex; align-items: center; flex: none; }
-  .pj-tabwrap .pj-arch.sm { flex: none; display: inline-grid; place-items: center; width: 24px; height: 24px; padding: 0; margin: 2px -17px 0 1px; opacity: 0; }
-  .pj-tabwrap .pj-tab[aria-current] + .pj-arch { margin: 2px -8px 0 4px; opacity: 1; }
-  .pj-tabwrap:hover .pj-arch, .pj-tabwrap .pj-arch:focus-visible { opacity: 1; }
+  /* Every task's tab is as wide as the others, whatever its name: archiving one moves the rest by one tab, and the next
+     one's archive button lands where the cursor is, as in a browser. The name is cut, its whole text is in the tooltip. */
+  .pj-tabs { --pj-tab-w: 200px; }
+  .pj-tabs .pj-task, .pj-tabwrap { width: var(--pj-tab-w); }
+  .pj-tabs .pj-task { padding-right: 26px; justify-content: flex-start; }
+  .pj-tabs .pj-task .pj-name { flex: 0 1 auto; min-width: 0; max-width: none; }
+  /* Archive, inside the tab on its right: always on the open task's, on the others when the pointer is over it. */
+  .pj-tabwrap { position: relative; display: inline-flex; align-items: center; flex: none; }
+  .pj-tabwrap .pj-tab { width: 100%; }
+  .pj-tabwrap .pj-arch.sm { position: absolute; right: -4px; top: calc(50% + 1px); translate: 0 -50%; display: inline-grid; place-items: center; width: 24px; height: 24px; padding: 0; opacity: 0; }
+  .pj-tabwrap .pj-tab[aria-current] + .pj-arch, .pj-tabwrap:hover .pj-arch, .pj-tabwrap .pj-arch:focus-visible { opacity: 1; }
+  .pj-tabwrap:has(.pj-rename) { width: auto; }
   .pj-tabwrap:has(.pj-rename) .pj-arch { display: none; }
   @media (hover: none), (max-width: 760px) { .pj-tabwrap .pj-tab:not([aria-current]) + .pj-arch { display: none; } } /* open it first */
-  .pj-tabs .pj-name { max-width: 300px; }
   .pj-one:focus-visible, .pj-tab:focus-visible { outline-color: var(--pj); border-radius: 6px; }
 
   /* The task: the head over the conversation, and the right panel beside both, as tall as the page. The pieces are the
@@ -58,6 +64,11 @@
   body[data-page="proyecto"] #activity { flex: 1; display: block; } body[data-page="proyecto"] #activity > svg { vertical-align: -3px; margin-right: 6px; }
   body[data-page="proyecto"] .submeta > :is(#stateLabel, #heroJira, #gitInit) { flex: none; }
   body[data-page="proyecto"] .repobar { flex: 0 1 auto; max-width: 72%; flex-wrap: nowrap; justify-content: flex-end; margin-left: auto; }
+  /* A task in several repos: only the one in view, whole (branch, PR, quality), and "N repos" beside it to switch, where the
+     ones it works in are marked. Side by side every card was squeezed until none could be read. */
+  body[data-page="proyecto"] .repocard.other { display: none; }
+  body[data-page="proyecto"] .repocard, body[data-page="proyecto"] .repoadd { flex: none; white-space: nowrap; }
+  body[data-page="proyecto"] .repocard.active { flex: 0 1 auto; }
   body[data-page="proyecto"] .tabnav { grid-area: 2 / 2; align-items: center; height: 41px; padding: 0 20px 0 0; gap: 2px; border-bottom: 1px solid var(--border-muted); }
   body[data-page="proyecto"] .tabnav button[role="tab"] { border-radius: 6px; border: 0; margin: 0; padding: 4px 9px; gap: 6px; font-size: 13px; color: var(--fg-muted); white-space: nowrap; }
   body[data-page="proyecto"] .tabnav button[role="tab"]:hover { background: var(--btn-hover); }
@@ -130,9 +141,7 @@
     #strip { padding: 0 12px; gap: 8px; }
     .pj-next .lbl { display: none; }
     #strip .pj-name { max-width: 150px; }
-    .pj-tabs { gap: 18px; }
-    .pj-tabs .pj-name { max-width: 46vw; }
-    .pj-tabwrap .pj-name { max-width: 38vw; }
+    .pj-tabs { gap: 14px; --pj-tab-w: 150px; }
     body[data-page="proyecto"] .narrow #projHead { padding-left: 16px; }
     body[data-page="proyecto"] .narrow .submeta { padding-left: 16px; }
     body[data-page="proyecto"] #stateLabel { display: none; } /* its icon is on the tab */
