@@ -1523,7 +1523,14 @@
     "sprint_health": "Salud del sprint",
     "ready_check": "Comprobar el Ready",
     "sprint_health_what": "Borrador para abrir la retro: números frente a los objetivos y sus tickets",
-    "ready_check_what": "Qué le falta a cada ticket del Ready para entrar en un sprint"
+    "ready_check_what": "Qué le falta a cada ticket del Ready para entrar en un sprint",
+    "sprint_close": "Resumen del cierre del sprint",
+    "sprint_close_what": "Borrador para el canal del equipo: objetivo, entregado, arrastrado y números",
+    "bug_labels": "Etiquetas de los bugs",
+    "bug_labels_what": "Propone las etiquetas quality-* que faltan; no etiqueta nada",
+    "quality_review": "Revisión de calidad",
+    "quality_review_what": "Rellena el registro: escapados, reaperturas y recurrencia",
+    "quality": "Calidad"
   },
   "task_settings": {
     "backup_model": "Modelo de reserva",
@@ -2375,6 +2382,41 @@
     "check_x": "Mirar: {x}",
     "qa_reviewed_unknown": "Si QA revisó los criterios aún no se puede leer de Jira: compruébalo a mano.",
     "first_100": "Solo los 100 primeros.",
-    "i_qa_reviewed": "revisión de QA"
+    "i_qa_reviewed": "revisión de QA",
+    "now_in": "ahora en {s}",
+    "bugs_title": "Bugs y calidad",
+    "bugs_aside": "Escapados, reaperturas, recurrencia y etiquetas quality-*",
+    "escaped_n_days": "escapados a producción en {n} días",
+    "reopen_rate_max": "reabiertos {r} de {t} resueltos (máximo {m} %)",
+    "reopen_rate": "reabiertos {r} de {t} resueltos",
+    "recurrence_n": "recurrentes: {n} de {t} bugs nuevos",
+    "label_gaps": "bugs con etiquetas que no cumplen las reglas",
+    "bugs_unavailable": "Bugs de tipo «{t}». La salud de CI y la observabilidad no tienen fuente aquí: no disponibles.",
+    "escaped": "Escapados",
+    "reopened": "Reabiertos",
+    "recurring": "Recurrentes",
+    "repeated_x": "Repetida: {x}",
+    "label_gaps_n": "Etiquetas que faltan o sobran ({n})"
+  },
+  "dod": {
+    "title": "Definition of Done",
+    "nothing_missing": "No falta nada",
+    "n_missing": "Faltan {n}",
+    "pr_merged": "PR enlazada y mergeada",
+    "reviewed": "Revisada por otra persona",
+    "feature_flag": "Feature flag si llega al usuario",
+    "qa_pre": "Comentario de QA verificado en PRE",
+    "tests": "Tests donde hay lógica",
+    "design": "Conforme al diseño si es UI",
+    "no_defect": "Sin bugs ni bloqueos abiertos",
+    "follow_ups": "Lo pendiente tiene ticket de seguimiento",
+    "s_pass": "Cumple",
+    "s_fail": "Falta",
+    "s_check": "Míralo tú: el panel no puede saberlo",
+    "s_unknown": "GitHub no respondió",
+    "defect_x": "Abierto: {k} {s} ({t})",
+    "pre_by": "Verificado en PRE por {a} el {d}",
+    "again": "Comprobar otra vez",
+    "foot": "Solo dice lo que falta: el ticket lo mueve quien diga el flujo del equipo."
   }
 }

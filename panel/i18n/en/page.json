@@ -1523,7 +1523,14 @@
     "sprint_health": "Sprint health",
     "ready_check": "Ready check",
     "sprint_health_what": "Draft for the retro opener: numbers against targets, with their tickets",
-    "ready_check_what": "What each ticket in Ready lacks to go into a sprint"
+    "ready_check_what": "What each ticket in Ready lacks to go into a sprint",
+    "sprint_close": "Sprint close summary",
+    "sprint_close_what": "Draft for the team channel: goal, delivered, carried over and numbers",
+    "bug_labels": "Bug labels",
+    "bug_labels_what": "Proposes the missing quality-* labels; labels nothing",
+    "quality_review": "Quality review",
+    "quality_review_what": "Fills in the record: escaped, reopened and recurring bugs",
+    "quality": "Quality"
   },
   "task_settings": {
     "backup_model": "Backup model",
@@ -2375,6 +2382,41 @@
     "check_x": "Check: {x}",
     "qa_reviewed_unknown": "Whether QA reviewed the criteria can't be read from Jira yet: check it by hand.",
     "first_100": "Only the first 100.",
-    "i_qa_reviewed": "QA review"
+    "i_qa_reviewed": "QA review",
+    "now_in": "now in {s}",
+    "bugs_title": "Bugs and quality",
+    "bugs_aside": "Escaped, reopened, recurring and quality-* labels",
+    "escaped_n_days": "escaped to production in {n} days",
+    "reopen_rate_max": "reopened {r} of {t} resolved (max {m} %)",
+    "reopen_rate": "reopened {r} of {t} resolved",
+    "recurrence_n": "recurring: {n} of {t} new bugs",
+    "label_gaps": "bugs whose labels break the rules",
+    "bugs_unavailable": "Bugs of type «{t}». CI health and observability have no source here: unavailable.",
+    "escaped": "Escaped",
+    "reopened": "Reopened",
+    "recurring": "Recurring",
+    "repeated_x": "Repeated: {x}",
+    "label_gaps_n": "Labels missing or repeated ({n})"
+  },
+  "dod": {
+    "title": "Definition of Done",
+    "nothing_missing": "Nothing missing",
+    "n_missing": "{n} missing",
+    "pr_merged": "PR linked and merged",
+    "reviewed": "Reviewed by someone else",
+    "feature_flag": "Feature flag if user-facing",
+    "qa_pre": "QA comment verified in PRE",
+    "tests": "Tests where there is logic",
+    "design": "Matches the design if UI",
+    "no_defect": "No open bugs or blockers",
+    "follow_ups": "Known gaps have a follow-up ticket",
+    "s_pass": "Met",
+    "s_fail": "Missing",
+    "s_check": "Check it yourself: the panel can't tell",
+    "s_unknown": "GitHub didn't answer",
+    "defect_x": "Open: {k} {s} ({t})",
+    "pre_by": "Verified in PRE by {a} on {d}",
+    "again": "Check again",
+    "foot": "It only says what is missing: the ticket is moved by whoever the team's workflow says."
   }
 }

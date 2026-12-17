@@ -65,8 +65,17 @@ Object.assign(esSections, {
         s.state === "active" && L("health.verdict_at_close"), td.unavailable && L("health.tech_debt_how")].filter(Boolean).join(" ")));
       const v = h.velocity;
       if (v?.value != null) out.push(el("div", "jnote", L("health.velocity_v", { v: shUnit(v.unit, v.value), n: v.sprints.length })));
-      for (const m of s.metrics) if (m.tickets.length) out.push(esMore(`${L(SH_METRIC[m.key])} (${m.tickets.length})`, m.tickets.map((x) => pvIssue(x, [], [x.points != null && L("status.n_pt", { n: x.points })]))));
+      for (const m of s.metrics) if (m.tickets.length) out.push(esMore(`${L(SH_METRIC[m.key])} (${m.tickets.length})`, m.tickets.map((x) => pvIssue(x, [], [x.points != null && L("status.n_pt", { n: x.points }), x.nowIn?.length && L("health.now_in", { s: x.nowIn.join(", ") })]))));
       if (!td.unavailable && td.tickets.length) out.push(esMore(`${L("health.m_tech_debt")} (${td.tickets.length})`, td.tickets.map((x) => pvIssue(x))));
+      // Two drafts about this very sprint: the retro opener and, once it closed, the summary for the team's channel.
+      const acts = el("div", "esacts");
+      for (const [k, title, what] of [["health", "status.sprint_health", "status.sprint_health_what"], ...(s.state === "closed" ? [["close", "status.sprint_close", "status.sprint_close_what"]] : [])]) {
+        const b = el("button", "esact"); b.type = "button"; b.dataset.action = k;
+        b.append(el("b", null, L(title)), el("span", null, L(what)));
+        b.onclick = () => estadoAction(k, title, b, String(s.id));
+        acts.append(b);
+      }
+      out.push(acts);
       return out;
     };
     shFill(body, "health", project, shSprint[project] || "", draw);
@@ -102,6 +111,34 @@ Object.assign(esSections, {
       return out;
     };
     shFill(body, "ready", d.project, "", draw);
+    return box;
+  },
+  // Bugs (QA, EM): the quality numbers over the window and the bugs whose quality-* labels break the team's rules.
+  bugs(d) {
+    const { box, body } = pvBox("issue-opened", L("health.bugs_title"), null, L("health.bugs_aside"));
+    if (!d.jira.configured || !d.jira.linked) { body.append(el("div", "jnote", d.jira.configured ? L("common.p_no_jira_project_yet", { p: d.project }) : L("common.jira_not_connected"))); return box; }
+    const draw = (b) => {
+      const m = b.metrics, out = [], stats = el("div", "esstats"), rr = m.reopenRate;
+      stats.append(esStat(m.escaped.count, L("health.escaped_n_days", { n: m.days }), m.escaped.count ? "warn" : ""));
+      stats.append(esStat(shPct(rr.pct), rr.max != null ? L("health.reopen_rate_max", { r: rr.reopened, t: rr.resolved, m: rr.max }) : L("health.reopen_rate", { r: rr.reopened, t: rr.resolved }), rr.flag ? "bad" : ""));
+      stats.append(esStat(shPct(m.recurrence.pct), L("health.recurrence_n", { n: m.recurrence.count, t: m.created })));
+      stats.append(esStat(b.labels.length, L("health.label_gaps"), b.labels.length ? "warn" : ""));
+      out.push(stats, el("div", "jnote", L("health.bugs_unavailable", { t: b.type })));
+      for (const [title, list] of [["health.escaped", m.escaped.tickets], ["health.reopened", rr.tickets], ["health.recurring", m.recurrence.tickets]]) if (list.length) out.push(esMore(`${L(title)} (${list.length})`, list.map((x) => pvIssue(x))));
+      if (b.labels.length) {
+        const rows = b.labels.map((x) => {
+          const row = pvIssue(x, [], [x.priority]), why = el("div", "pvby");
+          if (x.missing.length) why.append(el("span", null, L("health.missing_x", { x: x.missing.map((k) => `quality-${k}-*`).join(", ") })));
+          if (x.repeated.length) why.append(el("span", null, L("health.repeated_x", { x: x.repeated.map((k) => `quality-${k}-*`).join(", ") })));
+          row.append(why);
+          return row;
+        });
+        const more = esMore(L("health.label_gaps_n", { n: b.labels.length }), rows); more.open = b.labels.length <= 3; out.push(more);
+      }
+      if (b.more) out.push(el("div", "jnote", L("health.first_100")));
+      return out;
+    };
+    shFill(body, "bugs", d.project, "", draw);
     return box;
   },
 });

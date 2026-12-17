@@ -421,7 +421,13 @@
     "sprint_health": "Sprint health",
     "ready_check": "Ready check",
     "sprint_health_p": "Prepare the retro opener for {p} from health.json: a short table of committed, delivered, carry-over and added (% of commitment), OK or drifting against the target (no single score), tech debt and the tickets behind each number. No source = unavailable, never zero.",
-    "ready_check_p": "Review the Definition of Ready of {p}'s Ready sprint from ready.json: what each ticket lacks and whether Ready covers the sprints the team wants. Don't move tickets."
+    "ready_check_p": "Review the Definition of Ready of {p}'s Ready sprint from ready.json: what each ticket lacks and whether Ready covers the sprints the team wants. Don't move tickets.",
+    "sprint_close": "Sprint close summary",
+    "sprint_close_p": "Draft the sprint close summary of {p} for the team channel from health.json: goal, what was delivered, what was carried over and which sprint it went to (nowIn), and the numbers against the targets. Short. The person posts it, not you.",
+    "bug_labels": "Bug labels",
+    "bug_labels_p": "Propose the quality-* labels for {p}'s bugs that break the rules (bugs.json): one impact, one discovery and one component, a root-cause before closing, and escape, known-issue or recurrence when they apply, from the ones the team already uses. No severity label: priority is the severity. Don't label anything.",
+    "quality_review": "Quality review",
+    "quality_review_p": "Fill in {p}'s quality review record from bugs.json: bugs escaped to production, reopen rate (flag it at the team's maximum) and recurrence, with their tickets. Anything without a source (CI, observability) is unavailable, never zero. Use the team's template if you have it."
   },
   "task": {
     "allowed": "Allowed",

@@ -96,6 +96,31 @@ reads it again. Nothing is written to Jira or GitHub.
 Sprint health and the ready check load on their own, when their section is drawn (they read closed sprints, which the
 rest doesn't need), cached for a minute; closed sprints' searches for an hour.
 
+**Bugs and quality** (QA, EM). The project's bugs (type *Bug*, or the one Targets names in `bug_type`) against the team's
+label rules: exactly one `quality-impact-*`, one `quality-discovery-*` and one `quality-component-*`, and a
+`quality-root-cause-*` before a bug is closed (`quality-escape`, `quality-known-issue` and `quality-recurrence` only when
+they apply; priority is the severity, so there is no severity label). It lists the open bugs and those that moved in the
+window whose labels miss or repeat a group, and the quality numbers over the window (the days in `reopen_rate_max`'s
+value, 28 by default): bugs escaped to production (created with `quality-escape`), the reopen rate (moved out of a done
+status ÷ moved into one, flagged at `reopen_rate_max`) and the recurrence (created with `quality-recurrence` ÷ created).
+CI health and observability have no source here and say *unavailable*, never zero. Three searches (open bugs, bugs updated
+in the window with their changelog, and the labels in use), first 100 each; it doesn't read the Jira dashboard's saved
+filters. Its Claude actions, in a **Calidad** group (QA sees only that one, EM it too): *Etiquetas de los bugs* proposes
+the missing labels from the ones the team already uses, and *Revisión de calidad* fills in the review record; neither
+labels anything (`bugs.json`).
+
+**Sprint close summary.** *Resumen del cierre del sprint* (Equipo, and in Sprint health once the sprint picked there is
+closed) drafts the summary for the team's channel: goal, what was delivered, what was carried over and which sprint each
+ticket is in now, and the numbers against the targets. The person posts it.
+
+**Definition of Done** (a ticket in Ready for QA, QA, deploy, verification or done; not for PM). Folded in the step the
+ticket is in, and read when you open it: a PR linked and every one merged; each approved by someone; a feature flag named in
+the PR or the ticket (*check yourself* otherwise: only user-facing work needs one); a ticket comment that says it was
+verified in PRE; test files changed in the PR (*check yourself* otherwise: only logic needs them); design conformity
+(always for a person); no open bug or blocker linked; and any known gap the ticket names comes with a follow-up ticket (a
+key in the same line, or a linked ticket). It only says what is missing; the ticket is moved by whoever the workflow says.
+Its PRs as the QA check reads them, the issue's comments and links, and `gh pr view --json body,files` per PR.
+
 **The team's numbers: Targets.** A *Targets* (or *Objetivos*, *Umbrales*, *Thresholds*) heading in the team document,
 with a `Key | Value | Source` table (or `key: value` lines). The panel reads the first number of each value, a range's
 end (`1–1.5`) and whether it is a %:
@@ -111,6 +136,8 @@ end (`1–1.5`) and whether it is a %:
 | `ready_buffer` | 1–1.5 sprints of estimated work | Ready check: *OK*, *Too little* or *Too much* |
 | `max_estimate_before_split` | 8 points | Ready check: an estimate this size or bigger fails |
 | `ready_sprint` | Planning – Ready for a Sprint | Ready check: the sprint that holds Ready, by its exact name |
+| `reopen_rate_max` | 5% (28 days) | Bugs: the reopen rate is flagged at it; its days are the window |
+| `bug_type` | Bug | Bugs: the issue type of bugs |
 
 Other rows are kept and shown to Claude. Without the table the numbers show with no target and no verdict: the panel never
 makes a threshold up. The table may be in the team document or another page of the project's *Team* section.
@@ -120,7 +147,8 @@ First the panel writes what it gathered into a folder of the data folder, `estad
 summary, the list of files and the rules), `sprint.json`, `blockers.json`, `epics.json`, `qa.json`, `context.json`,
 `prs.json`, plus `tickets.json` (open tickets with whether they have acceptance criteria and a design reference) for the
 tickets action, `merged.json` (PRs merged in the last 14 days) for the release notes, `health.json` for *Sprint health*
-(the retro opener: the table and the tickets behind each number) and `ready.json` for *Ready check*, and an empty `drafts/`. Claude
+and *Sprint close summary* (the table, the tickets behind each number and where carried-over work went), `ready.json` for
+*Ready check* and `bugs.json` for the Calidad actions, and an empty `drafts/`. Claude
 may read that folder without asking. Its first message is short (a few hundred characters): what to produce, the folder,
 and where to leave the draft (`drafts/<name>.md`). Anything that goes outward (Jira comments, Confluence pages, messages)
 is only a draft and Claude must ask before publishing it. The project's shared document still reaches Claude as its short

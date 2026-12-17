@@ -155,3 +155,9 @@ test("createHealth: picks the running sprint, lists the last closed, and finds t
   assert.ok(calls.includes("sprint = 61 AND parent in (CBNVX-1) ORDER BY rank ASC"));
   await assert.rejects(api.health({ site: "x" }, { key: "CBNVX", board: "7", sprintId: "1 OR 1=1" }).then((x) => { if (x.sprint.id !== 50) throw new Error("bad pick"); throw new Error("ok"); }), /ok/, "an unknown id falls back to the running sprint");
 });
+
+test("sprintHealth: carried-over tickets say which sprint they are in now", () => {
+  const issues = [issue("C-1", "indeterminate", 3, [], { customfield_10020: [{ id: 42, name: "Sprint 7", state: "closed" }, { id: 61, name: "Planning – Ready for a Sprint", state: "future" }] })];
+  const h = sprintHealth({ sprint: SPRINT, issues, categories: CATS, spFields: ["customfield_10016"], sprintField: "customfield_10020" });
+  assert.deepEqual(h.metrics.find((m) => m.key === "carry_over").tickets[0].nowIn, ["Planning – Ready for a Sprint"]);
+});

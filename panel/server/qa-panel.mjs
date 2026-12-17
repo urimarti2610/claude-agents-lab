@@ -2,6 +2,7 @@
 import { parseQaPlan } from "../flow.mjs";
 import { adfToMarkdown } from "../context.mjs";
 import { createQa } from "../qa.mjs";
+import { dodCheck } from "../dod.mjs";
 import { createReadiness, findPlaywright, testingTools } from "../readiness.mjs";
 import { catalogCache } from "./caches.mjs";
 import { QA_DIR } from "./config.mjs";
@@ -101,4 +102,19 @@ export async function qaByPrs(qa, repos) {
   if (!qa || qa.error || !qa.issues.length) return qa;
   try { const { ready, waiting } = await readiness.splitForQa(qa.issues, { repos }); return { ...qa, issues: ready, waiting }; }
   catch (e) { return { ...qa, prsError: short(e.message, 300) }; }
+}
+// Definition of Done of one ticket (../dod.mjs): its PRs as the readiness check reads them, the issue's comments and links, and
+// each live PR's body and changed files. Read only.
+export async function jiraDod(projectName, key, fresh) {
+  const cfg = jiraConfig();
+  if (!cfg) throw new Error(L("common.jira_not_set_up"));
+  const [r, issue] = await Promise.all([jiraReady(projectName, [key], fresh).then((x) => x[key]),
+    jiraCached(cfg, `/rest/api/3/issue/${encodeURIComponent(key)}?fields=summary,status,description,comment,issuelinks`, fresh ? 0 : 60_000)]);
+  if (!r || r.error) throw new Error(r?.error || L("common.jira_not_set_up"));
+  const details = {};
+  await Promise.all(r.prs.filter((p) => p.state === "OPEN" || p.state === "MERGED").map(async (p) => {
+    try { const v = JSON.parse(await gh(["pr", "view", p.url, "--json", "body,files"]) || "{}"); details[p.url] = { body: String(v.body || "").slice(0, 20_000), files: (v.files || []).map((x) => x.path).slice(0, 300) }; }
+    catch { details[p.url] = null; }
+  }));
+  return dodCheck({ issue: { ...issue, key }, prs: r.prs, details });
 }
