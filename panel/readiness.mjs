@@ -235,7 +235,23 @@ export function createReadiness({ search, devPrs = async () => ({ prs: [] }), fl
   const repoPrs = (repo) => cached("list:" + repo, async () => JSON.parse(await gh(["pr", "list", "--repo", repo, "--state", "all", "--limit", "100",
     "--json", "number,title,state,url,headRefName,body,isDraft,updatedAt"]) || "[]"));
   // One PR's head, CI and comments (where the dev's report is).
-  const prView = (url) => cached("view:" + url, async () => JSON.parse(await gh(["pr", "view", url, "--json", "number,state,isDraft,headRefOid,mergedAt,statusCheckRollup,comments,reviews,reviewDecision,mergeable,mergeStateStatus,autoMergeRequest,baseRefName"]) || "null"));
+  const prView = (url) => cached("view:" + url, async () => JSON.parse(await gh(["pr", "view", url, "--json", "number,title,headRefName,state,isDraft,headRefOid,mergedAt,statusCheckRollup,comments,reviews,reviewDecision,mergeable,mergeStateStatus,autoMergeRequest,baseRefName"]) || "null"));
+  // What a PR is at: its head, CI, reviews, whether it merges cleanly, its comments. On the PR itself; `error` when GitHub fails.
+  async function fill(p) {
+    try {
+      const v = await prView(p.url);
+      p.state = prState(v?.state) || p.state; p.draft = !!v?.isDraft; p.head = v?.headRefOid || ""; p.mergedAt = v?.mergedAt || "";
+      p.title ||= v?.title || ""; p.branch ||= v?.headRefName || "";
+      p.ci = ciSummary(v?.statusCheckRollup);
+      p.checks = devChecks(v?.comments, p.head);
+      // For the dev's view: what reviewers said and whether it merges cleanly.
+      p.review = v?.reviewDecision || ""; p.conflicts = v?.mergeable === "CONFLICTING";
+      p.behind = v?.mergeStateStatus === "BEHIND"; p.autoMerge = !!v?.autoMergeRequest; p.base = v?.baseRefName || ""; // the base moved on / set to merge on its own
+      p.comments = prComments(v); p.approvals = approvers(v?.reviews); p.changesBy = askingChanges(v?.reviews);
+    } catch (e) { p.error = String(e.message || e).slice(0, 200); }
+  }
+  const shape = ({ repo, number, title, state, url, branch, base, draft, head, mergedAt, ci, checks, review, conflicts, behind, autoMerge, comments, approvals, changesBy, error }) =>
+    ({ repo, number, title, state, url, branch, base: base || "", draft, head, mergedAt, ci, checks: checks || null, review, conflicts, behind: !!behind, autoMerge: !!autoMerge, comments, approvals: approvals || [], changesBy: changesBy || [], error });
 
   async function load(keys, repos) {
     const r = await search({ jql: `key in (${keys.join(", ")})`, maxResults: keys.length, fields: ["status", "comment"], expand: "changelog" });
@@ -258,32 +274,30 @@ export function createReadiness({ search, devPrs = async () => ({ prs: [] }), fl
       prs = prs.filter((p) => GH_PR_URL_RE.test(p.url || ""));
       prs.sort((a, b) => (a.state === "OPEN" ? 0 : a.state === "MERGED" ? 1 : 2) - (b.state === "OPEN" ? 0 : b.state === "MERGED" ? 1 : 2) || String(b.updated).localeCompare(String(a.updated)));
       prs = prs.slice(0, MAX_PRS);
-      await Promise.all(prs.map(async (p) => {
-        if (p.state === "CLOSED") return;
-        try {
-          const v = await prView(p.url);
-          p.state = prState(v?.state) || p.state; p.draft = !!v?.isDraft; p.head = v?.headRefOid || ""; p.mergedAt = v?.mergedAt || "";
-          p.ci = ciSummary(v?.statusCheckRollup);
-          p.checks = devChecks(v?.comments, p.head);
-          // For the dev's view: what reviewers said and whether it merges cleanly.
-          p.review = v?.reviewDecision || ""; p.conflicts = v?.mergeable === "CONFLICTING";
-          p.behind = v?.mergeStateStatus === "BEHIND"; p.autoMerge = !!v?.autoMergeRequest; p.base = v?.baseRefName || ""; // the base moved on / set to merge on its own
-          p.comments = prComments(v); p.approvals = approvers(v?.reviews); p.changesBy = askingChanges(v?.reviews);
-        } catch (e) { p.error = String(e.message || e).slice(0, 200); }
-      }));
+      await Promise.all(prs.map((p) => p.state !== "CLOSED" && fill(p)));
       // With the team's workflow, its own statuses say whether it's QA's turn; else the name does.
       const kind = flowState(flows.get(key.replace(/-\d+$/, "")), status)?.kind ?? kindOf(status), open = category !== "done";
       const since = lastStatusChange(i.changelog?.histories);
       out.set(key, {
         key, status, category, stage: open && FOR_QA.has(kind) ? kind : "", past: open && ["qa", "deploy", "verify"].includes(kind), inQa: open && kind === "qa", statusSince: since,
         comment: readyComment(f.comment?.comments, since),
-        prs: prs.map(({ repo, number, title, state, url, branch, base, draft, head, mergedAt, ci, checks, review, conflicts, behind, autoMerge, comments, approvals, changesBy, error }) => ({ repo, number, title, state, url, branch, base: base || "", draft, head, mergedAt, ci, checks: checks || null, review, conflicts, behind: !!behind, autoMerge: !!autoMerge, comments, approvals: approvals || [], changesBy: changesBy || [], error })),
+        prs: prs.map(shape),
       });
     });
     return out;
   }
 
   return {
+    // Some PRs by their GitHub URL (a task's own PRs), the same as a ticket's: { repo, number, state, ci, approvals… }.
+    async forPrs(urls, { fresh = false } = {}) {
+      const list = [...new Set((urls || []).map(String))].filter((u) => GH_PR_URL_RE.test(u)).slice(0, MAX_PRS * 2);
+      if (fresh) for (const u of list) cache.delete("view:" + u);
+      return Promise.all(list.map(async (url) => {
+        const [, repo, n] = url.match(GH_PR_URL_RE), p = { repo, number: Number(n), url, title: "", state: "OPEN", branch: "" };
+        await fill(p);
+        return shape(p);
+      }));
+    },
     // Readiness of the tickets on screen: { KEY: { ...signals, verdict } }. Fresh ones (60 s) come from the cache.
     async forIssues(keys, { repos = [], fresh = false } = {}) {
       const list = [...new Set((keys || []).map(String).filter((k) => JIRA_ISSUE_RE.test(k)))].slice(0, MAX_KEYS);

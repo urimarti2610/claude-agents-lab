@@ -28,12 +28,21 @@ flowchart LR
 
 ## Pull requests
 
-Each open PR shows its title, branch, author, size (`+/-`, files), review decision and a summary of its checks
-(passing, failing, running). The Jira key in its title or branch (`ABC-12`) links to the issue, and the PR is linked to
-the panel task that works on its branch.
+A PR looks the same wherever it shows (this tab, the PRs under a Jira ticket, and the **Pull requests** section of a
+task's *Tarea* tab, for the PRs the task opened; *Ver en detalles* in the task's "Ha creado N PR" box goes there): one
+component, `GithubPr` (`panel/web/js/gh-pr.js`). Each card has:
 
-Why a PR can't be merged yet is spelled out: *has conflicts*, *behind the base branch*, *blocked by repo rules*, *a
-check is failing*, *draft*.
+- **Where it is**, as one coloured word: *Mergeado*, *Borrador*, *Piden cambios*, *Con conflictos*, *Checks en rojo*,
+  *Aprobada*, *Lista para merge* (no review required and GitHub would merge it), *Esperando revisión*.
+- **A quiet line**: author, branch → base, size (`+/-`, files), last update and, in this tab, the Jira key (links to the
+  issue) and *this task*.
+- **Tiles with icons**: approvals (and who), changes requested (and who), comments (click: its conversation), open review
+  threads, checks (passed/total with a green/red/amber bar, the failing ones named), conflicts, *behind the base branch*
+  and *auto-merge on*.
+- **Its buttons in sight**: merge, update branch and update + auto-merge, plus the one that moves it on (fix, answer
+  comments, ready for review); the rest in `···`.
+
+The PR is linked to the panel task that works on its branch.
 
 Your own PRs with comments you haven't read yet (conversation, reviews or review threads) carry a small red badge and go first in the list; click the badge to read them, answer in the conversation or in a thread, and resolve threads, without leaving the panel (see [Panel reference](panel.md)).
 

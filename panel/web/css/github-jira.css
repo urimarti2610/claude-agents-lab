@@ -116,9 +116,6 @@
   .gpr .gtitle.mine::before { content: var(--mine-label, "esta tarea · "); color: var(--accent); font-size: 11px; }
   .gpr .gmeta { font-size: 12px; color: var(--fg-muted); display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   /* A PR's meta in one line: branch (cut when long), size, then the status columns at the right end. */
-  .gpr .gmeta.prline { flex-wrap: nowrap; min-width: 0; }
-  .gpr .gmeta.prline > code { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .gpr .gmeta.prline > span:not(.prst) { flex: none; white-space: nowrap; }
   .gpr .gmeta code { font: 11px var(--mono); background: var(--canvas-subtle); padding: 0 4px; border-radius: 4px; overflow-wrap: anywhere; }
   .gpr .add { color: var(--success); } .gpr .del { color: var(--danger); }
   .gpr .gtop input.prsel { margin: 0; }
@@ -178,9 +175,6 @@
   #jira .jprs.skel .bar:last-child { width: 72px; margin-left: auto; }
   @keyframes jskel { 50% { opacity: .4; } }
   @media (prefers-reduced-motion: reduce) { #jira .jprs.skel .bar { animation: none; } }
-  /* A PR's status columns (prStatus): review, comments, checks, conflicts; the same width everywhere. */
-  .prst { margin-left: auto; display: grid; grid-template-columns: 14px 30px 44px 14px; gap: 6px; align-items: center; flex: none; }
-  .prst .gst { font-variant-numeric: tabular-nums; }
   .gst { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; white-space: nowrap; }
   .gst.ok { color: var(--success); } .gst.fail { color: var(--danger); } .gst.pend { color: var(--attention); } .gst.muted { color: var(--fg-muted); }
   .sev { font-size: 11px; font-weight: 600; padding: 0 7px; border-radius: 2em; line-height: 18px; text-transform: uppercase; white-space: nowrap; }

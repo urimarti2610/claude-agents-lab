@@ -1,0 +1,44 @@
+  /* GithubPr (gh-pr.js): one PR, the same in the GitHub tab, under a ticket and in a task's details. Classes start with .ghpr */
+  /* calm by default: a neutral card, its border lightly tinted; the colour in the verdict pill and the tiles that need you */
+  .ghpr { --v: var(--attention); display: grid; gap: 8px; min-width: 0; padding: 8px 12px; border: 1px solid color-mix(in srgb, var(--v) 30%, var(--border)); border-radius: 8px; background: var(--canvas); }
+  .ghpr[hidden] { display: none; }
+  .ghpr.v-merged { --v: var(--done); padding: 4px 10px; font-size: 13px; } .ghpr.v-closed { --v: var(--fg-muted); padding: 4px 10px; font-size: 13px; }
+  .ghpr.v-approved { --v: var(--success); } .ghpr.v-draft { --v: var(--fg-muted); }
+  .ghpr-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
+  .ghpr-top > a { flex: none; font-weight: 600; }
+  .ghpr-top .prsel { margin: 0; flex: none; width: 16px; height: 16px; }
+  .ghpr-v { display: inline-flex; align-items: center; gap: 5px; flex: none; padding: 1px 9px; border: 1px solid color-mix(in srgb, var(--v) 35%, transparent); border-radius: 2em; background: color-mix(in srgb, var(--v) 10%, var(--canvas)); color: var(--v); font-size: 12px; font-weight: 600; line-height: 18px; }
+  .ghpr-v .oct { width: 14px; height: 14px; }
+  .ghpr-title { flex: 1 1 12em; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg-muted); }
+  .ghpr-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; min-width: 0; color: var(--fg-muted); font-size: 12px; }
+  .ghpr-sub > * { min-width: 0; overflow-wrap: anywhere; }
+  .ghpr-sub a { color: var(--fg-muted); }
+  .ghpr-sub code { font: 12px/1.6 var(--mono); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ghpr-sub .gh-mine { color: var(--pj, var(--accent)); font-weight: 600; }
+  .ghpr-sub .add { color: var(--success); } .ghpr-sub .del { color: var(--danger); }
+  .ghpr-st { margin: 0; color: var(--fg-muted); font-size: 13px; }
+  .ghpr a.btn { text-decoration: none; }
+  .ghpr-tiles { display: flex; flex-wrap: wrap; gap: 6px; }
+  .ghpr-tile { --c: var(--fg-muted); display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; padding: 1px 9px; border: 1px solid var(--border-muted); border-radius: 2em; background: var(--canvas-subtle); color: var(--fg); font: inherit; font-size: 13px; text-align: left; }
+  button.ghpr-tile { cursor: pointer; } button.ghpr-tile:hover { border-color: var(--c); }
+  .ghpr-tile.ok { --c: var(--success); } .ghpr-tile.fail { --c: var(--danger); } .ghpr-tile.pend { --c: var(--attention); } .ghpr-tile.info { --c: var(--accent); }
+  .ghpr-tile.new { border-color: var(--accent); }
+  .ghpr-tile-n { display: flex; align-items: center; gap: 4px; color: var(--c); }
+  .ghpr-tile-n .oct { width: 14px; height: 14px; }
+  .ghpr-tile-n b { font-size: 13px; line-height: 20px; font-variant-numeric: tabular-nums; }
+  .ghpr-tile.muted .ghpr-tile-n b { color: var(--fg-muted); }
+  .ghpr-tile-l { font-size: 12px; color: var(--fg-muted); line-height: 20px; }
+  .ghpr-tile-who { min-width: 0; font-size: 12px; color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ghpr-cibar { display: flex; flex: none; width: 36px; height: 5px; border-radius: 3px; overflow: hidden; background: var(--border-muted); }
+  .ghpr-cibar > .ok { background: var(--success); } .ghpr-cibar > .fail { background: var(--danger); } .ghpr-cibar > .pend { background: var(--attention); }
+  /* its buttons; the "···" (ghActs) hangs from the whole line, as in the GitHub tab, not from its own 32 px */
+  .ghpr-acts { position: relative; display: flex; flex-wrap: wrap; gap: 8px; }
+  .ghpr-acts > .gh-acts { position: static; margin-top: 0; }
+  .ghpr > .gh-acts { margin-top: 0; flex-wrap: wrap; }
+  /* where there is room (the GitHub tab): the title in full, as the PR's name */
+  .gh-sec > .ghpr { margin-top: 8px; }
+  .gh-page .ghpr-title { flex-basis: 100%; white-space: normal; overflow-wrap: anywhere; color: var(--fg); font-size: 14px; font-weight: 600; }
+  /* a task's own PRs, in its details */
+  #sbPrs { display: grid; gap: 8px; min-width: 0; }
+  #sbPrs .ghpr-title { flex-basis: 100%; white-space: normal; overflow-wrap: anywhere; color: var(--fg); }
+  #sbPrs .gh-quiet { margin: 0; color: var(--fg-muted); font-size: 13px; }

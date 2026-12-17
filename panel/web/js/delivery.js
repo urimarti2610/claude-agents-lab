@@ -28,7 +28,9 @@ function renderDelivery() {
     else if (t.plan) rows.push(row("", "issue-opened", key(), text(to ? `→ ${to} · ${mover(t.plan)}` : L("delivery.stays_progress_until_pr_merged"))));
   }
   box.classList.toggle("done", !!prs.length);
-  box.replaceChildren(el("div", "dvhead", prs.length ? L(prs.length === 1 ? "delivery.created_1_pr" : "delivery.created_n_prs", { n: prs.length }) : L("delivery.when_done")), ...rows);
+  const head = el("div", "dvhead", prs.length ? L(prs.length === 1 ? "delivery.created_1_pr" : "delivery.created_n_prs", { n: prs.length }) : L("delivery.when_done"));
+  if (prs.length) { const see = el("button", "linkbtn dvsee", L("delivery.see_prs")); see.type = "button"; see.onclick = showTaskPrs; head.append(see); } // checks, reviews and buttons: the task's details
+  box.replaceChildren(head, ...rows);
 }
 // A QA task: the team's steps, and one button per result that moves the ticket (the person decides, not Claude).
 function qaRows(qa, t, done, row, text, key) {

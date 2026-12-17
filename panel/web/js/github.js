@@ -58,24 +58,10 @@ async function loadGh(fresh) {
   for (const p of g.prs) {
     const row = el("div", "gpr" + (multi && prPicking ? " pick" : ""));
     row.dataset.by = p.author || ""; row.dataset.find = ghFold(["#" + p.number, p.title, p.branch, p.jiraKey, p.author].join(" ")); prRows.push([row, p]);
-    const top = el("div", "gtop");
     const pick = el("input", "prsel"); pick.hidden = !(multi && prPicking); pick.type = "checkbox"; pick.checked = prSel.has(p.number);
     pick.setAttribute("aria-label", L("github.select_n", { n: p.number }));
     pick.onchange = () => { pick.checked ? prSel.add(p.number) : prSel.delete(p.number); renderBulk(); };
-    top.append(pick, gchip(p.draft ? "muted" : "ok", p.draft ? "pencil" : "git-pull-request", L(p.draft ? "common.draft_2" : "common.open")), extLink(p.url, "#" + p.number), cmtBadge(`gh:${g.repo}#${p.number}`));
-    if (p.jiraKey) top.append(p.jiraUrl ? extLink(p.jiraUrl, p.jiraKey) : el("span", null, p.jiraKey));
-    top.append(el("span", null, `${p.author || ""} · ${ago(p.updated)}`));
-    const title = el("div", "gtitle" + (p.branch === myBranch ? " mine" : ""), p.title);
-    const meta = el("div", "gmeta prline");
-    const br = el("code", null, `${p.branch} → ${p.base}`); meta.append(br);
-    const diff = el("span"); diff.append(el("span", "add", `+${p.additions}`), document.createTextNode(" "), el("span", "del", `−${p.deletions}`), document.createTextNode(L("github.n_files", { n: p.files }))); meta.append(diff);
-    // Branch and size on the left; on the right the same status columns as the PRs under a Jira ticket.
-    br.title = br.textContent;
     const c = p.checks;
-    meta.append(prStatus({ review: p.review, comments: p.unresolved,
-      commentsLabel: p.unresolved && L(p.unresolved === 1 ? "github.1_unresolved_comment" : "github.n_unresolved_comments", { n: p.unresolved }),
-      ci: { ...c, state: !c.total ? "none" : c.fail ? "failure" : c.pending ? "pending" : "success" }, conflicts: p.state === "DIRTY" }));
-    const note = STATE_NOTE[p.state] && p.state !== "DRAFT" && p.state !== "DIRTY" ? el("div", "jnote", STATE_NOTE[p.state]) : null;
 
     // All the buttons in one line: what GitHub does now (merge, update branch), then what a Claude task does.
     const btns = el("div", "gbtns"), acts = {}; // acts: the same buttons by name, for the project page (gh-tab.js)
@@ -91,7 +77,6 @@ async function loadGh(fresh) {
     };
     const autoBtn = (behind) => autoMergeBtn(g, p, project, repo, behind);
     const canAuto = g.autoMerge && g.methods.length && !p.draft && !p.autoMerge && p.state !== "DIRTY";
-    if (p.autoMerge) { const on = gst("ok", "clock", L("github.auto_merge_on")); on.title = L("github.auto_merge_on_title"); btns.append(on); }
     if (p.draft) {
       const ready = el("button", "btn sm", L("github.ready_review")); ready.type = "button";
       ready.onclick = () => ghAction(ready, L("github.ready_review"), async () => { await api("/api/gh/ready", { project, repo, number: p.number }); toast(L("github.n_ready_review", { n: p.number })); });
@@ -158,7 +143,6 @@ async function loadGh(fresh) {
       btns.append(acts.answer = ans);
     }
     const more = el("button", "linkbtn gmore", L(ghOpen.has(p.number) ? "common.hide" : "github.show_changes")); more.type = "button";
-    top.append(more);
     const detail = el("div", "gdetail"); detail.hidden = !ghOpen.has(p.number);
     const loadDetail = async () => {
       detail.replaceChildren(loading(L("common.loading")));
