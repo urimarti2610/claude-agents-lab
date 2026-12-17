@@ -133,6 +133,19 @@ test("gathers the issue, comments and PRs from Jira's development panel into fil
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
+test("read gives the issue, comments and PRs as one text, writing nothing", async () => {
+  const dir = tmp();
+  const qa = createQa({ dir, site: SITE, jira: fakeJira().jira, gh: fakeGh().gh });
+  const r = await qa.read("UM-7");
+  assert.match(r.md, /^# UM-7 — Pausar \| reanudar/);
+  assert.ok(r.md.indexOf("Comentario 1") < r.md.indexOf("Comentario 3"));
+  assert.match(r.md, /\[acme\/um-web#13\]/);
+  assert.deepEqual(r.prs.map((x) => x.number), [13, 12]);
+  assert.deepEqual(fs.readdirSync(dir), []);
+  await assert.rejects(qa.read("um-7"), /no válida/);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
 test("the first message is short and only points at the files", async () => {
   const dir = tmp();
   const qa = createQa({ dir, site: SITE, jira: fakeJira().jira, gh: fakeGh().gh });

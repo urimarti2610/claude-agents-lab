@@ -185,6 +185,13 @@ export function createQa({ dir, jira, gh, site = "", L = sourceL }) {
     return { prs: detailed, source: prs.length ? source : "", notes };
   }
 
+  async function readAll(key, repos) {
+    const issue = await readIssue(key);
+    let commentsError = "";
+    const [comments, found] = await Promise.all([readComments(key).catch((e) => { commentsError = e.message; return []; }), findPrs(issue, repos)]);
+    return { issue, comments, commentsError, found };
+  }
+
   // ---------- Markdown ----------
   function issueMd(i) {
     const meta = [
@@ -331,9 +338,7 @@ export function createQa({ dir, jira, gh, site = "", L = sourceL }) {
       if (!QA_MODES.has(mode)) throw new Error(L("common.invalid_task_type"));
       skills = skills.filter((s) => SKILL_RE.test(s)).slice(0, 8);
       playwright = playwright.filter((p) => p && typeof p.config === "string" && !p.config.split(/[\\/]/).includes("..")).slice(0, 10);
-      const issue = await readIssue(key);
-      let commentsError = "";
-      const [comments, found] = await Promise.all([readComments(key).catch((e) => { commentsError = e.message; return []; }), findPrs(issue, repos)]);
+      const { issue, comments, commentsError, found } = await readAll(key, repos);
       const id = `${key}-${crypto.randomBytes(4).toString("hex")}`;
       const folder = path.join(dir, id);
       fs.mkdirSync(path.join(folder, "evidence"), { recursive: true });
@@ -346,6 +351,12 @@ export function createQa({ dir, jira, gh, site = "", L = sourceL }) {
         comments: comments.length, prs: found.prs.map(({ repo, number, title, state, url, branch }) => ({ repo, number, title, state, url, branch })),
         mode, text: message(issue, folder, mode, skills, team),
       };
+    },
+    // The issue, its comments and its PRs as one Markdown text, nothing written: what Claude reads to propose a reply.
+    async read(key, repos = []) {
+      if (!JIRA_ISSUE_RE.test(key)) throw new Error(L("common.invalid_issue"));
+      const { issue, comments, commentsError, found } = await readAll(key, repos);
+      return { md: [issueMd(issue), commentsMd(issue, comments, commentsError), prsMd(issue, found, repos)].join("\n"), prs: found.prs };
     },
     // What kind of task a QA folder is for ("qa", "e2e-write", "e2e-run"), read from the folder the panel wrote.
     modeOf(id) {

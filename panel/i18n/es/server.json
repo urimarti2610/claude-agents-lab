@@ -580,6 +580,7 @@
   "comments": {
     "no_github_user": "No se sabe tu usuario de GitHub: revisa gh auth status.",
     "no_github_for_role": "Con el rol PM el panel no lee GitHub.",
+    "propose_failed": "Claude no ha podido proponer una respuesta",
     "not_found": "No se encuentra esa conversación.",
     "empty": "Escribe la respuesta antes de enviarla."
   }

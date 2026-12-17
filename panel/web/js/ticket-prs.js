@@ -79,11 +79,12 @@ function tkPr(v, p) {
   badge.append(oct(icon), document.createTextNode(label));
   const name = extLink(p.url, `${String(p.repo).split("/").pop()}#${p.number}`); name.title = p.repo;
   top.append(badge, name, el("span", "tk-pr-title", p.title || ""));
-  const talk = state.role !== "pm" && tkCmtBox(id, "pr", `${p.repo}#${p.number}`, L("ticket.pr_talk"));
   row.append(top);
+  if (merged) return row; // done: its line is enough
+  const talk = state.role !== "pm" && tkCmtBox(id, "pr", `${p.repo}#${p.number}`, L("ticket.pr_talk"));
   if (p.error) row.append(el("p", "tk-pr-st", L("qa.no_data")));
   else row.append(tkPrTiles(p, talk));
-  if (!merged && p.state === "OPEN" && p.gh && state.role !== "pm") row.append(tkPrActs(v, p));
+  if (p.state === "OPEN" && p.gh && state.role !== "pm") row.append(tkPrActs(v, p));
   if (talk) row.append(talk);
   return row;
 }

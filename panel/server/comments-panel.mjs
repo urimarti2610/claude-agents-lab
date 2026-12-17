@@ -39,7 +39,7 @@ export const forgetComments = () => memo.clear();
 const JQL = "(reporter = currentUser() OR assignee = currentUser()) AND updated >= -14d ORDER BY updated DESC";
 const jiraMe = async (cfg) => (await jiraCached(cfg, "/rest/api/3/myself", 3_600_000)).accountId || "";
 // A panel project for a Jira key: the first that links its Jira project.
-const projectOfKey = (key) => Object.keys(jiraLinks).find((p) => jiraLinks[p] === key.split("-")[0]) || "";
+export const projectOfKey = (key) => Object.keys(jiraLinks).find((p) => jiraLinks[p] === key.split("-")[0]) || "";
 async function latestComments(cfg, key) {
   const r = await jira(cfg, "GET", `/rest/api/3/issue/${encodeURIComponent(key)}/comment?orderBy=-created&maxResults=100`);
   return (r.comments || []).reverse();

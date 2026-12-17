@@ -1,5 +1,6 @@
 // Comments on your tickets and PRs: the list with what is new, one conversation, answering, resolving, and read or not.
 import { GH_ID_RE, JIRA_ID_RE } from "../../comments.mjs";
+import { commentsPropose } from "../comments-propose.mjs";
 import { commentsList, commentsReply, commentsResolve, commentsThread, markRead } from "../comments-panel.mjs";
 import { sendJSON } from "../http.mjs";
 import { L } from "../i18n.mjs";
@@ -33,6 +34,13 @@ export const post = {
     if (!validId(id)) return sendJSON(res, 400, { error: L("comments.not_found") });
     try { await commentsReply(id, { text: body.text, thread: String(body.thread || ""), mention: body.mention || null }); return sendJSON(res, 200, { ok: true }); }
     catch (e) { return sendJSON(res, 400, { error: short(e.message, 300) }); }
+  },
+  // A reply written by Claude with the ticket, its PRs and the panel's tasks, for the person to review before sending (Jira only).
+  async "/api/comments/propose"({ res, body }) {
+    const id = String(body.id || "");
+    if (!JIRA_ID_RE.test(id)) return sendJSON(res, 400, { error: L("comments.not_found") });
+    try { return sendJSON(res, 200, { text: await commentsPropose(id, { to: String(body.to || ""), draft: String(body.draft || "") }) }); }
+    catch (e) { return sendJSON(res, 502, { error: short(e.message, 300) }); }
   },
   async "/api/comments/resolve"({ res, body }) {
     try { await commentsResolve(String(body.id || ""), String(body.thread || ""), body.resolve !== false); return sendJSON(res, 200, { ok: true }); }

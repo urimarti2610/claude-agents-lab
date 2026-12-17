@@ -249,7 +249,21 @@ function cmtComposer(x, thread, redo, canMention) {
   send.onclick = go;
   ta.oninput = keep;
   ta.onkeydown = (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); go(); } };
-  const row = el("div", "cmt-send"); row.append(el("span", "cmt-hint", L("comments.send_hint")), send);
+  const row = el("div", "cmt-send"); row.append(el("span", "cmt-hint", L("comments.send_hint")));
+  // Jira: Claude proposes the reply (or improves what is written) with the ticket, its PRs and the panel's tasks; you review it.
+  if (x.kind === "jira") {
+    const ask = el("button", "btn sm", L("comments.propose")); ask.type = "button"; ask.title = L("comments.propose_title"); ask.prepend(oct("sparkle-fill"));
+    ask.onclick = async () => {
+      ask.disabled = send.disabled = ta.disabled = true; ask.lastChild.textContent = L("comments.proposing");
+      try {
+        const r = await api("/api/comments/propose", { id: x.id, to: who?.name || "", draft: ta.value });
+        ta.value = r.text; keep();
+      } catch (e) { toast(e.message, "error"); }
+      ask.disabled = send.disabled = ta.disabled = false; ask.lastChild.textContent = L("comments.propose"); ta.focus();
+    };
+    row.append(ask);
+  }
+  row.append(send);
   f.append(to, ta, row);
   f.mention = (m) => { who = m; keep(); showWho(); ta.focus(); };
   return f;

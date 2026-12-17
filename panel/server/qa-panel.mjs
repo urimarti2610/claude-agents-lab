@@ -18,7 +18,7 @@ export function qaTools(cfg = jiraConfig()) {
   return createQa({ dir: QA_DIR, site: cfg?.site || "", L, jira: (apiPath) => jira(cfg, "GET", apiPath), gh: (args) => gh(args) });
 }
 // GitHub repos (owner/name) to search: the task's repo, or every repo of a workspace.
-async function qaRepos(projectName, repo) {
+export async function qaRepos(projectName, repo) {
   const { proj, target } = projectTarget(projectName, repo);
   const names = target ? [target === proj ? "" : target.name] : (proj.repos || []).map((r) => r.name);
   return (await Promise.all(names.map((n) => projectRepo(projectName, n).catch(() => null)))).map((r) => r?.repo).filter(Boolean);

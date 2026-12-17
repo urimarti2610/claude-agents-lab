@@ -85,8 +85,8 @@
   .tk-prs-head h3 { font-size: 14px; margin: 0; }
   /* one PR: a colour for where it is (merged, approved, changes asked, waiting, draft), tiles with its numbers, its comments */
   /* calm by default: a neutral card, the colour only in a thin edge, the verdict pill and the numbers that need you */
-  .tk-pr { --v: var(--attention); display: grid; gap: 10px; min-width: 0; padding: 12px 14px; border: 1px solid var(--border); border-left: 3px solid var(--v); border-radius: 8px; background: var(--canvas); }
-  .tk-pr.v-merged { --v: var(--done); } .tk-pr.v-approved { --v: var(--success); } .tk-pr.v-draft { --v: var(--fg-muted); }
+  .tk-pr { --v: var(--attention); display: grid; gap: 8px; min-width: 0; padding: 8px 12px; border: 1px solid var(--border); border-left: 3px solid var(--v); border-radius: 8px; background: var(--canvas); }
+  .tk-pr.v-merged { --v: var(--done); padding: 4px 10px; font-size: 13px; } .tk-pr.v-approved { --v: var(--success); } .tk-pr.v-draft { --v: var(--fg-muted); }
   .tk-pr-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
   .tk-pr-top > a { flex: none; font-weight: 600; }
   .tk-pr-v { display: inline-flex; align-items: center; gap: 5px; flex: none; padding: 1px 9px; border: 1px solid color-mix(in srgb, var(--v) 35%, transparent); border-radius: 2em; background: color-mix(in srgb, var(--v) 10%, var(--canvas)); color: var(--v); font-size: 12px; font-weight: 600; line-height: 18px; }
@@ -94,22 +94,23 @@
   .tk-pr-title { flex: 1 1 12em; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg-muted); }
   .tk-pr-st { margin: 0; color: var(--fg-muted); font-size: 13px; }
   .tk-pr a.btn { text-decoration: none; }
-  .tk-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
-  .tk-tile { --c: var(--fg-muted); display: grid; align-content: start; gap: 2px; min-width: 0; padding: 8px 10px; border: 1px solid var(--border-muted); border-radius: 8px; background: var(--canvas-subtle); color: var(--fg); font: inherit; text-align: left; }
+  .tk-tiles { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tk-tile { --c: var(--fg-muted); display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; padding: 1px 9px; border: 1px solid var(--border-muted); border-radius: 2em; background: var(--canvas-subtle); color: var(--fg); font: inherit; text-align: left; }
   button.tk-tile { cursor: pointer; } button.tk-tile:hover { border-color: var(--c); }
   .tk-tile.ok { --c: var(--success); } .tk-tile.fail { --c: var(--danger); } .tk-tile.pend { --c: var(--attention); } .tk-tile.info { --c: var(--accent); }
   .tk-tile.new { border-color: var(--accent); }
-  .tk-tile-n { display: flex; align-items: center; gap: 6px; color: var(--c); }
-  .tk-tile-n b { font-size: 20px; line-height: 24px; font-variant-numeric: tabular-nums; }
+  .tk-tile-n { display: flex; align-items: center; gap: 4px; color: var(--c); }
+  .tk-tile-n .oct { width: 14px; height: 14px; }
+  .tk-tile-n b { font-size: 13px; line-height: 20px; font-variant-numeric: tabular-nums; }
   .tk-tile.muted .tk-tile-n b { color: var(--fg-muted); }
   .tk-tile-l { font-size: 12px; color: var(--fg-muted); }
-  .tk-tile-who { font-size: 12px; color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .tk-cibar { display: flex; height: 6px; margin-top: 4px; border-radius: 3px; overflow: hidden; background: var(--border-muted); }
+  .tk-tile-who { min-width: 0; font-size: 12px; color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tk-cibar { display: flex; flex: none; width: 36px; height: 5px; border-radius: 3px; overflow: hidden; background: var(--border-muted); }
   .tk-cibar > .ok { background: var(--success); } .tk-cibar > .fail { background: var(--danger); } .tk-cibar > .pend { background: var(--attention); }
   /* its comments (and the ticket's on Jira), folded under it */
   .tk-talk { width: 100%; min-width: 0; border: 1px solid var(--border); border-radius: 8px; background: var(--canvas); }
   .tk-talk.has-new { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); }
-  .tk-talk > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 8px 12px; cursor: pointer; list-style: none; font-size: 13px; font-weight: 600; border-radius: 8px; }
+  .tk-talk > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 4px 10px; cursor: pointer; list-style: none; font-size: 12px; font-weight: 600; border-radius: 8px; }
   .tk-talk > summary::-webkit-details-marker { display: none; }
   .tk-talk > summary:hover { background: var(--row-hover); }
   .tk-talk > summary > .oct { color: var(--fg-muted); }
