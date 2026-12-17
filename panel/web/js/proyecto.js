@@ -18,6 +18,7 @@ function tabProjects(open) {
 }
 function closeTab(name) {
   if (!projectStatus(name).empty) return; // a task started meanwhile
+  pjForget(name);
   const here = pageNow.name === "proyecto" && pageNow.project === name, strip = pageNow.name === "camino" ? "#cmStrip" : "#strip";
   closedTabs.add(name); saveClosedTabs();
   if (cm.project === name) { if (pageNow.name === "camino") cmPickTab(""); else cmPick(""); }
@@ -83,10 +84,12 @@ function renderStrip(box) {
     return [back, row, next];
   });
 }
-// Back from a task to the page of its project, on the tab it had (the ticket, its list, its tasks…).
+// Back from a task to the page of its project, on the tab it had (the ticket, its list, its tasks…). The task is closed:
+// opening the project again no longer brings it back.
 function goBack() {
-  if (pageNow.project && cm.project !== pageNow.project) cmPick(pageNow.project);
-  goPage("camino");
+  const p = pageNow.project;
+  if (!p) return goPage("camino");
+  pjRemember(p, { chat: "" }); goProject(p);
 }
 // A project's tab: its icon, its name, how its tasks are and how many; with none, a button to close it instead.
 // `p` is projectStatus(name) with { name, on }.
@@ -101,9 +104,34 @@ function pjProject(p, fn) {
   tab.append(b, x);
   return tab;
 }
+// Each project keeps its own page while this window is open: its tab on the path (and the ticket open there) or the task open
+// in it. Going to another project and back brings it again; closing it (the task's "Volver", the ticket's, the project's tab) forgets it.
+const pjViews = JSON.parse(sessionStorage.getItem("panelPjViews") || "{}"); // project -> { tab, ticket, chat ("new": its empty task) }
+const pjSaveViews = () => sessionStorage.setItem("panelPjViews", JSON.stringify(pjViews));
+function pjRemember(project, v) {
+  const now = { ...pjViews[project], ...v };
+  for (const k of Object.keys(now)) if (!now[k]) delete now[k];
+  if (JSON.stringify(now) === JSON.stringify(pjViews[project] || {})) return;
+  pjViews[project] = now; pjSaveViews();
+}
+function pjForget(project) { if (project in pjViews) { delete pjViews[project]; pjSaveViews(); } }
+// Opens a project where it was left: its task, else its tab on the path (with its ticket), else the tab each project starts on.
+function goProject(project) {
+  const v = pjViews[project] || {};
+  if (v.chat === "new") return goPage("proyecto", { project });
+  if (v.chat && state.chats.some((c) => c.id === v.chat)) return goPage("proyecto", { chat: v.chat });
+  if (v.chat) pjRemember(project, { chat: "" }); // archived or gone meanwhile
+  const open = v.ticket ? { project, key: v.ticket } : null;
+  if (ticketNow && !cmHas(ticketNow, open)) closeTicket();
+  cmPick(project);
+  cm.tab = v.tab || (cmLinked().includes(project) ? "mio" : "tareas");
+  cm.open = open; cmKeep();
+  if (pageNow.name !== "camino") goPage("camino"); else renderCamino();
+}
 // One click on a project opens the task that needs you there, else the one you had open last, else its empty task.
 const lastOpen = JSON.parse(sessionStorage.getItem("panelLastOpen") || "{}"); // project -> task id
 function openFromStrip(project) {
+  if (pjViews[project]) return goProject(project); // where it was left
   const cs = tasksOf(project), c = cs.filter((x) => x.status === "waiting").sort((a, b) => a.updated - b.updated)[0] || cs.find((x) => x.id === lastOpen[project]) || cs.toSorted((a, b) => b.updated - a.updated)[0];
   if (c) openChat(c.id); else openProject(project);
 }
@@ -111,6 +139,7 @@ function openFromStrip(project) {
 function renderProjectHead(box) {
   const project = pageNow.project, open = current && !current.pseudo ? current : null;
   if (open && !open.archived && lastOpen[project] !== open.id) { lastOpen[project] = open.id; sessionStorage.setItem("panelLastOpen", JSON.stringify(lastOpen)); }
+  if (project) pjRemember(project, { chat: open ? open.id : "new" });
   // An archived task open keeps its place among the others: at the end it jumped there for a moment when you archived it.
   const list = open?.archived ? [...tasksOf(project).filter((c) => c.id !== open.id), open].sort(taskOrder) : tasksOf(project);
   const tabs = list.map((c) => c.archived

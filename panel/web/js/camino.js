@@ -3,7 +3,7 @@
 // no status is named here. One answer per project with Jira; projects that share the same steps share one path.
 const cm = {
   data: new Map(), errors: new Map(), busy: false, at: 0, seq: 0, // project -> /api/camino's answer; when they were read
-  tab: "mio", project: sessionStorage.getItem("cmProject") || "", stage: "", q: "", more: new Set(),
+  tab: pjViews[sessionStorage.getItem("cmProject")]?.tab || "mio", project: sessionStorage.getItem("cmProject") || "", stage: "", q: "", more: new Set(),
   open: JSON.parse(sessionStorage.getItem("cmOpen") || "null"), // { project, key } of the ticket on screen
   role: "", how: "", howData: new Map(), howKey: "", howFresh: false, // the project whose status the Proyecto tab shows
   gh: sessionStorage.getItem("cmGh") || "", ghKey: "", was: "", // the project the GitHub tab shows, and the tab shown last
@@ -204,6 +204,7 @@ function renderCamino() {
   $("#cmTab-mio").hidden = $("#cmTab-todo").hidden = !jira;
   $("#cmTab-github").hidden = state.role === "pm"; // product sees nothing of GitHub
   if (!cmTabOk(cm.tab)) cm.tab = jira ? "mio" : "tareas";
+  if (pageNow.name === "camino") pjRemember(cm.project, { tab: cm.tab, ticket: cm.open?.project === cm.project ? cm.open.key : "", chat: "" });
   cmDrawPaths();
   if (cm.tab !== cm.was) { if (cm.tab === "github") cm.ghKey = ""; cm.was = cm.tab; } // the GitHub tab reads GitHub again each time it opens
   for (const b of $("#cmTabs").children) { const on = b.dataset.tab === cm.tab; b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1; $("#" + b.getAttribute("aria-controls")).hidden = !on; }
@@ -230,6 +231,7 @@ function cmDrawStrip() {
 }
 function cmPickTab(project) {
   if (project === cm.project) return;
+  if (project) return goProject(project); // where it was left
   cmPick(project);
   if (cm.open && cm.project && cm.open.project !== cm.project) cmClose(); else renderCamino();
 }
