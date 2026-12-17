@@ -54,7 +54,7 @@ export async function jiraTicket(projectName, key, fresh) {
   if (!r?.prs?.length) return r;
   const { proj } = projectTarget(projectName, "");
   const names = proj?.workspace ? proj.repos.filter((x) => !x.worktreeOf).map((x) => x.name) : [""];
-  const mine = new Map((await Promise.all(names.map(async (n) => [n, await projectRepo(projectName, n).catch(() => null)]))).filter(([, g]) => g).map(([n, g]) => [g.repo, { folder: n, methods: g.methods, canBypass: g.canBypass }]));
+  const mine = new Map((await Promise.all(names.map(async (n) => [n, await projectRepo(projectName, n).catch(() => null)]))).filter(([, g]) => g).map(([n, g]) => [g.repo, { folder: n, methods: g.methods, canBypass: g.canBypass, autoMerge: g.autoMerge }]));
   return { ...r, prs: r.prs.map((p) => ({ ...p, ...(mine.get(p.repo) && { gh: mine.get(p.repo) }) })) };
 }
 // Where the project's Playwright configs are (its repo, or each repo of a workspace) and its testing skills and plugins.

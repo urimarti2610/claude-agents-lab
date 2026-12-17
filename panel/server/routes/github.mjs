@@ -1,6 +1,7 @@
 // GitHub, Dependabot, Copilot and review requests.
 import { JIRA_ISSUE_RE } from "../../jira.mjs";
 import { chats } from "../chats.mjs";
+import { mergeOrQueue, watchAutoMerge } from "../auto-merge.mjs";
 import { copilotRequest, copilotReview, copilotToClaude } from "../copilot-panel.mjs";
 import { handOver } from "../delivery-flow.mjs";
 import { DEFAULT_CHECKS, dependabotApply } from "../dependabot.mjs";
@@ -83,19 +84,21 @@ export const post = {
         if (!okNumber) return sendJSON(res, 400, { error: L("github.invalid_pr") });
         if (!r.methods.includes(method)) return sendJSON(res, 400, { error: L("github.merge_type_not_allowed_repo") });
         if (body.admin && !r.canBypass) return sendJSON(res, 403, { error: L("github.only_repo_admin_can_bypass") });
-        const args = ["pr", "merge", String(number), "-R", r.repo, "--" + method];
-        if (body.deleteBranch) args.push("--delete-branch");
-        if (body.admin) args.push("--admin");
-        await gh(args, { timeout: 60_000 });
+        // The repo may want the branch up to date first: then it is updated and left to GitHub's auto-merge.
+        const done = await mergeOrQueue(r, number, { method, deleteBranch: !!body.deleteBranch, admin: !!body.admin, auto: !!body.auto });
         ghCache.clear();
+        const key = String(body.jiraKey || "");
+        if (!done.merged) {
+          if (done.auto) watchAutoMerge(project, String(body.repo || ""), r.repo, number, JIRA_ISSUE_RE.test(key) ? key : "");
+          return sendJSON(res, 200, { ok: true, merged: false, updated: !!done.updated, auto: !!done.auto, jiraKey: key || null });
+        }
         // Close the loop: the Jira issue named in the PR moves on, as far as the team's workflow says.
         let jiraStatus = null, jiraNote = null, jiraError = null;
-        const key = String(body.jiraKey || "");
         if (key && JIRA_ISSUE_RE.test(key)) {
           try { const m = await jiraMerged(project, key); jiraStatus = m.status || null; jiraNote = m.note || null; } catch (e) { jiraError = short(e.message, 200); }
         }
         for (const c of chats.values()) if (c.delivery?.prs?.some((p) => p.repo === r.repo && p.number === number)) handOver(c);
-        return sendJSON(res, 200, { ok: true, jiraKey: key || null, jiraStatus, jiraNote, jiraError });
+        return sendJSON(res, 200, { ok: true, merged: true, jiraKey: key || null, jiraStatus, jiraNote, jiraError });
       }
       if (parts[2] === "ready") {
         if (!okNumber) return sendJSON(res, 400, { error: L("github.invalid_pr") });

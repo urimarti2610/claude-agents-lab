@@ -110,6 +110,15 @@ function jrRow(i, project) {
     const x = can[first], b = el("button", "btn sm", x.label); b.type = "button"; b.title = x.title || ""; b.dataset.jrf = "main:" + i.key;
     b.onclick = () => x.fn(b); acts.append(b);
   }
+  // The next status of the workflow, one click away (the "···" keeps "Change status" for any other).
+  const nx = kind !== "done" && nextStatusFor(project, i);
+  if (nx) {
+    const b = el("button", "btn sm jr-next"); b.type = "button"; b.dataset.jrf = "next:" + i.key;
+    b.append(oct("chevron-right"), el("span", null, L("jira_flow.move_to_x", { x: nx })));
+    b.title = L("jira_flow.move_to_x_title", { k: i.key, x: nx });
+    b.onclick = run((x) => moveNext(i, project, nx, x));
+    acts.append(b);
+  }
   const menu = jrMenu(L("jira.more_x", { x: i.key }), Object.entries(can).filter(([k, x]) => x && k !== first).map(([, x]) => x), "menu:" + i.key);
   menu.addEventListener("toggle", () => { if (menu.open && kind !== "done" && kind !== "todo") jrE2eItems(row, project); });
   acts.append(menu);

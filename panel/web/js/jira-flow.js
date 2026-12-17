@@ -65,7 +65,7 @@ let jiraMove = { key: "", id: "" }; // what is picked and not confirmed yet, kep
 async function issueMoves(i, box, done) { // done: once it has moved
   box.replaceChildren(loading(L("common.loading")));
   let ts;
-  try { ts = (await api("/api/jira/transitions", { key: i.key })).transitions; }
+  try { ts = (await api("/api/jira/transitions", { key: i.key, project: sideChat()?.project || ticketNow?.project || "" })).transitions; }
   catch (e) { box.replaceChildren(el("span", "jnote", e.message)); return; }
   const menu = el("div", "jtrans"); menu.setAttribute("role", "group"); menu.setAttribute("aria-label", L("jira_flow.change_status_x", { x: i.key }));
   const choices = ts.filter((t) => t.to !== i.status).sort((a, b) => statusRank(a.to, a.category) - statusRank(b.to, b.category));
@@ -95,8 +95,33 @@ async function issueMoves(i, box, done) { // done: once it has moved
     catch (e) { toast(e.message, 6000, "error"); sel.disabled = false; sync(); }
   };
   const pick = el("div", "jpick"); pick.append(sel, ok);
+  // The next status of the workflow, one click away; the list stays for any other.
+  const nx = choices.find((t) => t.next);
+  if (nx) {
+    const go = el("button", "btn sm primary jnext"); go.type = "button"; go.append(oct("chevron-right"), document.createTextNode(L("jira_flow.move_to_x", { x: nx.to })));
+    go.title = [L("jira_flow.move_to_x_title", { k: i.key, x: nx.to }), nx.meaning].filter(Boolean).join(" · ");
+    go.onclick = () => { sel.value = nx.id; sync(); ok.click(); };
+    ok.classList.remove("primary");
+    pick.prepend(go);
+  }
   menu.append(arrow, pick, what, skip); sync();
   box.replaceChildren(menu);
+}
+// The status after this one, as the list shows it: the team's workflow, else the board's columns. The server checks
+// that Jira allows it; the button only names it.
+function nextStatusFor(project, i) {
+  if (i.category === "done") return null;
+  const steps = (flowMem.get(project)?.data?.steps || []).filter((s) => s.inJira !== false).map((s) => s.name);
+  for (const order of [steps, jiraOrder]) {
+    const at = order.findIndex((x) => flowKey(x) === flowKey(i.status));
+    if (at >= 0) return order[at + 1] || null;
+  }
+  return null;
+}
+async function moveNext(i, project, to, btn) {
+  if (btn) btn.disabled = true;
+  try { const r = await api("/api/jira/transition", { key: i.key, to, project }); toast(`${i.key} → ${r.status}`); refreshJira(true); refreshCamino?.(true); }
+  catch (e) { toast(e.message, 6000, "error"); if (btn?.isConnected) btn.disabled = false; }
 }
 async function startIssue(i, btn) {
   if (btn) btn.disabled = true;

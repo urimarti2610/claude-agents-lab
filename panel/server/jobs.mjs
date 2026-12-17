@@ -8,6 +8,7 @@ import { CONTEXT_EVERY, contextSweep, loadMe, refreshProjectTeams } from "./team
 import { ACCOUNT_FILE, account, forgetAccount } from "./usage-plan.mjs";
 import { signalsSweep } from "./signals.mjs";
 import { reviewSweep, securitySweep } from "./sweeps.mjs";
+import { autoMergeSweep } from "./auto-merge.mjs";
 import { purgeWorktrees } from "./copies.mjs";
 import { purgeUploads } from "./files.mjs";
 
@@ -38,6 +39,8 @@ export function startJobs() {
   setTimeout(oldArchived, 10_000);
   setInterval(oldArchived, 6 * 3600_000).unref();
 
+  setTimeout(() => autoMergeSweep().catch(() => {}), 60_000);
+  setInterval(() => autoMergeSweep().catch(() => {}), 2 * 60_000);
   setTimeout(() => reviewSweep().catch(() => {}), 45_000);
   setInterval(() => reviewSweep().catch(() => {}), 5 * 60_000);
   setTimeout(() => securitySweep().catch(() => {}), 30_000);

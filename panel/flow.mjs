@@ -116,6 +116,14 @@ export function reviewState(states) {
   return list.find((s) => /\b(code|codigo|pr|pull request)\b/.test(fold(s.name))) || list[0] || null;
 }
 // The statuses a move forward would jump over.
+// The status that follows `from` among `tos` (the ones Jira lets it go to), in `order` (names, first to last). null: none.
+export function nextStatus(order, from, tos) {
+  const at = (n) => order.findIndex((x) => same(x) === same(n)), a = at(from);
+  if (a < 0) return null;
+  let best = null, b = Infinity;
+  for (const t of tos) { const i = at(t); if (i > a && i < b) [best, b] = [t, i]; }
+  return best;
+}
 export function skipped(flow, from, to) {
   const a = stateIndex(flow, from), b = stateIndex(flow, to);
   return a < 0 || b < 0 ? [] : flow.states.slice(a + 1, Math.max(a + 1, b)).filter((s) => s.id).map((s) => s.name);

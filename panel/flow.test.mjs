@@ -2,7 +2,7 @@
 // with a ticket when it's started or its PR is merged, against a fake Jira (no real tickets are moved).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseFlow, matchFlow, kindOf, mergedState, startState, skipped, flowSteps, statusOrder, parseQaPlan, statusIn } from "./flow.mjs";
+import { parseFlow, matchFlow, kindOf, mergedState, nextStatus, startState, skipped, flowSteps, statusOrder, parseQaPlan, statusIn } from "./flow.mjs";
 import { createJira } from "./jira.mjs";
 import { parseTeamDoc, TEMPLATE } from "./team.mjs";
 import { computeSprint } from "./status.mjs";
@@ -139,6 +139,22 @@ test("transitions: what each status means and what the move skips", async () => 
   const t = Object.fromEntries((await createJira({ fetchImpl: f.fetch, teamFlow: () => flowOf(PLAIN) }).transitions(CFG, "UM-1")).map((x) => [x.to, x]));
   assert.deepEqual(t["Ready for QA"].skips, []); assert.match(t["Ready for QA"].meaning, /mergeado/);
   assert.equal(t.Done.skips.length, 4); assert.deepEqual(t["To Do"].skips, []);
+  // "Move to …": the status right after this one, only one of them.
+  assert.equal(t["Ready for QA"].next, true); assert.deepEqual(Object.values(t).filter((x) => x.next).length, 1);
+});
+
+test("transitions: the next status without a workflow comes from the board, and a done ticket has none", async () => {
+  const next = async (at, flow = null) => (await createJira({ fetchImpl: fake(STATUSES, at).fetch, teamFlow: () => flow }).transitions(CFG, "UM-1")).find((x) => x.next)?.to;
+  assert.equal(await next("In QA"), "Ready for Deployment");
+  assert.equal(await next("To Do", flowOf(PLAIN)), "In Progress");
+  assert.equal(await next("Done"), undefined);
+});
+
+test("nextStatus: the first allowed one after it, never backwards", () => {
+  const order = ["To Do", "In Progress", "Review", "Done"];
+  assert.equal(nextStatus(order, "in progress", ["Done", "To Do", "Review"]), "Review");
+  assert.equal(nextStatus(order, "Review", ["To Do"]), null);
+  assert.equal(nextStatus(order, "Elsewhere", ["Done"]), null);
 });
 
 test("the sprint by status, with the oldest ticket of each", () => {

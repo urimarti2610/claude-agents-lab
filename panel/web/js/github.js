@@ -93,13 +93,17 @@ async function loadGh(fresh) {
       upd.onclick = () => ghAction(upd, L("common.update_branch"), async () => { await api("/api/gh/update-branch", { project, repo, number: p.number }); toast(L("github.n_branch_updated", { n: p.number })); });
       return upd;
     };
+    const autoBtn = (behind) => autoMergeBtn(g, p, project, repo, behind);
+    const canAuto = g.autoMerge && g.methods.length && !p.draft && !p.autoMerge && p.state !== "DIRTY";
+    if (p.autoMerge) { const on = gst("ok", "clock", L("github.auto_merge_on")); on.title = L("github.auto_merge_on_title"); btns.append(on); }
     if (p.draft) {
       const ready = el("button", "btn sm", L("github.ready_review")); ready.type = "button";
       ready.onclick = () => ghAction(ready, L("github.ready_review"), async () => { await api("/api/gh/ready", { project, repo, number: p.number }); toast(L("github.n_ready_review", { n: p.number })); });
       btns.append(acts.ready = ready);
     } else if (p.state === "BEHIND") {
-      // Not mergeable until it has the base's latest commits: offer that instead of Merge.
+      // Not mergeable until it has the base's latest commits: offer that instead of Merge, and both in one click.
       btns.append(acts.update = updateBtn());
+      if (canAuto) btns.append(acts.auto = autoBtn(true));
     } else if (g.methods.length && (MERGEABLE.has(p.state) || bypass)) {
       const sel = el("select", "input"); sel.setAttribute("aria-label", L("github.merge_type"));
       for (const m of g.methods) sel.append(new Option(MERGE_LABEL[m], m));
@@ -118,15 +122,15 @@ async function loadGh(fresh) {
         clearTimeout(armT); armed = false; merge.lastChild.textContent = label; merge.classList.replace("danger", "primary");
         return ghAction(merge, L("github.merging"), async () => {
           const r = await api("/api/gh/merge", { project, repo, number: p.number, method: sel.value, deleteBranch: true, admin: bypass, jiraKey: p.jiraKey || "" });
-          toast(L("github.n_merged", { n: p.number }) + (r.jiraStatus ? ` · ${r.jiraKey} → ${r.jiraStatus}` : r.jiraError ? ` · Jira: ${r.jiraError}` : r.jiraNote ? ` · ${r.jiraNote}` : ""), r.jiraError || r.jiraNote ? 8000 : 5000, r.jiraError ? "warning" : "success");
+          toast(...mergeSaid(p.number, r));
           refreshJira(true);
         });
       };
       const split = el("span", "gsplit"); split.append(acts.method = sel, acts.merge = merge); // the method and its button read as one control
       btns.append(split);
-    }
+    } else if (canAuto && p.state !== "UNKNOWN") btns.append(acts.auto = autoBtn(p.canUpdate)); // blocked (checks, reviews): merges once they pass
     // Behind but not BEHIND (the repo doesn't require up-to-date branches, or it's a draft or blocked): also offer it, like GitHub.
-    if (p.canUpdate && p.state !== "BEHIND") btns.append(acts.update = updateBtn());
+    if (p.canUpdate && p.state !== "BEHIND" && !acts.update) btns.append(acts.update = updateBtn());
     // The newest task sent to this PR from here (fix, comments, several at once): open or archived.
     // The buttons stay: a PR can need a different kind of help later.
     const prKey = ghKey(g, "#" + p.number), prTask = linkedTask(project, bySource(prKey));
@@ -590,4 +594,5 @@ function ghTabs(tabs) {
 const ghRefresh = el("button", "iconbtn sm"); ghRefresh.type = "button"; ghRefresh.id = "ghRefresh";
 ghRefresh.title = L("github.reload_github"); ghRefresh.setAttribute("aria-label", L("github.refresh_github")); ghRefresh.append(oct("sync"));
 ghRefresh.onclick = () => refreshGh(true);
+
 

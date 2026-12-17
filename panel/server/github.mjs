@@ -26,11 +26,12 @@ export async function projectRepo(projectName, repo) {
     if (!remote.ok) return null;
     const m = remote.out.match(/github\.com[:/]([^/\s]+\/[^/\s]+?)(?:\.git)?\/?$/);
     if (!m || !REPO_RE.test(m[1])) return null;
-    const info = await ghJSON(["repo", "view", m[1], "--json", "nameWithOwner,url,defaultBranchRef,squashMergeAllowed,mergeCommitAllowed,rebaseMergeAllowed,deleteBranchOnMerge,visibility,viewerPermission"]);
+    const info = await ghJSON(["repo", "view", m[1], "--json", "nameWithOwner,url,defaultBranchRef,squashMergeAllowed,mergeCommitAllowed,rebaseMergeAllowed,deleteBranchOnMerge,autoMergeAllowed,visibility,viewerPermission"]);
     return {
       repo: info.nameWithOwner, url: info.url, defaultBranch: info.defaultBranchRef?.name || "main", visibility: info.visibility,
       methods: [info.squashMergeAllowed && "squash", info.mergeCommitAllowed && "merge", info.rebaseMergeAllowed && "rebase"].filter(Boolean),
       deleteBranchOnMerge: !!info.deleteBranchOnMerge,
+      autoMerge: !!info.autoMergeAllowed, // GitHub's "Allow auto-merge" (Settings → General)
       // Admins may merge past branch protection (unless it also applies to admins: GitHub then refuses and says so).
       canBypass: info.viewerPermission === "ADMIN",
     };
@@ -207,6 +208,7 @@ export async function githubForProject(projectName, repoName, fresh) {
         additions: p.additions, deletions: p.deletions, files: p.changedFiles, updated: p.updatedAt,
         jiraKey: key, jiraUrl: key && site ? `https://${site}/browse/${key}` : null, unresolved: threads[p.number]?.unresolved || 0,
         canUpdate: !!threads[p.number]?.canUpdate || p.mergeStateStatus === "BEHIND",
+        autoMerge: !!p.autoMergeRequest, // already set to merge on its own
       };
     }),
     issues,

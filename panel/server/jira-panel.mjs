@@ -161,17 +161,23 @@ export async function jiraStart(issueKey) {
 }
 
 // The statuses an issue can move to from where it is now (Jira workflows decide which).
-export async function jiraTransitions(issueKey) {
+export async function jiraTransitions(issueKey, project = "") {
   const cfg = jiraConfig();
   if (!cfg) throw new Error(L("common.jira_not_set_up"));
-  return jiraApi.transitions(cfg, issueKey);
+  // The board's columns order the statuses when the team's workflow doesn't: the team's board, else the Jira project's.
+  const key = issueKey.replace(/-\d+$/, "");
+  const boards = await jiraCached(cfg, `/rest/agile/1.0/board?projectKeyOrId=${encodeURIComponent(key)}&maxResults=50`, 600_000).catch(() => ({}));
+  const own = boards.values?.find((b) => b.location?.projectKey === key) || boards.values?.[0];
+  return jiraApi.transitions(cfg, issueKey, [boardFor(project)?.id, own?.id].filter(Boolean));
 }
-export async function jiraTransition(issueKey, id) {
+// By its id, or by the status it goes to (`to`: the "Move to …" button, which names the status, not the way there).
+export async function jiraTransition(issueKey, id, to = "", project = "") {
   const cfg = jiraConfig();
   if (!cfg) throw new Error(L("common.jira_not_set_up"));
-  const t = (await jiraTransitions(issueKey)).find((x) => x.id === id);
+  const list = await jiraTransitions(issueKey, project);
+  const t = id ? list.find((x) => x.id === id) : list.find((x) => x.to === to && !x.skips?.length) || list.find((x) => x.to === to);
   if (!t) throw new Error(L("jira.status_change_no_longer_available"));
-  await jira(cfg, "POST", `/rest/api/3/issue/${issueKey}/transitions`, { transition: { id } });
+  await jira(cfg, "POST", `/rest/api/3/issue/${issueKey}/transitions`, { transition: { id: t.id } });
   jiraCache.clear();
   return { status: t.to, category: t.category };
 }

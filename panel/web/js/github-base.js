@@ -140,3 +140,23 @@ function ghIssueToClaude(project, repo, g, i, btn) {
     await refreshState(); openChat(id); location.hash = id;
   });
 }
+
+// What a merge from the panel ended in, as toast() arguments: merged (and where its Jira ticket went), or left to
+// GitHub's auto-merge after bringing the base in (the repo wants branches up to date), or updated and to merge later.
+function mergeSaid(n, r) {
+  if (r.merged === false) return r.auto ? [L(r.updated ? "github.n_updated_auto_merge" : "github.n_auto_merge", { n }), 8000, "info"] : [L("github.n_updated_merge_later", { n }), 10_000, "warning"];
+  return [L("github.n_merged", { n }) + (r.jiraStatus ? ` · ${r.jiraKey} → ${r.jiraStatus}` : r.jiraError ? ` · Jira: ${r.jiraError}` : r.jiraNote ? ` · ${r.jiraNote}` : ""), r.jiraError || r.jiraNote ? 8000 : 5000, r.jiraError ? "warning" : "success"];
+}
+// GitHub's auto-merge for PR `p` of repo `g`: brings the base in first when the repo wants the branch up to date
+// (`behind`), and GitHub merges it once its checks pass.
+function autoMergeBtn(g, p, project, repo, behind) {
+  const b = el("button", "btn sm" + (behind ? " primary" : "")); b.type = "button";
+  b.append(oct(behind ? "sync" : "git-merge"), document.createTextNode(L(behind ? "github.update_auto_merge" : "github.auto_merge")));
+  const m = g.methods.includes(prefs.merge) ? prefs.merge : g.methods[0];
+  b.title = behind ? L("github.update_auto_merge_title", { b: p.base }) : L("github.auto_merge_title", { m: MERGE_LABEL[m].toLowerCase() });
+  b.onclick = () => ghAction(b, L(behind ? "github.update_auto_merge" : "github.auto_merge"), async () => {
+    const r = await api("/api/gh/merge", { project, repo, number: p.number, method: m, deleteBranch: true, auto: true, jiraKey: p.jiraKey || "" });
+    toast(...mergeSaid(p.number, r)); refreshJira(true);
+  });
+  return b;
+}
