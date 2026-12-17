@@ -98,18 +98,33 @@ function ghPrActs(ctx, p) {
   const update = () => tkButton("pr-update:" + k, "btn sm", "sync", L("common.update_branch"), (b) => ghLock(b, L("common.update_branch"), async () => {
     await api("/api/gh/update-branch", body); done(L("github.n_branch_updated", { n: p.number }));
   }));
+  // A repo admin merges it now, past reviews, checks and "up to date" rules (gh pr merge --admin). Two clicks.
+  const bypass = (method) => {
+    const said = (r) => { const [msg, , kind] = mergeSaid(p.number, r); done(msg, kind !== "success" && kind !== "info"); };
+    const b = armedButton(L("signals.gh_merge_bypass"), L("github.confirm_bypassing_rules"), () => ghLock(b, L("github.merging"), async () => {
+      said(await api("/api/gh/merge", { ...body, method, deleteBranch: true, admin: true, jiraKey }));
+    }), "btn sm danger");
+    b.dataset.k = "pr-bypass:" + k; b.title = L("github.youre_repo_admin_merges_even");
+    return b;
+  };
   if (p.draft) {
     acts.append(tkButton("pr-ready:" + k, "btn sm", "eye", L("github.ready_review"), (b) => ghLock(b, L("github.ready_review"), async () => { await api("/api/gh/ready", body); done(L("github.n_ready_review", { n: p.number })); })));
     if (p.canUpdate && !p.conflicts) acts.append(update());
   } else if (p.gh.methods.length && !p.conflicts && !p.autoMerge) { // set to merge on its own: its tile says so
     const method = p.gh.methods.includes(prefs.merge) ? prefs.merge : p.gh.methods[0];
     const said = (r) => { const [msg, , kind] = mergeSaid(p.number, r); done(msg, kind !== "success" && kind !== "info"); };
-    if (p.behind) {
-      // The repo wants the branch up to date with its base: bring it in, and (if the repo allows) let GitHub merge it after.
-      acts.append(update());
-      if (p.gh.autoMerge) acts.append(tkButton("pr-auto:" + k, "btn sm primary", "git-merge", L("github.update_auto_merge"), (b) => ghLock(b, L("github.update_auto_merge"), async () => {
-        said(await api("/api/gh/merge", { ...body, method, deleteBranch: true, auto: true, jiraKey }));
-      })));
+    // GitHub won't merge it now (behind its base, or blocked by reviews, checks or rules): let GitHub merge it once it can
+    // (auto-merge; behind, the branch is updated first) and, for a repo admin, merge it past the rules right away.
+    if (p.behind || p.mergeState === "BLOCKED") {
+      if (p.behind) acts.append(update());
+      if (p.gh.autoMerge) {
+        const auto = tkButton("pr-auto:" + k, "btn sm primary", "git-merge", L("github.auto_merge"), (b) => ghLock(b, L("github.auto_merge"), async () => {
+          said(await api("/api/gh/merge", { ...body, method, deleteBranch: true, auto: true, jiraKey }));
+        }));
+        auto.title = p.behind ? L("github.update_auto_merge_title", { b: p.base || "main" }) : L("github.auto_merge_title", { m: MERGE_LABEL[method].toLowerCase() });
+        acts.append(auto);
+      }
+      if (p.gh.canBypass) acts.append(bypass(method));
     } else {
       const merge = armedButton(MERGE_LABEL[method], p.ci?.state === "failure" ? L("github.sure_there_red_checks") : L("github.confirm_m", { m: MERGE_LABEL[method].toLowerCase() }), () => ghLock(merge, L("github.merging"), async () => {
         said(await api("/api/gh/merge", { ...body, method, deleteBranch: true, jiraKey }));
@@ -122,7 +137,12 @@ function ghPrActs(ctx, p) {
         said(await api("/api/gh/merge", { ...body, method, deleteBranch: true, auto: true, jiraKey }));
       })));
     }
-  } else if (p.canUpdate && !p.conflicts) acts.append(update());
+  } else {
+    if (p.canUpdate && !p.conflicts) acts.append(update());
+    // Already set to auto-merge, but still blocked: an admin need not wait for it.
+    if (p.autoMerge && !p.conflicts && p.gh.canBypass && p.gh.methods.length && (p.behind || p.mergeState === "BLOCKED"))
+      acts.append(bypass(p.gh.methods.includes(prefs.merge) ? prefs.merge : p.gh.methods[0]));
+  }
   const { fix, menu } = ghPrClaude(ctx, p, k);
   acts.append(...[fix, extLink(p.url + "/files", L("ticket.pr_review"), "btn sm"), menu].filter(Boolean));
   return acts;
