@@ -46,14 +46,15 @@ es.onmessage = (ev) => {
   if (msg.security) {
     const s = msg.security;
     alertUser(L(s.count > 1 ? "alerts.p_n_new_vulnerabilities" : "alerts.p_n_new_vulnerability", { p: s.project, n: s.count }), `${s.top.severity} · ${s.top.package}: ${s.top.summary || ""}`);
-    if (sideChat()?.project === s.project) refreshGh(true);
+    if (ghShows(s.project)) refreshGh(true);
     return;
   }
   if (msg.autoMerged) {
     // GitHub merged a PR left to auto-merge from here: its Jira ticket moved as if merged here.
     const a = msg.autoMerged, j = a.jiraStatus ? ` · ${a.jiraKey} → ${a.jiraStatus}` : a.jiraError ? ` · Jira: ${a.jiraError}` : a.jiraNote ? ` · ${a.jiraNote}` : "";
     alertUser(L("github.n_auto_merged", { n: a.number }) + j, a.repo);
-    if (sideChat()?.project === a.project) { refreshGh(true); refreshJira(true); }
+    if (ghShows(a.project)) refreshGh(true);
+    jiraChanged();
     return;
   }
   if (msg.reviews) {
@@ -73,8 +74,8 @@ es.onmessage = (ev) => {
   if (!chat) return; // something newer than this page
   liveAt.set(chat.id, performance.now());
   const i = state.chats.findIndex((c) => c.id === chat.id);
-  // The task opened a PR or its ticket moved: the Jira and GitHub tabs show it at once.
-  if (i >= 0 && !chat.archived && sideChat()?.project === chat.project && handed(state.chats[i]) !== handed(chat)) { setTimeout(() => { refreshJira(true); refreshGh(true); }); }
+  // The task opened a PR or its ticket moved: the path and its GitHub tab show it at once.
+  if (i >= 0 && !chat.archived && handed(state.chats[i]) !== handed(chat)) setTimeout(() => { jiraChanged(); if (ghShows(chat.project)) refreshGh(true); });
   if (chat.archived) { if (i >= 0) state.chats.splice(i, 1); }
   else if (i >= 0) state.chats[i] = { ...state.chats[i], ...chat }; else state.chats.push(chat);
   const prev = lastStatus[chat.id]; lastStatus[chat.id] = chat.status;
@@ -107,8 +108,7 @@ function updNotif() { $("#notifBtn").hidden = !("Notification" in window) || Not
 updNotif();
 refreshUsage();
 setInterval(refreshUsage, 120_000);
-setInterval(() => sideChat() && refreshJira(), 2 * 60_000);
-setInterval(() => sideChat() && !document.hidden && refreshGh(), 60_000);
+setInterval(() => ghOnScreen() && !document.hidden && refreshGh(), 60_000);
 setInterval(() => { renderSide(); if (current) renderHeader(); }, 30_000);
 // Git moves on its own (Claude, the terminal): read it often while a task works, GitHub once a minute.
 setInterval(() => current?.status === "working" && refreshRepos(false), 10_000);

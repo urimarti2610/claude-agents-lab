@@ -51,10 +51,13 @@ let jiraMove = { key: "", id: "" }; // what is picked and not confirmed yet, kep
 async function issueMoves(i, box, done) { // done: once it has moved
   box.replaceChildren(loading(L("common.loading")));
   let ts;
-  try { ts = (await api("/api/jira/transitions", { key: i.key, project: sideChat()?.project || ticketNow?.project || "" })).transitions; }
+  try { ts = (await api("/api/jira/transitions", { key: i.key, project: ticketNow?.project || sideChat()?.project || "" })).transitions; }
   catch (e) { box.replaceChildren(el("span", "jnote", e.message)); return; }
   const menu = el("div", "jtrans"); menu.setAttribute("role", "group"); menu.setAttribute("aria-label", L("jira_flow.change_status_x", { x: i.key }));
-  const choices = ts.filter((t) => t.to !== i.status).sort((a, b) => statusRank(a.to, a.category) - statusRank(b.to, b.category));
+  // In the order of the team's workflow; one it doesn't know, after those, by category.
+  const steps = (flowMem.get(ticketNow?.project || sideChat()?.project)?.data?.steps || []).map((s) => flowKey(s.name));
+  const rank = (t) => { const n = steps.indexOf(flowKey(t.to)); return n >= 0 ? n : steps.length + ({ new: 0, indeterminate: 1, done: 2 }[t.category] ?? 0); };
+  const choices = ts.filter((t) => t.to !== i.status).sort((a, b) => rank(a) - rank(b));
   const now = el("span", "jstat " + i.category, i.status); now.title = L("jira_flow.current_status");
   menu.append(now);
   if (!choices.length) { menu.append(el("span", "jnote", L("jira_flow.no_other_statuses_available"))); box.replaceChildren(menu); return; }
@@ -77,7 +80,7 @@ async function issueMoves(i, box, done) { // done: once it has moved
   ok.onclick = async () => {
     const t = picked(); if (!t) return;
     ok.disabled = sel.disabled = true;
-    try { const r = await api("/api/jira/transition", { key: i.key, id: t.id }); jiraMove = { key: "", id: "" }; jrMove = null; toast(`${i.key} → ${r.status}`); refreshJira(true); done?.(); }
+    try { const r = await api("/api/jira/transition", { key: i.key, id: t.id }); jiraMove = { key: "", id: "" }; toast(`${i.key} → ${r.status}`); jiraChanged(); done?.(); }
     catch (e) { toast(e.message, 6000, "error"); sel.disabled = false; sync(); }
   };
   const pick = el("div", "jpick"); pick.append(sel, ok);
@@ -93,20 +96,9 @@ async function issueMoves(i, box, done) { // done: once it has moved
   menu.append(arrow, pick, what, skip); sync();
   box.replaceChildren(menu);
 }
-// The status after this one, as the list shows it: the team's workflow, else the board's columns. The server checks
-// that Jira allows it; the button only names it.
-function nextStatusFor(project, i) {
-  if (i.category === "done") return null;
-  const steps = (flowMem.get(project)?.data?.steps || []).filter((s) => s.inJira !== false).map((s) => s.name);
-  for (const order of [steps, jiraOrder]) {
-    const at = order.findIndex((x) => flowKey(x) === flowKey(i.status));
-    if (at >= 0) return order[at + 1] || null;
-  }
-  return null;
-}
 async function moveNext(i, project, to, btn) {
   if (btn) btn.disabled = true;
-  try { const r = await api("/api/jira/transition", { key: i.key, to, project }); toast(`${i.key} → ${r.status}`); refreshJira(true); refreshCamino?.(true); }
+  try { const r = await api("/api/jira/transition", { key: i.key, to, project }); toast(`${i.key} → ${r.status}`); jiraChanged(); }
   catch (e) { toast(e.message, 6000, "error"); if (btn?.isConnected) btn.disabled = false; }
 }
 async function startIssue(i, btn) {
@@ -140,10 +132,10 @@ async function qaIssue(i, btn) {
     await refreshState(); openChat(id); location.hash = id;
   } catch (e) { toast(e.message, 6000, "error"); }
   finally { btn.disabled = false; btn.replaceChildren(...was); }
-  refreshJira(true);
+  jiraChanged();
 }
-// Jira -> its own agent on its own branch (git worktree) -> PR. The merge stays a human click in the GitHub tab.
-// `pending`: the token of a task already on the left ("Crear y dar a Claude"), which then shows how far its copy is.
+// Jira -> its own agent on its own branch (git worktree) -> PR. The merge stays a human click (the ticket or the GitHub tab).
+// `pending`: the token of a task on its way ("Crear y dar a Claude"), which then shows how far its copy is.
 async function giveToClaude(i, btn, pending) {
   const cur = sideChat();
   if (!cur) return;
@@ -165,19 +157,5 @@ async function giveToClaude(i, btn, pending) {
     pendingTasks.delete(pending); // the real one takes its place in the redraw
     await refreshState(); openChat(id); location.hash = id;
   } catch (e) { toast(e.message, 6000, "error"); }
-  refreshJira(true);
+  jiraChanged();
 }
-document.querySelectorAll("#jira .jscope[data-view]").forEach((b) => b.onclick = () => {
-  jiraSprint = b.dataset.view === "sprint"; jiraOpenCat = b.dataset.view === "done" ? "done" : "";
-  localStorage.setItem("panelJiraSprint", jiraSprint ? "1" : "0"); localStorage.setItem("panelJiraOpenCat", jiraOpenCat); refreshJira();
-});
-$("#jiraMine").onclick = () => { jiraScope = jiraScope === "mine" ? "open" : "mine"; localStorage.setItem("panelJiraScope", jiraScope); refreshJira(); };
-$("#jiraRefresh").onclick = () => refreshJira(true);
-// Search as you type (Jira is asked once you stop for a moment); Esc clears it.
-$("#jiraQ").addEventListener("input", (e) => { clearTimeout(jiraQTimer); jiraQTimer = setTimeout(() => { if (jiraQ !== e.target.value) { jiraQ = e.target.value; refreshJira(); } }, 400); });
-$("#jiraQ").addEventListener("keydown", (e) => {
-  if (e.key === "Enter") { clearTimeout(jiraQTimer); jiraQ = e.target.value; refreshJira(); }
-  if (e.key === "Escape" && e.target.value) { e.preventDefault(); e.stopPropagation(); e.target.value = ""; clearTimeout(jiraQTimer); jiraQ = ""; refreshJira(); }
-});
-$("#jiraEpic").onchange = (e) => { if (e.target.value) jiraEpics.set(jiraFor, e.target.value); else jiraEpics.delete(jiraFor); refreshJira(); };
-

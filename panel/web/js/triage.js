@@ -21,7 +21,7 @@ $("#pBoard").onchange = async (e) => {
   catch (err) { toast(err.message, 6000, "error"); }
   $("#pBoardOpen").hidden = !state.teamBoard;
 };
-$("#pBoardOpen").onclick = () => { $("#prefsDlg").close(); openTriage(jiraFor || state.projects[0]?.name || ""); };
+$("#pBoardOpen").onclick = () => { $("#prefsDlg").close(); openTriage(cm.project || state.projects[0]?.name || ""); };
 function openTriage(project) {
   triProject = project; triData = null;
   $("#triBody").replaceChildren(loading(L("common.loading")));
@@ -110,7 +110,7 @@ function triRow(i, d) {
 }
 $("#triRefresh").onclick = () => loadTriage(true);
 $("#triClaude").onclick = async () => {
-  const b = $("#triClaude"), project = triProject || jiraFor || state.projects[0]?.name;
+  const b = $("#triClaude"), project = triProject || cm.project || state.projects[0]?.name;
   if (!project) return toast(L("triage.open_project_first"), 4000, "warning");
   b.disabled = true;
   try {

@@ -50,9 +50,8 @@ function cmtReorder() {
   const jira = sig("jira"), pr = sig("pr");
   if (jira !== cmtSig.jira) {
     if (pageNow.name === "camino") renderCamino();
-    if (sideChat() && document.querySelector("#jiraBody .jissue")) refreshJira();
   }
-  if (pr !== cmtSig.pr && sideChat() && document.querySelector("#ghBody .gpr")) refreshGh();
+  if (pr !== cmtSig.pr && ghOnScreen() && document.querySelector("#ghBody .gpr")) refreshGh();
   cmtSig = { jira, pr };
 }
 // `list`: also redraw the dialog's list (not while you are writing in it: only its counters change then).

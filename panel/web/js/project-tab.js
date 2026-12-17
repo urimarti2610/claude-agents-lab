@@ -182,7 +182,6 @@ const pvSections = {
         toast(L("common.x_created", { x: made.key }));
         sum.value = ""; desc.value = ""; pvDraft.summary = pvDraft.description = "";
         refreshCamino(true);
-        if (jiraFor === project) refreshJira(true);
       } catch (e) { toast(e.message, 6000, "error"); }
       finally { go.disabled = false; }
     };

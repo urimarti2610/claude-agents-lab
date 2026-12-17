@@ -254,7 +254,7 @@ function cxJiraForm(project, projects) {
   no.onclick = () => cxSetForm(project, "jira", null);
   ok.onclick = async () => {
     ok.disabled = sel.disabled = true;
-    try { await api("/api/jira/link", { project, key: sel.value }); toast(`${project} → ${sel.value}`, "success"); cxForm = null; await refreshState(); await loadCtxTab(project); refreshJira(true); }
+    try { await api("/api/jira/link", { project, key: sel.value }); toast(`${project} → ${sel.value}`, "success"); cxForm = null; await refreshState(); await loadCtxTab(project); jiraChanged(); }
     catch (e) { toast(e.message, 6000, "error"); ok.disabled = sel.disabled = false; }
   };
   box.append(sel, ok, no);

@@ -5,9 +5,10 @@ const cm = {
   data: new Map(), errors: new Map(), busy: false, at: 0, seq: 0, // project -> /api/camino's answer; when they were read
   tab: "mio", project: sessionStorage.getItem("cmProject") || "", stage: "", q: "", more: new Set(),
   open: JSON.parse(sessionStorage.getItem("cmOpen") || "null"), // { project, key } of the ticket on screen
-  role: "", how: "", howData: new Map(), howKey: "", howFresh: false, // the project whose status is shown when no ticket is
+  role: "", how: "", howData: new Map(), howKey: "", howFresh: false, // the project whose status the Proyecto tab shows
+  gh: sessionStorage.getItem("cmGh") || "", ghKey: "", was: "", landed: false, // the project the GitHub tab shows, and the tab shown last
 };
-const CM_TABS = ["mio", "todo", "normas", "tareas"], CM_STUCK = 3, CM_ROWS = 8, CM_FRESH = 120_000;
+const CM_TABS = ["mio", "todo", "proyecto", "github", "normas", "tareas"], CM_STUCK = 3, CM_ROWS = 8, CM_FRESH = 120_000;
 const CM_FLOW = { none: "camino.flow_none", missing: "camino.flow_missing", other: "camino.flow_other" };
 const cmFold = JSON.parse(localStorage.getItem("panelCmFold") || "{}"); // group -> open, once you fold or unfold it
 const cmManager = () => !["dev", "qa", "pm"].includes(state.role); // sees the whole path
@@ -47,7 +48,7 @@ function goCamino({ tab, project, ticket } = {}) {
   if (ticket) {
     const p = project || cmAll().find((t) => t.key === ticket)?.project;
     if (p) { if (cm.project && cm.project !== p) cmPick(p); cm.open = { project: p, key: ticket }; cm.tab = "mio"; }
-  } else if (tab) cm.tab = CM_TABS.includes(tab) ? tab : "mio";
+  } else if (tab) cm.tab = cmTabOk(tab) ? tab : "mio";
   cmKeep();
   if (pageNow.name !== "camino") goPage("camino"); else renderCamino();
   if (!ticket) return;
@@ -176,15 +177,20 @@ function renderCamino() {
   cmDrawStrip();
   $("#cmNew").hidden = !cmShown().length;
   cmDrawPaths();
+  // Solo, with no project in Jira yet: its tasks are what there is.
+  if (!cm.landed) { cm.landed = true; if (state.role === "solo" && !linked.length && cm.tab === "mio" && !cm.open) cm.tab = "tareas"; }
+  $("#cmTab-github").hidden = state.role === "pm"; // product sees nothing of GitHub
+  if (!cmTabOk(cm.tab)) cm.tab = "mio";
+  if (cm.tab !== cm.was) { if (cm.tab === "github") cm.ghKey = ""; cm.was = cm.tab; } // the GitHub tab reads GitHub again each time it opens
   for (const b of $("#cmTabs").children) { const on = b.dataset.tab === cm.tab; b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1; $("#" + b.getAttribute("aria-controls")).hidden = !on; }
-  // On a phone the four don't fit: the open one is brought into view.
+  // On a phone they don't all fit: the open one is brought into view.
   const bar = $("#cmTabs"), on = $("#cmTab-" + cm.tab);
   if (bar.dataset.on !== cm.tab) { bar.dataset.on = cm.tab; bar.scrollLeft = on.offsetLeft - bar.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2; }
   tdText($("#cmTab-mio"), L(cmManager() ? "camino.what_matters" : "camino.my_stretch"));
   tdText($("#cmTaskN"), String(state.chats.filter((c) => !cm.project || c.project === cm.project).length));
   cmDrawNotes();
   if (cm.tab !== "mio") closeTicket();
-  ({ mio: cmDrawMine, todo: cmDrawAll, normas: cmDrawNorms, tareas: cmDrawTasks })[cm.tab]();
+  ({ mio: cmDrawMine, todo: cmDrawAll, proyecto: cmDrawHow, github: cmDrawGh, normas: cmDrawNorms, tareas: cmDrawTasks })[cm.tab]();
 }
 // With more than one project, a tab each, and how its tasks are: what finished or waits elsewhere is in sight from here.
 function cmDrawStrip() {
@@ -284,16 +290,27 @@ function cmDrawMine() {
   $("#cmOnly").hidden = !cmShown().some((p) => cm.data.get(p)?.sprint); $("#cmOnly").setAttribute("aria-pressed", String(cmOnly() !== "0"));
   const t = cm.open && (cm.data.get(cm.open.project)?.tickets || []).find((x) => x.key === cm.open.key), wait = cm.open && !t && !cm.data.has(cm.open.project) && cm.busy;
   if (cm.open && !t && !wait && !cm.busy) { toast(L("camino.ticket_gone", { k: cm.open.key }), 4000, "info"); cm.open = null; cmKeep(); }
-  $("#cmMio").classList.toggle("opened", !!cm.open); $("#cmBack").hidden = $("#cmTicket").hidden = !cm.open; $("#cmHow").hidden = !!cm.open;
+  $("#cmMio").classList.toggle("opened", !!cm.open); $("#cmBack").hidden = $("#cmTicket").hidden = !cm.open; $("#cmPickOne").hidden = !!cm.open;
   if (wait) return void $("#cmTicket").replaceChildren(loading(L("common.loading")));
   if (t) return renderTicket($("#cmTicket"), t, cm.data.get(t.project));
-  closeTicket(); $("#cmTicket").replaceChildren(); cmDrawHow();
+  closeTicket(); $("#cmTicket").replaceChildren(); cmDrawPickOne();
+}
+// No ticket open: what to do here. Without Jira, the way to it.
+function cmDrawPickOne() {
+  const names = cmLinked(), k = names.length ? `pick:${LANG}` : `none:${cm.project}:${!!jiraStatus.configured}:${LANG}`;
+  if ($("#cmPickOne").dataset.k === k) return;
+  $("#cmPickOne").dataset.k = k;
+  if (!names.length) return void $("#cmPickOne").replaceChildren(cmNoJira(cm.project));
+  const box = el("div", "cm-pick"), go = tdButton("btn", L("camino.see_project")); go.prepend(oct("graph"));
+  go.onclick = () => goCamino({ tab: "proyecto" });
+  box.append(oct("tasklist"), el("h2", null, L("camino.pick_ticket")), el("p", null, L("camino.pick_ticket_help")), go);
+  $("#cmPickOne").replaceChildren(box);
 }
 
-// ---- how the project is doing: what the Proyecto tab has, in each role's order, while no ticket is open ----
-function cmProjectSelect(names, on, label) {
+// ---- the Proyecto tab: how the project is doing, in each role's order ----
+function cmProjectSelect(names, on, label, set = (v) => { cm.how = v; }) {
   const f = el("label", "cm-for"), s = el("select", "input"); s.dataset.k = "how";
-  s.append(...names.map((n) => new Option(n, n))); s.value = on; s.onchange = () => { cm.how = s.value; renderCamino(); };
+  s.append(...names.map((n) => new Option(n, n))); s.value = on; s.onchange = () => { set(s.value); renderCamino(); };
   f.append(el("span", null, label), s); return f;
 }
 function cmHowProject(names) {
@@ -306,10 +323,13 @@ async function cmReadHow(project) {
   const was = cm.howData.get(project);
   if (was?.busy || (was && Date.now() - was.at < CM_FRESH)) return;
   cm.howData.set(project, { ...was, busy: true, at: was?.at || 0 });
-  // Neither a DEV (it is in the GitHub tab) nor product needs the PRs here.
+  // Neither a DEV (it is in the GitHub tab) nor product needs the PRs here; QA only needs Jira's overview.
   let d, error = "";
-  const fresh = cm.howFresh; cm.howFresh = false;
-  try { d = await api(`/api/estado?project=${encodeURIComponent(project)}${["dev", "pm"].includes(state.role) ? "&light=1" : ""}${fresh ? "&fresh=1" : ""}`); } catch (e) { error = e.message; }
+  const fresh = cm.howFresh, q = `?project=${encodeURIComponent(project)}${fresh ? "&fresh=1" : ""}`; cm.howFresh = false;
+  try {
+    if (state.role !== "qa") d = await api("/api/estado" + q + (["dev", "pm"].includes(state.role) ? "&light=1" : ""));
+    else { const o = await api("/api/jira/overview" + q); d = { project, at: Date.now(), jira: { configured: o.configured, linked: o.linked }, overview: o.configured && o.linked ? o : null }; }
+  } catch (e) { error = e.message; }
   cm.howData.set(project, { data: d || was?.data, error, at: Date.now() });
   if (pageNow.name === "camino") renderCamino();
 }
@@ -323,7 +343,7 @@ function cmDrawHow() {
   }
   void cmReadHow(project);
   const h = cm.howData.get(project), d = h?.data, key = `${project}:${state.role}:${d?.at}:${h?.error}:${cm.project}:${!!state.sharedDocs?.[project]}`;
-  // These sections act on proProject, as in the Proyecto tab, and a task opened meanwhile leaves its own there: also when
+  // These sections act on proProject (project-tab.js), and a task opened meanwhile may leave its own there: also when
   // they stay as they are.
   proOn(project);
   if (cm.howKey === key) return;
@@ -393,8 +413,31 @@ function cmDrawNorms() {
   pjDraw($("#cmNormasFor"), JSON.stringify([names, project, cm.project]), () => (cm.project || names.length < 2 ? [] : [cmProjectSelect(names, project, L("camino.norms_of"))]));
   if (project) renderNormas($("#cmNormasBox"), project, cm.data.get(project) || null);
 }
-const cmPanels = new Map(); // project -> its panel, the same one as on "All my projects" (todos.js)
+// ---- the GitHub tab: the project's repo, as github.js and gh-tab.js draw it, whatever task is open ----
+const cmTabOk = (t) => CM_TABS.includes(t) && !(t === "github" && state.role === "pm");
+function cmGhProject() {
+  const names = stripProjects();
+  if (cm.project) return cm.project;
+  if (!names.includes(cm.gh)) cm.gh = names.includes(cm.how) ? cm.how : names[0] || "";
+  return cm.gh;
+}
+const ghOnScreen = () => pageNow.name === "camino" && cm.tab === "github" && state.role !== "pm";
+const ghShows = (project) => ghOnScreen() && cmGhProject() === project;
+function cmDrawGh() {
+  const names = stripProjects(), project = cmGhProject();
+  pjDraw($("#cmGhFor"), JSON.stringify([names, project, cm.project]), () => (cm.project || names.length < 2 ? [] : [cmProjectSelect(names, project, L("camino.github_of"), (v) => { cm.gh = v; sessionStorage.setItem("cmGh", v); })]));
+  if (!project) { cm.ghKey = ""; return void $("#ghBody").replaceChildren(el("p", "cm-none", L("todos.empty"))); }
+  if (cm.ghKey !== project) { cm.ghKey = project; void refreshGh(); }
+}
+
+const cmPanels = new Map(); // project -> its panel, with its tasks (todos.js)
 function cmDrawTasks() {
+  // No project yet: where to start.
+  if (!state.projects.length) {
+    if ($("#cmGrid .td-empty")) return;
+    const box = el("div", "td-empty"), go = tdButton("btn primary", L("todos.choose_folder")); go.onclick = () => openSetup();
+    box.append(el("h2", null, L("todos.empty")), el("p", null, L("todos.empty_help")), go); return void $("#cmGrid").replaceChildren(box);
+  }
   $("#cmArch").hidden = !state.archivedCount; tdText($("#cmArchLbl"), L("left_panel.archived_n", { n: state.archivedCount || 0 }));
   const list = state.projects.filter((p) => !cm.project || p.name === cm.project).sort((a, b) => byName(a.name, b.name));
   tdFill($("#cmGrid"), list.map((p) => { if (!cmPanels.has(p.name)) cmPanels.set(p.name, tdPanel(p.name)); tdPaint(cmPanels.get(p.name), p); return cmPanels.get(p.name).box; }));
@@ -406,9 +449,9 @@ function cmDrawTasks() {
 $("#cmTabs").onclick = (e) => { const b = e.target.closest("[role=tab]"); if (b) { cm.tab = b.dataset.tab; renderCamino(); } };
 $("#cmTabs").onkeydown = (e) => {
   const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!d) return;
-  e.preventDefault(); cm.tab = CM_TABS[(CM_TABS.indexOf(cm.tab) + d + CM_TABS.length) % CM_TABS.length]; renderCamino(); $("#cmTab-" + cm.tab).focus();
+  e.preventDefault(); const tabs = CM_TABS.filter(cmTabOk); cm.tab = tabs[(tabs.indexOf(cm.tab) + d + tabs.length) % tabs.length]; renderCamino(); $("#cmTab-" + cm.tab).focus();
 };
-$("#cmRefresh").onclick = () => refreshCamino(true);
+$("#cmRefresh").onclick = () => { refreshCamino(true); if (ghOnScreen()) refreshGh(true); };
 $("#cmBack").onclick = () => { const k = cm.open && `t:${cm.open.project}:${cm.open.key}`; cmClose(); $("#cmList").querySelector(`[data-k="${CSS.escape(k)}"]`)?.focus(); };
 $("#cmQ").oninput = (e) => { cm.q = e.target.value; renderCamino(); };
 $("#cmOnly").onclick = () => { localStorage.setItem("panelCmOnly", cmOnly() === "0" ? "1" : "0"); renderCamino(); };
@@ -416,7 +459,7 @@ $("#cmArch").onclick = () => openArchived();
 $("#cmImport").onclick = () => { openNew(); $("#dtImport").click(); };
 // The form is the Proyecto tab's: in sight, with its title ready to write.
 $("#cmNew").onclick = async () => {
-  cm.tab = "mio"; cm.stage = ""; if (cm.open) cmClose(); else renderCamino();
+  cm.tab = "proyecto"; cm.stage = ""; if (cm.open) cmClose(); else renderCamino();
   const form = () => $("#cmHow .pvform");
   for (let i = 0; i < 50 && !form(); i++) await new Promise((r) => setTimeout(r, 100));
   const f = form(); if (!f) return;

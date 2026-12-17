@@ -21,7 +21,7 @@ function closeTab(name) {
   const here = pageNow.name === "proyecto" && pageNow.project === name, strip = pageNow.name === "camino" ? "#cmStrip" : "#strip";
   closedTabs.add(name); saveClosedTabs();
   if (cm.project === name) { if (pageNow.name === "camino") cmPickTab(""); else cmPick(""); }
-  if (here) return void goPage(HOME_PAGE[state.role] || "camino");
+  if (here) return void goPage("camino");
   renderPages();
   $(strip).querySelector("button")?.focus({ preventScroll: true }); // the button that had it is gone
 }
@@ -71,8 +71,8 @@ function renderStrip(box) {
   const others = state.chats.filter((c) => c.status === "waiting" && c.id !== current?.id).length;
   const hint = (keys.nextWaiting || []).map(showCombo).join(" · ");
   pjDraw(box, JSON.stringify([list, others, hint, state.role]), () => {
-    const row = el("div", "pj-scroll"), home = HOME_PAGE[state.role] || "camino";
-    row.append(pjButton("home", "pj-one", [oct("tasklist"), el("span", null, L(home === "todos" ? "proyecto.all" : "camino.title"))], () => goPage(home)));
+    const row = el("div", "pj-scroll");
+    row.append(pjButton("home", "pj-one", [oct("tasklist"), el("span", null, L("camino.title"))], () => goPage("camino")));
     for (const p of list) row.append(pjProject(p, () => { if (!p.on) openFromStrip(p.name); }));
     if (!others) return [row];
     const next = pjButton("next", "btn pj-next", [oct("alert-fill", "st-waiting"), el("span", "lbl", L("proyecto.next_waiting")), el("span", "counter num", String(others))], openNextWaiting);

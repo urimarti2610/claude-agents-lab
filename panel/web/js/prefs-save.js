@@ -30,5 +30,3 @@ $("#pSave").onclick = async () => {
   if ($("#pLang").value !== LANG) { localStorage.setItem("panelLang", $("#pLang").value); location.reload(); return; }
   toast(L("preferences.preferences_saved")); renderSide();
 };
-}
-

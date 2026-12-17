@@ -181,7 +181,21 @@ function tkView(v) {
   const show = tkWide.matches && !tkBeside() && tkShow(v), bar = tkFocus ? tkPager(v) : where;
   if (show) bar.append(show);
   bar.append(focus);
-  return [tkFocus && bar, head, tkKnows(v), tkSteps(v, at)].filter(Boolean);
+  return [tkFocus && bar, head, tkDesc(v), tkKnows(v), tkSteps(v, at)].filter(Boolean);
+}
+// What the ticket asks, as Jira has it: open unless you folded it (remembered for every ticket). Read with the ticket's PRs.
+let tkDescOpen = localStorage.getItem("panelTkDesc") !== "0";
+function tkDesc({ project, ticket }) {
+  const r = tkPrData(project, ticket.key), d = el("details", "tk-desc"), s = el("summary");
+  s.dataset.k = "desc"; s.append(oct("chevron-right", "tk-talk-chev"), oct("file"), el("span", null, L("common.description")));
+  d.open = tkDescOpen; d.append(s);
+  d.addEventListener("toggle", () => { tkDescOpen = d.open; localStorage.setItem("panelTkDesc", d.open ? "1" : "0"); });
+  const body = el("div", "tk-desc-body");
+  if (!r) body.append(el("p", "tk-quiet", L("common.loading")));
+  else if (r.description) body.append(renderMarkdown(r.description));
+  else body.append(el("p", "tk-quiet", L(r.error ? "ticket.desc_error" : "ticket.no_description")));
+  d.append(body);
+  return d;
 }
 // With the conversation hidden, the way back to it, which says when Claude is waiting there.
 function tkShow(v) {

@@ -1,6 +1,6 @@
 // ---------- the repo bar: where this task works, at a glance ----------
 // In a workspace a task can change several repos: one card each, with its branch, its PR and its quality standards.
-// The repo in view (the outlined card) decides what the GitHub tab, Calidad and the standards dialog show. It is the one
+// The repo in view (the outlined card) decides what Calidad and the standards dialog show. It is the one
 // Claude is working in; you can pick another, and with nothing done yet it is the last one you picked in that project.
 let repoData = null, repoDataFor = "", repoSeq = 0;
 const lastRepo = (project) => localStorage.getItem("panelGhRepo:" + project) || "";
@@ -42,7 +42,7 @@ function selectRepo(name) {
 }
 // Another repo in view: by hand, or because Claude moved to it.
 function repoChanged() {
-  renderRepoBar(); refreshRepos(); refreshGh();
+  renderRepoBar(); refreshRepos();
   if (current) renderQuality(current); else if (projView) renderProjectQuality(projView);
 }
 // Items checked before the panel told repos apart have none: they are the task's own repo's.
@@ -108,7 +108,7 @@ function renderRepoBar() {
     if (x.changes) g.append(el("small", "chg", "●" + x.changes));
     if (x.github) {
       const p = repoPr(x);
-      part(card, "rpr " + p.cls, "pr", p.title, () => { if (d.workspace && x.name !== seen) selectRepo(x.name); if (ticketHolds()) return void tkWhole((id) => tdGithub(c.project, "", id)); if ($("#panelBtn").getAttribute("aria-pressed") === "false") $("#panelBtn").click(); setSbTab("gh"); },
+      part(card, "rpr " + p.cls, "pr", p.title, () => { if (d.workspace && x.name !== seen) selectRepo(x.name); if (ticketHolds()) closeTicket(false); tdGithub(c.project, d.workspace ? x.name : ""); },
         ...[oct(p.icon), document.createTextNode(p.text + (p.say ? " " + p.say : "")), p.mark && oct(p.mark)].filter(Boolean));
     }
     const t = !c.pseudo && tallyOf(repoItems(c, d.workspace ? x.name : ""), c.quality?.running);

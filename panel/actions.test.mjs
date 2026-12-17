@@ -98,7 +98,6 @@ const BEFORE = `
 /api/jira/link
 /api/jira/overview
 /api/jira/qa
-/api/jira/ready
 /api/jira/start
 /api/jira/status
 /api/jira/ticket
@@ -117,7 +116,6 @@ const BEFORE = `
 /api/projects/quality/*
 /api/projects/quality/trust
 /api/purge-worktrees
-/api/qa/setup
 /api/repos
 /api/restart
 /api/reviews
@@ -142,6 +140,8 @@ const BEFORE = `
 /api/usage
 `.trim().split("\n");
 
+// Gone on purpose with the Jira tab inside a task (feat/unify-views): the QA list's "ready to test" lights (/api/jira/ready)
+// and its Playwright buttons (/api/qa/setup). A ticket in the path still reads /api/jira/ticket, and "Probar con Claude" /api/jira/qa.
 test("the page still calls every route it called before the redesign", () => {
   const now = new Set(fs.readdirSync(DIR).flatMap((f) => called(fs.readFileSync(path.join(DIR, f), "utf8"))));
   assert.deepEqual(BEFORE.filter((r) => !now.has(r)), []);

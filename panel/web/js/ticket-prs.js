@@ -164,7 +164,55 @@ function tkPrActs(v, p) {
       })));
     }
   }
+  acts.append(...tkPrClaude(v, p));
   acts.append(extLink(p.url + "/files", L("ticket.pr_review"), "btn sm"));
   return acts;
+}
+
+// ---- what a Claude task, Copilot or a close does with a PR: the same as the GitHub tab, from the ticket ----
+// The task working on its branch in this project, if there is one: the comments go to it instead of a new one.
+const tkPrTask = (project, p) => state.chats.find((c) => c.project === project && !c.archived && (c.worktree?.branch === p.branch || c.branch === p.branch)) || null;
+function tkPrClaude(v, p) {
+  const { project, ticket } = v, repo = p.gh.folder, k = `${p.repo}#${p.number}`, name = "#" + p.number, base = p.base || "main";
+  const source = `gh:${p.repo}#${p.number}`, ci = p.ci || {}, changes = p.changesBy?.length || p.review === "CHANGES_REQUESTED";
+  const why = [ci.fail && L("github.checks_x_failing_see_gh", { x: (ci.failed || []).join(", "), n: p.number }), p.conflicts && L("github.conflicts_b", { b: base }),
+    p.behind && L("github.behind_b", { b: base }), changes && L("github.changes_requested_review_see_gh", { n: p.number })].filter(Boolean).join("; ");
+  const fix = why && tkButton("pr-fix:" + k, "btn sm" + (ci.fail || p.conflicts ? " primary" : ""), "sparkle-fill", L("common.fix"), (b) =>
+    ghFixTask(project, repo, b, L("github.fix_pr_n_t", { n: p.number, t: p.title }), L("github.pr_n_b_repo_cant", { n: p.number, b: p.branch, repo: p.repo, why }), [source]));
+  if (fix) fix.title = L("github.opens_new_task_separate_copy");
+  // Its unresolved review threads: to the task on its branch, or to a new one in its own copy.
+  const answer = (p.comments || changes) && tkButton("pr-answer:" + k, "", "comment-discussion", L("github.address_comments"), async (b) => {
+    b.disabled = true;
+    let d;
+    try { d = await api(`/api/gh/pr?project=${encodeURIComponent(project)}&repo=${encodeURIComponent(repo)}&number=${p.number}`); }
+    catch (e) { toast(e.message, 6000, "error"); b.disabled = false; return; }
+    if (!d.threads.length) { toast(L("github.no_unresolved_comments_left")); b.disabled = false; return; }
+    const msg = L("github.unresolved_review_comments_pr_n", { n: p.number, b: p.branch, repo: p.repo, threads: threadsText(d.threads) }), own = tkPrTask(project, p);
+    if (own) {
+      try { await api(`/api/chats/${own.id}/send`, { text: msg }); toast(L("copilot.sent_x", { x: own.title || L("copilot.task") })); tkTalk(own.id, true); }
+      catch (e) { toast(e.message, 6000, "error"); }
+      b.disabled = false; return;
+    }
+    b.disabled = false;
+    ghFixTask(project, repo, b, L("github.pr_n_comments_t", { n: p.number, t: p.title }), msg + "\n\n" + L("github.folder_separate_copy_switch_prs", { n: p.number, b: p.branch }), [source]);
+  });
+  if (answer) answer.title = L("github.sends_unresolved_review_comments_task");
+  const review = tkButton("pr-review:" + k, "", "eye", L("signals.gh_review"), (b) => ghLock(b, L("github.creating_task"), async () => {
+    const line = `- #${p.number} "${p.title}" (${p.branch} → ${base})${p.draft ? L("github_bulk.draft_2") : ""} [Jira ${ticket.key}] ${p.url}`;
+    const { id } = await api("/api/chats", { project, repo: state.projects.find((x) => x.name === project)?.workspace ? repo : "", title: L("github_bulk.review_nums", { nums: name }).slice(0, 80),
+      text: L("github_bulk.review_these_prs_repo_lines", { repo: p.repo, lines: line }), sources: [source], mode: "default", worktree: false });
+    toast(L("common.task_created")); await refreshState(); openChat(id); location.hash = id;
+  }));
+  const copilot = !p.draft && tkButton("pr-copilot:" + k, "", "person", L("signals.gh_copilot"), (b) => ghLock(b, L("copilot.requesting"), async () => {
+    copilotSt.set(p.repo + name, await api("/api/gh/copilot-review", { project, repo, number: p.number }));
+    toast(L("copilot.copilot_review_requested_n", { n: p.number }));
+  }));
+  const close = bulkButton(L("signals.gh_close"), "x", (b) => ghLock(b, L("signals.gh_close"), async () => {
+    await api("/api/gh/close", { project, repo, number: p.number }); toast(L("signals.gh_closed", { n: p.number })); tkPrData(project, ticket.key, true);
+  }), { danger: true, confirm: L("signals.gh_close_sure", { n: p.number }) });
+  close.dataset.k = "pr-close:" + k;
+  // The fix in sight when something stops it; the rest in "···", as in the GitHub tab.
+  const menu = ghActs(null, [answer && [answer], [review], copilot && [copilot, true], [close, true]], name);
+  return [fix, menu].filter(Boolean);
 }
 

@@ -1,15 +1,11 @@
 // Workspace: which repo the box shows. Follows the task's repo unless picked by hand; at the root, the last one picked.
 let ghRepoName = "";
-// The GitHub tab is always shown: "loading" (greyed, spinner) on a first load, "off" (greyed, why in its tooltip)
-// with no repo or an error, "ready" otherwise. Background refreshes of the same repo leave it as it is.
-function ghTabState(st, why) {
-  const t = $("#sbtGh");
-  t.disabled = st !== "ready";
-  t.classList.toggle("loading", st === "loading");
-  t.setAttribute("aria-busy", String(st === "loading"));
-  t.title = st === "loading" ? L("github.loading_github") : st === "off" ? why : "";
-  if (st !== "ready") $("#cntGh").hidden = true;
-}
+// The path's GitHub tab (camino.js) shows one project: the one picked in the strip, or the one chosen in the tab. It reads the
+// repo on its own, whatever task is open. The tab's counter says how many PRs are open, and why in its tooltip.
+function ghChat() { const p = cmGhProject(); return p ? { id: "project:" + p, project: p, repo: "", pseudo: true } : null; }
+function ghTabState(st) { if (st !== "ready") $("#cntGh").hidden = true; }
+// Another repo of a workspace, picked in the tab: remembered for that project (the repo bar of its tasks starts there too).
+function ghPickRepo(name) { const c = ghChat(); if (!c) return; localStorage.setItem("panelGhRepo:" + c.project, name); refreshGh(); }
 // Resolves once the list on screen is up to date, also when a newer refresh overtakes this one.
 let ghLast = null;
 async function refreshGh(fresh) {
@@ -17,11 +13,11 @@ async function refreshGh(fresh) {
   for (await run; run !== ghLast; await run) run = ghLast;
 }
 async function loadGh(fresh) {
-  const cur = sideChat();
+  const cur = ghChat();
   if (!cur || state.role === "pm") return; // product sees nothing of GitHub
   const project = cur.project, seq = ++ghSeq;
   const want = ghWant(cur);
-  const pages = ghPages(), key = project + "\n" + want + (pages ? "\npage" : "");
+  const key = project + "\n" + want;
   const box = $("#ghBody");
   if (ghFor !== key) { box.replaceChildren(loading(L("common.loading"))); ghTabState("loading"); }
   ghFor = key;
@@ -38,16 +34,16 @@ async function loadGh(fresh) {
   const repo = ghRepoName;
   renderGhRepos(cur, project, g.repos || []);
   const has = !!g.repo;
-  ghTabState(has ? "ready" : "off", g.error || L("github.project_no_github_repo"));
+  ghTabState(has ? "ready" : "off");
   // Loading GitHub never switches tabs: the GitHub tab only opens when you click it.
-  if (!has && !g.error) { if (sbTab === "gh") setSbTab("det", false); return; }
+  if (!has && !g.error) { box.replaceChildren(el("div", "jnote", L("github.project_no_github_repo"))); ghShown = key; return; }
   if (g.error) { const n = el("div", "jnote", g.error); box.replaceChildren(n); n.style.display = "flex"; n.style.alignItems = "center"; n.append(ghRefresh); return; }
   const alerts = g.security?.alerts || [];
   const failing = g.prs.filter((p) => p.checks.fail).length;
   $("#cntGh").hidden = false; $("#cntGh").textContent = String(g.prs.length);
   $("#cntGh").title = L("github.n_open_prs", { n: g.prs.length }) + (failing ? L("github.n_red_checks", { n: failing }) : "") + (g.issues?.length ? L("github.n_open_issues", { n: g.issues.length }) : "") + (g.security?.code?.alerts?.length || g.security?.secrets?.alerts?.length || alerts.length ? L("github.n_security_alerts", { n: alerts.length + (g.security?.code?.alerts?.length || 0) + (g.security?.secrets?.alerts?.length || 0) }) : "");
 
-  if (pages) g.prs = ghByNeed(g.prs);
+  g.prs = ghByNeed(g.prs);
   g.prs = cmtFirst(g.prs, (p) => `gh:${g.repo}#${p.number}`); // new comments on it: first
   // Pull requests
   if (prSelFor !== ghFor) { prSel.clear(); prSelFor = ghFor; prPicking = false; }
@@ -85,7 +81,7 @@ async function loadGh(fresh) {
     const btns = el("div", "gbtns"), acts = {}; // acts: the same buttons by name, for the project page (gh-tab.js)
     // Blocked by branch protection, but an admin can merge anyway (gh pr merge --admin).
     const bypass = p.state === "BLOCKED" && g.canBypass;
-    const label = bypass ? L(pages ? "signals.gh_merge_bypass" : "github.merge_bypass") : pages ? L("signals.gh_merge") : "Merge";
+    const label = bypass ? L("signals.gh_merge_bypass") : L("signals.gh_merge");
     // GitHub's "Update branch": shown whenever the PR is behind its base and you can push to it.
     const updateBtn = () => {
       const upd = el("button", "btn sm"); upd.type = "button"; upd.append(oct("sync"), document.createTextNode(L("common.update_branch")));
@@ -123,7 +119,7 @@ async function loadGh(fresh) {
         return ghAction(merge, L("github.merging"), async () => {
           const r = await api("/api/gh/merge", { project, repo, number: p.number, method: sel.value, deleteBranch: true, admin: bypass, jiraKey: p.jiraKey || "" });
           toast(...mergeSaid(p.number, r));
-          refreshJira(true);
+          jiraChanged();
         });
       };
       const split = el("span", "gsplit"); split.append(acts.method = sel, acts.merge = merge); // the method and its button read as one control
@@ -204,11 +200,10 @@ async function loadGh(fresh) {
     };
     // Copilot review: only on this task's PR, where its comments have a task to go to.
     // It loads later than the rest, so it goes under the buttons: showing up must not move them.
-    const copTask = pages ? ghCopilotTask(g, p, myBranch, prTask) : p.branch === myBranch && chatForBranch(p.branch);
+    const copTask = ghCopilotTask(g, p, myBranch, prTask);
     const cop = copTask ? copilotBlock(project, repo, g, p, copTask) : null;
-    if (pages) ghPrRow(row, { p, g, project, repo, pick, acts, more, bypass, own: prOwn, cop, detail, mine: p.branch === myBranch });
-    else row.append(top, title, meta, ...(note ? [note] : []), ...(prOwn ? [prOwn] : []), btns, ...(cop ? [cop] : []), detail);
-    prBox.push(row); if (!pages) ghTabsFitter.observe(btns);
+    ghPrRow(row, { p, g, project, repo, pick, acts, more, bypass, own: prOwn, cop, detail, mine: p.branch === myBranch });
+    prBox.push(row);
   }
   // A branch with work but no PR yet: one click asks its agent to open it.
   if (myBranch && myBranch !== g.defaultBranch && !g.prs.some((p) => p.branch === myBranch) && !cur.pseudo && (inView || cur.isRepo !== false)) {
@@ -290,8 +285,7 @@ async function loadGh(fresh) {
         catch (e) { toast(e.message, 6000, "error"); close.disabled = false; armed = false; close.textContent = L("common.close"); }
       };
       btns.append(close);
-      if (pages) ghIssueRow(row, { i, meta, acts: { ...acts, close }, own });
-      else row.append(top, el("div", "gtitle", i.title), ...(meta.childElementCount ? [meta] : []), ...(own ? [own] : []), btns);
+      ghIssueRow(row, { i, meta, acts: { ...acts, close }, own });
       issueBox.push(row);
     }
   }
@@ -307,10 +301,8 @@ async function loadGh(fresh) {
     top.append(gst(kind, kind === "ok" ? "check-circle-fill" : kind === "fail" ? "x-circle-fill" : kind === "pend" ? "clock" : "skip", ""), extLink(r.url, r.workflow), el("span", null, `${r.event} · ${ago(r.created)}`));
     const meta = el("div", "gmeta"); meta.append(el("code", null, r.branch), el("span", null, done ? r.conclusion : r.status));
     const acts = {};
-    if (!pages) row.append(top, el("div", "gtitle", r.title), meta);
     const runTask = linkedTask(project, bySource(ghKey(g, ":run:" + r.id)));
     const runOwn = runTask && ownerButton(runTask, r.workflow, r.workflow);
-    if (runOwn && !pages) row.append(runOwn);
     if (done && kind === "fail") {
       const b = el("div", "gbtns");
       const again = el("button", "btn sm", L("github.re_run_failed")); again.type = "button";
@@ -319,9 +311,9 @@ async function loadGh(fresh) {
       fix.title = L("github.opens_new_task_separate_copy_looks");
       fix.onclick = () => ghFixTask(project, repo, fix, L("github.workflow_w_fails_b", { w: r.workflow, b: r.branch }),
         L("github.w_workflow_failed_branch_b", { w: r.workflow, b: r.branch, url: r.url, id: r.id, repo: g.repo }), [ghKey(g, ":run:" + r.id)]);
-      b.append(acts.again = again); if (!runTask || runTask.archived) b.append(acts.fix = fix); if (!pages) row.append(b);
+      b.append(acts.again = again); if (!runTask || runTask.archived) b.append(acts.fix = fix);
     }
-    if (pages) ghRunRow(row, { r, kind, acts, own: runOwn, project, repo });
+    ghRunRow(row, { r, kind, acts, own: runOwn, project, repo });
     runBox.push(row);
   }
 
@@ -346,7 +338,7 @@ async function loadGh(fresh) {
     const meta = el("div", "gmeta"); meta.append(...where);
     const fix = el("button", "btn sm gfix"); fix.type = "button"; fix.append(oct("sparkle-fill"), document.createTextNode(fixLabel)); fix.title = fixTitle;
     fix.onclick = () => fixTask(fix);
-    if (pages) return ghAlertRow(row, { sev, sevText, link, side, title, where, own, fix: !linked || linked.archived ? fix : null });
+    return ghAlertRow(row, { sev, sevText, link, side, title, where, own, fix: !linked || linked.archived ? fix : null });
     foot.append(meta, ...(!linked || linked.archived ? [fix] : []));
     row.append(top, ...(title ? [el("div", "gtitle", title)] : []), ...(own ? [own] : []), foot);
     return row;
@@ -443,7 +435,6 @@ async function loadGh(fresh) {
         L("github.github_found_secret_t_repo", { t: a.type, repo: g.repo, url: a.url, n: a.number, base: g.defaultBranch }), [ghKey(g, ":secret-scanning#" + a.number)]),
       linkedTask(project, bySource(ghKey(g, ":secret-scanning#" + a.number))), "#" + a.number));
   }
-  const secCount = alerts.length + csAlerts.length + ssAlerts.length;
 
   // Repo: releases and branches to clean up
   const repoBox = [];
@@ -508,16 +499,8 @@ async function loadGh(fresh) {
     row.append(top, meta, btns);
     repoBox.push(row);
   }
-  const runsFailing = g.runs.filter((x) => x.status === "completed" && !["success", "skipped", "neutral"].includes(x.conclusion)).length;
   const typing = ghPrBar.contains(document.activeElement) && document.activeElement; // a refresh must not take the cursor out of the search
-  if (pages) ghSections(box, { g, project, prBox, issueBox, runBox, secBox, repoBox, stale });
-  else box.replaceChildren(ghTabs([
-    { k: "prs", title: "PRs", count: g.prs.length, alert: failing, children: prBox },
-    ...(g.issues === null ? [] : [{ k: "issues", title: "Issues", count: g.issues.length, children: issueBox }]),
-    { k: "runs", title: "Actions", count: runsFailing || null, alert: runsFailing, children: runBox },
-    { k: "repo", title: "Repo", count: stale.length || null, children: repoBox },
-    { k: "sec", title: "Security", count: secCount || null, alert: secCount, children: secBox },
-  ]));
+  ghSections(box, { g, project, prBox, issueBox, runBox, secBox, repoBox, stale });
   ghShown = key;
   if (typing) typing.focus();
 }
@@ -555,42 +538,7 @@ const stickyBars = new ResizeObserver((entries) => {
   for (const e of entries) $("#memory").style.setProperty(e.target.classList.contains("gtabs") ? "--gtabs-h" : "--sbtabs-h", e.target.offsetHeight + "px");
 });
 stickyBars.observe($("#memory .sbtabs"));
-// PRs | Actions | Security as tabs; the last one picked stays picked.
-let ghTab = localStorage.getItem("panelGhTab") || "prs";
-const GH_TAB_ICON = { prs: "git-pull-request", issues: "issue-opened", runs: "play", repo: "repo", sec: "shield-check" };
-// Widest layout that fits in one row: every name, then only the open tab's name, then icons only.
-// A PR's buttons use it too: .compact leaves the secondary buttons as just their icon.
-function ghTabsFit(bar) {
-  bar.classList.remove("compact", "icons");
-  for (const c of ["compact", "icons"]) { if (bar.scrollWidth <= bar.clientWidth) return; bar.classList.add(c); }
-}
-const ghTabsFitter = new ResizeObserver((entries) => entries.forEach((e) => ghTabsFit(e.target)));
-function ghTabs(tabs) {
-  const wrap = el("div", "gtabs-wrap");
-  const bar = el("div", "gtabs"); bar.setAttribute("role", "tablist"); bar.setAttribute("aria-label", "GitHub");
-  if (!tabs.some((t) => t.k === ghTab)) ghTab = tabs[0].k;
-  const panels = [];
-  for (const t of tabs) {
-    const b = el("button"); b.type = "button"; b.setAttribute("role", "tab"); b.id = "ghtab-" + t.k;
-    b.setAttribute("aria-controls", "ghpanel-" + t.k); b.setAttribute("aria-selected", String(t.k === ghTab));
-    b.append(oct(GH_TAB_ICON[t.k]), el("span", "tablbl", t.title)); b.title = t.title;
-    if (t.count != null) b.append(el("span", "counter num" + (t.alert ? " alert" : ""), String(t.count)));
-    const p = el("div", "gpanel"); p.id = "ghpanel-" + t.k; p.setAttribute("role", "tabpanel"); p.setAttribute("aria-labelledby", b.id);
-    p.hidden = t.k !== ghTab; p.append(...t.children);
-    b.onclick = () => {
-      ghTab = t.k; localStorage.setItem("panelGhTab", ghTab);
-      bar.querySelectorAll("[role=tab]").forEach((x) => x.setAttribute("aria-selected", String(x === b)));
-      panels.forEach((x) => (x.hidden = x !== p));
-      ghTabsFit(bar);
-    };
-    bar.append(b); panels.push(p);
-  }
-  bar.append(ghRefresh);
-  wrap.append(bar, ...panels);
-  stickyBars.observe(bar); ghTabsFitter.observe(bar);
-  return wrap;
-}
-// Reload sits at the end of the PRs | Actions | Security bar (built again on every redraw, so the button lives here).
+// Reload sits at the top of the list (built again on every redraw, so the button lives here).
 const ghRefresh = el("button", "iconbtn sm"); ghRefresh.type = "button"; ghRefresh.id = "ghRefresh";
 ghRefresh.title = L("github.reload_github"); ghRefresh.setAttribute("aria-label", L("github.refresh_github")); ghRefresh.append(oct("sync"));
 ghRefresh.onclick = () => refreshGh(true);

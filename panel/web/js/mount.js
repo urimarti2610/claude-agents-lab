@@ -73,7 +73,7 @@ async function linkProjDoc(project, url) {
     await api("/api/context", { project, action: "link", url });
     toast(url ? L("context.p_s_shared_document_linked", { p: project }) : L("context.p_no_longer_shared_document", { p: project }), 4000, "success");
     await refreshState().catch(() => {});
-    refreshProject(true);
+    if (pageNow.name === "camino") { cm.howData.clear(); cm.howKey = ""; renderCamino(); }
     return true;
   } catch (e) { toast(L("context.couldnt_link_p_s_document", { p: project, e: e.message }), 10000, "error"); return false; }
 }
