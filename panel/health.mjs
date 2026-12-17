@@ -213,8 +213,29 @@ export function readyCheck({ issues = [], spFields = [], acNames = {}, contextFi
   };
 }
 
+/**
+ * A proposal for the next sprint (rule 2): the top of Ready, in its order, while it fits the average velocity. Tickets without an
+ * owner or an estimate are flagged; one without an estimate can't be sized, so it stays out. It stops at the first that doesn't
+ * fit, to keep the order. Only a proposal: the refinement owner and the EM change Jira. Pure.
+ */
+export function nextSprint(tickets = [], velocity = null) {
+  const byPoints = velocity?.unit === "points", capacity = velocity?.value ?? null;
+  const size = (t) => (byPoints ? t.points : 1), pick = [], noEstimate = [], noOwner = [];
+  let used = 0, next = null;
+  for (const t of tickets) {
+    if (!t.assignee) noOwner.push(t.key);
+    if (byPoints && t.points == null) { noEstimate.push(t.key); continue; }
+    if (next) continue;
+    if (capacity != null && used + size(t) > capacity) { next = t.key; continue; }
+    pick.push(t.key); used += size(t);
+  }
+  return { capacity, unit: velocity?.unit || "", used, tickets: capacity == null ? [] : pick, next, noEstimate, noOwner,
+    notReady: capacity == null ? [] : pick.filter((k) => !tickets.find((t) => t.key === k)?.ready) };
+}
+
 // ---------- reading Jira ----------
 
+const withPlan = (r, v) => ({ ...r, plan: nextSprint(r.tickets, v) });
 /** jira: jira.mjs's client (its `cached`). status: status.mjs's (its `fields`). */
 export function createHealth({ jira, status, L, now = () => Date.now() }) {
   const get = (cfg, p, ttl) => jira.cached(cfg, p, ttl);
@@ -304,7 +325,7 @@ export function createHealth({ jira, status, L, now = () => Date.now() }) {
       }
       const v = await velocity(cfg, b, key, epics, targets).catch(() => null);
       return { board: b, sprint: { id: bucket.id, name: bucket.name }, more: !r.isLast && !!r.nextPageToken, velocity: v,
-        ...readyCheck({ issues, spFields: f.sp, acNames: f.names, contextFields, owners, targets, velocity: v, site: cfg.site }) };
+        ...withPlan(readyCheck({ issues, spFields: f.sp, acNames: f.names, contextFields, owners, targets, velocity: v, site: cfg.site }), v) };
     },
   };
 }

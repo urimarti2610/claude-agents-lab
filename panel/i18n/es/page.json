@@ -630,7 +630,9 @@
     "n_auto_merge": "#{n}: auto-merge activado. GitHub lo mergea cuando pasen sus checks",
     "n_updated_auto_merge": "#{n}: rama actualizada; GitHub la mergea sola cuando pasen sus checks",
     "n_updated_merge_later": "#{n}: el repo exige la rama al día. Se ha actualizado: mergéala cuando pasen sus checks (el repo no permite auto-merge)",
-    "n_auto_merged": "#{n} mergeado por auto-merge"
+    "n_auto_merged": "#{n} mergeado por auto-merge",
+    "title_without_key": "Sin {k}- al principio",
+    "title_without_key_title": "El equipo empieza el título de la PR por la clave del ticket ({k}-123); hace falta para que el ticket pase a Code Review."
   },
   "github_bulk": {
     "actions_selected_prs": "Acciones con los PR seleccionados",
@@ -1530,7 +1532,20 @@
     "bug_labels_what": "Propone las etiquetas quality-* que faltan; no etiqueta nada",
     "quality_review": "Revisión de calidad",
     "quality_review_what": "Rellena el registro: escapados, reaperturas y recurrencia",
-    "quality": "Calidad"
+    "quality": "Calidad",
+    "next_sprint": "Próximo sprint",
+    "next_sprint_what": "Lo que cabe del Ready, con un objetivo en borrador; no cambia Jira",
+    "epic_draft": "Épica desde un brief",
+    "epic_draft_what": "Historias con contexto y criterios a partir de un brief o PRD",
+    "epic_brief_label": "El brief o PRD: un enlace o unas líneas",
+    "epic_brief_place": "https://… o qué se quiere conseguir y para quién",
+    "start": "Empezar",
+    "biweekly": "Actualización quincenal",
+    "biweekly_what": "Borrador para stakeholders: épicas, lo terminado y lo mergeado en 14 días",
+    "waiting_qa_n": "Esperando a QA ({n})",
+    "no_key_k": "El título no empieza por {k}-",
+    "ticket_not_found_k": "{k} no existe en Jira",
+    "no_ticket": "Sin ticket"
   },
   "task_settings": {
     "backup_model": "Modelo de reserva",
@@ -2396,7 +2411,15 @@
     "reopened": "Reabiertos",
     "recurring": "Recurrentes",
     "repeated_x": "Repetida: {x}",
-    "label_gaps_n": "Etiquetas que faltan o sobran ({n})"
+    "label_gaps_n": "Etiquetas que faltan o sobran ({n})",
+    "next_sprint": "Propuesta para el próximo sprint",
+    "next_no_velocity": "Sin velocidad no se puede saber qué cabe.",
+    "next_fits": "Caben {n} tickets: {u} de {c}.",
+    "next_stops_at": "{k} ya no cabe.",
+    "next_no_estimate": "Sin estimación, fuera: {x}",
+    "next_no_owner": "Sin dueño: {x}",
+    "next_not_ready": "Aún no cumplen el Ready: {x}",
+    "next_list_n": "Los {n} tickets"
   },
   "dod": {
     "title": "Definition of Done",

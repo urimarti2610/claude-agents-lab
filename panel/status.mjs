@@ -51,6 +51,9 @@ export const ESTADO_ACTIONS = {
   close: { group: "team", title: "status.sprint_close", out: "cierre-sprint.md", needs: ["health"], sprint: "last" },
   bugs: { group: "quality", title: "status.bug_labels", out: "etiquetas-bugs.md", needs: ["bugs"] },
   quality: { group: "quality", title: "status.quality_review", out: "revision-calidad.md", needs: ["bugs"] },
+  next: { group: "team", title: "status.next_sprint", out: "proximo-sprint.md", needs: ["ready"] },
+  epic: { group: "product", title: "status.epic_draft", out: "epica.md", input: "brief" },
+  biweekly: { group: "product", title: "status.biweekly", out: "actualizacion-quincenal.md", needs: ["merged", "done"] },
 };
 // What each action asks for. Short: the data is in the files.
 export const WHAT = {
@@ -68,14 +71,19 @@ export const WHAT = {
   close: "status.sprint_close_p",
   bugs: "status.bug_labels_p",
   quality: "status.quality_review_p",
+  next: "status.next_sprint_p",
+  epic: "status.epic_draft_p",
+  biweekly: "status.biweekly_p",
 };
 export const TAIL = "status.panel_already_gathered_data_dir";
 
 /** The task's first message: what to produce and where the files are, a few hundred characters. */
-export function actionMessage(action, { project, folder, L = sourceL }) {
+// `input`: what the person gave the action (an epic's brief: a link or a few lines), at the end, as theirs.
+export function actionMessage(action, { project, folder, input = "", L = sourceL }) {
   const a = ESTADO_ACTIONS[action];
   if (!a) throw new Error(L("common.invalid_action"));
-  return L(WHAT[action], { p: String(project).slice(0, 60) }) + " " + L(TAIL, { dir: folder, out: a.out });
+  const given = a.input && String(input).trim() ? "\n\n" + L("status.input_x", { x: String(input).trim().slice(0, 2000) }) : "";
+  return L(WHAT[action], { p: String(project).slice(0, 60) }) + " " + L(TAIL, { dir: folder, out: a.out }) + given;
 }
 
 // When an issue got to its current status (the changelog), or when it was created if it never moved.
@@ -154,6 +162,9 @@ export function computeSprint({ sprint, issues = [], spFields = [], blockedKeys 
       blocked: open ? of.filter((r) => r.blocked).length : 0,
       tickets: open ? of.slice(0, 20).map(({ key, summary, status, category, assignee, days, blocked, url }) => ({ key, summary, status, category, assignee, days, blocked, url })) : [] };
   });
+  // Waiting for QA: in the step before QA (the team's "Ready for QA"), the longest first.
+  const waitingQa = flow ? list.filter((r) => r.category !== "done" && stateOf(flow, r.status)?.kind === "ready").map((r) => ({ key: r.key, summary: r.summary, status: r.status, category: r.category, type: r.type, assignee: r.assignee,
+    days: Number.isFinite(ms(r.statusSince)) ? Math.floor((now - ms(r.statusSince)) / DAY) : null, url: r.url })).sort((a, b) => (b.days ?? -1) - (a.days ?? -1)) : [];
   added.sort((a, b) => String(a.at).localeCompare(String(b.at)));
   stale.sort((a, b) => b.idleDays - a.idleDays);
   const all = totals.new.issues + totals.indeterminate.issues + totals.done.issues;
@@ -165,12 +176,12 @@ export function computeSprint({ sprint, issues = [], spFields = [], blockedKeys 
     added, addedPoints: anyPoints ? added.reduce((s, a) => s + (a.points || 0), 0) : null,
     blockers: list.filter((r) => r.blocked && r.category !== "done").length,
     ...(steps && { flow: { steps, missing: flow.missing, outside: list.filter((r) => !stateOf(flow, r.status)).length } }),
-    stale, staleDays, people: [...people.values()].sort((a, b) => (a.name === "—") - (b.name === "—") || a.name.localeCompare(b.name)), list,
+    stale, staleDays, waitingQa, people: [...people.values()].sort((a, b) => (a.name === "—") - (b.name === "—") || a.name.localeCompare(b.name)), list,
   };
 }
 
 /** Open PRs (as `gh pr list --json` returns them) that are old or have no review yet. */
-export function prHealth(prs = [], { repo = "", now = Date.now(), days = PR_DAYS } = {}) {
+export function prHealth(prs = [], { repo = "", now = Date.now(), days = PR_DAYS, jiraKey = "" } = {}) {
   return prs.map((p) => {
     const age = Math.floor((now - ms(p.createdAt)) / DAY), idle = Math.floor((now - ms(p.updatedAt)) / DAY);
     const reviewed = (p.latestReviews || []).some((r) => r.state && r.state !== "PENDING") || ["APPROVED", "CHANGES_REQUESTED"].includes(p.reviewDecision);
@@ -178,9 +189,19 @@ export function prHealth(prs = [], { repo = "", now = Date.now(), days = PR_DAYS
     return {
       repo: p.repo || repo, number: p.number, title: p.title || "", url: p.url || "", author: p.author?.login || "", draft: !!p.isDraft,
       branch: p.headRefName || "", ageDays: Number.isFinite(age) ? age : null, idleDays: Number.isFinite(idle) ? idle : null,
-      review, old: age >= days, noReview: review === "none" && !p.isDraft,
+      review, old: age >= days, noReview: review === "none" && !p.isDraft, ...prHygiene(p, jiraKey),
     };
   });
+}
+/**
+ * PR hygiene: does its title start with a Jira key ("CBNVX-12: …", "[CBNVX-12] …") of the project's Jira project? `key`: the
+ * ticket it names there (title, else branch), to check in Jira that it exists. Without a Jira project, nothing to say.
+ */
+export function prHygiene(p, jiraKey = "") {
+  if (!jiraKey) return { ticket: "", noKey: false };
+  const lead = String(p.title || "").match(/^\s*\[?([A-Z][A-Z0-9_]{0,19}-\d{1,9})\b/)?.[1] || "";
+  const any = lead || String(p.headRefName || "").match(/(?:^|[/_-])([A-Z][A-Z0-9_]{0,19}-\d{1,9})(?:\b|_|$)/i)?.[1]?.toUpperCase() || "";
+  return { ticket: any.startsWith(jiraKey + "-") ? any : "", noKey: !lead.startsWith(jiraKey + "-") && !p.isDraft };
 }
 
 /** Which open epics the shared document (and what it links, downloaded locally) never mentions, by key or title. */
@@ -247,7 +268,8 @@ export function createStatus({ jira, gh, dir, L = sourceL, now = () => Date.now(
 
   // The active sprint with its issues (paged, with the changelog for the scope added), computed.
   // `epics`: the ones the project's document lists; then only their tickets count, not the other projects' in the sprint.
-  async function sprint(cfg, key, blockedKeys = [], epics = []) {
+  // `staleDays`: the team's (Targets, stuck_days), else 3.
+  async function sprint(cfg, key, blockedKeys = [], epics = [], { staleDays = STALE_DAYS } = {}) {
     const a = await activeSprint(cfg, key);
     if (a.none) return { none: a.none };
     if (!/^\d{1,12}$/.test(String(a.sprint.id))) throw new Error(L("common.invalid_sprint"));
@@ -262,7 +284,7 @@ export function createStatus({ jira, gh, dir, L = sourceL, now = () => Date.now(
       if (!token || r.isLast) break;
     }
     // The blockers come from the overview, gathered at the same time: `blockedKeys` may be a promise.
-    return { ...computeSprint({ sprint: a.sprint, issues, spFields: f.sp, blockedKeys: await blockedKeys, site: cfg.site, now: now(), flow: await Promise.resolve(jira.flowFor?.(cfg, key)).catch(() => null) }), others: a.others };
+    return { ...computeSprint({ sprint: a.sprint, issues, spFields: f.sp, blockedKeys: await blockedKeys, site: cfg.site, now: now(), staleDays, flow: await Promise.resolve(jira.flowFor?.(cfg, key)).catch(() => null) }), others: a.others };
   }
 
   // The tickets of the team's path: every open one, plus the running sprint's closed ones (without a sprint, the ones closed
@@ -314,17 +336,33 @@ export function createStatus({ jira, gh, dir, L = sourceL, now = () => Date.now(
   }
 
   // Open PRs of each repo, one `gh pr list` per repo, in parallel.
-  async function prs(repos = [], days = PR_DAYS) {
+  // `cfg`, `jiraKey`: the project's Jira, to check each PR's ticket exists (one bulk fetch); missing: `noTicket`.
+  async function prs(repos = [], days = PR_DAYS, { cfg = null, jiraKey = "" } = {}) {
     const list = [...new Set(repos)].filter((r) => REPO_RE.test(r)).slice(0, 20);
     const notes = [], out = [];
     await Promise.all(list.map(async (repo) => {
       try {
         const raw = JSON.parse((await gh(["pr", "list", "--repo", repo, "--state", "open", "--limit", "100", "--json", "number,title,url,author,createdAt,updatedAt,isDraft,reviewDecision,latestReviews,headRefName"])) || "[]");
-        out.push(...prHealth(raw, { repo, now: now(), days }));
+        out.push(...prHealth(raw, { repo, now: now(), days, jiraKey }));
       } catch (e) { notes.push(`${repo}: ${String(e.message).slice(0, 200)}`); }
     }));
     out.sort((a, b) => (b.ageDays ?? 0) - (a.ageDays ?? 0));
-    return { repos: list, days, open: out.length, flagged: out.filter((p) => p.old || p.noReview), all: out, notes };
+    const keys = [...new Set(out.map((p) => p.ticket).filter(Boolean))].slice(0, 100);
+    if (cfg && keys.length) {
+      const got = await jira.cached(cfg, "/rest/api/3/issue/bulkfetch", 300_000, { issueIdsOrKeys: keys, fields: ["summary"] }).catch(() => null);
+      if (got) { const found = new Set((got.issues || []).map((i) => i.key)); for (const p of out) if (p.ticket && !found.has(p.ticket)) p.noTicket = true; }
+    }
+    for (const p of out) if (jiraKey && !p.ticket && !p.draft) p.noTicket = true;
+    return { repos: list, days, open: out.length, flagged: out.filter((p) => p.old || p.noReview || p.noKey || p.noTicket), all: out, notes, jiraKey };
+  }
+
+  // Tickets finished in the last `days` days (not epics), with their epic: for the bi-weekly update.
+  async function done(cfg, key, epics = [], days = 14) {
+    const r = await search(cfg, { jql: `${projectScope(key, epics)} AND statusCategory = Done AND statusCategoryChangedDate >= -${days}d ORDER BY statusCategoryChangedDate DESC`, maxResults: 100,
+      fields: ["summary", "status", "issuetype", "parent", "assignee", "statuscategorychangedate"] });
+    return (r.issues || []).filter((i) => !(i.fields?.issuetype?.hierarchyLevel > 0)).map((i) => ({ key: i.key, summary: i.fields?.summary || "", type: i.fields?.issuetype?.name || "",
+      epic: i.fields?.parent?.key ? { key: i.fields.parent.key, summary: i.fields.parent.fields?.summary || "" } : null, assignee: i.fields?.assignee?.displayName || "",
+      doneAt: i.fields?.statuscategorychangedate || null, url: `https://${cfg.site}/browse/${i.key}` }));
   }
 
   // PRs merged in the last `days` days, for release notes. Only for that action.
@@ -379,6 +417,7 @@ export function createStatus({ jira, gh, dir, L = sourceL, now = () => Date.now(
       ...(data.tickets ? [["tickets.json", "tickets abiertos con si tienen criterios de aceptación y diseño"]] : []),
       ...(data.merged ? [["merged.json", "PRs fusionados en los últimos 14 días"]] : []),
       ...(data.health ? [["health.json", "salud del sprint: comprometido, entregado, arrastrado y añadido (cada uno en % de lo comprometido, con sus tickets), frente a los objetivos del equipo; deuda técnica y velocidad"]] : []),
+      ...(data.done ? [["done.json", "tickets terminados en los últimos 14 días, con su épica"]] : []),
       ...(data.bugs ? [["bugs.json", "bugs del proyecto: los que no cumplen las reglas de etiquetas quality-* (qué falta o sobra), las etiquetas quality-* que ya usa el equipo, y las métricas de calidad de los últimos días (escapados, reabiertos, recurrencia; lo que no tiene fuente sale como no disponible)"]] : []),
       ...(data.ready ? [["ready.json", "Definition of Ready de los tickets del sprint «Ready»: cada punto pass/fail/check/unknown por ticket, y cuántos sprints de trabajo hay listos"]] : []),
     ];
@@ -402,7 +441,7 @@ export function createStatus({ jira, gh, dir, L = sourceL, now = () => Date.now(
   }
 
   return {
-    sprint, tickets, way, prs, merged, contextText, fields,
+    sprint, tickets, way, prs, merged, done, contextText, fields,
     /** Writes the gathered data for one action and returns its id, folder and Claude's first message. */
     write(project, action, data) {
       const a = ESTADO_ACTIONS[action];
@@ -416,11 +455,11 @@ export function createStatus({ jira, gh, dir, L = sourceL, now = () => Date.now(
         fileOf("qa.json", data.qa || null), fileOf("context.json", data.context || null), fileOf("prs.json", data.prs || null),
         ...(data.tickets ? [fileOf("tickets.json", data.tickets)] : []), ...(data.merged ? [fileOf("merged.json", data.merged)] : []),
         ...(data.health ? [fileOf("health.json", data.health)] : []), ...(data.ready ? [fileOf("ready.json", data.ready)] : []),
-        ...(data.bugs ? [fileOf("bugs.json", data.bugs)] : []),
+        ...(data.bugs ? [fileOf("bugs.json", data.bugs)] : []), ...(data.done ? [fileOf("done.json", data.done)] : []),
       ]);
       files["ESTADO.md"] = estadoMd(project, data, action, folder);
       for (const [name, text] of Object.entries(files)) fs.writeFileSync(path.join(folder, name), text);
-      return { id, folder, files: Object.keys(files), text: actionMessage(action, { project, folder, L }) };
+      return { id, folder, files: Object.keys(files), text: actionMessage(action, { project, folder, input: data.input, L }) };
     },
     /** The folder of an id, if the panel wrote it (never a path from the page). */
     folderOf(id) {

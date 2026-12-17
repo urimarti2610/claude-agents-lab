@@ -65,7 +65,8 @@ function ghPrTiles(p, talk) {
 // The PR. opts: into (the element to fill, else a new one), named (its repo before the number: false where the repo is known),
 // lead (before the verdict: a checkbox), sub (more for the quiet line), talk (its comments: the comments tile opens it),
 // acts (its buttons), rest (what goes under them). Merged or closed, its first line is enough.
-function GithubPr(raw, { repo, into, named = true, lead, sub = [], talk, acts, rest = [] } = {}) {
+// hygiene: the project's Jira key, to say when an open PR's title doesn't start with one of its tickets (the team's rule).
+function GithubPr(raw, { repo, into, named = true, lead, sub = [], talk, acts, rest = [], hygiene = "" } = {}) {
   const p = ghPrNorm(raw, repo), [kind, icon, label] = ghPrVerdict(p), row = into || el("div");
   row.className = "ghpr v-" + kind; row.replaceChildren();
   const top = el("div", "ghpr-top"), badge = el("span", "ghpr-v");
@@ -80,7 +81,11 @@ function GithubPr(raw, { repo, into, named = true, lead, sub = [], talk, acts, r
   const size = p.additions != null && el("span"); if (size) size.append(el("span", "add", "+" + p.additions), " ", el("span", "del", "−" + p.deletions), p.files != null ? L("github.n_files", { n: p.files }) : "");
   line.append(...[...sub, p.author && el("span", null, p.author), branch, size, p.updated && el("span", null, ago(p.updated))].filter(Boolean));
   if (line.childElementCount) row.append(line);
-  row.append(p.error ? el("p", "ghpr-st", L("qa.no_data")) : ghPrTiles(p, talk));
+  const tiles = p.error ? el("p", "ghpr-st", L("qa.no_data")) : ghPrTiles(p, talk);
+  if (hygiene && !p.error && !p.draft && !new RegExp(`^\\s*\\[?${hygiene}-\\d+\\b`).test(p.title || "")) {
+    const t = ghTile("pend", "tag", "", L("github.title_without_key", { k: hygiene })); t.title = L("github.title_without_key_title", { k: hygiene }); tiles.append(t);
+  }
+  row.append(tiles);
   row.append(...[acts, talk, ...rest].filter(Boolean));
   return row;
 }

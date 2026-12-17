@@ -630,7 +630,9 @@
     "n_auto_merge": "#{n}: auto-merge on. GitHub merges it once its checks pass",
     "n_updated_auto_merge": "#{n}: branch updated; GitHub merges it on its own once its checks pass",
     "n_updated_merge_later": "#{n}: the repo requires the branch to be up to date. It was updated: merge it once its checks pass (the repo doesn't allow auto-merge)",
-    "n_auto_merged": "#{n} merged by auto-merge"
+    "n_auto_merged": "#{n} merged by auto-merge",
+    "title_without_key": "No {k}- first",
+    "title_without_key_title": "The team starts a PR title with its ticket key ({k}-123); the ticket needs it to move to Code Review."
   },
   "github_bulk": {
     "actions_selected_prs": "Actions on the selected PRs",
@@ -1530,7 +1532,20 @@
     "bug_labels_what": "Proposes the missing quality-* labels; labels nothing",
     "quality_review": "Quality review",
     "quality_review_what": "Fills in the record: escaped, reopened and recurring bugs",
-    "quality": "Quality"
+    "quality": "Quality",
+    "next_sprint": "Next sprint",
+    "next_sprint_what": "What fits from Ready, with a draft goal; doesn't change Jira",
+    "epic_draft": "Epic from a brief",
+    "epic_draft_what": "Stories with context and criteria from a brief or PRD",
+    "epic_brief_label": "The brief or PRD: a link or a few lines",
+    "epic_brief_place": "https://… or what we want to achieve and for whom",
+    "start": "Start",
+    "biweekly": "Bi-weekly update",
+    "biweekly_what": "Draft for stakeholders: epics, what was finished and merged in 14 days",
+    "waiting_qa_n": "Waiting for QA ({n})",
+    "no_key_k": "Title doesn't start with {k}-",
+    "ticket_not_found_k": "{k} doesn't exist in Jira",
+    "no_ticket": "No ticket"
   },
   "task_settings": {
     "backup_model": "Backup model",
@@ -2396,7 +2411,15 @@
     "reopened": "Reopened",
     "recurring": "Recurring",
     "repeated_x": "Repeated: {x}",
-    "label_gaps_n": "Labels missing or repeated ({n})"
+    "label_gaps_n": "Labels missing or repeated ({n})",
+    "next_sprint": "Proposal for the next sprint",
+    "next_no_velocity": "Without a velocity there's no telling what fits.",
+    "next_fits": "{n} tickets fit: {u} of {c}.",
+    "next_stops_at": "{k} doesn't fit.",
+    "next_no_estimate": "No estimate, left out: {x}",
+    "next_no_owner": "No owner: {x}",
+    "next_not_ready": "Not ready yet: {x}",
+    "next_list_n": "The {n} tickets"
   },
   "dod": {
     "title": "Definition of Done",

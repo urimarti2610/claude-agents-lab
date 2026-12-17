@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { computeSprint, prHealth, epicsNotInDoc, ticketReadiness, actionMessage, createStatus, ESTADO_ACTIONS, ESTADO_ID_RE, WHAT, TAIL } from "./status.mjs";
+import { computeSprint, prHealth, prHygiene, epicsNotInDoc, ticketReadiness, actionMessage, createStatus, ESTADO_ACTIONS, ESTADO_ID_RE, WHAT, TAIL } from "./status.mjs";
 import { LANGUAGES } from "./i18n/index.mjs";
 
 const NOW = Date.parse("2026-12-14T10:00:00Z");
@@ -168,4 +168,33 @@ test("sprint and prs against a fake Jira client and a fake gh", async () => {
 
   const none = createStatus({ jira: { cached: async (c, p) => (p.includes("/sprint") ? { values: [] } : { values: [{ id: 1 }] }) }, gh, dir: os.tmpdir() });
   assert.ok((await none.sprint({ site: "x" }, "UM")).none);
+});
+
+test("computeSprint: what waits for QA, the longest first, and the team's own idle days", () => {
+  const flow = { states: [{ name: "In Progress", kind: "progress", id: "a" }, { name: "Ready for QA", kind: "ready", id: "b" }, { name: "In QA", kind: "qa", id: "c" }], missing: [] };
+  const issues = [
+    issue("Q-1", "indeterminate", { status: st("indeterminate", "Ready for QA") }, [{ created: "2026-12-12T10:00:00Z", items: [{ field: "status", from: "1", to: "2" }] }]),
+    issue("Q-2", "indeterminate", { status: st("indeterminate", "Ready for QA") }, [{ created: "2026-12-09T10:00:00Z", items: [{ field: "status", from: "1", to: "2" }] }]),
+    issue("Q-3", "indeterminate", { status: st("indeterminate", "In QA"), updated: "2026-12-12T09:00:00Z" }),
+  ];
+  const s = computeSprint({ sprint: SPRINT, issues, now: NOW, flow, staleDays: 1 });
+  assert.deepEqual(s.waitingQa.map((x) => [x.key, x.days]), [["Q-2", 5], ["Q-1", 2]]);
+  assert.equal(s.staleDays, 1);
+  assert.ok(s.stale.some((x) => x.key === "Q-3"), "idle for 1+ days with the team's stuck_days = 1");
+  assert.deepEqual(computeSprint({ sprint: SPRINT, issues, now: NOW }).waitingQa, [], "no workflow, no QA step to wait in");
+});
+
+test("prHygiene: the title starts with the project's key; the ticket it names (title, else branch)", () => {
+  assert.deepEqual(prHygiene({ title: "CBNVX-12: upload" }, "CBNVX"), { ticket: "CBNVX-12", noKey: false });
+  assert.deepEqual(prHygiene({ title: "[CBNVX-12] upload" }, "CBNVX"), { ticket: "CBNVX-12", noKey: false });
+  assert.deepEqual(prHygiene({ title: "Upload photos", headRefName: "cbnvx-12-upload" }, "CBNVX"), { ticket: "CBNVX-12", noKey: true });
+  assert.deepEqual(prHygiene({ title: "OTHER-3: x" }, "CBNVX"), { ticket: "", noKey: true });
+  assert.deepEqual(prHygiene({ title: "WIP", isDraft: true }, "CBNVX"), { ticket: "", noKey: false }, "drafts are left alone");
+  assert.deepEqual(prHygiene({ title: "anything" }, ""), { ticket: "", noKey: false }, "no Jira project, nothing to say");
+});
+
+test("actionMessage: what the person gave an action goes at the end, only for actions that take it", () => {
+  const m = actionMessage("epic", { project: "p", folder: "/f", input: "https://acme.atlassian.net/wiki/x" });
+  assert.match(m, /https:\/\/acme\.atlassian\.net\/wiki\/x$/);
+  assert.ok(!actionMessage("sprint", { project: "p", folder: "/f", input: "ignored" }).includes("ignored"));
 });
