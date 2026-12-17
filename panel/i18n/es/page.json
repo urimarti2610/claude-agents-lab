@@ -1771,7 +1771,13 @@
     "empty_help": "Elige la carpeta donde guardas tus proyectos. Cada carpeta con un repo de git sale aquí.",
     "choose_folder": "Elegir carpeta",
     "import": "Importar sesión",
-    "empty": "Aún no hay proyectos en tu carpeta."
+    "empty": "Aún no hay proyectos en tu carpeta.",
+    "g_waiting": "Te esperan",
+    "g_working": "Trabajando",
+    "g_new": "Sin empezar",
+    "g_done": "Terminadas",
+    "ask_hint": "Intro para enviar · Mayús+Intro, nueva línea",
+    "side_title": "El proyecto"
   },
   "proyecto": {
     "rename_hint": "Doble clic o F2 para cambiar el nombre",
@@ -2203,7 +2209,6 @@
     "find": "Buscar un proyecto",
     "add": "Añadir proyecto",
     "none_found": "Ningún proyecto coincide con «{q}»",
-    "no_jira": "Sin proyecto de Jira",
     "jira_error": "No se ha podido leer Jira",
     "nothing_mine": "Nada en tu tramo",
     "one_mine": "1 ticket necesita algo de ti",
@@ -2214,7 +2219,9 @@
     "one_waits": "1 te espera",
     "n_wait": "{n} te esperan",
     "one_works": "1 trabajando",
-    "n_work": "{n} trabajando"
+    "n_work": "{n} trabajando",
+    "n_more_tasks": "y {n} más",
+    "waiting_title": "Te esperan"
   },
   "advice": {
     "title": "Recomendaciones",

@@ -1,10 +1,12 @@
-// ---------- each project's panel with its tasks, in the path's "Tareas" tab (camino.js) ----------
-// One panel per project, always in the same place. Each one is built once and then updated in place: it is painted again
+// ---------- the open project's tasks, in the path's "Tareas" tab (camino.js) ----------
+// Built once per project and then updated in place: it is painted again
 // with every live change, and someone may be writing in a panel's box or going through its tasks with the keyboard.
 const tdOpen = new Set(); // projects showing all their tasks
 const TD_MAX = 5; // tasks shown before "N more"
 const TD_ORDER = { waiting: 0, working: 1, idle: 2 };
 const TD_ICON = { waiting: "question", working: "sync", idle: "check-circle" };
+const TD_GROUPS = ["waiting", "working", "new", "done"], TD_GROUP_ICON = { waiting: "alert-fill", working: "sync", new: "circle", done: "check-circle" };
+const TD_GROUP_LABEL = { waiting: "todos.g_waiting", working: "todos.g_working", new: "todos.g_new", done: "todos.g_done" };
 // The last archived task of each project: what a panel with no tasks says was done last. Read again when the number changes.
 let tdLast = new Map(), tdLastFor = null;
 
@@ -29,18 +31,34 @@ async function tdLoadLast() {
   if (pageNow.name === "camino") renderPages();
 }
 
+// The open project's tasks: a box to ask for something, its tasks by what they need from you, and beside them the project's
+// branch, last commit and GitHub notices. Built once; each group's list is filled again in place.
 function tdPanel(name) {
-  const box = el("section", "td-panel"), head = tdButton("td-head"), title = el("h2"), ic = el("span", "identicon"), where = el("span", "td-where"), when = el("span", "td-when");
+  const box = el("div", "tq"), main = el("div", "tq-main"), side = el("aside", "tq-side");
   box.style.setProperty("--td-hue", projectHue(name)); box.setAttribute("aria-label", name);
-  identicon(ic, name); ic.setAttribute("aria-hidden", "true");
-  head.append(ic, el("span", "td-name", name), where, when); head.title = name; title.append(head);
-  const list = el("div", "td-tasks"), sig = el("div", "td-signals"), form = el("form", "td-ask"), text = el("textarea"), send = el("button", "btn", L("main.send"));
-  text.rows = 1; text.placeholder = L("todos.ask_p", { p: name }); text.setAttribute("aria-label", text.placeholder);
+  const form = el("form", "td-ask"), text = el("textarea"), send = el("button", "btn primary", L("main.send"));
+  text.rows = 2; text.placeholder = L("todos.ask_p", { p: name }); text.setAttribute("aria-label", text.placeholder);
   send.setAttribute("aria-label", L("todos.send_p", { p: name }));
-  form.append(text, send); box.append(title, list, sig, form);
-  const panel = { name, box, where, when, list, sig, text, rows: new Map(), sigKey: "" };
-  // Straight to the task that matters most here (the first on the list), or to an empty one.
-  head.onclick = () => goPage("proyecto", { project: name, chat: tdTasks(name)[0]?.id });
+  const bar = el("div", "td-ask-bar"); bar.append(el("span", "td-ask-hint", L("todos.ask_hint")), send);
+  form.append(text, bar);
+  const groups = new Map(TD_GROUPS.map((g) => {
+    const sec = el("section", "tq-group tq-" + g), h = el("h2", "tq-gh"), n = el("span", "counter num"), list = el("div", "tq-list");
+    h.append(oct(TD_GROUP_ICON[g]), el("span", null, L(TD_GROUP_LABEL[g])), n); h.id = `tq-${g}-h`; sec.setAttribute("aria-labelledby", h.id); sec.append(h, list); sec.hidden = true;
+    return [g, { sec, n, list }];
+  }));
+  const idle = el("div", "td-idle");
+  main.append(form, idle, ...[...groups.values()].map((g) => g.sec));
+  // Beside: where the code is, and GitHub.
+  const facts = el("div", "tq-card"), where = el("p", "tq-fact"), when = el("p", "tq-fact"), sig = el("div", "td-signals");
+  where.append(oct("git-branch"), el("span")); when.append(oct("history"), el("span"));
+  facts.append(el("h2", null, L("todos.side_title")), where, when, sig);
+  const links = el("div", "tq-links"), arch = tdButton("btn"), imp = tdButton("btn", L("todos.import"));
+  arch.append(oct("archive"), el("span")); arch.onclick = () => openArchived();
+  imp.prepend(oct("terminal")); imp.onclick = () => { openNew(); $("#dtImport").click(); };
+  links.append(arch, imp);
+  side.append(facts, links);
+  box.append(main, side);
+  const panel = { name, box, where, when, sig, arch, idle, groups, text, rows: new Map(), sigKey: "" };
   text.value = localStorage.getItem(draftKey("project:" + name)) || "";
   text.oninput = () => { tdKeep(name, text.value); tdGrow(text); };
   text.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); } };
@@ -63,41 +81,49 @@ async function tdSend({ name, text }) {
   tdKeep(name, text.value); tdGrow(text);
 }
 
-// The ones that need you first, then the ones working; the newest before the rest.
+// The newest first, in each group.
 const tdTasks = (name) => state.chats.filter((c) => c.project === name).sort((a, b) => TD_ORDER[a.status] - TD_ORDER[b.status] || b.created - a.created);
+const tdFresh = (c) => c.status === "idle" && !c.turns && !(c.asks || []).length;
+const tdGroupOf = (c) => (c.status === "idle" ? (tdFresh(c) ? "new" : "done") : c.status);
 function tdPaint(panel, p) {
   const { name, text } = panel, tasks = tdTasks(name), starting = [...pendingTasks].filter(([, t]) => t.project === name);
   // Product sees neither branches nor commits.
   panel.where.hidden = panel.when.hidden = state.role === "pm";
-  tdText(panel.where, p.workspace ? L(p.repos.length === 1 ? "todos.one_repo" : "todos.n_repos", { n: p.repos.length }) : p.branch || "");
-  panel.where.title = panel.where.textContent;
-  tdText(panel.when, p.lastCommit ? L("todos.last_commit_t", { t: ago(p.lastCommit * 1000) }) : L("todos.no_commits"));
+  tdText(panel.where.lastChild, p.workspace ? L(p.repos.length === 1 ? "todos.one_repo" : "todos.n_repos", { n: p.repos.length }) : p.branch || "");
+  tdText(panel.when.lastChild, p.lastCommit ? L("todos.last_commit_t", { t: ago(p.lastCommit * 1000) }) : L("todos.no_commits"));
+  panel.arch.hidden = !state.archivedCount; tdText(panel.arch.lastChild, L("left_panel.archived_n", { n: state.archivedCount || 0 }));
   // Written in the project's own empty task meanwhile: it's the same draft.
   const draft = localStorage.getItem(draftKey("project:" + name)) || "";
   if (document.activeElement !== text && text.value !== draft) text.value = draft;
 
-  const all = tdOpen.has(name) || tasks.length <= TD_MAX + 1, shown = all ? tasks : tasks.slice(0, TD_MAX), keep = new Set(), nodes = [];
-  const row = (id, make) => { keep.add(id); if (!panel.rows.has(id)) panel.rows.set(id, make()); const r = panel.rows.get(id); nodes.push(r.node); return r; };
+  const keep = new Set(), nodes = new Map(TD_GROUPS.map((g) => [g, []]));
+  const row = (g, id, make) => { keep.add(id); if (!panel.rows.has(id)) panel.rows.set(id, make()); const r = panel.rows.get(id); nodes.get(g).push(r.node); return r; };
   for (const [token, t] of starting) {
-    const r = row(token, () => tdRow()); r.node.setAttribute("aria-busy", "true"); r.open.disabled = true;
+    const r = row("working", token, () => tdRow()); r.node.setAttribute("aria-busy", "true"); r.open.disabled = true;
     tdSet(r, { icon: "sync", cls: "st-working spin", title: t.title, meta: t.pct == null ? L("left_panel.creating") : L("left_panel.preparing_workspace_n", { n: t.pct }) });
   }
-  for (const c of shown) tdChat(row(c.id, () => tdRow(c.id)), c);
-  if (tasks.length > TD_MAX + 1) {
-    const r = row("more", () => { const node = tdButton("td-more"); node.onclick = () => { tdOpen.has(name) ? tdOpen.delete(name) : tdOpen.add(name); renderPages(); }; return { node }; });
-    tdText(r.node, all ? L("todos.show_less") : L("todos.n_more", { n: tasks.length - shown.length })); r.node.setAttribute("aria-expanded", String(all));
+  const done = tasks.filter((c) => tdGroupOf(c) === "done"), all = tdOpen.has(name) || done.length <= TD_MAX + 1, hide = new Set(all ? [] : done.slice(TD_MAX).map((c) => c.id));
+  for (const c of tasks) if (!hide.has(c.id)) tdChat(row(tdGroupOf(c), c.id, () => tdRow(c.id)), c);
+  if (done.length > TD_MAX + 1) {
+    const r = row("done", "more", () => { const node = tdButton("td-more"); node.onclick = () => { tdOpen.has(name) ? tdOpen.delete(name) : tdOpen.add(name); renderPages(); }; return { node }; });
+    tdText(r.node, all ? L("todos.show_less") : L("todos.n_more", { n: hide.size })); r.node.setAttribute("aria-expanded", String(all));
   }
-  if (!nodes.length) {
-    const last = tdLast.get(name), r = row("idle:" + (last?.id || ""), () => {
-      const node = el("div", "td-idle"), what = el("p"); node.append(el("b", null, L("todos.nothing_on")), what);
-      if (last) { const b = tdButton("linkbtn", (last.title || "").replace(JIRA_IN_TITLE, "") || L("left_panel.untitled")); b.onclick = () => goPage("proyecto", { project: name, chat: last.id }); what.append(L("todos.last_thing"), " ", b, el("span", "td-ago")); }
-      else what.append(L("todos.nothing_yet"));
-      return { node };
-    });
-    if (last) tdText(r.node.querySelector(".td-ago"), ", " + ago(last.updated));
+  for (const g of TD_GROUPS) {
+    const { sec, n, list } = panel.groups.get(g), shown = nodes.get(g).filter((x) => !x.classList.contains("td-more")).length + (g === "done" ? hide.size : 0);
+    sec.hidden = !nodes.get(g).length; tdText(n, String(shown)); tdFill(list, nodes.get(g));
   }
   for (const id of [...panel.rows.keys()]) if (!keep.has(id)) panel.rows.delete(id);
-  tdFill(panel.list, nodes);
+
+  // Nothing going on: what was done last.
+  const none = !tasks.length && !starting.length, last = tdLast.get(name), idleKey = none ? "on:" + (last?.id || "") + (last ? ago(last.updated) : "") : "";
+  panel.idle.hidden = !none;
+  if (panel.idle._k !== idleKey) {
+    panel.idle._k = idleKey;
+    const what = el("p");
+    if (last) { const b = tdButton("linkbtn", (last.title || "").replace(JIRA_IN_TITLE, "") || L("left_panel.untitled")); b.onclick = () => goPage("proyecto", { project: name, chat: last.id }); what.append(L("todos.last_thing"), " ", b, ", " + ago(last.updated)); }
+    else what.append(L("todos.nothing_yet"));
+    panel.idle.replaceChildren(oct("check-circle"), el("b", null, L("todos.nothing_on")), what);
+  }
 
   const items = signalItems(name), key = JSON.stringify(items);
   if (key === panel.sigKey) return;
@@ -132,7 +158,7 @@ function tdSet(r, { icon, cls, title, meta, bad = "" }) {
 }
 function tdChat(r, c) {
   const jk = jiraKeyOf(c), title = (jk && (c.title || "").replace(JIRA_IN_TITLE, "")) || c.title || L("left_panel.untitled");
-  const fresh = c.status === "idle" && !c.turns && !(c.asks || []).length, t = ago(c.updated), fail = qualityTally(c.quality).fail;
+  const fresh = tdFresh(c), t = ago(c.updated), fail = qualityTally(c.quality).fail;
   const doing = c.status === "waiting" ? c.pending?.questions?.[0]?.question || (c.pending?.title ? L("todos.asks_permission_x", { x: noEmoji(c.pending.title) }) : statusText(c))
     : c.status === "working" ? `${(!c.awaitingAgents && noEmoji(c.activity)) || statusText(c)}, ${t}`
     : fresh ? L("todos.not_started") : L("todos.finished_t", { t });

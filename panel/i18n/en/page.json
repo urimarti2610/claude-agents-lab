@@ -1771,7 +1771,13 @@
     "empty_help": "Choose the folder where you keep your projects. Every folder with a git repo shows here.",
     "choose_folder": "Choose folder",
     "import": "Import session",
-    "empty": "There are no projects in your folder yet."
+    "empty": "There are no projects in your folder yet.",
+    "g_waiting": "Waiting for you",
+    "g_working": "Working",
+    "g_new": "Not started",
+    "g_done": "Finished",
+    "ask_hint": "Enter to send · Shift+Enter, new line",
+    "side_title": "The project"
   },
   "proyecto": {
     "rename_hint": "Double-click or F2 to rename",
@@ -2203,7 +2209,6 @@
     "find": "Find a project",
     "add": "Add project",
     "none_found": "No project matches “{q}”",
-    "no_jira": "No Jira project",
     "jira_error": "Jira couldn't be read",
     "nothing_mine": "Nothing in your stretch",
     "one_mine": "1 ticket needs something from you",
@@ -2214,7 +2219,9 @@
     "one_waits": "1 waiting for you",
     "n_wait": "{n} waiting for you",
     "one_works": "1 working",
-    "n_work": "{n} working"
+    "n_work": "{n} working",
+    "n_more_tasks": "and {n} more",
+    "waiting_title": "Waiting for you"
   },
   "advice": {
     "title": "Recommendations",

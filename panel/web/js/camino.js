@@ -417,9 +417,7 @@ function cmDrawTasks() {
     const box = el("div", "td-empty"), go = tdButton("btn primary", L("todos.choose_folder")); go.onclick = () => openSetup();
     box.append(el("h2", null, L("todos.empty")), el("p", null, L("todos.empty_help")), go); return void $("#cmGrid").replaceChildren(box);
   }
-  $("#cmArch").hidden = !state.archivedCount; tdText($("#cmArchLbl"), L("left_panel.archived_n", { n: state.archivedCount || 0 }));
   const list = state.projects.filter((p) => p.name === cm.project);
-  $("#cmGrid").classList.add("one");
   tdFill($("#cmGrid"), list.map((p) => { if (!cmPanels.has(p.name)) cmPanels.set(p.name, tdPanel(p.name)); tdPaint(cmPanels.get(p.name), p); return cmPanels.get(p.name).box; }));
   for (const p of list) tdGrow(cmPanels.get(p.name).text);
   if (tdLastFor !== state.archivedCount && list.some((p) => !state.chats.some((c) => c.project === p.name))) void tdLoadLast();
@@ -435,8 +433,6 @@ $("#cmRefresh").onclick = () => { refreshCamino(true); if (ghOnScreen()) refresh
 $("#cmBack").onclick = () => { const k = cm.open && `t:${cm.open.project}:${cm.open.key}`; cmClose(); $("#cmList").querySelector(`[data-k="${CSS.escape(k)}"]`)?.focus(); };
 $("#cmQ").oninput = (e) => { cm.q = e.target.value; renderCamino(); };
 $("#cmOnly").onclick = () => { localStorage.setItem("panelCmOnly", cmOnly() === "0" ? "1" : "0"); renderCamino(); };
-$("#cmArch").onclick = () => openArchived();
-$("#cmImport").onclick = () => { openNew(); $("#dtImport").click(); };
 // The form is the Proyecto tab's: in sight, with its title ready to write.
 $("#cmNew").onclick = async () => {
   cm.tab = "proyecto"; cm.stage = ""; if (cm.open) cmClose(); else renderCamino();
