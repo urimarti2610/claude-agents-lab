@@ -40,7 +40,7 @@ function tkPrBox(v) {
     // Its place, with the head and a card the size of one, while GitHub answers.
     const box = el("section", "tk-prs"), head = el("div", "tk-prs-head"), card = el("div", "ghpr tk-skel-card");
     box.setAttribute("aria-busy", "true"); head.append(el("h3", null, L("ticket.prs_title")));
-    card.append(el("span", "cm-sr", L("ticket.prs_loading")), tkSkel("", [45, 70, 90]));
+    card.append(el("span", "cm-sr", L("ticket.prs_loading")), tkSkel("", [45, 40, 18, 100]));
     box.append(head, card);
     return box;
   }

@@ -57,9 +57,19 @@
   /* Something still on its way (tkSkel): grey lines as tall as the text that comes. */
   .tk-skel > div { line-height: 1.55; }
   .tk-skel-bar { display: inline-block; height: .7em; max-width: 100%; vertical-align: middle; border-radius: 4px; background: var(--border-muted); color: transparent; animation: tkskel 1.2s ease-in-out infinite; }
-  .tk-knows .tk-skel { flex: 1; font-size: 14px; }
+  /* As tall as what comes: a long description cut with "Read more", the row's links, a PR card with its tiles and comments. */
+  .tk-skel-desc { padding-bottom: 17px; }
+  .tk-knows .tk-skel { flex: 1; font-size: 14px; } .tk-knows .tk-skel > div { padding: 2px 0; }
+  .tk-prs-head { min-height: 28px; }
   .tk-skel-card { border-color: var(--border-muted); }
+  .tk-skel-card .tk-skel { display: grid; gap: 8px; } .tk-skel-card .tk-skel > div { display: flex; align-items: center; height: 23px; }
   .tk-skel-card .tk-skel > div:first-child .tk-skel-bar { height: .9em; }
+  .tk-knows .tk-skel > div + div { display: none; }
+  /* Narrow, the row's links and the card's title, branch and comments take two lines each. */
+  @container cm (max-width: 560px) {
+    .tk-knows .tk-skel > div + div { display: block; margin-top: 4px; }
+    .tk-skel-card .tk-skel > div:not(:nth-child(3)) { height: 46px; align-items: flex-start; padding-top: 6px; }
+  }
   @keyframes tkskel { 50% { opacity: .45; } }
   @media (prefers-reduced-motion: reduce) { .tk-skel-bar { animation: none; } }
   .tk-knows { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; margin-top: 20px; padding: 12px 16px; border-radius: 6px; background: var(--canvas-subtle); }

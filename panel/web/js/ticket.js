@@ -194,7 +194,7 @@ function tkDesc({ project, ticket }) {
   d.open = tkDescOpen; d.append(s);
   d.addEventListener("toggle", () => { tkDescOpen = d.open; localStorage.setItem("panelTkDesc", d.open ? "1" : "0"); });
   const body = el("div", "tk-desc-body");
-  if (!r) { body.setAttribute("aria-busy", "true"); body.append(el("span", "cm-sr", L("common.loading")), tkSkel("tk-skel-desc", [92, 84, 96, 58])); }
+  if (!r) { body.setAttribute("aria-busy", "true"); body.append(el("span", "cm-sr", L("common.loading")), tkSkel("tk-skel-desc", [92, 84, 96, 88, 90, 58])); }
   else if (r.description) {
     body.append(renderMarkdown(r.description));
     // A long one shows its first lines, with "Read more": told from its text, not measured, so the button is there from the start.
@@ -241,7 +241,7 @@ function tkTrail(states, at, status) {
 // What Claude has in this ticket's tasks, each thing with its detail in «Contexto y normas».
 function tkKnows({ project, ticket, info, data }) {
   // Still on its way: its row, empty, so the steps below stay where they are. If it could not be read, nothing.
-  if (!info) { if (cxInfo.get(project)?.error) return null; const b = el("div", "tk-knows"); b.setAttribute("aria-busy", "true"); b.append(tkSkel("", [55])); return b; }
+  if (!info) { if (cxInfo.get(project)?.error) return null; const b = el("div", "tk-knows"); b.setAttribute("aria-busy", "true"); b.append(tkSkel("", [55, 30])); return b; }
   const list = (x) => (Array.isArray(x) ? x : []), box = el("div", "tk-knows"), skills = list(info.skills).filter((s) => s.team).length, files = list(info.instructions).filter((f) => f.exists).length;
   const go = (k, icon, label) => tkButton("knows:" + k, "tk-link", icon, label, () => tkToNorm({ project, part: k, key: ticket.key, from: "knows:" + k }));
   const items = [info.hasDoc && go("docs", "file", L("ticket.knows_doc", { p: project })), skills && go("skills", "light-bulb", L(skills === 1 ? "ticket.knows_skill" : "ticket.knows_skills", { n: skills })),
