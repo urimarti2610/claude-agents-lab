@@ -6,7 +6,7 @@ function renderGhRepos(cur, project, repos) {
   if (box.hidden) return closeRepoMenu();
   // Several repos in play: theirs are always in sight, whatever the workspace has.
   const inPlay = reposOf(cur).map((n) => ghParent(project, n)), here = inPlay[0];
-  const pick = (n) => { closeRepoMenu(); if (n !== ghRepoName) selectRepo(n); };
+  const pick = (n) => { closeRepoMenu(); if (n !== ghRepoName) ghPickRepo(n); };
   const pills = repos.length <= REPO_PILLS_MAX ? repos : inPlay.length > 1 ? repos.filter((n) => inPlay.includes(n)) : [];
   if (pills.length) {
     for (const n of pills) {

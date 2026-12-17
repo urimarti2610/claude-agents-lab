@@ -1,5 +1,5 @@
-// ---------- Proyecto tab: blockers, epics, QA, sprint, context, PRs and Claude actions, by role ----------
-// What it shows, and in which order, comes from the role select in the top bar. A DEV gets the short version.
+// ---------- a project's status on the team's path: blockers, epics, QA, sprint, context, PRs and Claude actions, by role ----------
+// What it shows, and in which order, comes from the role select in the top bar. A DEV gets the short version. camino.js draws it.
 const PRO_ORDER = {
   dev: ["sprint", "blocked", "epics", "create"],
   qa: ["qa", "blocked", "epics", "create"],
@@ -7,11 +7,7 @@ const PRO_ORDER = {
   pm: ["epics", "sprint", "flow", "actions", "context", "blocked", "create"],
 };
 const PRO_OPEN = { dev: 3, qa: 3, em: 4, pm: 4 }; // how many start open: what matters most to each role
-const proRole = () => (PRO_ORDER[state?.role] ? state.role : null);
-// The tab that opens when you never picked one: a DEV starts in Detalles, the rest in Proyecto.
-const firstTab = () => (soloMode() ? "ctx" : proRole() && state.role !== "dev" ? "pro" : "det");
-let proProject = null, proData = null, proKey = "", proSeq = 0;
-const proCache = new Map(); // "<role kind>:<project>" -> data, shown at once while it's read again
+let proProject = null;
 const proFold = JSON.parse(localStorage.getItem("panelProFold") || "{}"); // section -> open, once you fold or unfold it
 let pvDraft = {}; // the create form, kept while refreshing
 const pvDate = (d) => new Date(d).toLocaleDateString(LANG, { day: "numeric", month: "short", ...(new Date(d).getFullYear() !== new Date().getFullYear() && { year: "numeric" }) });
@@ -24,44 +20,6 @@ const pvDrafts = new Map();
 function proOn(project) {
   if (proProject === project) return;
   pvDrafts.set(proProject, pvDraft); pvDraft = pvDrafts.get(project) || {}; proProject = project;
-}
-async function refreshProject(fresh) {
-  const role = proRole();
-  if (!role || sbTab !== "pro") return;
-  const box = $("#proBody"), project = sideChat()?.project;
-  $("#proTri").hidden = !project || !esManager();
-  if (!project) { proKey = ""; $("#proSub").textContent = ""; box.replaceChildren(el("div", "jnote", L("project_tab.open_task_see_project"))); return; }
-  // No document, no project to show: what it is and how to add it, left alone while nothing changes (you may be typing).
-  const empty = !!state.sharedDocs && !state.sharedDocs[project];
-  $("#proRefresh").hidden = empty;
-  if (empty) {
-    const k = `empty:${project}:${!!jiraStatus.configured}`;
-    $("#proTri").hidden = true; proSeq++;
-    if (proKey !== k) { proOn(project); proData = null; proKey = k; $("#proSub").textContent = project; setBusy($("#proRefresh"), box, false); box.replaceChildren(proEmpty(project)); }
-    return;
-  }
-  const key = `${role === "qa" ? "overview" : role === "dev" || role === "pm" ? "light" : "status"}:${project}`, seq = ++proSeq;
-  if (proKey !== key) {
-    proData = proCache.get(key) || null;
-    if (!proData) { $("#proSub").textContent = project; box.replaceChildren(loading(L("common.loading"))); }
-  }
-  proOn(project); proKey = key;
-  if (proData) renderProject();
-  setBusy($("#proRefresh"), box, true);
-  let d;
-  try {
-    const q = `?project=${encodeURIComponent(project)}${fresh ? "&fresh=1" : ""}`;
-    if (role !== "qa") d = await api("/api/estado" + q + (role === "dev" || role === "pm" ? "&light=1" : ""));
-    else {
-      // QA only needs Jira: same shape as the status, without the sprint, the PRs or the context.
-      const o = await api("/api/jira/overview" + q);
-      d = { project, jira: { configured: o.configured, linked: o.linked }, overview: o.configured && o.linked ? o : null };
-    }
-  } catch (e) { if (seq === proSeq) box.replaceChildren(el("div", "jnote", e.message)); return; }
-  finally { if (seq === proSeq) setBusy($("#proRefresh"), box, false); }
-  proCache.set(key, d);
-  if (seq !== proSeq) return;
-  proData = d; renderProject();
 }
 // The project document to start from: the sections the panel understands, and what goes in each.
 const proTemplate = () => `## Repos
@@ -102,24 +60,6 @@ function proBoxes(d, role) {
   if (d.jira.error) boxes.unshift(el("div", "jnote", d.jira.error));
   return boxes;
 }
-function renderProject() {
-  const d = proData, box = $("#proBody"), role = proRole();
-  if (!d || !role) return;
-  // Redrawing must not take the cursor out of the ticket being written: its text is kept in pvDraft.
-  const typing = box.contains(document.activeElement) && document.activeElement.dataset.f;
-  $("#proSub").textContent = d.jira.linked ? L("project_tab.p_jira_project_k", { p: proProject, k: d.jira.linked }) : proProject;
-  const boxes = proBoxes(d, role);
-  if (role === "qa" && !d.overview) boxes.push(el("div", "jnote", d.jira.configured ? L("common.p_no_jira_project_yet", { p: proProject }) : L("common.jira_not_connected")));
-  box.replaceChildren(...boxes);
-  if (typing) box.querySelector(`[data-f="${typing}"]`)?.focus();
-}
-$("#proRefresh").onclick = () => refreshProject(true);
-$("#proTri").onclick = () => openTriage(proProject);
-// Changing the role redraws the tab for the new role, or leaves it if it's gone.
-new MutationObserver(() => {
-  estadoRoleDefaults();
-  if (sbTab === "pro") proRole() ? refreshProject() : setSbTab("det");
-}).observe(document.body, { attributes: true, attributeFilter: ["data-role"] });
 function pvIssue(i, extra = [], meta = []) {
   const row = el("div", "jissue");
   const top = el("div", "jtop");
@@ -241,8 +181,7 @@ const pvSections = {
         const made = await api("/api/jira/create", { project, summary: sum.value.trim(), description: desc.value.trim(), type: type.value, epic: epic.value });
         toast(L("common.x_created", { x: made.key }));
         sum.value = ""; desc.value = ""; pvDraft.summary = pvDraft.description = "";
-        if (pageNow.name === "camino") refreshCamino(true); else refreshProject(true);
-        if (jiraFor === project) refreshJira(true);
+        refreshCamino(true);
       } catch (e) { toast(e.message, 6000, "error"); }
       finally { go.disabled = false; }
     };

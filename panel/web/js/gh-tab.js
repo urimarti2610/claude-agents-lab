@@ -1,7 +1,6 @@
-// ---------- GitHub tab of the project page: what needs you first, one main action per row (package D) ----------
-// github.js makes the list, its buttons and what they do; here they are laid out for the project page: one page with no
-// sub-tabs, each row with what is going on in words, its main action, and the rest in "···". Elsewhere github.js draws its tabs.
-const ghPages = () => pagesOn() && pageNow.name !== "clasica";
+// ---------- the path's GitHub tab: what needs you first, one main action per row (package D) ----------
+// github.js makes the list, its buttons and what they do; here they are laid out: one page with no sub-tabs, each row with
+// what is going on in words, its main action, and the rest in "···".
 let ghShown = ""; // the list on screen
 const GH_ROW_BAD = new Set(["failure", "timed_out", "startup_failure", "action_required", "cancelled"]);
 
@@ -153,7 +152,7 @@ function ghElsewhere(project, repo) {
     states.append(...why.map(([kind, icon, text]) => gst(kind, icon, text)));
     go.append(el("span", null, L("signals.gh_elsewhere_go")), oct("chevron-right"));
     const what = el("span", "gh-else-what"); what.append(name, states);
-    b.append(what, go); b.onclick = () => selectRepo(n);
+    b.append(what, go); b.onclick = () => ghPickRepo(n);
     box.append(b);
   }
   return [box];
@@ -194,5 +193,3 @@ function ghSections(box, { g, project, prBox, issueBox, runBox, secBox, repoBox,
   box.replaceChildren(page);
   if (at) [...page.querySelectorAll("[data-key]")].find((x) => x.dataset.key === at)?.querySelector(".gh-main, summary")?.focus();
 }
-// Between this page and the classic one the list is drawn in another way.
-new MutationObserver(() => { if (ghShown && ghShown.endsWith("\npage") !== ghPages()) refreshGh(); }).observe(document.body, { attributes: true, attributeFilter: ["data-page", "data-role"] });

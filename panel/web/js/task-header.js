@@ -59,7 +59,7 @@ function renderDetails(c) {
     }
     if (jiraStatus.configured) {
       const f = el("button", "linkbtn"); f.type = "button"; f.append(oct("git-branch"), document.createTextNode(L("details.see_jira_workflow")));
-      f.onclick = () => { localStorage.setItem("panelFlowOpen", "1"); setSbTab("jira"); };
+      f.onclick = () => goCamino({ tab: "todo", project: c.project }); // the path, with what each step means
       box.append(f);
     }
     ctx.append(box);

@@ -42,6 +42,15 @@
   .tk-pager .btn { flex: none; } .tk-pager [data-k="next"] { margin-right: 8px; }
   @container (max-width: 620px) { .tk-pager .tk-show:not(.asks) > span { display: none; } }
   @container (max-width: 480px) { .tk-pager [data-k="focus"] > span { display: none; } }
+  /* The ticket's description, as Jira has it: folded only when you fold it */
+  .tk-desc { margin-top: 16px; border: 1px solid var(--border); border-radius: 8px; background: var(--canvas); min-width: 0; }
+  .tk-desc > summary { display: flex; align-items: center; gap: 8px; padding: 8px 12px; cursor: pointer; list-style: none; font-size: 13px; font-weight: 600; border-radius: 8px; }
+  .tk-desc > summary::-webkit-details-marker { display: none; }
+  .tk-desc > summary:hover { background: var(--row-hover); }
+  .tk-desc > summary > .oct { color: var(--fg-muted); }
+  .tk-desc[open] .tk-talk-chev { transform: rotate(90deg); }
+  .tk-desc-body { padding: 0 16px 12px; max-height: 360px; overflow: auto; font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; }
+  .tk-desc-body > :first-child { margin-top: 0; } .tk-desc-body > :last-child { margin-bottom: 0; }
   .tk-knows { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; margin-top: 20px; padding: 12px 16px; border-radius: 6px; background: var(--canvas-subtle); }
   .tk-knows > span { color: color-mix(in srgb, var(--fg) 74%, var(--canvas-subtle)); }
   .tk-knows .tk-link { font-size: 14px; }
@@ -79,6 +88,8 @@
   .tk-say { display: flex; gap: 10px; align-items: flex-start; }
   .tk-say > .oct { margin-top: 2.5px; } .tk-say > .oct:not([class*="st-"]) { color: var(--fg-muted); }
   .tk-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+  /* A PR's "···" (gh-tab.js ghActs) hangs from the whole line of buttons, as in the GitHub tab, not from its own 32 px */
+  .tk-pr .tk-acts { position: relative; } .tk-pr .tk-acts > .gh-acts { position: static; margin-top: 0; }
   .tk-acts select.input { max-width: 100%; }
   .tk-prs { display: grid; gap: 10px; width: 100%; padding-top: 14px; border-top: 1px solid var(--border-muted); }
   .tk-prs-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -191,7 +202,7 @@
   body[data-page="camino"][data-focus] [data-nofocus] { display: none; }
   #tkBack, #talkHide { display: none; }
   @media (min-width: 1181px) { body[data-ticket="chat"] #talkHide { display: inline-flex; } }
-  body[data-ticket="chat"] :is(#side, #welcome, .crumbs, .tabnav, #panelBtn, #chatBtn, #sideGrip, #heroJira, .content > .sidebar, #rightGrip) { display: none; }
+  body[data-ticket="chat"] :is(#welcome, .crumbs, .tabnav, #panelBtn, #chatBtn, #heroJira, .content > .sidebar, #rightGrip) { display: none; }
   body[data-role="pm"] :is(#repoBar, #delivery, #gitInit) { display: none !important; } /* nothing of GitHub for product */
   body[data-ticket="chat"] #renameBtn { display: none; } /* its name is the ticket's; in the whole task it can be changed */
   body[data-ticket="chat"] #mainWrap:not(.withTerm) { grid-template-columns: minmax(0, 1fr); }

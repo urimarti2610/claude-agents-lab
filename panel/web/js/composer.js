@@ -32,9 +32,9 @@ async function archiveChat(id) {
     await refreshState();
     const kept = r.kept?.length, undo = { label: L("common.undo"), fn: () => unarchiveChat(id, !!was) };
     showToast(kept ? L("chat.task_archived_separate_copy_stays", { x, r: r.kept[0].reason }) : L("chat.task_archived", { x }), 8000, kept ? "info" : "success", undo);
-    // Archiving the open task: its folder stays open, to look at its PRs, Actions and Jira calmly.
+    // Archiving the open task: its folder stays open.
     if (was && current?.id === id) openProject(was);
-    else refreshJira(); // its ticket keeps the link, now as archived
+    else jiraChanged(false); // its ticket keeps the link, now as archived
   } catch (e) { toast(e.message, 5000, "error"); }
 }
 // Back to the list, with its copy and branch. `open`: go to it too (it was the one on screen).
@@ -42,7 +42,7 @@ async function unarchiveChat(id, open) {
   try {
     const r = await api(`/api/chats/${id}/unarchive`, {});
     await refreshState();
-    if (open || current?.id === id) await openChat(id); else refreshJira();
+    if (open || current?.id === id) await openChat(id); else jiraChanged(false);
     toast(L(r.gone ? "github.task_reactivated_but_claude_no" : "chat.task_reactivated"), r.gone ? 8000 : 0, r.gone ? "warning" : "success");
   } catch (e) { toast(e.message, 6000, "error"); }
 }

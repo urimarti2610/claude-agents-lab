@@ -1,7 +1,6 @@
-// ---------- all the projects on one page (package A) ----------
-// One panel per project, always in the same place. Each one is built once and then updated in place: renderTodos() runs
+// ---------- each project's panel with its tasks, in the path's "Tareas" tab (camino.js) ----------
+// One panel per project, always in the same place. Each one is built once and then updated in place: it is painted again
 // with every live change, and someone may be writing in a panel's box or going through its tasks with the keyboard.
-const tdPanels = new Map(); // project -> its panel's nodes and rows
 const tdOpen = new Set(); // projects showing all their tasks
 const TD_MAX = 5; // tasks shown before "N more"
 const TD_ORDER = { waiting: 0, working: 1, idle: 2 };
@@ -19,26 +18,6 @@ function tdFill(box, nodes) {
   if (had?.isConnected && had !== document.activeElement) had.focus({ preventScroll: true });
 }
 
-function renderTodos() {
-  const projects = [...state.projects].sort((a, b) => a.name.localeCompare(b.name, LANG, { sensitivity: "base", numeric: true }));
-  const n = { waiting: 0, working: 0 };
-  for (const c of state.chats) if (c.status in n) n[c.status]++;
-  tdText($("#tdSum"), [n.waiting ? L(n.waiting === 1 ? "todos.one_waits" : "todos.n_wait", { n: n.waiting }) : L("todos.nothing_waits"),
-    L(n.working ? "todos.claude_works_n" : "todos.claude_idle", { n: n.working }), signalsReading && L("todos.reading_github")].filter(Boolean).join(" "));
-  $("#tdSum").hidden = !projects.length;
-  $("#tdArch").hidden = !state.archivedCount; tdText($("#tdArchLbl"), L("left_panel.archived_n", { n: state.archivedCount || 0 }));
-  $("#tdEmpty").hidden = !!projects.length; $("#tdGrid").hidden = !projects.length;
-  $("#tdGrid").classList.toggle("one", projects.length === 1);
-  for (const name of [...tdPanels.keys()]) if (!projects.some((p) => p.name === name)) tdPanels.delete(name);
-  tdFill($("#tdGrid"), projects.map((p) => {
-    if (!tdPanels.has(p.name)) tdPanels.set(p.name, tdPanel(p.name));
-    const panel = tdPanels.get(p.name);
-    tdPaint(panel, p);
-    return panel.box;
-  }));
-  for (const x of tdPanels.values()) tdGrow(x.text);
-  if (tdLastFor !== state.archivedCount && projects.some((p) => !state.chats.some((c) => c.project === p.name))) tdLoadLast();
-}
 async function tdLoadLast() {
   tdLastFor = state.archivedCount;
   if (!tdLastFor) { tdLast = new Map(); return; }
@@ -47,7 +26,7 @@ async function tdLoadLast() {
     for (const c of (await api("/api/archived")).chats) if (!last.has(c.project)) last.set(c.project, c); // the newest come first
     tdLast = last;
   } catch { return; } // the panel just says there is nothing going on
-  if (pageNow.name === "todos" || pageNow.name === "camino") renderPages();
+  if (pageNow.name === "camino") renderPages();
 }
 
 function tdPanel(name) {
@@ -128,14 +107,10 @@ function tdPaint(panel, p) {
     b.onclick = () => tdGithub(name, s.repo); return b;
   }));
 }
-// GitHub's tab can't open until its list is read. It opens on the repo the notice is about.
-async function tdGithub(project, repo, chat) {
-  const tab = sbTab;
+// The path's GitHub tab, on the project and the repo the notice is about.
+function tdGithub(project, repo) {
   if (repo) localStorage.setItem("panelGhRepo:" + project, repo);
-  await goPage("proyecto", { project, chat, tab: "gh" });
-  if (sbTab === "gh") return;
-  const at = sbTab; await refreshGh();
-  if (pageNow.name === "proyecto" && pageNow.project === project && (sbTab === at || sbTab === tab)) setSbTab("gh");
+  goCamino({ tab: "github", project });
 }
 
 function tdRow(id) {
@@ -168,7 +143,4 @@ function tdChat(r, c) {
   r.arch.hidden = c.status !== "idle"; r.arch.setAttribute("aria-label", L("left_panel.archive_x", { x: title }));
 }
 
-$("#tdArch").onclick = () => openArchived();
-$("#tdImport").onclick = () => { openNew(); $("#dtImport").click(); };
-$("#tdFolder").onclick = () => openSetup();
-addEventListener("resize", () => { if (pageNow.name === "todos") for (const x of tdPanels.values()) tdGrow(x.text); });
+addEventListener("resize", () => { if (pageNow.name === "camino" && cm.tab === "tareas") for (const x of cmPanels.values()) tdGrow(x.text); });

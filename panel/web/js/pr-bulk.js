@@ -91,7 +91,7 @@ function bulkDirect(action, sel, btn) {
     }
     const verb = L({ merge: "github_bulk.merged", close: "github_bulk.closed", "update-branch": "github_bulk.updated" }[action]);
     toast([ok.length && `${verb}: ${ok.join(", ")}`, bad.length && L("github_bulk.failed_x", { x: bad.join(" · ") })].filter(Boolean).join(" — "), bad.length ? 12_000 : 6000, bad.length ? (ok.length ? "warning" : "error") : "success");
-    if (action === "merge") refreshJira(true);
+    if (action === "merge") jiraChanged();
   });
 }
 // A new task that works through the selected PRs; you follow it in its own chat.

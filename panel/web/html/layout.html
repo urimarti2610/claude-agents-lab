@@ -1,15 +1,5 @@
 <nav id="strip" hidden aria-label="{{pages.projects}}"></nav>
 <div class="layout">
-  <aside id="side" aria-label="{{common.tasks}}">
-    <div class="colhead tabbar">
-      <div class="filters" role="tablist" id="filters"></div>
-      <span class="colbtns"><button type="button" class="iconbtn sm colmax" id="sideMax" data-col="side" aria-pressed="false" title="{{main.full_screen}}" aria-label="{{main.full_screen}}"><span data-oct="screen-full"></span></button><button type="button" class="iconbtn sm" id="sideHide" aria-label="{{main.hide_task_list}}" title="{{main.hide_task_list}}"><span data-oct="x"></span></button></span>
-    </div>
-    <div id="tasks"></div>
-    <div id="sideFoot" hidden></div>
-    <div class="colgrip" id="sideGrip" data-col="side" role="separator" aria-orientation="vertical" tabindex="0" aria-label="{{main.task_list_width_label}}" title="{{main.drag_change_width_double_click_title}}"></div>
-  </aside>
-
   <div id="mainWrap">
     <section id="termPane" hidden aria-label="{{common.console_2}}">
       <div class="thead"><span data-oct="terminal"></span><span class="path" id="termPath"></span>
@@ -76,47 +66,17 @@
         </div>
         <aside class="sidebar" id="memory" aria-label="{{main.details}}">
           <div class="sbtabs tabbar" role="tablist">
-            <button type="button" role="tab" id="sbtCtx" aria-selected="false" hidden>{{common.context}}</button>
-            <button type="button" role="tab" id="sbtDet" aria-selected="true">{{main.details}}</button>
-            <button type="button" role="tab" id="sbtJira" aria-selected="false" hidden>Jira <span class="counter num" id="cntJira" hidden></span></button>
-            <button type="button" role="tab" id="sbtGh" aria-selected="false" disabled title="{{main.open_task_see_github_repo_title}}"><span class="tablbl">GitHub</span> <span class="counter num" id="cntGh" hidden></span></button>
-            <button type="button" role="tab" id="sbtPro" aria-selected="false" hidden>{{common.project}}</button>
-            
+            <button type="button" role="tab" id="sbtCtx" aria-selected="true">{{common.context}}</button>
+            <button type="button" role="tab" id="sbtDet" aria-selected="false">{{pages.task_tab}}</button>
             <span class="colbtns"><button type="button" class="iconbtn sm colmax" id="rightMax" data-col="right" aria-pressed="false" title="{{main.full_screen}}" aria-label="{{main.full_screen}}"><span data-oct="screen-full"></span></button><button type="button" class="iconbtn sm" id="sbClose" aria-label="{{common.hide_panel}}" title="{{common.hide_panel}}"><span data-oct="x"></span></button></span>
           </div>
-          <div id="ctxPane" hidden></div>
-          <div id="sbDetails">
+          <div id="ctxPane"></div>
+          <div id="sbDetails" hidden>
             <details class="sb" data-k="qual" open><summary><span data-oct="chevron-down"></span><h2>{{common.quality}}</h2><button class="linkbtn" type="button" id="qualManage" title="{{main.standards_panel_checks_before_task_title}}"><span data-oct="checklist"></span>{{main.standards}}</button></summary><div id="sbQual"></div></details>
             <details class="sb" data-k="ctx" open><summary><span data-oct="chevron-down"></span><h2>{{common.context}}</h2></summary><div id="sbContext"></div></details>
             <details class="sb" data-k="tok" open><summary><span data-oct="chevron-down"></span><h2>{{main.tokens_session}}</h2></summary><dl id="sbTokens"></dl></details>
             <details class="sb" data-k="agents" open id="sbAgentsBox" hidden><summary><span data-oct="chevron-down"></span><h2>{{common.subagents}}</h2></summary><ul id="sbAgents"></ul></details>
             <details class="sb" data-k="ext" open><summary><span data-oct="chevron-down"></span><h2>{{main.mcp_skills}}</h2><button class="linkbtn" type="button" id="extManage" title="{{main.turn_mcp_plugins_skills_off_title}}"><span data-oct="plug"></span>{{main.manage}}</button></summary><ul class="ext" id="sbExt"></ul></details>
-          </div>
-          <div id="jira" hidden>
-            <div class="jbar">
-              <div class="jhead">
-                <div class="jseg" role="group" aria-label="{{main.which_issues_label}}">
-                  <button type="button" class="jscope" data-view="sprint" aria-pressed="false" title="{{main.everything_current_sprint_done_included_title}}">{{common.sprint}}</button>
-                  <button type="button" class="jscope" data-view="open" aria-pressed="true" title="{{main.what_open_whole_project_title}}">{{main.open}}</button>
-                  <button type="button" class="jscope" data-view="done" aria-pressed="false" title="{{main.what_already_done_whole_project_title}}">{{common.done}}</button></div>
-                <button type="button" class="iconbtn sm" id="jiraRefresh" title="{{main.reload_jira_title}}" aria-label="{{main.refresh_jira_label}}"><span data-oct="sync"></span></button>
-                <button type="button" class="iconbtn sm" id="jiraAdd" title="{{main.new_issue}}" aria-label="{{main.new_issue}}" aria-expanded="false" hidden><span data-oct="plus"></span></button></div>
-              <div class="jfilters" id="jiraFilters" hidden>
-                <input type="search" id="jiraQ" class="input" placeholder="{{main.text_key_placeholder}}" aria-label="{{main.search_jira_label}}" autocomplete="off" spellcheck="false">
-                <button type="button" class="jscope jmine" id="jiraMine" aria-pressed="false" title="{{main.only_ones_assigned_me_title}}">{{main.mine}}</button>
-                <select id="jiraEpic" class="input" aria-label="{{main.filter_epic_label}}" hidden><option value="">{{common.epics}}</option></select></div>
-            </div>
-            <div id="jiraBody"><div class="jnote">{{common.open_task_see_jira}}</div></div>
-          </div>
-          <div id="ghPane" hidden>
-            <div id="ghRepos" class="ghrepos" role="group" aria-label="{{common.workspace_repo}}" hidden></div>
-            <div id="ghBody"><div class="jnote">{{main.open_task_see_repo}}</div></div>
-          </div>
-          <div id="proPane" hidden>
-            <div class="prohead"><p id="proSub"></p>
-              <button type="button" class="btn sm" id="proTri" hidden><span data-oct="tasklist"></span>{{common.triage}}</button>
-              <button type="button" class="iconbtn sm" id="proRefresh" title="{{main.read_jira_github_again_title}}" aria-label="{{main.refresh_project_label}}"><span data-oct="sync"></span></button></div>
-            <div id="proBody"></div>
           </div>
         </aside>
         <div class="colgrip" id="rightGrip" data-col="right" role="separator" aria-orientation="vertical" tabindex="0" aria-label="{{main.details_panel_width_label}}" title="{{main.drag_change_width_double_click_title}}"></div>

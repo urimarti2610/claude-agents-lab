@@ -61,24 +61,13 @@ new ResizeObserver(() => { if (follow) toEnd(); }).observe($("#scroller"));
 new ResizeObserver(([e]) => $("#scroller").style.setProperty("--sc-h", e.contentRect.height + "px")).observe($("#scroller"));
 $("#toBottom").onclick = () => { follow = true; userScrollAt = -Infinity; const sc = $("#scroller"); sc.scrollTo({ top: sc.scrollHeight, behavior: "smooth" }); };
 
-// Opening another task: right away, drop what the side panel shows of the previous one (another project's Jira,
-// another repo's GitHub, its context and tokens) instead of leaving it there until the new data arrives.
+// Opening another task: right away, drop what the side panel shows of the previous one (its context and tokens)
+// instead of leaving it there until the new data arrives.
 function sideSwitching(next) {
   $("#sbContext").replaceChildren(); $("#sbTokens").replaceChildren(); $("#sbExt").replaceChildren();
   $("#sbDetails").setAttribute("aria-busy", "true");
-  if (!next) return;
-  if (jiraFor !== next.project) {
-    jiraSeq++; jiraFor = null;
-    $("#jiraBody").replaceChildren(loading(L("common.loading"))); $("#cntJira").hidden = true;
-  }
-  if (proProject !== next.project) { proSeq++; proKey = ""; $("#proSub").textContent = next.project; $("#proBody").replaceChildren(loading(L("common.loading"))); }
-  const want = ghWant(next);
-  if (ghFor !== next.project + "\n" + want) {
-    ghSeq++; ghFor = null;
-    $("#ghBody").replaceChildren(loading(L("common.loading"))); $("#ghRepos").hidden = true; ghTabState("loading");
-  } else setBusy(ghRefresh, $("#ghBody"), true); // same repo: dimmed until it's redrawn for this task
 }
-// An open folder with no task selected: the right panel shows that project's GitHub and Jira.
+// An open folder with no task selected: its empty task, with the project's context beside it.
 let projView = null;
 function sideChat() { return current || (projView ? { id: "project:" + projView, project: projView, repo: "", pseudo: true } : null); }
 function openProject(p) {
@@ -97,12 +86,7 @@ function openProject(p) {
   fillModels($("#model"), prefs.model); fillEfforts($("#effort"), prefs.model, prefs.effort); folderModelPicked = false;
   $("#sbAgentsBox").hidden = true; renderDetails({ project: p }); renderProjectQuality(p);
   if (!narrow.matches && $("#scroller").classList.contains("noside")) setRight(true);
-  renderSide(); refreshRepos(); refreshJira(); refreshGh(); refreshProject(); $("#text").focus();
-}
-function closeFolder(p) {
-  openFolders.delete(p); localStorage.setItem("panelOpenFolders", JSON.stringify([...openFolders]));
-  if (projView === p) { projView = null; $("#main").classList.remove("projmode"); $("#main").hidden = true; $("#welcome").hidden = false; }
-  renderSide();
+  renderSide(); refreshRepos(); $("#text").focus();
 }
 async function openChat(id) {
   if (attention.delete(id)) renderSide();
@@ -115,12 +99,12 @@ async function openChat(id) {
     for (let i = 0, since; i < 3 && !(since && !(liveAt.get(id) > since)); i++) { since = performance.now(); opened = await api(`/api/chats/${id}?tail=${LOG_TAIL}`); }
     current = opened;
   }
-  catch (e) { $("#sbDetails").setAttribute("aria-busy", "false"); if (current) { refreshJira(); refreshGh(); refreshProject(); } return toast(e.message, "error"); }
+  catch (e) { $("#sbDetails").setAttribute("aria-busy", "false"); return toast(e.message, "error"); }
   $("#sbDetails").setAttribute("aria-busy", "false");
   location.hash = id;
   projView = null; $("#main").classList.remove("projmode"); pageOpened(current.project);
   $("#welcome").hidden = true; $("#main").hidden = false;
-  setTab("conv"); renderChat(true); renderSide(); refreshRepos(); refreshJira(); refreshGh(); refreshProject(); loadDraft(); updToBottom(); $("#text").focus();
+  setTab("conv"); renderChat(true); renderSide(); refreshRepos(); loadDraft(); updToBottom(); $("#text").focus();
   if (termUI.open) { $("#termPane").hidden = false; $("#mainWrap").classList.add("withTerm"); $("#consoleBtn").setAttribute("aria-pressed", "true"); termEnsure(); termAttach(); }
 }
 function setTab(t) {

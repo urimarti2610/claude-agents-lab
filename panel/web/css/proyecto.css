@@ -110,11 +110,7 @@
   /* the right panel */
   body[data-page="proyecto"] .sidebar { font-size: 13px; }
   body[data-page="proyecto"] .sbtabs { gap: 8px; padding-top: 7px; margin-bottom: 14px; }
-  body[data-page="proyecto"] #sbtGh { order: 1; } body[data-page="proyecto"] #sbtJira { order: 2; } body[data-page="proyecto"] #sbtDet { order: 3; } body[data-page="proyecto"] #sbtPro { order: 4; } body[data-page="proyecto"] .sbtabs .colbtns { order: 5; }
   body[data-page="proyecto"] .sbtabs [role="tab"] { font-size: 14px; }
-  body[data-page="proyecto"] .sbtabs:has(#sbtPro:not([hidden])):has(#sbtGh:not([hidden])) { gap: 0; } /* five tabs: all of them fit */
-  body[data-page="proyecto"] .sbtabs:has(#sbtPro:not([hidden])):has(#sbtGh:not([hidden])) [role="tab"] { font-size: 13px; padding-inline: 5px; }
-  @media (max-width: 1439px) { body[data-page="proyecto"] .sbtabs:has(#sbtPro:not([hidden])):has(#sbtGh:not([hidden])) .counter { display: none; } }
   body[data-page="proyecto"] .sbtabs [role="tab"][aria-selected="true"] { border-bottom-color: var(--pj); }
   @media (min-width: 1181px) {
     body[data-page="proyecto"] #main:not(.nochat):not(:has(> .content.noside)) { padding-right: var(--right-w); }

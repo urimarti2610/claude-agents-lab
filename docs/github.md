@@ -1,6 +1,7 @@
 # Block 2 · GitHub: pull requests, Actions and security
 
-The **GitHub** tab in the right panel shows the repo of the task (or of the open folder) without leaving the panel:
+The **GitHub** tab of the ticket's path (next to Mi tramo, Todo el camino and Proyecto) shows the repo of the project picked
+in the strip, or chosen in the tab, whatever task is open; a workspace picks one of its repos. Without leaving the panel:
 open pull requests with their checks, the latest GitHub Actions runs and the Dependabot security alerts. Direct
 actions (merge, re-run, close…) run right away through `gh`; anything that needs thinking ("fix it", "review these",
 "combine them") opens a new Claude task in its own copy of the code.

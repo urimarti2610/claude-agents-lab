@@ -1,7 +1,7 @@
 # Block 3 · Jira: pick, create, assign and track issues
 
-The **Jira** tab in the right panel shows the Jira project linked to the folder. From there you hand an issue to a new
-Claude agent, create issues, move them through the workflow and see which agent is working on each one. When the agent's
+**The ticket's path**, the page every role starts on, shows the Jira project linked to each folder. From there you hand a
+ticket to a new Claude agent, create tickets, move them through the workflow and see which agent is working on each one. When the agent's
 PR is merged from the panel, the issue moves to Done.
 
 [← Back to the README](../README.md) · [Agents](agents.md) · [GitHub](github.md)
@@ -9,7 +9,7 @@ PR is merged from the panel, the issue moves to Done.
 ## Setup
 
 1. Create an API token at **id.atlassian.com → Security → API tokens**.
-2. In the panel, Jira tab → **Connect**: your site (`your-site.atlassian.net`), your Atlassian email and the token.
+2. In the panel, top bar → **Conectar Jira**: your site (`your-site.atlassian.net`), your Atlassian email and the token.
    The panel checks it against Jira before saving it to `~/.config/claude-panel/jira.json` with permissions `600`.
    The token stays on your computer and never goes through Claude. **Disconnect** deletes the file.
 3. Link each folder to its Jira project once: the tab lists the projects you can see, pick one (**Change** later if
@@ -19,42 +19,30 @@ The panel talks to Jira Cloud's REST API directly with your token; it doesn't ne
 
 ## What you see
 
-```mermaid
-flowchart LR
-  F["Folder in ~/dev"] -- "linked once" --> P["Jira project ABC"]
-  P --> L["Issue list<br/>by status · sprint / open / done · mine"]
-  L --> G["Give to Claude"]
-  L --> Q["Test (QA)"]
-  Q --> QA["New QA agent<br/>own copy on qa/ABC-12"]
-  L --> S["Start"]
-  L --> M["Move to a status"]
-  N["New issue (+)"] --> P
-  N --> G
-  G --> A["New agent<br/>own branch ABC-12-…"]
-```
+Every role starts on **the ticket's path** (*El camino del ticket*): one page with a strip of projects (*Todos los
+proyectos* or one of them) and these tabs:
 
-- **Issues** of the linked project, in one group per status, in the order of the board's columns (*To Do*, *Blocked*,
-  *In Progress*…): the team's board when it has this project's statuses, else the project's own. A status the board leaves
-  out goes where the team's workflow puts it, or with the ones of its category. Groups show how many issues they have and fold; the panel
-  remembers it. Epics (and anything above them) are containers, not work, so they are left out.
-- **Each issue** is its title and one line with key, type and assignee. Click the title to open it: *Give to Claude*,
-  *Test (QA)*, *Start* and the statuses it can move to. With a mouse, the main action (*Give to Claude*, or *Test (QA)*
-  with the QA role) also shows on the issue you point at.
-- **What is listed**: *Sprint* (everything in the board's active sprint, done included), *Open* (the default) or *Done*
-  in the whole project. *Mine* keeps the ones assigned to you. Both are remembered.
-- **New issue**: the **+** on top, next to refresh. What you write stays if the list is read again.
-- **Search**: text (summary, description and comments, through JQL `text ~`) or an issue key (`UM-12`), asked to Jira
-  as you type; Esc clears it. Characters that are Lucene operators (`- * ( ) " :`…) are treated as spaces.
-- **Epic**: when the project has open epics or its shared document lists some (from other Jira projects too), a menu keeps only one epic's tickets (`parent = …`). When the document lists epics, the menu has only those, and the list (sprint, open and done) shows only their tickets, since a sprint can hold several projects' epics; tickets without an epic are left out too. *Everything in ABC*, in the same menu, shows the whole Jira project. Search and epic last
-  while the page is open; *Clear filters* resets them when nothing matches.
-- Links to the project's **board** and, on scrum boards, its **backlog**; *Change*, to link another Jira project, is at the bottom.
-- **Which agent works on what**: an issue that a panel task works on shows *Claude: <task>*; click it to open that
-  task. The task, in turn, shows *This task works on ABC-12*.
-- **Comments for you**: a ticket you created or have, with comments someone wrote since you last read them in the panel, shows a small red badge with how many and goes first in its status group. Click the badge to read and answer them (see [Panel reference](panel.md)).
+| Tab | What it has |
+| --- | --- |
+| **Mi tramo** | The tickets of your stretch of the path, grouped by step, and the tasks with no ticket. Click one to open it: its steps, its **description**, what the team asks in each step, its PRs on GitHub, its Jira comments and its conversation with Claude beside it. |
+| **Todo el camino** | Every ticket, as a board with one column per step of the team's workflow. |
+| **Proyecto** | How the project is going, in your role's order (see below). **Nuevo ticket** opens its form. |
+| **GitHub** | The project's repo: see [GitHub](github.md). Not for PM. |
+| **Contexto y normas** | What Claude knows in the project and the team's norms for each step. |
+| **Proyectos y tareas** | Each project with its tasks, and a box to start a new one. Without Jira this is where the work is. |
+
+Inside a task, the right column (folded until you open it with **Detalles**) has only **Contexto** and **Tarea**: the
+tickets are on the path, and the repo in its GitHub tab.
+
+- **Which agent works on what**: a ticket that a panel task works on shows that task's status; the task, in turn, shows
+  *This task works on ABC-12*.
+- **Comments for you**: a ticket you created or have, with comments someone wrote since you last read them in the panel,
+  shows a small red badge and goes first in its group.
 
 ## The Proyecto tab
 
-The side panel has a fourth tab next to Detalles, Jira and GitHub: **Proyecto**, on the project of the open task or folder.
+The ticket's path has a **Proyecto** tab, next to Mi tramo, Todo el camino and GitHub, on the project picked in the strip
+(or chosen in the tab, with *Todos los proyectos*).
 What it shows, and in which order, comes from the role select in the top bar:
 
 | Role | Sections, in order |
@@ -195,39 +183,11 @@ Choose the team's board in Preferences → Equipo. The **Triaje** button in the 
 - Each issue shows what's missing to plan it: no epic, no estimate (only when the board has an estimation field), no description, no acceptance criteria (looked for in the description: *criterios de aceptación*, *acceptance criteria*, *AC:*, *DoD*, *dado/cuando/entonces*, *given/when/then*; bugs are exempt), no assignee. Issues created in the last 7 days are *Nuevos*. Chips filter by each gap, with counts.
 - On each issue: priority, epic and sprint (applied in Jira when changed), **Asignármelo**, and **Pedir lo que falta**: an editable draft comment to the reporter, published only when you press *Publicar en Jira*.
 - **Que Claude haga el triaje** writes the list to a folder in the data folder (`triage/<board>-<id>/BACKLOG.md` and `backlog.json`, purged after 7 days) and starts a task with a short message pointing to it, plus the team's triage skill when the team document has one. Claude proposes; it doesn't change Jira until you tell it.
-## For QA: ready to test, the dev's checks and Playwright
+## For QA
 
-With **QA picked in the top bar**, the Jira tab helps whoever tests. DEV, EM and PM see it as before.
-
-**Listo para probar.** Under each ticket's summary, a badge and its main reason; click the line for every reason:
-
-| Badge | When |
-| --- | --- |
-| Green, *Listo para probar* | A merged PR, or an open one (not a draft) whose CI is green or has no checks, **and** a QA status or a "ready for QA" comment. The dev's checks, if attached, don't fail. |
-| Yellow, *Casi* | There is a PR, but its checks fail or are running, it is a draft, there is no QA status nor ready comment yet, or the dev's checks fail. |
-| Grey, *Aún no* | No open or merged PR. |
-
-Where each signal comes from, read only and never through an MCP:
-
-- **Status**: the same QA status detection as the project overview (`QA`, `Review`, `Testing`, `Pruebas`, `Validación`…).
-- **PRs**: the latest 100 PRs of the project's repos (`gh pr list`, one call per repo) whose title, branch or description name the key; a ticket with none there asks Jira's development panel (the same lookup as *Test (QA)*). Then, per PR found, `gh pr view` for its head, the CI of that head (`statusCheckRollup`) and its comments.
-- **Comments**: those written since the ticket's last status change (from its changelog) that say *listo para QA*, *lista para QA*, *ready for QA*, *para probar*, *ready to test* or *listo para probar*, in any case and with or without accents.
-- **The dev's checks**: the quality-standards report the dev's panel posted on the PR (Detalles → Calidad → attach to the PR; found by its hidden marker).
-
-Only the tickets on screen are asked, in one request after the list shows (one Jira search with `key in (…)` for all of them), and the answers are kept 60 seconds like the rest of the tab; ↻ asks again.
-
-**Comprobaciones del DEV.** The ticket's detail lists, per PR, each standard of that report (passed, failed, pending or skipped, *only warns* when it doesn't block), its result and links to its screenshots and design comparisons (on the repo's `claude-panel-evidence` branch), the commit it was checked at and whether the PR has moved on since (*the PR is at …: what was checked may not be the latest*). Without a report: *El dev no ha adjuntado comprobaciones*.
-
-**Para probar.** A switch next to the status filters keeps only green and yellow tickets, green first (remembered in this browser).
-
-**Playwright.** When a repo of the project has a `playwright.config.{ts,js,mjs,cjs}` (at its root or up to two folders down, `node_modules` left out), each ticket also offers:
-
-| Action | What it does |
-| --- | --- |
-| **Escribir el test e2e de este ticket** | Same files as *Test (QA)*, with an `INDEX.md` whose steps are: follow the existing specs' style, one test per acceptance criterion, run it until it passes with the PR's code (or say it's an app bug), commit the spec on branch `e2e/ABC-12`. Claude in Chrome on, to look at the app. |
-| **Ejecutar los e2e** | Same files; the steps: bring in the PR's code, run the specs related to the ticket first and then the rest, report passing / failing / flaky with traces and screenshots in `evidence/`. Branch `qa/ABC-12-e2e`. |
-
-Both start a task whose first message is a few lines: the folder and the steps, never the content. `INDEX.md` says where the Playwright config is. Skills whose name or description mention Playwright, e2e, testing or QA are named in the message of these tasks and of *Test (QA)*; if some (or such plugins) are switched off in this project, a line above the list turns them on with one click (the same switch as *MCP y skills*). An open e2e task shows *Open the e2e test* / *Open the e2e run* instead.
+QA works from the path like everyone else: its stretch lists the tickets waiting for QA, and an open ticket has
+**Probar con Claude** (see [Testing an issue](#testing-an-issue-qa)). The *Listo para probar* badges and the Playwright
+buttons lived in the Jira tab inside a task, which is gone; they are not on the path yet.
 
 ## The team's Jira workflow
 
@@ -252,8 +212,8 @@ automations) or a person; empty counts as Jira.
 It applies to the linked Jira projects that have at least 60 % of those statuses; a side project with three columns keeps
 working as before.
 
-**Where you see it** (every role): the folded **Flujo de Jira** box on top of the Jira tab, with what each status means,
-who moves it, what the panel does there and a link to the document it comes from; *Ver el flujo de Jira* in Detalles →
+**Where you see it** (every role): the steps of the path (point at one for what it means and who moves it), its
+*Todo el camino* tab, the norms of each step in a ticket; *Ver el flujo de Jira* in Detalles →
 Contexto; *Flujo de Jira* in the project's context viewer; and Preferences → Equipo. A ticket's status says what it means
 when you point at it.
 
@@ -284,7 +244,7 @@ A strip above the message box, in every task that works on a ticket:
 - **Created N PRs**, once there are any: each PR with its link, title and state (open, draft, merged, closed), and the
   ticket's move (*In progress → In code review*), or why it stayed. Tasks without a ticket show their PRs too.
 
-The ticket in the Jira tab shows the same PRs under its task, also when the task is archived.
+A ticket on the path shows the same PRs in its *PRs en GitHub* box, also when its task is archived.
 
 Claude opens the PR; the panel, not Claude, moves the ticket when the turn ends, through Jira's REST API. Without a team
 workflow it goes from *in progress* to the project's review status (*In review*, *Code review*…), and stays where it is if
@@ -295,7 +255,8 @@ by hand, it stays there.
 
 When you merge a PR from the [GitHub tab](github.md) or from the ticket's page (its *PRs en GitHub* box gives each PR a
 colour for where it is — merged, approved, changes requested, waiting for review, draft —, tiles with who approved it, who
-asks for changes, its comments and its checks as a bar, lets you mark it ready or merge it, and folds its conversation and
+asks for changes, its comments and its checks as a bar, lets you mark it ready, update or merge it, hand it to Claude
+(fix it, answer its comments, review it), ask Copilot for a review or close it — the same as the GitHub tab —, and folds its conversation and
 review threads underneath to read, answer and resolve; the ticket's Jira comments are folded the same way, open when
 something is new), and its title or branch names a
 Jira issue (`ABC-12`), the panel moves that issue on once none of its PRs is still open (with several, the last merge

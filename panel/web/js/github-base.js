@@ -44,7 +44,7 @@ const ghParent = (project, name) => state.projects.find((p) => p.name === projec
 function chatForBranch(branch) {
   // The open task may work in this repo without living in it.
   if (current && repoDataFor === current.id && repoData?.repos.some((x) => x.name && x.working && x.branch === branch && ghParent(current.project, x.name) === ghRepoName)) return current;
-  return state.chats.find((c) => c.project === sideChat()?.project && (!ghRepoName || ghRepoOf(c) === ghRepoName) && (c.worktree?.branch === branch || c.branch === branch));
+  return state.chats.find((c) => c.project === ghChat()?.project && (!ghRepoName || ghRepoOf(c) === ghRepoName) && (c.worktree?.branch === branch || c.branch === branch));
 }
 // Tasks opened from a row of the right panel keep that row's key (c.sources): the row links back to the newest one,
 // open or archived (state.archivedLinks). An archived one opens read only, with "Reactivar" to unarchive it.
@@ -156,7 +156,7 @@ function autoMergeBtn(g, p, project, repo, behind) {
   b.title = behind ? L("github.update_auto_merge_title", { b: p.base }) : L("github.auto_merge_title", { m: MERGE_LABEL[m].toLowerCase() });
   b.onclick = () => ghAction(b, L(behind ? "github.update_auto_merge" : "github.auto_merge"), async () => {
     const r = await api("/api/gh/merge", { project, repo, number: p.number, method: m, deleteBranch: true, auto: true, jiraKey: p.jiraKey || "" });
-    toast(...mergeSaid(p.number, r)); refreshJira(true);
+    toast(...mergeSaid(p.number, r)); jiraChanged();
   });
   return b;
 }

@@ -10,7 +10,6 @@ const KEY_ACTIONS = [
   ["mode", "shortcuts.change_mode", ["Shift+Tab"], () => cycleMode()],
   ["model", "shortcuts.change_model", [], () => cycleSelect($("#model"))],
   ["effort", "shortcuts.change_effort", [], () => !$("#effort").hidden && cycleSelect($("#effort"))],
-  ["side", "common.show_hide_task_list", ["Ctrl+B"], () => pagesOn() || $("#sideToggle").click(), ["Cmd+B"]],
   ["details", "shortcuts.show_hide_details_panel", ["Ctrl+."], () => $("#panelBtn").click(), ["Alt+Cmd+B"]],
   ["console", "common.console_2", ["Ctrl+`"], () => setConsole(!termUI.open), ["Cmd+J"]],
   ["prefs", "common.preferences", ["Ctrl+,"], () => $("#prefsBtn").click(), ["Cmd+,"]],
@@ -52,7 +51,7 @@ const comboOk = (c) => !plain(c) || /^Shift\+(Tab|F\d+|Arrow\w+|Page\w+|Home|End
 
 function keyHints() {
   const hint = (id) => (keys[id] || []).map(showCombo).join(" · ");
-  for (const [sel, id, base] of [["#sideToggle", "side", "common.show_hide_task_list"], ["#panelBtn", "details", "common.show_hide_details_jira_panel"],
+  for (const [sel, id, base] of [["#panelBtn", "details", "common.show_hide_details_jira_panel"],
     ["#sbClose", "details", "common.hide_panel"], ["#consoleBtn", "console", "common.console_project_folder_alongside_what"],
     ["#newBtn", "newTask", "common.new_task_2"], ["#mode", "mode", "common.how_much_claude_asks_before"]]) {
     const h = hint(id); $(sel).title = L(base) + (h ? ` (${h})` : "");
@@ -61,8 +60,7 @@ function keyHints() {
 keyHints();
 
 function stepTask(d) {
-  if (pagesOn()) return stepPageTask(d);
-  const rows = [...document.querySelectorAll("#side .task")];
+  return stepPageTask(d);
   if (!rows.length) return;
   const i = rows.findIndex((r) => r.classList.contains("active"));
   const next = rows[i < 0 ? (d > 0 ? 0 : rows.length - 1) : (i + d + rows.length) % rows.length];
@@ -90,9 +88,7 @@ document.addEventListener("keydown", (e) => {
   if (act) { e.preventDefault(); act[3](); return; }
   const m = /^(.*)\+([1-9])$/.exec(c);
   if (m && keys.goTask && m[1] === keys.goTask) {
-    if (pagesOn()) { const t = pageTasks()[+m[2] - 1]; if (t) { e.preventDefault(); openChat(t.id); } return; }
-    const row = document.querySelectorAll("#side .task")[+m[2] - 1];
-    if (row) { e.preventDefault(); row.click(); row.scrollIntoView({ block: "nearest" }); }
+    const t = pageTasks()[+m[2] - 1]; if (t) { e.preventDefault(); openChat(t.id); }
   }
 });
 
@@ -160,30 +156,20 @@ document.querySelectorAll("details.sb[data-k]").forEach((d) => {
 });
 
 let sbTab = "det";
-// The tab used last. Contexto goes apart: a panel from before it existed reads the same browser, and would show no tab at all.
-const lastTab = () => (localStorage.getItem("panelCtxTab") ? "ctx" : localStorage.getItem("panelSbTab"));
+// The task's right panel: Contexto and Tarea. The one used last opens again; never picked one, Contexto.
+const SB_TABS = ["ctx", "det"];
+const lastTab = () => { const t = localStorage.getItem("panelCtxTab") ? "ctx" : localStorage.getItem("panelSbTab"); return SB_TABS.includes(t) ? t : "ctx"; };
 function setSbTab(t, remember = true) {
-  if (t === "jira" && $("#sbtJira").hidden) t = "det";
-  if (t === "ctx" && !pagesOn()) t = "det";
-  if (t === "pro" && !proRole()) t = "det";
-  if (t === "gh" && $("#sbtGh").disabled && sbTab !== "gh") t = "det"; // still loading, or no repo: stay where you are
+  if (!SB_TABS.includes(t)) t = "ctx";
   sbTab = t;
   if (remember) { if (t === "ctx") localStorage.setItem("panelCtxTab", "1"); else { localStorage.removeItem("panelCtxTab"); localStorage.setItem("panelSbTab", t); } }
-  $("#sbtCtx").setAttribute("aria-selected", String(t === "ctx")); $("#sbtDet").setAttribute("aria-selected", String(t === "det")); $("#sbtJira").setAttribute("aria-selected", String(t === "jira")); $("#sbtGh").setAttribute("aria-selected", String(t === "gh")); $("#sbtPro").setAttribute("aria-selected", String(t === "pro"));
-  $("#ctxPane").hidden = t !== "ctx"; $("#sbDetails").hidden = t !== "det"; $("#jira").hidden = t !== "jira"; $("#ghPane").hidden = t !== "gh"; $("#proPane").hidden = t !== "pro";
-  const bar = $("#memory .sbtabs");
-  if (pagesOn()) bar.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  else if (bar.scrollWidth > bar.clientWidth) bar.scrollLeft = t === "pro" || t === "gh" ? bar.scrollWidth : 0;
-  if (t === "jira") refreshJira();
-  if (t === "gh") refreshGh();
-  if (t === "pro") refreshProject();
+  $("#sbtCtx").setAttribute("aria-selected", String(t === "ctx")); $("#sbtDet").setAttribute("aria-selected", String(t === "det"));
+  $("#ctxPane").hidden = t !== "ctx"; $("#sbDetails").hidden = t !== "det";
+  $("#memory .sbtabs").querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
   pageNow.tab = t; if (t === "ctx") renderPages();
 }
 $("#sbtCtx").onclick = () => setSbTab("ctx");
 $("#sbtDet").onclick = () => setSbTab("det");
-$("#sbtJira").onclick = () => setSbTab("jira");
-$("#sbtGh").onclick = () => setSbTab("gh");
-$("#sbtPro").onclick = () => setSbTab("pro");
 
 // Top bar on narrow windows: ⋯ lists the buttons CSS hid (marked tbx) and, narrower still, holds the plan meters.
 const usageMq = matchMedia("(max-width: 640px)");

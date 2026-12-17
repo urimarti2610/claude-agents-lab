@@ -43,7 +43,7 @@ function qaRows(qa, t, done, row, text, key) {
       b.type = "button"; b.title = L("delivery.moves_k_t_jira", { k: t.key, t: o.to });
       b.onclick = async () => {
         for (const x of acts.children) x.disabled = true;
-        try { const r = await api(`/api/chats/${id}/qa-result`, { result }); toast(r.note || `${t.key} → ${r.status}`, r.note ? 8000 : 4000, r.note ? "warning" : undefined); refreshJira(true); }
+        try { const r = await api(`/api/chats/${id}/qa-result`, { result }); toast(r.note || `${t.key} → ${r.status}`, r.note ? 8000 : 4000, r.note ? "warning" : undefined); jiraChanged(); }
         catch (e) { toast(e.message, 6000, "error"); }
         finally { for (const x of acts.children) x.disabled = false; }
       };

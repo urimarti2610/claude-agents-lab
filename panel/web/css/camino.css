@@ -134,6 +134,14 @@
   .cm-all .cm-none { padding: 24px var(--cm-x); }
   .cm-norms { padding: 24px var(--cm-x) 80px; } #cmNormasFor:not(:empty) { margin-bottom: 20px; }
   .cm-tasks { padding: 24px var(--cm-x) 80px; } .cm-tasks .cm-links { margin-bottom: 20px; }
+  /* Proyecto and GitHub: the project's status and its repo, at the path's level (a task's side panel has only Contexto and Tarea) */
+  .cm-proyecto, .cm-github { padding: 24px var(--cm-x) 80px; }
+  #cmGhFor:not(:empty) { margin-bottom: 16px; }
+  .cm-github #ghPane { max-width: 1100px; }
+  /* "Mi tramo" with no ticket open: what to do, in the middle of the room the ticket would take */
+  .cm-pick { display: grid; justify-items: center; gap: 8px; max-width: 46ch; margin: 64px auto 0; text-align: center; color: var(--fg-muted); }
+  .cm-pick > .oct { width: 24px; height: 24px; }
+  .cm-pick h2 { margin: 0; font-size: 18px; font-weight: 600; color: var(--fg); } .cm-pick p { margin: 0 0 8px; }
 
   /* By the page's own width: the open task's conversation can take half of the window. */
   .cm-path.before { --l: 28px; } .cm-path.after { --r: 28px; } /* it goes on that way */
@@ -154,6 +162,7 @@
     .cm-mio { grid-template-columns: minmax(0, 1fr); }
     .cm-side { padding: 16px 8px 0; } .cm-find { padding-inline: 8px; } .cm-find .input { font-size: 16px; }
     .cm-detail { padding: 24px var(--cm-x) 64px; }
+    .cm-mio:not(.opened) .cm-pick { display: none; } /* the list is right above: nothing to point at */
     .cm-mio.opened .cm-side { display: none; } .cm-mio.opened .cm-detail { padding-top: 12px; } .cm-back:not([hidden]) { display: inline-flex; }
     .cm-board { grid-template-columns: repeat(var(--n), 240px); padding-block: 16px 48px; }
     .cm-item { padding-block: 11px; }
