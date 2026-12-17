@@ -33,6 +33,9 @@ export function gh(args, { cwd = DEV, timeout = 25_000 } = {}) {
     });
   });
 }
+// GitHub's "Update branch" (brings the base into the PR branch with a merge commit), through the REST API: `gh pr
+// update-branch` only exists in newer gh versions, and older ones say 'unknown command "update-branch"'.
+export const updateBranchArgs = (repo, number) => ["api", "-X", "PUT", `repos/${repo}/pulls/${number}/update-branch`];
 export const ghJSON = async (args, opts) => JSON.parse((await gh(args, opts)) || "null");
 export async function ghCached(key, ttl, fn) {
   const hit = ghCache.get(key);

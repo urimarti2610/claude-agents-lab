@@ -6,7 +6,7 @@ import { DATA } from "./config.mjs";
 import { handOver } from "./delivery-flow.mjs";
 import { chats } from "./chats.mjs";
 import { broadcast } from "./events.mjs";
-import { gh, ghCache, ghJSON } from "./gh.mjs";
+import { gh, ghCache, ghJSON, updateBranchArgs } from "./gh.mjs";
 import { jiraMerged } from "./status-panel.mjs";
 import { readJSON, short, writeJSON } from "./util.mjs";
 
@@ -31,8 +31,8 @@ export async function mergeOrQueue(r, number, { method, deleteBranch, admin, aut
     catch (e) { if (admin || !(BEHIND_RE.test(e.message) || (r.autoMerge && AUTO_ONLY_RE.test(e.message)))) throw e; }
   }
   let updated = false;
-  try { await run(["pr", "update-branch", n, "-R", r.repo], { timeout: 60_000 }); updated = true; }
-  catch (e) { if (!/already up[ -]to[ -]date|is up to date/i.test(e.message)) throw e; }
+  try { await run(updateBranchArgs(r.repo, n), { timeout: 60_000 }); updated = true; }
+  catch (e) { if (!/already up[ -]to[ -]date|is up to date|no new commits/i.test(e.message)) throw e; }
   if (!r.autoMerge) return { updated, auto: false };
   try { await run([...base, "--auto"], { timeout: 60_000 }); }
   catch (e) {

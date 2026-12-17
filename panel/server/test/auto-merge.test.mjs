@@ -8,7 +8,7 @@ import { mergeOrQueue } from "../auto-merge.mjs";
 function fakeGh({ state = "CLEAN", merge = null, auto = null } = {}) {
   const calls = [];
   const run = async (args) => {
-    const what = args[1] === "view" ? "view" : args[1] === "update-branch" ? "update" : args.includes("--auto") ? "auto" : "merge";
+    const what = args[1] === "view" ? "view" : String(args.at(-1)).endsWith("/update-branch") ? "update" : args.includes("--auto") ? "auto" : "merge";
     calls.push(what);
     if (what === "view") return state + "\n";
     if (what === "merge" && merge) throw new Error(merge);
