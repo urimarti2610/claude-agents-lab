@@ -102,7 +102,7 @@ function verdict(value, target, dir) {
  * committed: in it at the start. added: came in after. delivered: committed and done at the end. carry-over: in it at the
  * end and not done. All by story points when the tickets have them, else by tickets; each as % of what was committed.
  */
-export function sprintHealth({ sprint, issues = [], categories = {}, spFields = [], targets = {}, site = "", now = Date.now() }) {
+export function sprintHealth({ sprint, issues = [], categories = {}, spFields = [], sprintField = "", targets = {}, site = "", now = Date.now() }) {
   const id = String(sprint.id), closed = sprint.state === "closed";
   const start = ms(sprint.activatedDate || sprint.startDate), end = closed ? ms(sprint.completeDate || sprint.endDate) : now;
   const rows = [];
@@ -114,12 +114,15 @@ export function sprintHealth({ sprint, issues = [], categories = {}, spFields = 
     rows.push({
       key: i.key, summary: f.summary || "", status: f.status?.name || "?", category: f.status?.statusCategory?.key || "new", type: f.issuetype?.name || "",
       points: pointsOf(f, spFields), labels: Array.isArray(f.labels) ? f.labels : [], url: site ? `https://${site}/browse/${i.key}` : "",
+      // The sprints it is in now, other than this one and not closed: where carried-over work went.
+      nowIn: (Array.isArray(f[sprintField]) ? f[sprintField] : []).filter((x) => x && String(x.id) !== id && x.state !== "closed").map((x) => String(x.name || "")).filter(Boolean),
       committed, added: !committed && atEnd, removed: committed && !atEnd, atEnd, doneAtEnd: atEnd && categoryAt(i, end, categories) === "done",
     });
   }
   const byPoints = rows.some((r) => r.points != null), size = (r) => (byPoints ? r.points || 0 : 1);
   const sum = (list) => list.reduce((s, r) => s + size(r), 0);
   const ticket = ({ key, summary, status, category, type, points, url }) => ({ key, summary, status, category, type, points, url });
+  const carried = (r) => ({ ...ticket(r), nowIn: r.nowIn });
   const committed = rows.filter((r) => r.committed), delivered = committed.filter((r) => r.doneAtEnd);
   const added = rows.filter((r) => r.added), carry = rows.filter((r) => r.atEnd && !r.doneAtEnd), atEnd = rows.filter((r) => r.atEnd);
   const C = sum(committed);
@@ -131,7 +134,7 @@ export function sprintHealth({ sprint, issues = [], categories = {}, spFields = 
   const metrics = [
     { key: "committed", value: C, pct: C ? 100 : null, target: null, dir: "", verdict: null, tickets: committed.map(ticket) },
     metric("delivered", delivered, t.delivered_vs_committed_min, "min", !closed),
-    metric("carry_over", carry, t.carry_over_max, "max", !closed),
+    { ...metric("carry_over", carry, t.carry_over_max, "max", !closed), tickets: carry.map(carried) },
     metric("added", added, t.added_mid_sprint_max, "max", false),
   ];
   // Tech debt: only once the team says how it is marked in Jira (a label); otherwise "unavailable", never zero.
@@ -256,8 +259,10 @@ export function createHealth({ jira, status, L, now = () => Date.now() }) {
     if (!SPRINT_ID_RE.test(String(sprint.id))) throw new Error(L("common.invalid_sprint"));
     const [f, cats] = await Promise.all([status.fields(cfg), categories(cfg)]);
     // A closed sprint no longer changes: kept an hour.
-    const issues = await issuesOf(cfg, sprint.id, key, epics, ["summary", "status", "issuetype", "created", "labels", ...f.sp], sprint.state === "closed" ? 3_600_000 : 60_000);
-    return sprintHealth({ sprint, issues, categories: cats, spFields: f.sp, targets, site: cfg.site, now: now() });
+    const all = await get(cfg, "/rest/api/3/field", DAY).catch(() => []);
+    const sprintField = (Array.isArray(all) ? all : []).find((x) => /gh-sprint$/.test(x.schema?.custom || "") && /^customfield_\d+$/.test(x.id))?.id || "";
+    const issues = await issuesOf(cfg, sprint.id, key, epics, ["summary", "status", "issuetype", "created", "labels", ...f.sp, ...(sprintField ? [sprintField] : [])], sprint.state === "closed" ? 3_600_000 : 60_000);
+    return sprintHealth({ sprint, issues, categories: cats, spFields: f.sp, sprintField, targets, site: cfg.site, now: now() });
   }
   async function velocity(cfg, board, key, epics, targets, closed) {
     const n = Math.min(6, Math.max(1, Math.round(targets.velocity_window?.num || 3)));
@@ -266,12 +271,13 @@ export function createHealth({ jira, status, L, now = () => Date.now() }) {
   }
   return {
     /** A sprint's health (the active one by default, else the last closed), the sprints to pick from, and the velocity. */
+    // `sprintId` "last": the last closed one (a sprint close summary).
     async health(cfg, { key, board, epics = [], targets = {}, sprintId = "" }) {
       const b = await boardOf(cfg, key, board);
       const [active, closed] = await Promise.all([sprintsOf(cfg, b, "active"), sprintsOf(cfg, b, "closed")]);
       closed.sort((x, y) => byEnd(y) - byEnd(x));
       const list = [...active, ...closed.slice(0, CLOSED_LISTED)];
-      const pick = (sprintId && list.find((s) => String(s.id) === String(sprintId))) || active[0] || closed[0];
+      const pick = (sprintId === "last" && closed[0]) || (sprintId && list.find((s) => String(s.id) === String(sprintId))) || active[0] || closed[0];
       if (!pick) return { none: L("common.k_board_no_sprints", { k: key }), sprints: [] };
       const [h, v] = await Promise.all([one(cfg, pick, key, epics, targets), velocity(cfg, b, key, epics, targets, closed)]);
       return { board: b, sprint: h, velocity: v, sprints: list.map((s) => ({ id: s.id, name: s.name || "", state: s.state })), targets: Object.keys(targets).length };

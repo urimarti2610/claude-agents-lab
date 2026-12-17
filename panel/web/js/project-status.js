@@ -16,8 +16,16 @@ const ES_ACTIONS = {
     ["stuck", "status.what_been_stuck_days_why", "status.tickets_progress_dont_move_prs"],
     ["message", "status.message_team", "status.short_draft_about_how_sprint"],
     ["health", "status.sprint_health", "status.sprint_health_what"],
+    ["close", "status.sprint_close", "status.sprint_close_what"],
+  ],
+  quality: [
+    ["bugs", "status.bug_labels", "status.bug_labels_what"],
+    ["quality", "status.quality_review", "status.quality_review_what"],
   ],
 };
+// Which groups each role sees, its own first.
+const ES_GROUPS = { pm: ["product", "team"], qa: ["quality"], em: ["team", "quality", "product"], solo: ["team", "product", "quality"] };
+const ES_GROUP_NAME = { product: "status.product", team: "common.team", quality: "status.quality" };
 const ES_PRODUCT = { release: "status.finished_for_users", stuck: "status.tickets_dont_move" }; // the same, without naming PRs
 const esManager = () => state.role === "em" || state.role === "pm";
 function esDaysLeft(s) {
@@ -88,8 +96,8 @@ const esSections = {
   },
   actions(d) {
     const { box, body } = pvBox("sparkle-fill", L("status.ask_claude"), null, L("status.drafts_nothing_published_without_asking"));
-    for (const g of state.role === "pm" ? ["product", "team"] : ["team", "product"]) {
-      body.append(el("h4", null, L(g === "product" ? "status.product" : "common.team")));
+    for (const g of ES_GROUPS[state.role] || ES_GROUPS.em) {
+      body.append(el("h4", null, L(ES_GROUP_NAME[g])));
       const grid = el("div", "esacts");
       for (const [k, title, what] of ES_ACTIONS[g]) {
         const b = el("button", "esact"); b.type = "button"; b.dataset.action = k;
@@ -145,12 +153,13 @@ const esSections = {
   },
 };
 // A Claude action: the server writes the data into estado/<project>-<hex>/, then a task starts with a short message.
-async function estadoAction(action, title, btn) {
+// `sprint`: the one picked in the sprint health section, for the actions about one sprint.
+async function estadoAction(action, title, btn, sprint = "") {
   if (btn.disabled) return;
   const project = proProject, was = [...btn.childNodes];
   btn.disabled = true; btn.replaceChildren(el("b", null, L(title)), el("span", null, L("common.gathering")));
   try {
-    const g = await api("/api/estado/prepare", { project, action });
+    const g = await api("/api/estado/prepare", { project, action, ...(sprint && { sprint }) });
     const { id } = await api("/api/chats", { project, repo: "", title: g.title, estado: g.id, text: g.text, mode: prefs.mode, ...newModel() });
     toast(L("status.x_new_task_p", { x: L(title), p: project }));
     await refreshState(); openChat(id); location.hash = id;

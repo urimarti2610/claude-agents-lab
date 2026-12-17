@@ -421,7 +421,13 @@
     "sprint_health": "Salud del sprint",
     "ready_check": "Comprobar el Ready",
     "sprint_health_p": "Prepara la apertura de la retro de {p} con health.json: tabla corta de comprometido, entregado, arrastrado y añadido (% de lo comprometido), OK o desviándose frente al objetivo, deuda técnica y los tickets de cada número. Sin fuente = no disponible.",
-    "ready_check_p": "Revisa la Definition of Ready del sprint Ready de {p} con ready.json: qué le falta a cada ticket y si el Ready cubre los sprints que pide el equipo. No muevas tickets."
+    "ready_check_p": "Revisa la Definition of Ready del sprint Ready de {p} con ready.json: qué le falta a cada ticket y si el Ready cubre los sprints que pide el equipo. No muevas tickets.",
+    "sprint_close": "Resumen del cierre del sprint",
+    "sprint_close_p": "Redacta el resumen del cierre del sprint de {p} para el canal del equipo con health.json: objetivo, lo entregado, lo arrastrado y a qué sprint fue (nowIn) y los números frente a los objetivos. Corto. Lo publica la persona, no tú.",
+    "bug_labels": "Etiquetas de los bugs",
+    "bug_labels_p": "Propón las etiquetas quality-* de los bugs de {p} que no cumplen las reglas (bugs.json): una de impact, discovery y component, root-cause antes de cerrar, y escape, known-issue o recurrence si aplican, de las que ya usa el equipo. No etiquetes nada.",
+    "quality_review": "Revisión de calidad",
+    "quality_review_p": "Rellena la revisión de calidad de {p} con bugs.json: escapados a producción, tasa de reapertura (marca si llega al máximo) y recurrencia, con sus tickets. Sin fuente (CI, observabilidad) = no disponible, nunca cero. Usa la plantilla del equipo si la hay."
   },
   "task": {
     "allowed": "Permitido",

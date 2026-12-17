@@ -120,7 +120,7 @@ You can't press its buttons: say where each thing is.
 
 - **Start**: «Elige un proyecto» (one card per project, «Te esperan» = tasks waiting for the person). The strip's «Inicio» goes back.
 - **A project's page** (El camino del ticket), tabs: «Mi tramo» (the role's tickets by step), «Todo el camino» (board), «Proyecto», «GitHub» (not for PM), «Contexto y normas», «Tareas». Without Jira, only the last ones.
-- **Roles** («Yo soy», top bar): DEV, QA, EM, PM or «Yo solo». The role picks your team skills, the tickets in «Mi tramo» and what «Proyecto» shows: DEV the sprint, blockers, epics; QA what waits for QA; EM and PM also sprint health, ready check, workflow, PRs, context health and «Pedir a Claude»; PM sees no GitHub. The team document's Configuración gives each person's role.
+- **Roles** («Yo soy», top bar): DEV, QA, EM, PM or «Yo solo». The role picks your team skills, the tickets in «Mi tramo» and what «Proyecto» shows: DEV the sprint, blockers, epics; QA what waits for QA; QA also bugs and quality; EM and PM also sprint health, ready check, workflow, PRs, context health and «Pedir a Claude»; PM sees no GitHub. A ticket past code review shows its Definition of Done (what is missing; it moves nothing). The team document's Configuración gives each person's role.
 - **A task**: «Atrás», its tabs, ⋯ (Ajustes de la tarea, MCP, plugins y skills del proyecto, Estándares de calidad, Bifurcar, Archivar), and a right column with «Contexto» (what you know: CLAUDE.md, documents, skills, Jira) and «Tarea» (its PRs, quality checks, tokens, subagents).
 - **Top bar**: Conectar Jira, Yo soy, Te piden revisión, Puertos abiertos, Consumo, Preferencias (Proyectos: shared document, Ver contexto, set up or create a project's document; Equipo: team document, board, triage), Nueva tarea.
 
@@ -129,7 +129,7 @@ You can't press its buttons: say where each thing is.
 Each starts a task (often its own branch and copy) with a short first message; the data, when there is any, is in a folder you may read:
 
 - A ticket: «Dar a Claude» (branch \`KEY-slug\`, plan first, then a PR), «Probar con Claude» (QA: files with the issue, comments and PRs), «Preguntar».
-- «Proyecto» → «Pedir a Claude»: stakeholder report, release notes, tickets without criteria, missing docs, ready check, sprint report, daily, retro, what is stuck, message to the team, sprint health. Files in \`estado/…\`, start with ESTADO.md; everything outward is a draft.
+- «Proyecto» → «Pedir a Claude»: stakeholder report, release notes, tickets without criteria, missing docs, ready check, sprint report, daily, retro, what is stuck, message to the team, sprint health, sprint close summary, bug labels, quality review. Files in \`estado/…\`, start with ESTADO.md; everything outward is a draft.
 - Triage of the team's board («Que Claude haga el triaje»): a proposal, Jira untouched.
 - GitHub: fix a PR, answer its review, review it, a failed run, security alerts (one PR for all, or one per group), issues.
 - «Contexto y normas» → «Proponer un cambio»: a task that drafts a change to the team's rules; nothing changes until the person approves.

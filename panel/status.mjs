@@ -48,6 +48,9 @@ export const ESTADO_ACTIONS = {
   message: { group: "team", title: "status.message_team", out: "mensaje-equipo.md" },
   health: { group: "team", title: "status.sprint_health", out: "salud-sprint.md", needs: ["health"] },
   ready: { group: "product", title: "status.ready_check", out: "ready-check.md", needs: ["ready"] },
+  close: { group: "team", title: "status.sprint_close", out: "cierre-sprint.md", needs: ["health"], sprint: "last" },
+  bugs: { group: "quality", title: "status.bug_labels", out: "etiquetas-bugs.md", needs: ["bugs"] },
+  quality: { group: "quality", title: "status.quality_review", out: "revision-calidad.md", needs: ["bugs"] },
 };
 // What each action asks for. Short: the data is in the files.
 export const WHAT = {
@@ -62,6 +65,9 @@ export const WHAT = {
   message: "status.draft_message_p_team_about",
   health: "status.sprint_health_p",
   ready: "status.ready_check_p",
+  close: "status.sprint_close_p",
+  bugs: "status.bug_labels_p",
+  quality: "status.quality_review_p",
 };
 export const TAIL = "status.panel_already_gathered_data_dir";
 
@@ -373,6 +379,7 @@ export function createStatus({ jira, gh, dir, L = sourceL, now = () => Date.now(
       ...(data.tickets ? [["tickets.json", "tickets abiertos con si tienen criterios de aceptación y diseño"]] : []),
       ...(data.merged ? [["merged.json", "PRs fusionados en los últimos 14 días"]] : []),
       ...(data.health ? [["health.json", "salud del sprint: comprometido, entregado, arrastrado y añadido (cada uno en % de lo comprometido, con sus tickets), frente a los objetivos del equipo; deuda técnica y velocidad"]] : []),
+      ...(data.bugs ? [["bugs.json", "bugs del proyecto: los que no cumplen las reglas de etiquetas quality-* (qué falta o sobra), las etiquetas quality-* que ya usa el equipo, y las métricas de calidad de los últimos días (escapados, reabiertos, recurrencia; lo que no tiene fuente sale como no disponible)"]] : []),
       ...(data.ready ? [["ready.json", "Definition of Ready de los tickets del sprint «Ready»: cada punto pass/fail/check/unknown por ticket, y cuántos sprints de trabajo hay listos"]] : []),
     ];
     return [
@@ -409,6 +416,7 @@ export function createStatus({ jira, gh, dir, L = sourceL, now = () => Date.now(
         fileOf("qa.json", data.qa || null), fileOf("context.json", data.context || null), fileOf("prs.json", data.prs || null),
         ...(data.tickets ? [fileOf("tickets.json", data.tickets)] : []), ...(data.merged ? [fileOf("merged.json", data.merged)] : []),
         ...(data.health ? [fileOf("health.json", data.health)] : []), ...(data.ready ? [fileOf("ready.json", data.ready)] : []),
+        ...(data.bugs ? [fileOf("bugs.json", data.bugs)] : []),
       ]);
       files["ESTADO.md"] = estadoMd(project, data, action, folder);
       for (const [name, text] of Object.entries(files)) fs.writeFileSync(path.join(folder, name), text);

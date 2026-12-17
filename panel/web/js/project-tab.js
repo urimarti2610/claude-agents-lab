@@ -2,8 +2,8 @@
 // What it shows, and in which order, comes from the role select in the top bar. A DEV gets the short version. camino.js draws it.
 const PRO_ORDER = {
   dev: ["sprint", "blocked", "epics", "create"],
-  qa: ["qa", "blocked", "epics", "create"],
-  em: ["sprint", "health", "flow", "blocked", "actions", "prs", "epics", "ready", "qa", "context", "create"],
+  qa: ["qa", "bugs", "actions", "blocked", "epics", "create"],
+  em: ["sprint", "health", "flow", "blocked", "actions", "prs", "epics", "ready", "bugs", "qa", "context", "create"],
   pm: ["epics", "ready", "sprint", "flow", "actions", "health", "context", "blocked", "create"],
 };
 const PRO_OPEN = { dev: 3, qa: 3, em: 5, pm: 5 }; // how many start open: what matters most to each role
