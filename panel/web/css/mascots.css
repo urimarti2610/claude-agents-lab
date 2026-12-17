@@ -4,7 +4,8 @@
      a click opens its task. Off in Preferences or with reduced motion. ---- */
   .topbar { position: relative; }
   .topbar.mascot-on { padding-bottom: 18px; }
-  #mascots { position: absolute; inset: auto 0 0 0; height: 0; pointer-events: none; z-index: 2; }
+  /* clip sideways: a hidden flag near the right edge still takes room and would scroll the page */
+  #mascots { position: absolute; inset: auto 0 0 0; height: 0; overflow-x: clip; pointer-events: none; z-index: 2; }
   .mascot { position: absolute; left: 0; bottom: 0; width: 22px; height: 20px; pointer-events: auto; cursor: pointer; will-change: transform; --mc: #C96442; }
   .mascot svg { display: block; width: 22px; height: 20px; overflow: visible; }
   .mascot .bodyc { fill: var(--mc); } .mascot .eyes { fill: #1f2328; }
