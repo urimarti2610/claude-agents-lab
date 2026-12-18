@@ -230,7 +230,7 @@ function ghTags(s) {
     s = noHtmlComments(s).replace(/<br\s*\/?>/gi, "\n").replace(/<\/?(?:strong|b)>/gi, "**").replace(/<\/?code>/gi, "`");
     s = s.replace(/<a\s[^>]*href="(https?:[^"]+)"[^>]*>([\s\S]*?)<\/a>/gi, "[$2]($1)");
     s = s.replace(/<img\b[^>]*?(?:alt="([^"]*)")?[^>]*>/gi, "$1");
-    s = s.replace(GH_TAGS, "");
+    s = s.replace(GH_TAGS, "").replace(/[<>]/g, "");
   }
   return s;
 }
