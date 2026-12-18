@@ -186,7 +186,9 @@ function renderTicket(box, ticket, data) {
   const v = { project, ticket, data, info, holds, id, doc: flowMem.get(project)?.data?.doc || null, quality: quality.map(({ name, kind, run, state: s }) => ({ name, kind, run, state: s })),
     tasks: tasks.map((c) => ({ id: c.id, title: c.title, status: c.status, qa: !!c.qa || / · QA · /.test(c.title || ""), on: current?.id === c.id })) };
   const sig = JSON.stringify([v.ticket, data.states, data.mine, data.flow, data.error, info?.docs?.length, info?.skills?.length, info?.hasDoc, info?.instructions?.length, holds, id, v.doc, v.quality, v.tasks,
-    tkPrMem.get(`${project}|${ticket.key}`)?.t || 0, tkDescMem.get(`${project}|${ticket.key}`)?.t || 0, !!cxInfo.get(project)?.error, tkWide.matches, tkBeside(), tkFocus, tkMoving, tkPast.has(ticket.key), tkDescMore.has(ticket.key), state.role, data.tickets.map((t) => t.key).join()]);
+    tkPrMem.get(`${project}|${ticket.key}`)?.t || 0, tkDescMem.get(`${project}|${ticket.key}`)?.t || 0,
+    // The Definition of Done: open or not, and when it came (ticket-dod.js), so it shows once it arrives.
+    tkDodOpen.has(ticket.key), tkDodData.get(ticket.key)?.t || 0, !!tkDodData.get(ticket.key)?.loading, tkRecordOpen.has(ticket.key), !!cxInfo.get(project)?.error, tkWide.matches, tkBeside(), tkFocus, tkMoving, tkPast.has(ticket.key), tkDescMore.has(ticket.key), state.role, data.tickets.map((t) => t.key).join()]);
   box.classList.add("tk");
   if (tkDraw(box, sig, () => tkView(v)) && tkBackTo) { const b = box.querySelector(`[data-k="${CSS.escape(tkBackTo)}"]`); tkBackTo = ""; b?.focus(); b?.scrollIntoView({ block: "center" }); }
 }

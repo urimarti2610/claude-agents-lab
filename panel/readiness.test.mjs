@@ -16,10 +16,15 @@ import { LANGUAGES, sourceL, translate } from "./i18n/index.mjs";
 const t = (text) => ({ type: "text", text });
 const doc = (text) => ({ type: "doc", version: 1, content: [{ type: "paragraph", content: [t(text)] }] });
 
-test("ready comments: the usual phrases, any case and accents, only after the last status change", () => {
+// The team's words for "ready for QA" (its document's Configuración).
+const PHRASES = ["listo para qa", "lista para qa", "ready for qa", "para probar", "ready to test"];
+test("ready comments: the team's phrases, any case and accents, only after the last status change", () => {
   for (const s of ["Listo para QA", "LISTA PARA qa 👍", "listó para Qa", "Ready for QA!", "ya está para probar", "Ready to test.", "¿Listo para probar?", "ok, listo  para\nQA"])
-    assert.ok(isReadyText(s), s);
-  for (const s of ["no está listo", "QA pendiente", "ready for review", "prueba de carga", "listo para qatar"]) assert.ok(!isReadyText(s), s);
+    assert.ok(isReadyText(s, PHRASES), s);
+  for (const s of ["no está listo", "QA pendiente", "ready for review", "prueba de carga", "listo para qatar"]) assert.ok(!isReadyText(s, PHRASES), s);
+  // Without the team's words, no comment says it.
+  assert.ok(!isReadyText("Listo para QA"));
+  assert.ok(isReadyText("Puedes pasarlo a test", ["pasarlo a test"]));
 
   const histories = [
     { created: "2026-12-01T10:00:00.000+0000", items: [{ field: "status", fromString: "To Do", toString: "In Progress" }] },
@@ -34,11 +39,12 @@ test("ready comments: the usual phrases, any case and accents, only after the la
     { author: { displayName: "Bo" }, created: "2026-12-04T10:00:00.000+0000", body: doc("Ya está para probar en staging") },
     { author: { displayName: "Cy" }, created: "2026-12-06T10:00:00.000+0000", body: doc("Una duda sobre el texto") },
   ];
-  const c = readyComment(comments, since);
+  const c = readyComment(comments, since, PHRASES);
   assert.equal(c.author, "Bo");
   assert.match(c.text, /para probar en staging/);
-  assert.equal(readyComment(comments.slice(0, 1), since), null);
-  assert.equal(readyComment(comments.slice(0, 1), null).author, "Ana");
+  assert.equal(readyComment(comments.slice(0, 1), since, PHRASES), null);
+  assert.equal(readyComment(comments.slice(0, 1), null, PHRASES).author, "Ana");
+  assert.equal(readyComment(comments, since), null, "no phrases, no ready comment");
 });
 
 test("CI of the head: green, red, running or none", () => {
@@ -224,8 +230,10 @@ function fakes() {
 test("readiness of the tickets on screen: one Jira search, one PR list per repo, then each matched PR; cached 60 s", async () => {
   const f = fakes();
   let clock = 1_000_000;
-  const rd = createReadiness({ search: f.search, gh: f.gh, devPrs: f.devPrs, now: () => clock });
-  const r = await rd.forIssues(["UM-1", "UM-2", "UM-3", "bad key", "UM-1"], { repos: ["acme/web", "nope; rm -rf /"] });
+  // The team's workflow (its document): which status is QA's turn.
+  const flow = { states: [{ name: "To Do", kind: "todo" }, { name: "In Progress", kind: "progress" }, { name: "Ready for QA", kind: "ready" }, { name: "Done", kind: "done" }] };
+  const rd = createReadiness({ search: f.search, gh: f.gh, devPrs: f.devPrs, flowFor: async () => flow, now: () => clock });
+  const r = await rd.forIssues(["UM-1", "UM-2", "UM-3", "bad key", "UM-1"], { repos: ["acme/web", "nope; rm -rf /"], phrases: PHRASES });
   assert.deepEqual(Object.keys(r).sort(), ["UM-1", "UM-2", "UM-3"]);
   assert.equal(f.calls.search.length, 1);
   assert.equal(f.calls.search[0].jql, "key in (UM-1, UM-2, UM-3)");
@@ -310,7 +318,8 @@ test("the QA queue: ready for QA without a PR stays, code review only with its P
   assert.equal(allMerged([{ state: "MERGED" }, { state: "CLOSED" }]), true);
   assert.equal(allMerged([{ state: "CLOSED" }]), false);
   const f = fakes();
-  const rd = createReadiness({ search: f.search, gh: f.gh, devPrs: f.devPrs });
+  const flow = { states: [{ name: "In Progress", kind: "progress" }, { name: "Ready for QA", kind: "ready" }, { name: "Done", kind: "done" }] };
+  const rd = createReadiness({ search: f.search, gh: f.gh, devPrs: f.devPrs, flowFor: async () => flow });
   // UM-1: Ready for QA with #7 merged. UM-2: In Progress. UM-9: unknown to Jira.
   const { ready, waiting } = await rd.splitForQa([{ key: "UM-1", summary: "a" }, { key: "UM-2", summary: "b" }, { key: "UM-9", summary: "c" }], { repos: ["acme/web"] });
   assert.deepEqual(ready.map((i) => [i.key, i.prs.map((p) => p.number)]), [["UM-1", [7]]]);

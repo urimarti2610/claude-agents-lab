@@ -7,7 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { adfToMarkdown } from "./context.mjs";
 import { FOR_QA } from "./jira.mjs";
-import { kindOf, stateOf as flowState } from "./flow.mjs";
+import { stateOf as flowState } from "./flow.mjs";
 
 export const JIRA_ISSUE_RE = /^[A-Z][A-Z0-9_]{0,19}-\d{1,9}$/;
 const REPO_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
@@ -21,9 +21,13 @@ const TTL = 60_000; // like the rest of the Jira tab
 // ---------- ticket comments ----------
 // Lowercase, without accents and with single spaces: "Listo para QA", "LISTO  PARA qa" and "listó para QA" are the same.
 export const fold = (s) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ");
-export const READY_PHRASES = ["listo para qa", "lista para qa", "ready for qa", "para probar", "ready to test", "listo para probar", "lista para probar"];
-const READY_RE = new RegExp(`(^|[^a-z0-9])(${READY_PHRASES.map((p) => p.replace(/ /g, " ?")).join("|")})([^a-z0-9]|$)`);
-export const isReadyText = (s) => READY_RE.test(fold(s));
+// The words of a "ready for QA" comment are the team's (its document's Configuración, "Aviso de listo para QA"): without them, a
+// comment says nothing to the panel. Spaces are optional ("listo para QA" = "listo paraQA"); whole words only.
+const phraseRe = (phrases) => {
+  const list = (phrases || []).map((p) => fold(p).trim()).filter((p) => p.length >= 3).map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, " ?"));
+  return list.length ? new RegExp(`(^|[^a-z0-9])(${list.join("|")})([^a-z0-9]|$)`) : null;
+};
+export const isReadyText = (s, phrases = []) => !!phraseRe(phrases)?.test(fold(s));
 
 // When the status last changed, from the issue's changelog (ISO string), or null.
 export function lastStatusChange(histories = []) {
@@ -36,13 +40,14 @@ export function lastStatusChange(histories = []) {
 }
 
 // The newest comment written after `since` (or any, without it) that says the ticket is ready to test.
-export function readyComment(comments = [], since = null) {
-  const after = since ? Date.parse(since) : -Infinity;
+export function readyComment(comments = [], since = null, phrases = []) {
+  const after = since ? Date.parse(since) : -Infinity, re = phraseRe(phrases);
+  if (!re) return null;
   let best = null;
   for (const c of comments || []) {
     const text = typeof c.body === "string" ? c.body : adfToMarkdown(c.body);
     const at = Date.parse(c.created || "");
-    if (!(at >= after) || !isReadyText(text)) continue;
+    if (!(at >= after) || !re.test(fold(text))) continue;
     if (!best || at > Date.parse(best.created)) best = { author: c.author?.displayName || c.author || "?", created: c.created, text: text.replace(/\s+/g, " ").trim().slice(0, 200) };
   }
   return best;
@@ -275,12 +280,13 @@ export function createReadiness({ search, devPrs = async () => ({ prs: [] }), fl
       prs.sort((a, b) => (a.state === "OPEN" ? 0 : a.state === "MERGED" ? 1 : 2) - (b.state === "OPEN" ? 0 : b.state === "MERGED" ? 1 : 2) || String(b.updated).localeCompare(String(a.updated)));
       prs = prs.slice(0, MAX_PRS);
       await Promise.all(prs.map((p) => p.state !== "CLOSED" && fill(p)));
-      // With the team's workflow, its own statuses say whether it's QA's turn; else the name does.
-      const kind = flowState(flows.get(key.replace(/-\d+$/, "")), status)?.kind ?? kindOf(status), open = category !== "done";
+      // The team's workflow (its document) says whether it's QA's turn; without one, no status is.
+      const kind = flowState(flows.get(key.replace(/-\d+$/, "")), status)?.kind ?? "", open = category !== "done";
       const since = lastStatusChange(i.changelog?.histories);
       out.set(key, {
         key, status, category, stage: open && FOR_QA.has(kind) ? kind : "", past: open && ["qa", "deploy", "verify"].includes(kind), inQa: open && kind === "qa", statusSince: since,
-        comment: readyComment(f.comment?.comments, since),
+        // Kept as text: which comment says "ready for QA" depends on the team's words, read on each request.
+        notes: (f.comment?.comments || []).slice(-50).map((c) => ({ author: c.author?.displayName || "", created: c.created || "", body: (typeof c.body === "string" ? c.body : adfToMarkdown(c.body)).slice(0, 2000) })),
         prs: prs.map(shape),
       });
     });
@@ -299,7 +305,8 @@ export function createReadiness({ search, devPrs = async () => ({ prs: [] }), fl
       }));
     },
     // Readiness of the tickets on screen: { KEY: { ...signals, verdict } }. Fresh ones (60 s) come from the cache.
-    async forIssues(keys, { repos = [], fresh = false } = {}) {
+    // `phrases`: the team's words for a "ready for QA" comment.
+    async forIssues(keys, { repos = [], fresh = false, phrases = [] } = {}) {
       const list = [...new Set((keys || []).map(String).filter((k) => JIRA_ISSUE_RE.test(k)))].slice(0, MAX_KEYS);
       const okRepos = [...new Set(repos.filter((r) => REPO_RE.test(r)))];
       if (fresh) cache.clear();
@@ -313,7 +320,11 @@ export function createReadiness({ search, devPrs = async () => ({ prs: [] }), fl
         const got = await load(missing, okRepos);
         for (const [k, data] of got) { cache.set(k, { t: now(), data }); res[k] = data; }
       }
-      for (const k of Object.keys(res)) if (!res[k].error) res[k] = { ...res[k], verdict: verdict(res[k]) };
+      for (const k of Object.keys(res)) {
+        if (res[k].error) continue;
+        const { notes, ...r } = res[k], comment = readyComment(notes, r.statusSince, phrases);
+        res[k] = { ...r, comment, verdict: verdict({ ...r, comment }) };
+      }
       return res;
     },
     // The "for QA" queue (jira.mjs, qa: tickets in code review or ready for QA): readyForQa stays, the rest waits on its PRs.

@@ -4,24 +4,32 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { createTriage, gaps, adfText, order, cell } from "./triage.mjs";
+import { parseRules } from "./rules.mjs";
 
 const NOW = Date.parse("2026-12-14T12:00:00Z");
 const doc = (...paras) => ({ type: "doc", content: paras.map((t) => ({ type: "paragraph", content: [{ type: "text", text: t }] })) });
 const issue = (key, f = {}) => ({ key, fields: { summary: key + " title", issuetype: { name: "Story", hierarchyLevel: 0 }, status: { name: "To Do" }, created: "2026-12-10T10:00:00Z", ...f } });
 
-test("ADF text and what a ticket is missing", () => {
+// The team's Definition of Ready, its own words: what the triage marks as missing.
+const DOR = parseRules([{ title: "Definition of Ready", markdown: "- Linked to an epic\n- Estimated in story points\n- A description\n- Acceptance criteria\n- Someone assigned\n- Design attached if it is UI" }]).dor;
+
+test("ADF text and what a ticket is missing, of what the team's Definition of Ready asks", () => {
   assert.equal(adfText(doc("Hola", "mundo")), "Hola\nmundo\n");
-  const all = gaps({ created: "2026-12-12T00:00:00Z" }, "customfield_10016", NOW);
-  assert.deepEqual(all.gaps, ["epic", "estimate", "description", "assignee"]);
+  const all = gaps({ created: "2026-12-12T00:00:00Z" }, "customfield_10016", NOW, DOR);
+  assert.deepEqual(all.gaps, ["epic", "estimate", "description", "assignee"], "no criteria gap on top of no description");
   assert.equal(all.isNew, true);
-  const ok = gaps({ parent: { key: "AIG-1" }, customfield_10016: 3, assignee: { displayName: "Ana" }, description: doc("Criterios de aceptación: se ve la lista."), created: "2026-10-01T00:00:00Z" }, "customfield_10016", NOW);
+  const ok = gaps({ parent: { key: "AIG-1" }, customfield_10016: 3, assignee: { displayName: "Ana" }, description: doc("Criterios de aceptación: se ve la lista."), created: "2026-10-01T00:00:00Z" }, "customfield_10016", NOW, DOR);
   assert.deepEqual(ok.gaps, []);
   assert.equal(ok.isNew, false);
   assert.ok(ok.days > 60);
-  // Given/when/then counts as criteria; a bug doesn't need them; no estimation field, no estimate gap.
-  assert.deepEqual(gaps({ parent: {}, assignee: {}, description: doc("Given a user", "when they log in", "then they see the home") }, "", NOW).gaps, []);
-  assert.deepEqual(gaps({ parent: {}, assignee: {}, issuetype: { name: "Bug" }, description: doc("Falla al guardar") }, "", NOW).gaps, []);
-  assert.deepEqual(gaps({ parent: {}, assignee: {}, description: doc("Hacer la cosa") }, "", NOW).gaps, ["criteria"]);
+  // Given/when/then counts as criteria; no estimation field, no estimate gap; a bug too needs what the team asks.
+  assert.deepEqual(gaps({ parent: {}, assignee: {}, description: doc("Given a user", "when they log in", "then they see the home") }, "", NOW, DOR).gaps, []);
+  assert.deepEqual(gaps({ parent: {}, assignee: {}, issuetype: { name: "Bug" }, description: doc("Falla al guardar") }, "", NOW, DOR).gaps, ["criteria"]);
+  assert.deepEqual(gaps({ parent: {}, assignee: {}, description: doc("Hacer la cosa") }, "", NOW, DOR).gaps, ["criteria"]);
+  // Only what the list asks; without one, nothing is missing.
+  const two = parseRules([{ title: "DoR", markdown: "- Épica\n- Responsable" }]).dor;
+  assert.deepEqual(gaps({ created: "2026-12-12T00:00:00Z" }, "customfield_10016", NOW, two).gaps, ["epic", "assignee"]);
+  assert.deepEqual(gaps({ created: "2026-12-12T00:00:00Z" }, "customfield_10016", NOW, null).gaps, []);
 });
 
 test("most to fix first, then the oldest", () => {
@@ -47,8 +55,9 @@ test("load: the backlog of a board with sprints, epics left out; without sprints
     [/\/priority$/, [{ id: "3", name: "Medium" }]],
   ]);
   const t = createTriage({ jira, dir: fs.mkdtempSync(path.join(os.tmpdir(), "tri-")), now: () => NOW });
-  const d = await t.load(CFG, "7");
+  const d = await t.load(CFG, "7", { dor: DOR });
   assert.equal(d.board.withSprints, true);
+  assert.deepEqual([d.dor, d.checks], [true, ["epic", "estimate", "description", "criteria", "assignee"]]);
   assert.equal(d.board.url, "https://x.atlassian.net/jira/software/projects/CS/boards/7/backlog");
   assert.deepEqual(d.issues.map((i) => i.key), ["CS-1", "CS-3"]);
   assert.deepEqual(d.issues[1].epic, { key: "CS-2", summary: "Pagos" });

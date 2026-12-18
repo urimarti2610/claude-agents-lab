@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parseTargets, targetValue, memberAt, categoryAt, sprintHealth, velocityOf, readyCheck, nextSprint, createHealth } from "./health.mjs";
+import { parseRules } from "./rules.mjs";
 
 const TEAM = `# VX Carbon — Team settings
 
@@ -120,20 +121,28 @@ test("readyCheck: each Definition of Ready item per ticket, and how many sprints
   const bad = { key: "R-2", fields: { summary: "Bad", status: { name: "To Do", statusCategory: { key: "new" } }, issuetype: { name: "Story" }, customfield_10016: 8, description: adf(p("Do it")),
     issuelinks: [{ type: { inward: "is blocked by" }, inwardIssue: { key: "X-2", fields: { status: { statusCategory: { key: "new" } } } } }] } };
   const none = { key: "R-3", fields: { summary: "No estimate", status: { name: "To Do", statusCategory: { key: "new" } }, issuetype: { name: "Story" }, description: adf({ type: "panel", content: [p("Why")] }) } };
-  const r = readyCheck({ issues: [good, bad, none], spFields: ["customfield_10016"], owners: { "X-1": "Luis", "X-2": "" }, targets, velocity: { unit: "points", value: 10 }, site: "acme.atlassian.net" });
-  const [a, b, c] = r.tickets;
-  assert.deepEqual(a.items, { context: "pass", criteria: "pass", qaReviewed: "unknown", design: "pass", estimate: "pass", dependencies: "pass" });
+  // The team's Definition of Ready, its own words.
+  const { dor } = parseRules([{ title: "Team", markdown: "## Definition of Ready\n- Context explained\n- Acceptance criteria written\n- Criteria reviewed by QA\n- Design linked if it is UI\n- Estimated, under the split size\n- Dependencies have an owner\n- Talked about in refinement" }]);
+  const r = readyCheck({ issues: [good, bad, none], spFields: ["customfield_10016"], owners: { "X-1": "Luis", "X-2": "" }, targets, velocity: { unit: "points", value: 10 }, site: "acme.atlassian.net", dor });
+  const [a, b, c] = r.tickets, st = (t) => t.items.map((x) => x.state);
+  assert.deepEqual(a.items.map((x) => x.check), ["context", "criteria", "qa_reviewed", "design", "estimate", "dependencies", ""]);
+  assert.equal(a.items[0].text, "Context explained");
+  assert.deepEqual(st(a), ["pass", "pass", "unknown", "pass", "pass", "pass", "check"]);
   assert.equal(a.ready, true);
-  assert.deepEqual(b.items, { context: "fail", criteria: "fail", qaReviewed: "unknown", design: "check", estimate: "fail", dependencies: "fail" }, "8 points is not under 8; X-2 has no owner");
-  assert.equal(c.items.context, "pass", "an info panel counts as context");
-  assert.equal(c.items.estimate, "fail");
+  assert.deepEqual(st(b), ["fail", "fail", "unknown", "check", "fail", "fail", "check"], "8 points is not under 8; X-2 has no owner");
+  assert.equal(c.items[0].state, "pass", "an info panel counts as context");
+  assert.equal(c.items[4].state, "fail");
   assert.equal(r.ready, 1);
+  assert.equal(r.defined, true);
+  // Without the team's list: no items, no verdict.
+  const free = readyCheck({ issues: [good, bad], targets });
+  assert.deepEqual([free.defined, free.ready, free.tickets.map((t) => [t.items.length, t.ready])], [false, 0, [[0, null], [0, null]]]);
   assert.deepEqual(r.buffer, { total: 13, unit: "points", velocity: 10, sprints: 1.3, target: { raw: "1–1.5 sprints of estimated work", num: 1, max: 1.5 }, verdict: "ok" });
   assert.equal(readyCheck({ issues: [none], targets, velocity: { unit: "points", value: 10 } }).buffer.verdict, "low");
   assert.equal(readyCheck({ issues: [good] }).buffer.verdict, null, "no velocity, no target: no verdict");
 });
 
-test("createHealth: picks the running sprint, lists the last closed, and finds the Ready sprint by name", async () => {
+test("createHealth: picks the running sprint, lists the last closed, and finds the team's Ready sprint by its name", async () => {
   const calls = [];
   const sprints = { active: [{ id: 50, name: "Sprint 8", state: "active", startDate: "2026-12-15T09:00:00Z" }], closed: [{ id: 42, ...SPRINT }], future: [{ id: 60, name: "Tech Refinement – Not ready", state: "future" }, { id: 61, name: "Planning – Ready for a Sprint", state: "future" }] };
   const jira = { cached: async (cfg, p, ttl, body) => {
@@ -150,7 +159,8 @@ test("createHealth: picks the running sprint, lists the last closed, and finds t
   assert.equal(h.sprint.id, 50);
   assert.deepEqual(h.sprints.map((s) => s.id), [50, 42]);
   assert.ok(calls.includes("sprint = 42 ORDER BY rank ASC"), "the velocity reads the closed sprint");
-  const r = await api.ready({ site: "acme.atlassian.net" }, { key: "CBNVX", board: "7", epics: ["CBNVX-1"] });
+  assert.deepEqual(await api.ready({ site: "acme.atlassian.net" }, { key: "CBNVX", board: "7" }), { none: "health.no_ready_sprint_target", sprints: [] }, "the panel doesn't guess the Ready sprint");
+  const r = await api.ready({ site: "acme.atlassian.net" }, { key: "CBNVX", board: "7", epics: ["CBNVX-1"], targets: parseTargets("## Targets\n- ready_sprint: Planning – Ready for a Sprint") });
   assert.equal(r.sprint.id, 61, "not the Tech Refinement one");
   assert.ok(calls.includes("sprint = 61 AND parent in (CBNVX-1) ORDER BY rank ASC"));
   await assert.rejects(api.health({ site: "x" }, { key: "CBNVX", board: "7", sprintId: "1 OR 1=1" }).then((x) => { if (x.sprint.id !== 50) throw new Error("bad pick"); throw new Error("ok"); }), /ok/, "an unknown id falls back to the running sprint");

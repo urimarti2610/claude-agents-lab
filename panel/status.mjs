@@ -17,8 +17,8 @@ import { adfToMarkdown } from "./context.mjs";
 import { projectScope } from "./jira.mjs";
 
 const DAY = 86_400_000;
-const STALE_DAYS = 3; // an issue in progress with no change for this long is "stopped"
-const PR_DAYS = 3; // an open PR older than this is flagged
+// How many days make a ticket "stopped" (stuck_days) or an open PR old (pr_old_days) are the team's: its document's Targets
+// table. Without a row, nothing is flagged for it.
 const MAX_PAGES = 5; // sprint issues: 100 per page
 const WAY_PAGES = 3, WAY_DONE_DAYS = 14; // the path: up to 300 open tickets, and what was closed these days when there is no sprint
 const GRACE = 10 * 60_000; // created or moved in within 10 minutes of the start counts as planned, not added
@@ -102,7 +102,7 @@ function pointsOf(f, spFields) {
  * The active sprint from its issues (as Jira's search returns them, with `expand: changelog`).
  * Pure: everything it needs comes in, so it can be tested with fake data.
  */
-export function computeSprint({ sprint, issues = [], spFields = [], blockedKeys = [], site = "", now = Date.now(), staleDays = STALE_DAYS, flow = null }) {
+export function computeSprint({ sprint, issues = [], spFields = [], blockedKeys = [], site = "", now = Date.now(), staleDays = null, flow = null }) {
   const start = ms(sprint.activatedDate || sprint.startDate), end = ms(sprint.endDate);
   const today = new Date(now); today.setHours(0, 0, 0, 0);
   const endDay = Number.isFinite(end) ? new Date(end) : null; endDay?.setHours(0, 0, 0, 0);
@@ -150,7 +150,7 @@ export function computeSprint({ sprint, issues = [], spFields = [], blockedKeys 
       const last = ms(f.updated), since = ms(f.statuscategorychangedate);
       const idle = Number.isFinite(last) ? Math.floor((now - last) / DAY) : null;
       const inStatus = Number.isFinite(since) ? Math.floor((now - since) / DAY) : null;
-      if (idle != null && idle >= staleDays) stale.push({ key: row.key, summary: row.summary, status: row.status, assignee: row.assignee, idleDays: idle, inStatusDays: inStatus, blocked: row.blocked, url: row.url });
+      if (idle != null && staleDays != null && idle >= staleDays) stale.push({ key: row.key, summary: row.summary, status: row.status, assignee: row.assignee, idleDays: idle, inStatusDays: inStatus, blocked: row.blocked, url: row.url });
     }
   }
   // The sprint along the team's workflow: how many tickets in each status and which has been there the longest.
@@ -181,7 +181,7 @@ export function computeSprint({ sprint, issues = [], spFields = [], blockedKeys 
 }
 
 /** Open PRs (as `gh pr list --json` returns them) that are old or have no review yet. */
-export function prHealth(prs = [], { repo = "", now = Date.now(), days = PR_DAYS, jiraKey = "" } = {}) {
+export function prHealth(prs = [], { repo = "", now = Date.now(), days = null, jiraKey = "" } = {}) {
   return prs.map((p) => {
     const age = Math.floor((now - ms(p.createdAt)) / DAY), idle = Math.floor((now - ms(p.updatedAt)) / DAY);
     const reviewed = (p.latestReviews || []).some((r) => r.state && r.state !== "PENDING") || ["APPROVED", "CHANGES_REQUESTED"].includes(p.reviewDecision);
@@ -189,7 +189,7 @@ export function prHealth(prs = [], { repo = "", now = Date.now(), days = PR_DAYS
     return {
       repo: p.repo || repo, number: p.number, title: p.title || "", url: p.url || "", author: p.author?.login || "", draft: !!p.isDraft,
       branch: p.headRefName || "", ageDays: Number.isFinite(age) ? age : null, idleDays: Number.isFinite(idle) ? idle : null,
-      review, old: age >= days, noReview: review === "none" && !p.isDraft, ...prHygiene(p, jiraKey),
+      review, old: days != null && age >= days, noReview: review === "none" && !p.isDraft, ...prHygiene(p, jiraKey),
     };
   });
 }
@@ -268,8 +268,8 @@ export function createStatus({ jira, gh, dir, L = sourceL, now = () => Date.now(
 
   // The active sprint with its issues (paged, with the changelog for the scope added), computed.
   // `epics`: the ones the project's document lists; then only their tickets count, not the other projects' in the sprint.
-  // `staleDays`: the team's (Targets, stuck_days), else 3.
-  async function sprint(cfg, key, blockedKeys = [], epics = [], { staleDays = STALE_DAYS } = {}) {
+  // `staleDays`: the team's (Targets, stuck_days), else none.
+  async function sprint(cfg, key, blockedKeys = [], epics = [], { staleDays = null } = {}) {
     const a = await activeSprint(cfg, key);
     if (a.none) return { none: a.none };
     if (!/^\d{1,12}$/.test(String(a.sprint.id))) throw new Error(L("common.invalid_sprint"));
@@ -337,7 +337,8 @@ export function createStatus({ jira, gh, dir, L = sourceL, now = () => Date.now(
 
   // Open PRs of each repo, one `gh pr list` per repo, in parallel.
   // `cfg`, `jiraKey`: the project's Jira, to check each PR's ticket exists (one bulk fetch); missing: `noTicket`.
-  async function prs(repos = [], days = PR_DAYS, { cfg = null, jiraKey = "" } = {}) {
+  // `days`: the team's pr_old_days (Targets), else no PR is "old".
+  async function prs(repos = [], days = null, { cfg = null, jiraKey = "" } = {}) {
     const list = [...new Set(repos)].filter((r) => REPO_RE.test(r)).slice(0, 20);
     const notes = [], out = [];
     await Promise.all(list.map(async (repo) => {
@@ -403,7 +404,7 @@ export function createStatus({ jira, gh, dir, L = sourceL, now = () => Date.now(
       ...(s.goal ? [`- Objetivo: ${s.goal}`] : []),
       `- ${s.issues} tickets${s.hasPoints ? `, ${s.points} puntos` : ""}: por hacer ${t.new.issues}${s.hasPoints ? n(t.new.points, "pt") : ""} · en curso ${t.indeterminate.issues}${s.hasPoints ? n(t.indeterminate.points, "pt") : ""} · hechos ${t.done.issues}${s.hasPoints ? n(t.done.points, "pt") : ""}`,
       `- Añadido después de empezar: ${s.added.length} tickets${s.hasPoints ? n(s.addedPoints, "pt") : ""}`,
-      `- Bloqueados: ${s.blockers} · Parados ${s.staleDays}+ días: ${s.stale.length}`,
+      `- Bloqueados: ${s.blockers}` + (s.staleDays != null ? ` · Parados ${s.staleDays}+ días: ${s.stale.length}` : ""),
     ] : [`- ${s.none || s.error || "Sin sprint"}`];
     const flowLines = (s.flow?.steps || []).map((x, n) => `${n + 1}. ${x.status}${x.meaning ? `: ${x.meaning}` : ""} — ${x.count} tickets${x.oldest != null ? `, el que más lleva ${x.oldest} días` : ""}${x.blocked ? `, ${x.blocked} bloqueados` : ""}`);
     const ep = data.epics || [], late = ep.filter((e) => e.warn).length;
@@ -413,12 +414,12 @@ export function createStatus({ jira, gh, dir, L = sourceL, now = () => Date.now(
       ["epics.json", "épicas con su avance y fecha: las que lista el documento del proyecto (cerradas incluidas) o, si no lista ninguna, las abiertas en Jira"],
       ["qa.json", "cola de QA y lo terminado hace poco"],
       ["context.json", "el documento compartido: si está, errores, enlaces que fallan y épicas que no menciona"],
-      ["prs.json", `PRs abiertos de los repos, marcados si tienen ${pr.days ?? PR_DAYS}+ días o no tienen revisión`],
+      ["prs.json", `PRs abiertos de los repos, marcados si ${pr.days != null ? `tienen ${pr.days}+ días o ` : ""}no tienen revisión`],
       ...(data.tickets ? [["tickets.json", "tickets abiertos con si tienen criterios de aceptación y diseño"]] : []),
       ...(data.merged ? [["merged.json", "PRs fusionados en los últimos 14 días"]] : []),
       ...(data.health ? [["health.json", "salud del sprint: comprometido, entregado, arrastrado y añadido (cada uno en % de lo comprometido, con sus tickets), frente a los objetivos del equipo; deuda técnica y velocidad"]] : []),
       ...(data.done ? [["done.json", "tickets terminados en los últimos 14 días, con su épica"]] : []),
-      ...(data.bugs ? [["bugs.json", "bugs del proyecto: los que no cumplen las reglas de etiquetas quality-* (qué falta o sobra), las etiquetas quality-* que ya usa el equipo, y las métricas de calidad de los últimos días (escapados, reabiertos, recurrencia; lo que no tiene fuente sale como no disponible)"]] : []),
+      ...(data.bugs ? [["bugs.json", "bugs del proyecto: los que no cumplen las reglas de etiquetas del documento del equipo (qué falta o sobra; vacío si no tiene), las etiquetas de esas reglas que ya usa el equipo, y las métricas de calidad de los últimos días (escapados, reabiertos, recurrencia; lo que no tiene fuente o regla sale como no disponible)"]] : []),
       ...(data.ready ? [["ready.json", "Definition of Ready de los tickets del sprint «Ready»: cada punto pass/fail/check/unknown por ticket, y cuántos sprints de trabajo hay listos"]] : []),
     ];
     return [

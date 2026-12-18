@@ -30,7 +30,6 @@ function shVerdict(v) {
 }
 // The names, spelled out so the texts can be found from the code.
 const SH_METRIC = { committed: "health.m_committed", delivered: "health.m_delivered", carry_over: "health.m_carry_over", added: "health.m_added" };
-const SH_ITEM = { context: "health.i_context", criteria: "health.i_criteria", qaReviewed: "health.i_qa_reviewed", design: "health.i_design", estimate: "health.i_estimate", dependencies: "health.i_dependencies" };
 function shNeedsTargets(d) { return d.targets ? null : el("div", "jnote", L("health.no_targets")); }
 
 Object.assign(esSections, {
@@ -86,8 +85,10 @@ Object.assign(esSections, {
     if (!d.jira.configured || !d.jira.linked) { body.append(el("div", "jnote", d.jira.configured ? L("common.p_no_jira_project_yet", { p: d.project }) : L("common.jira_not_connected"))); return box; }
     const draw = (r) => {
       const out = [], head = el("div", "esline");
-      head.append(el("b", null, r.sprint.name), el("span", "muted", L("health.n_of_t_ready", { n: r.ready, t: r.tickets.length })));
+      head.append(el("b", null, r.sprint.name), el("span", "muted", r.defined ? L("health.n_of_t_ready", { n: r.ready, t: r.tickets.length }) : L("health.n_tickets", { n: r.tickets.length })));
       out.push(head);
+      // Without a Definition of Ready in the team's document, the panel gives no verdict: it doesn't bring its own list.
+      if (!r.defined) out.push(el("div", "jnote", L("health.dor_not_defined")));
       const n = shNeedsTargets(r); if (n) out.push(n);
       const b = r.buffer, line = el("div", "esline");
       line.append(el("span", null, b.sprints != null ? L("health.buffer_s", { w: shUnit(b.unit, b.total), s: b.sprints }) : L("health.buffer_unknown", { w: shUnit(b.unit, b.total) })));
@@ -113,9 +114,10 @@ Object.assign(esSections, {
       }
       // A ticket: what fails, what to look at by hand, and what the panel can't read yet.
       for (const x of r.tickets) {
-        const fail = Object.entries(x.items).filter(([, v]) => v === "fail").map(([k]) => L(SH_ITEM[k]) + (k === "estimate" && x.points != null && r.split != null ? ` (${x.points} ≥ ${r.split})` : ""));
-        const check = Object.entries(x.items).filter(([, v]) => v === "check").map(([k]) => L(SH_ITEM[k]));
-        const tags = x.ready ? [el("span", "pvtag ok", L("health.ready"))] : [el("span", "pvtag danger", L("health.not_ready"))];
+        // The items as the team's document words them.
+        const fail = x.items.filter((i) => i.state === "fail").map((i) => i.text + (i.check === "estimate" && x.points != null && r.split != null ? ` (${x.points} ≥ ${r.split})` : ""));
+        const check = x.items.filter((i) => i.state === "check" || i.state === "unknown").map((i) => i.text);
+        const tags = x.ready == null ? [] : x.ready ? [el("span", "pvtag ok", L("health.ready"))] : [el("span", "pvtag danger", L("health.not_ready"))];
         const row = pvIssue(x, tags, [x.assignee || L("common.unassigned"), x.points != null && L("status.n_pt", { n: x.points })]);
         const why = el("div", "pvby");
         if (fail.length) why.append(el("span", null, L("health.missing_x", { x: fail.join(", ") })));
@@ -123,29 +125,34 @@ Object.assign(esSections, {
         if (why.childNodes.length) row.append(why);
         out.push(row);
       }
-      out.push(el("div", "jnote", [L("health.qa_reviewed_unknown"), r.more && L("health.first_100")].filter(Boolean).join(" ")));
+      const qa = r.tickets.some((x) => x.items.some((i) => i.check === "qa_reviewed"));
+      const foot = [qa && L("health.qa_reviewed_unknown"), r.more && L("health.first_100")].filter(Boolean);
+      if (foot.length) out.push(el("div", "jnote", foot.join(" ")));
       return out;
     };
     shFill(body, "ready", d.project, "", draw);
     return box;
   },
-  // Bugs (QA, EM): the quality numbers over the window and the bugs whose quality-* labels break the team's rules.
+  // Bugs (QA, EM): the quality numbers over the window and the bugs whose labels break the team's rules (its document's).
   bugs(d) {
     const { box, body } = pvBox("issue-opened", L("health.bugs_title"), null, L("health.bugs_aside"));
     if (!d.jira.configured || !d.jira.linked) { body.append(el("div", "jnote", d.jira.configured ? L("common.p_no_jira_project_yet", { p: d.project }) : L("common.jira_not_connected"))); return box; }
     const draw = (b) => {
       const m = b.metrics, out = [], stats = el("div", "esstats"), rr = m.reopenRate;
-      stats.append(esStat(m.escaped.count, L("health.escaped_n_days", { n: m.days }), m.escaped.count ? "warn" : ""));
+      // Escaped and recurring need the label the team's document gives each; without it, "—", never zero.
+      stats.append(esStat(m.escaped.unavailable ? "—" : m.escaped.count, L("health.escaped_n_days", { n: m.days }), m.escaped.count ? "warn" : ""));
       stats.append(esStat(shPct(rr.pct), rr.max != null ? L("health.reopen_rate_max", { r: rr.reopened, t: rr.resolved, m: rr.max }) : L("health.reopen_rate", { r: rr.reopened, t: rr.resolved }), rr.flag ? "bad" : ""));
-      stats.append(esStat(shPct(m.recurrence.pct), L("health.recurrence_n", { n: m.recurrence.count, t: m.created })));
-      stats.append(esStat(b.labels.length, L("health.label_gaps"), b.labels.length ? "warn" : ""));
+      stats.append(esStat(m.recurrence.unavailable ? "—" : shPct(m.recurrence.pct), m.recurrence.unavailable ? L("health.recurrence") : L("health.recurrence_n", { n: m.recurrence.count, t: m.created })));
+      if (b.rules) stats.append(esStat(b.labels.length, L("health.label_gaps"), b.labels.length ? "warn" : ""));
       out.push(stats, el("div", "jnote", L("health.bugs_unavailable", { t: b.type })));
+      if (!b.rules) out.push(el("div", "jnote", L("health.bug_labels_not_defined")));
+      else if (m.escaped.unavailable || m.recurrence.unavailable) out.push(el("div", "jnote", L("health.bug_flags_missing")));
       for (const [title, list] of [["health.escaped", m.escaped.tickets], ["health.reopened", rr.tickets], ["health.recurring", m.recurrence.tickets]]) if (list.length) out.push(esMore(`${L(title)} (${list.length})`, list.map((x) => pvIssue(x))));
       if (b.labels.length) {
         const rows = b.labels.map((x) => {
           const row = pvIssue(x, [], [x.priority]), why = el("div", "pvby");
-          if (x.missing.length) why.append(el("span", null, L("health.missing_x", { x: x.missing.map((k) => `quality-${k}-*`).join(", ") })));
-          if (x.repeated.length) why.append(el("span", null, L("health.repeated_x", { x: x.repeated.map((k) => `quality-${k}-*`).join(", ") })));
+          if (x.missing.length) why.append(el("span", null, L("health.missing_x", { x: x.missing.join(", ") })));
+          if (x.repeated.length) why.append(el("span", null, L("health.repeated_x", { x: x.repeated.join(", ") })));
           row.append(why);
           return row;
         });

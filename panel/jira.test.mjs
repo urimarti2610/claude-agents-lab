@@ -99,9 +99,13 @@ test("create: refuses epics, sub-tasks, unknown types and epics that are not ope
   assert.equal(f.created.length, 0);
 });
 
+// The team's workflow (its document) for UM: which statuses come before QA. PLAY follows none.
+const UM_FLOW = { title: "Flujo", states: [{ name: "To Do", kind: "todo" }, { name: "In Review", kind: "review" }, { name: "Listo para QA", kind: "ready" }, { name: "QA", kind: "qa" }, { name: "Done", kind: "done" }] };
+const teamFlow = (key) => (key === "UM" ? UM_FLOW : null);
+
 test("overview: blockers, epics with progress and warnings, QA", async () => {
-  const f = fakeJira(), J = createJira({ fetchImpl: f.fetch, now: () => NOW });
-  const o = await J.overview(CFG, "UM");
+  const f = fakeJira(), J = createJira({ fetchImpl: f.fetch, now: () => NOW, teamFlow });
+  const o = await J.overview(CFG, "UM", { epicRiskDays: 14 });
 
   assert.deepEqual(o.blocked.issues.map((i) => i.key), ["UM-21", "UM-20"]); // longest blocked first
   const [b21, b20] = o.blocked.issues;
@@ -113,7 +117,11 @@ test("overview: blockers, epics with progress and warnings, QA", async () => {
   assert.deepEqual([e["UM-2"].done, e["UM-2"].total, e["UM-2"].warn, e["UM-2"].dueKind, e["UM-2"].due], [0, 1, "risk", "target", "2026-12-20"]);
   assert.deepEqual([e["UM-3"].total, e["UM-3"].warn], [0, ""]);
 
-  // For QA, as the team defines it: code review or ready for QA; "QA" itself is QA already on it.
+  // Without the team's epic_risk_days, only a late epic is flagged.
+  const plain = Object.fromEntries((await createJira({ fetchImpl: fakeJira().fetch, now: () => NOW, teamFlow }).overview(CFG, "UM")).epics.items.map((x) => [x.key, x.warn]));
+  assert.deepEqual([plain["UM-1"], plain["UM-2"]], ["late", ""]);
+
+  // For QA, as the team's workflow defines it: code review or ready for QA; "QA" itself is QA already on it.
   assert.deepEqual(o.qa.statuses, ["In Review", "Listo para QA"]);
   assert.deepEqual(o.qa.issues.map((i) => i.key), ["UM-40"]);
   assert.deepEqual(o.qa.done.map((i) => i.key), ["UM-41"]);
@@ -127,8 +135,12 @@ test("overview: blockers, epics with progress and warnings, QA", async () => {
 
   // Cached: a second overview within a minute asks Jira nothing.
   const n = f.calls.length;
-  await J.overview(CFG, "UM");
+  await J.overview(CFG, "UM", { epicRiskDays: 14 });
   assert.equal(f.calls.length, n);
+
+  // Without the team's workflow, no status is QA's: only what was done lately.
+  const free = await createJira({ fetchImpl: fakeJira().fetch, now: () => NOW }).overview(CFG, "UM");
+  assert.deepEqual([free.qa.statuses, free.qa.issues.map((i) => i.key)], [[], ["UM-40"]]);
 });
 
 test("QA status names, Spanish and English", () => {
@@ -137,16 +149,16 @@ test("QA status names, Spanish and English", () => {
 });
 
 test("overview: the document's epics rule, from any Jira project and closed ones too", async () => {
-  const f = fakeJira(), J = createJira({ fetchImpl: f.fetch, now: () => NOW });
+  const f = fakeJira(), J = createJira({ fetchImpl: f.fetch, now: () => NOW, teamFlow });
   const o = await J.overview(CFG, "UM", { docEpics: ["UM-1", "UM-9", "PLAY-7", "bad key"] });
   assert.equal(o.epics.fromDoc, true);
   assert.deepEqual(o.epics.items.map((e) => [e.key, e.category, e.warn]), [["UM-1", "indeterminate", "late"], ["UM-9", "done", ""], ["PLAY-7", "indeterminate", ""]]);
   // The Jira project's other epics (UM-2, UM-3) are other projects': not asked for, nor offered for a new ticket.
   assert.ok(!f.calls.some((c) => /issuetype = Epic/.test(c.body?.jql || "")));
   assert.deepEqual(o.create.epics.map((e) => e.key), ["UM-1"]);
-  // Blockers and QA: only those epics' tickets, with the statuses of each Jira project.
+  // Blockers and QA: only those epics' tickets, with the QA statuses of the team's workflow (PLAY follows none).
   const jql = (re) => f.calls.find((c) => re.test(c.body?.jql || "")).body.jql;
   assert.match(jql(/flagged/), /^parent in \(UM-1, UM-9, PLAY-7\) AND/);
-  assert.match(jql(/statusCategoryChangedDate/), /^parent in \(UM-1, UM-9, PLAY-7\) AND \(status in \(11, 13, 77\)/);
+  assert.match(jql(/statusCategoryChangedDate/), /^parent in \(UM-1, UM-9, PLAY-7\) AND \(status in \(11, 13\) OR/);
   assert.ok(!f.calls.some((c) => /bad key/.test(c.body?.jql || "")));
 });

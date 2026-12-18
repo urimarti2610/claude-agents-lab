@@ -191,7 +191,7 @@
     "k_waits_prs": "{k} stays where it is: it still has open PRs ({p})",
     "k_stays_s_jira_moves": "{k} stays in \"{s}\": Jira moves it to \"{t}\"",
     "k_stays_s_moving_t": "{k} stays in \"{s}\": moving it to \"{t}\" would skip {x}",
-    "k_stays_s_project_statuses": "{k} stays in \"{s}\": the project has statuses after the merge ({x}). Define the workflow in the team document",
+    "k_stays_no_flow": "{k} stays in \"{s}\": the team's document has no Jira workflow, so the panel doesn't move tickets. Add a \"Jira workflow\" section to the team's document.",
     "k_stays_s_q_moves": "{k} stays in \"{s}\": {q} moves it to \"{t}\"",
     "k_stays_s_which_not": "{k} stays in \"{s}\", which is not in the team's workflow",
     "no_issue_type_create": "No issue type to create in ",
@@ -425,7 +425,7 @@
     "sprint_close": "Sprint close summary",
     "sprint_close_p": "Draft the sprint close summary of {p} for the team channel from health.json: goal, what was delivered, what was carried over and which sprint it went to (nowIn), and the numbers against the targets. Short. The person posts it, not you.",
     "bug_labels": "Bug labels",
-    "bug_labels_p": "Propose the quality-* labels for {p}'s bugs that break the rules (bugs.json): one impact, one discovery and one component, a root-cause before closing, and escape, known-issue or recurrence when they apply, from the ones the team already uses. No severity label: priority is the severity. Don't label anything.",
+    "bug_labels_p": "Propose labels for the bugs of {p} that break the rules of the “Bug labels” section of the team's document (bugs.json), from the ones the team already uses. Don't label anything.",
     "quality_review": "Quality review",
     "quality_review_p": "Fill in {p}'s quality review record from bugs.json: bugs escaped to production, reopen rate (flag it at the team's maximum) and recurrence, with their tickets. Anything without a source (CI, observability) is unavailable, never zero. Use the team's template if you have it.",
     "next_sprint": "Next sprint",
@@ -605,7 +605,8 @@
     "empty": "Write the reply before sending it."
   },
   "health": {
-    "no_ready_sprint": "I can't find the Ready sprint («Planning – Ready for a Sprint») among the board's future sprints. Give it that name, or say which one with a ready_sprint row in the team document's Targets table.",
-    "no_jira_project": "Link a Jira project to measure it."
+    "no_ready_sprint": "I can't find the sprint “{s}” (the ready_sprint row of the Targets table in the team's document) among the board's future sprints.",
+    "no_jira_project": "Link a Jira project to measure it.",
+    "no_ready_sprint_target": "The team's document doesn't say which sprint is its Ready one. Add a ready_sprint row, with that sprint's name, to the Targets table."
   }
 }

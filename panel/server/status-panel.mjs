@@ -10,7 +10,7 @@ import { projectContext, sharedDoc } from "./project-context.mjs";
 import { jiraReady, qaByPrs } from "./qa-panel.mjs";
 import { createBugs } from "../bugs.mjs";
 import { createHealth } from "../health.mjs";
-import { boardFor, docEpics, teamTargets } from "./teams.mjs";
+import { boardFor, docEpics, targetDays, teamPrTitle, teamRules, teamTargets } from "./teams.mjs";
 import { short } from "./util.mjs";
 
 export const statusApi = createStatus({ jira: jiraApi, gh: (args) => gh(args), dir: ESTADO_DIR, L });
@@ -27,12 +27,12 @@ export const bugsApi = createBugs({ jira: jiraApi, L });
 export function bugReport(project) {
   const cfg = jiraConfig();
   if (!cfg || !jiraLinks[project]) return Promise.resolve({ none: L(cfg ? "health.no_jira_project" : "jira.connect_jira_first") });
-  return bugsApi.report(cfg, { key: jiraLinks[project], targets: teamTargets(project) });
+  return bugsApi.report(cfg, { key: jiraLinks[project], targets: teamTargets(project), rules: teamRules(project).bugLabels });
 }
 export function readyCheck(project) {
   const cfg = jiraConfig();
   if (!cfg || !jiraLinks[project]) return Promise.resolve({ none: L(cfg ? "health.no_jira_project" : "jira.connect_jira_first") });
-  return healthApi.ready(cfg, healthArgs(project));
+  return healthApi.ready(cfg, { ...healthArgs(project), dor: teamRules(project).dor });
 }
 const estadoCache = new Map(); // project (with "dev:" before for the light one) -> { t, data, inflight }
 // Every section on its own: one that fails shows its error and the others still load. Cached a minute per project.
@@ -40,14 +40,14 @@ const estadoCache = new Map(); // project (with "dev:" before for the light one)
 async function gatherStatus(project, light) {
   const cfg = jiraConfig(), key = cfg ? jiraLinks[project] || null : null;
   const part = (p) => p.then((data) => ({ data }), (e) => ({ error: short(e.message, 300) }));
-  const listed = docEpics(project), days = teamTargets(project).stuck_days?.num;
-  const stuck = Number.isFinite(days) && days >= 1 ? { staleDays: Math.min(60, Math.round(days)) } : {};
-  const ovP = cfg && key ? part(jiraApi.overview(cfg, key, { docEpics: listed })) : Promise.resolve({ data: null });
+  // The team's numbers (Targets): days to call a ticket stopped, a PR old and an epic at risk. Without a row, no flag.
+  const listed = docEpics(project), stuck = { staleDays: targetDays(project, "stuck_days") };
+  const ovP = cfg && key ? part(jiraApi.overview(cfg, key, { docEpics: listed, epicRiskDays: targetDays(project, "epic_risk_days") })) : Promise.resolve({ data: null });
   const reposP = light ? Promise.resolve([]) : projectRepos(project);
   const [ov, sp, pr] = await Promise.all([
     ovP,
     cfg && key ? part(statusApi.sprint(cfg, key, ovP.then((r) => (r.data?.blocked?.issues || []).map((i) => i.key)), listed, stuck)) : Promise.resolve({ data: null }),
-    part(reposP.then((repos) => statusApi.prs(repos, undefined, { cfg, jiraKey: key || "" }))),
+    part(reposP.then((repos) => statusApi.prs(repos, targetDays(project, "pr_old_days"), { cfg, jiraKey: teamPrTitle(project) === "key" ? key || "" : "" }))),
   ]);
   const qa = light ? null : await qaByPrs(ov.data?.qa || null, await reposP);
   const url = sharedDoc(project), st = url ? projectContext.status(project) : null;

@@ -2,6 +2,8 @@
 // Something changed a ticket (it moved, a PR was merged, a task was archived): the path reads Jira again when it is on screen.
 function jiraChanged(fresh = true) { if (pageNow.name === "camino") refreshCamino(fresh); }
 // The skill with the workflow: the project's own team's, else the one in Preferences.
+// The team's rule for PR titles (its document's Configuración): only then does the panel point out a title without a Jira key.
+const teamPrTitleKey = (project) => (state.projectTeams?.[project] ? state.projectTeams[project].config?.prTitle : state.team?.config?.prTitle) === "key";
 const teamFlowSkill = (project) => (state.projectTeams?.[project] ? state.projectTeams[project].flowSkill : state.team?.flow?.skill || "");
 // A ticket's type as a small Jira-like glyph (bug, story, task…), muted: it only tells, the name is in the tooltip.
 const JTYPE = {

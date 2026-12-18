@@ -95,8 +95,42 @@ const TEAM = `# Cómo trabajamos
 
 ## Configuración
 - Idioma: español
+- Aviso de listo para QA: «listo para QA», «para probar»
+- Título de las PR: empieza por la clave de Jira
+
+### Objetivos
+| Clave | Valor | Fuente |
+| --- | --- | --- |
+| stuck_days | 2 | Más de dos días sin cambios es un ticket parado |
+| pr_old_days | 3 | Una PR no debería pasar de tres días abierta |
+| epic_risk_days | 14 | Dos semanas antes de la fecha |
 
 ## Para todos
+
+### Definition of Done
+Lo que tiene que cumplir un ticket para darlo por terminado.
+- PR mergeada
+- Revisada y aprobada por otra persona
+- Verificado en el entorno de pruebas (un comentario en el ticket)
+- Tests donde hay lógica
+- Sin bugs abiertos
+- Producto ha visto la demo
+
+### Definition of Ready
+- Criterios de aceptación
+- Estimado
+- Enlazado a una épica
+
+### Change Quality Record
+Para los cambios que tocan pagos o datos de clientes.
+- Resumen del cambio
+- Por qué es de alto riesgo
+- Validación realizada
+- Plan de vuelta atrás
+
+### Etiquetas de bugs
+- Una de bug-impact-*
+- bug-escape: llegó a producción
 
 ### Flujo de Jira
 | Estado | Qué significa | Quién lo mueve | Qué comprobar |

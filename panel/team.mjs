@@ -55,14 +55,15 @@ const unlink = (text) => text.replace(/<mailto:([^\s<>?]+)[^\s<>]*>/gi, "<$1>").
   return email && !t.toLowerCase().includes(email.toLowerCase()) ? `${t} <${email}>` : t;
 });
 /**
- * What the "Configuración" section says: { board: { id, host }, lang, people: [{ name, email, role }], unknown: [line…] },
- * or null without one. Lines are "Key: value" (a list, loose lines or table rows): the Jira board (its link), the language
- * of what gets published, and who has which role ("Ana Pérez: QA", "QA: Ana, Luis", or a Persona | Rol table).
+ * What the "Configuración" section says: { board: { id, host }, lang, people: [{ name, email, role }], qaPhrases: [text],
+ * prTitle: "key" | "", unknown: [line…] }, or null without one. Lines are "Key: value" (a list, loose lines or table rows):
+ * the Jira board (its link), the language of what gets published, who has which role ("Ana Pérez: QA", "QA: Ana, Luis",
+ * or a Persona | Rol table), the words of a "ready for QA" comment and the rule for PR titles.
  */
 export function parseTeamConfig(markdown) {
   const { config } = splitConfig(markdown);
   if (!config.some((l) => l.trim())) return null;
-  const out = { board: null, lang: "", people: [], unknown: [] };
+  const out = { board: null, lang: "", people: [], unknown: [], qaPhrases: [], prTitle: "" };
   const person = (text, role) => {
     const email = text.match(/[^\s()<>[\]:|,;]+@[^\s()<>[\]:|,;]+\.[a-z]{2,}/i)?.[0].toLowerCase() || "";
     const name = (email ? text.replace(new RegExp(email.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "ig"), "") : text).replace(/\(\s*\)|<\s*>/g, "").replace(/[*_`@\\]/g, "").replace(/\s+/g, " ").trim();
@@ -77,6 +78,16 @@ export function parseTeamConfig(markdown) {
     const cells = row ? plain.replace(/^\||\|$/g, "").split(/(?<!\\)\|/).map((c) => c.trim()) : null;
     const at = plain.search(/:(?!\/\/)|\s[—–-]\s/);
     const [key, value] = cells ? [cells[0], cells.slice(1).join(" ")] : at < 0 ? [plain, ""] : [plain.slice(0, at), plain.slice(at).replace(/^\s*[:—–-]\s*/, "")];
+    // "Aviso de listo para QA: «listo para QA», «ready for QA»": the words a dev's comment uses to say a ticket can be tested.
+    if (/^(aviso de listo para qa|aviso para qa|frases? de listo( para qa)?|listo para qa|ready for qa (comments?|phrases?|notice)|qa notice)\b/.test(fold(key)) && value) {
+      for (const x of value.split(/[,;]|\s(?:o|or)\s/)) { const ph = fold(x.replace(/[«»"“”'‘’`]/g, "")); if (ph.length >= 3 && out.qaPhrases.length < 20) out.qaPhrases.push(ph.slice(0, 60)); }
+      continue;
+    }
+    // "Título de las PR: empieza por la clave de Jira": the one rule for PR titles the panel checks.
+    if (/^(titulos? de (las? )?(prs?|pull requests?)|prs? titles?|pull request titles?)\b/.test(fold(key)) && value) {
+      if (/\b(clave|key|ticket|jira)\b/.test(fold(value))) out.prTitle = "key"; else out.unknown.push(plain.slice(0, 120));
+      continue;
+    }
     if (/^(idioma|lengua|language)/.test(fold(key))) {
       const v = fold(value);
       out.lang ||= langOf(v);
@@ -199,6 +210,8 @@ export const TEMPLATE = `# Nombre del equipo
 ## Configuración
 - Tablero de Jira: https://tu-equipo.atlassian.net/jira/software/projects/ABC/boards/1
 - Idioma de comunicaciones: inglés
+- Aviso de listo para QA: «listo para QA», «ready for QA»
+- Título de las PR: empieza por la clave de Jira
 
 ### Roles
 Con el nombre o el email de su cuenta de Atlassian.
@@ -208,13 +221,53 @@ Con el nombre o el email de su cuenta de Atlassian.
 | Nombre Apellido | DEV |
 | otra.persona@empresa.com | QA |
 
+### Objetivos
+Los números del equipo. Sin una fila, el panel no marca nada por ella.
+
+| Clave | Valor | Fuente |
+| --- | --- | --- |
+| stuck_days | 3 | Un ticket en curso sin cambios estos días está parado |
+| pr_old_days | 3 | Una PR abierta más días que esto es antigua |
+| epic_risk_days | 14 | Una épica que vence en estos días con menos de la mitad hecha está en riesgo |
+| ready_sprint | Nombre del sprint del Ready | Dónde espera lo que está listo para un sprint |
+
 ## Para todos
 
 ### Cómo creamos tickets en Jira
 Qué tipo usar, cómo se escribe el título, qué lleva la descripción, criterios de aceptación, etiquetas, épica.
 
+### Definition of Ready
+Lo que tiene que tener un ticket para entrar en un sprint. Un punto por línea.
+
+- Criterios de aceptación
+- Estimado
+- Enlazado a una épica
+- Diseño enlazado si es de interfaz
+
 ### Definition of Done
-Lo que tiene que cumplir algo para darlo por terminado: revisado, probado, documentado, desplegado…
+Lo que tiene que cumplir un ticket para darlo por terminado. Un punto por línea.
+
+- PR mergeada
+- Revisada y aprobada por otra persona
+- Verificado en PRE (un comentario en el ticket)
+- Tests donde hay lógica
+- Sin bugs abiertos
+
+### Change Quality Record
+Para los cambios de alto riesgo. Un apartado por línea.
+
+- Resumen del cambio
+- Por qué es de alto riesgo
+- Validación realizada
+- Plan de vuelta atrás
+
+### Etiquetas de bugs
+Las etiquetas que lleva cada bug. Una regla por línea.
+
+- Una de quality-impact-*
+- Una de quality-root-cause-* antes de cerrarlo
+- quality-escape: el bug llegó a producción
+- quality-recurrence: ya había pasado antes
 
 ### Flujo de Jira
 Los estados, en orden. «Lo mueve» dice quién pasa el ticket a ese estado: Jira (automático), Panel o una persona.
