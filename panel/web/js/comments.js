@@ -219,11 +219,14 @@ function cmtEntry(e, fresh, answer) {
 // GitHub comments bring some HTML (Copilot's review, PR templates): HTML comments go, <details> folds as on GitHub, the usual
 // inline tags become Markdown or plain text. Everything is still built from text nodes by renderMarkdown.
 const GH_TAGS = /<\/?(?:sub|sup|p|div|span|em|i|ins|del|kbd|small|center|picture|source|h[1-6]|hr|summary|details)\b[^>]*>/gi;
-const ghTags = (s) => s.replace(/<!--[\s\S]*?-->/g, "").replace(/<br\s*\/?>/gi, "\n").replace(/<\/?(?:strong|b)>/gi, "**").replace(/<\/?code>/gi, "`")
-  .replace(/<a\s[^>]*href="(https?:[^"]+)"[^>]*>([\s\S]*?)<\/a>/gi, "[$2]($1)").replace(/<img\b[^>]*?(?:alt="([^"]*)")?[^>]*>/gi, "$1").replace(GH_TAGS, "");
+// Repeated until nothing changes, so removing one piece can't leave another behind ("<!<!---->--", "<<p>iframe").
+const cmtStable = (s, f) => { for (let p; p !== s;) { p = s; s = f(s); } return s; };
+const noHtmlComments = (s) => cmtStable(s, (x) => x.replace(/<!--[\s\S]*?-->/g, ""));
+const ghTags = (s) => cmtStable(s, (t) => noHtmlComments(t).replace(/<br\s*\/?>/gi, "\n").replace(/<\/?(?:strong|b)>/gi, "**").replace(/<\/?code>/gi, "`")
+  .replace(/<a\s[^>]*href="(https?:[^"]+)"[^>]*>([\s\S]*?)<\/a>/gi, "[$2]($1)").replace(/<img\b[^>]*?(?:alt="([^"]*)")?[^>]*>/gi, "$1").replace(GH_TAGS, ""));
 function cmtBody(text) {
   const root = el("div", "md");
-  for (const part of text.replace(/<!--[\s\S]*?-->/g, "").split(/(<details\b[^>]*>[\s\S]*?<\/details>)/i)) {
+  for (const part of noHtmlComments(text).split(/(<details\b[^>]*>[\s\S]*?<\/details>)/i)) {
     const m = part.match(/^<details\b[^>]*>\s*(?:<summary\b[^>]*>([\s\S]*?)<\/summary>)?([\s\S]*)<\/details>$/i);
     if (!m) { if (part.trim()) root.append(...renderMarkdown(ghTags(part)).childNodes); continue; }
     const d = el("details", "cmt-det"), s = el("summary", null, ghTags(m[1] || "").replace(/\*\*|`/g, "").trim() || L("comments.details"));
