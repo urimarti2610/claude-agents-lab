@@ -80,7 +80,7 @@ function itemsOf(lines) {
 /**
  * The team's rules from its pages ([{ title, markdown }], the team document first):
  * dod: { title, items: [{ text, check, env? }] } | null; dor: { title, items: [{ text, check }] } | null;
- * record: { title, when, fields: [text] } | null. `check` is "" when the panel can't tell and a person looks.
+ * record: { title, when, fields: [text] } | null; bugLabels: parseBugLabels's. `check` is "" when the panel can't tell and a person looks.
  */
 export function parseRules(pages = []) {
   const list = pages.filter((p) => p && p.markdown != null);
@@ -95,6 +95,7 @@ export function parseRules(pages = []) {
     dod: dod?.length ? { title: dodSec.title, items: dod } : null,
     dor: dor?.length ? { title: dorSec.title, items: dor } : null,
     record: rec?.items.length ? { title: recSec.title, when: rec.intro, fields: rec.items } : null,
+    bugLabels: parseBugLabels(list),
   };
 }
 
@@ -107,4 +108,35 @@ export function recordFieldKind(text) {
   if (/\b(huecos?|gaps?|follow[- ]?ups?|seguimientos?|limitacion\w*|limitations?)\b/.test(t)) return "gaps";
   if (/\b(prs?|pull requests?)\b/.test(t)) return "prs";
   return "";
+}
+
+// ---------- bug labels ----------
+// The team's rules for its bugs' labels, from an "Etiquetas de bugs" / "Bug labels" section, one rule per line:
+//   "Una de quality-impact-*"                          → exactly one label with that prefix
+//   "Una de quality-root-cause-* antes de cerrarlo"     → the same, once the bug is closed
+//   "quality-escape: el bug llegó a producción"         → a label that marks escaped bugs (the quality numbers count them)
+//   "quality-recurrence: ya había pasado"               → a label that marks recurring bugs
+// Without the section, the panel checks no label and doesn't count escaped or recurring bugs.
+export const BUG_LABELS_RE = /^(etiquetas (de|en) (los )?bugs|bug labels|labels (of|for) bugs|etiquetado de bugs)\b/i;
+const LABEL_RE = /[a-z0-9][a-z0-9_.-]{0,60}/i;
+export function parseBugLabels(pages = []) {
+  const sec = sectionOf(pages.filter((p) => p && p.markdown != null), BUG_LABELS_RE);
+  if (!sec) return null;
+  const groups = [], flags = [];
+  let escape = "", recurrence = "";
+  for (const text of itemsOf(sec.lines).items) {
+    // A prefix ends in "-" (its "*" may be gone with the Markdown): "quality-impact-*", "quality-impact-".
+    const t = fold(text), group = text.replace(/`/g, "").match(/(?:^|\s)([a-z0-9][a-z0-9_.]*(?:-[a-z0-9_.]+)*-)\*?(?=$|[\s),.;:])/i);
+    if (group) {
+      const prefix = group[1].toLowerCase();
+      if (!groups.some((g) => g.prefix === prefix)) groups.push({ prefix, closed: /\b(cerrar\w*|cerrad[oa]s?|clos\w*|resolv\w*|resuelt[oa]s?|done|hecho)\b/.test(t), text });
+      continue;
+    }
+    const label = text.replace(/`/g, "").match(new RegExp(`^(${LABEL_RE.source})\\s*(?::|—|–|-\\s)`, "i"))?.[1]?.toLowerCase();
+    if (!label) continue;
+    flags.push({ label, text });
+    if (!escape && /escap\w*|produccion|production|prod\b|clientes? lo|customers?/.test(t)) escape = label;
+    else if (!recurrence && /recurr\w*|repet\w*|repit\w*|otra vez|de nuevo|again|ya habia|happened before/.test(t)) recurrence = label;
+  }
+  return groups.length || flags.length ? { title: sec.title, groups, flags, escape, recurrence } : null;
 }

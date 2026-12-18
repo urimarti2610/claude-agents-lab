@@ -261,6 +261,14 @@ Para los cambios de alto riesgo. Un apartado por línea.
 - Validación realizada
 - Plan de vuelta atrás
 
+### Etiquetas de bugs
+Las etiquetas que lleva cada bug. Una regla por línea.
+
+- Una de quality-impact-*
+- Una de quality-root-cause-* antes de cerrarlo
+- quality-escape: el bug llegó a producción
+- quality-recurrence: ya había pasado antes
+
 ### Flujo de Jira
 Los estados, en orden. «Lo mueve» dice quién pasa el ticket a ese estado: Jira (automático), Panel o una persona.
 

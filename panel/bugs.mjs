@@ -1,40 +1,41 @@
-// Bugs and quality (QA, EM): whether each bug carries the team's quality labels, the labels the team already uses (to propose
-// from), and the quality review's numbers — escaped bugs, reopen rate, recurrence — over a window (28 days by default).
+// Bugs and quality (QA, EM): whether each bug carries the labels the team's document asks (rules.mjs parseBugLabels), the labels
+// the team already uses (to propose from), and the quality review's numbers — escaped bugs, reopen rate, recurrence — over a
+// window (28 days by default).
 //
-// The label rules: exactly one quality-impact-*, one quality-discovery-* and one quality-component-*; a quality-root-cause-*
-// before the bug is closed; quality-escape, quality-known-issue and quality-recurrence only when they apply. Priority stays the
-// severity, so there is no severity label. Read only: the panel proposes, a person labels.
+// The label rules are the team's: "one of <prefix>-*" groups, some only once the bug is closed, and the labels that mark an
+// escaped or a recurring bug. Without them the panel checks no label and doesn't count escaped or recurring bugs: it never
+// brings rules of its own. Read only: the panel proposes, a person labels.
 const DAY = 86_400_000;
 const ms = (d) => (d ? Date.parse(d) : NaN);
 const fold = (s) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
-export const ONE_OF = ["impact", "discovery", "component"];
-export const FLAGS = ["quality-escape", "quality-known-issue", "quality-recurrence"];
 const MAX = 100;
+const low = (l) => String(l).toLowerCase();
+// Labels the team's rules talk about: those of its groups and its own flags.
+const ruled = (rules, l) => !!rules && (rules.groups.some((g) => low(l).startsWith(g.prefix)) || rules.flags.some((f) => f.label === low(l)));
 
-// The quality labels of a bug, by group: { impact: [...], discovery: [...], component: [...], "root-cause": [...] }.
-export function groupsOf(labels = []) {
-  const out = { impact: [], discovery: [], component: [], "root-cause": [] };
-  for (const l of labels) {
-    const m = String(l).toLowerCase().match(/^quality-(impact|discovery|component|root-cause)-.+/);
-    if (m) out[m[1]].push(l);
-  }
+/** The labels of a bug, by the team's groups: { prefix: [...] }. */
+export function groupsOf(labels = [], rules = null) {
+  const out = Object.fromEntries((rules?.groups || []).map((g) => [g.prefix, []]));
+  for (const l of labels) { const g = (rules?.groups || []).find((x) => low(l).startsWith(x.prefix)); if (g) out[g.prefix].push(l); }
   return out;
 }
-/** What a bug's labels break: missing or repeated groups, and a closed bug without its root cause. */
-export function labelGaps(labels = [], done = false) {
-  const g = groupsOf(labels), missing = ONE_OF.filter((k) => !g[k].length), repeated = ONE_OF.filter((k) => g[k].length > 1);
-  if (done && !g["root-cause"].length) missing.push("root-cause");
-  if (g["root-cause"].length > 1) repeated.push("root-cause");
+/** What a bug's labels break of the team's rules: missing or repeated groups (as their "prefix-*"); nothing without rules. */
+export function labelGaps(labels = [], done = false, rules = null) {
+  const g = groupsOf(labels, rules), missing = [], repeated = [];
+  for (const x of rules?.groups || []) {
+    if (!g[x.prefix].length && (!x.closed || done)) missing.push(x.prefix + "*");
+    if (g[x.prefix].length > 1) repeated.push(x.prefix + "*");
+  }
   return { missing, repeated, ok: !missing.length && !repeated.length };
 }
-/** The quality-* labels already in use, by group, the most used first: what to propose from. */
-export function vocabulary(issues = []) {
+/** The labels of the team's rules already in use, by group, the most used first: what to propose from. */
+export function vocabulary(issues = [], rules = null) {
   const count = new Map();
-  for (const i of issues) for (const l of i.fields?.labels || []) if (/^quality-/i.test(l)) count.set(l, (count.get(l) || 0) + 1);
-  const out = { impact: [], discovery: [], component: [], "root-cause": [], flags: [] };
+  for (const i of issues) for (const l of i.fields?.labels || []) if (ruled(rules, l)) count.set(l, (count.get(l) || 0) + 1);
+  const out = { ...Object.fromEntries((rules?.groups || []).map((g) => [g.prefix + "*", []])), flags: [] };
   for (const [l, n] of [...count].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))) {
-    const g = Object.keys(groupsOf([l])).find((k) => groupsOf([l])[k].length);
-    (g ? out[g] : out.flags).push({ label: l, uses: n });
+    const g = (rules?.groups || []).find((x) => low(l).startsWith(x.prefix));
+    (g ? out[g.prefix + "*"] : out.flags).push({ label: l, uses: n });
   }
   return out;
 }
@@ -55,7 +56,7 @@ export const windowDays = (targets = {}) => Math.min(365, Math.max(1, Number(Str
  * resolved: moved to a done status in the window; reopened: moved out of one in it; escaped and recurrence: created in it with
  * that label. What has no source here (CI health, observability) is "unavailable", never zero.
  */
-export function qualityMetrics({ issues = [], categories = {}, targets = {}, days = 28, site = "", now = Date.now() }) {
+export function qualityMetrics({ issues = [], categories = {}, targets = {}, days = 28, site = "", now = Date.now(), rules = null }) {
   const from = now - days * DAY, url = (k) => (site ? `https://${site}/browse/${k}` : "");
   const brief = (i) => ({ key: i.key, summary: i.fields?.summary || "", status: i.fields?.status?.name || "", category: i.fields?.status?.statusCategory?.key || "new", type: i.fields?.issuetype?.name || "", url: url(i.key) });
   const created = issues.filter((i) => ms(i.fields?.created) >= from);
@@ -67,22 +68,25 @@ export function qualityMetrics({ issues = [], categories = {}, targets = {}, day
     if (ch.some((c) => c.from === "done" && c.to && c.to !== "done")) reopened.push(i);
   }
   const rate = resolved.length ? Math.round((1000 * reopened.length) / resolved.length) / 10 : null, max = targets.reopen_rate_max?.num ?? null;
-  const escaped = created.filter((i) => has(i, "quality-escape")), recurring = created.filter((i) => has(i, "quality-recurrence"));
+  // Escaped and recurring: only with the label the team's rules give each; otherwise unavailable, never zero.
+  const escaped = rules?.escape ? created.filter((i) => has(i, rules.escape)) : null, recurring = rules?.recurrence ? created.filter((i) => has(i, rules.recurrence)) : null;
   return {
     days, created: created.length,
-    escaped: { count: escaped.length, tickets: escaped.map(brief) },
+    escaped: escaped ? { label: rules.escape, count: escaped.length, tickets: escaped.map(brief) } : { unavailable: true, count: null, tickets: [] },
     reopenRate: { reopened: reopened.length, resolved: resolved.length, pct: rate, max, flag: rate != null && max != null ? rate >= max : null, tickets: reopened.map(brief) },
-    recurrence: { count: recurring.length, pct: created.length ? Math.round((1000 * recurring.length) / created.length) / 10 : null, tickets: recurring.map(brief) },
+    recurrence: recurring ? { label: rules.recurrence, count: recurring.length, pct: created.length ? Math.round((1000 * recurring.length) / created.length) / 10 : null, tickets: recurring.map(brief) }
+      : { unavailable: true, count: null, pct: null, tickets: [] },
     unavailable: ["ci_health", "observability"],
   };
 }
 
-/** Bugs whose labels break the rules, each with what is missing or repeated. Pure. */
-export function labelReport(issues = [], site = "") {
+/** Bugs whose labels break the team's rules, each with what is missing or repeated; none without rules. Pure. */
+export function labelReport(issues = [], site = "", rules = null) {
+  if (!rules?.groups.length) return [];
   return issues.map((i) => {
     const f = i.fields || {}, done = f.status?.statusCategory?.key === "done";
     return { key: i.key, summary: f.summary || "", status: f.status?.name || "", category: f.status?.statusCategory?.key || "new", type: f.issuetype?.name || "",
-      priority: f.priority?.name || "", labels: (f.labels || []).filter((l) => /^quality-/i.test(l)), url: site ? `https://${site}/browse/${i.key}` : "", ...labelGaps(f.labels, done) };
+      priority: f.priority?.name || "", labels: (f.labels || []).filter((l) => ruled(rules, l)), url: site ? `https://${site}/browse/${i.key}` : "", ...labelGaps(f.labels, done, rules) };
   }).filter((b) => !b.ok);
 }
 
@@ -97,7 +101,8 @@ export function createBugs({ jira, L, now = () => Date.now() }) {
   }
   return {
     /** Label gaps of the open bugs and those that moved in the window, the labels in use, and the quality metrics. */
-    async report(cfg, { key, targets = {} }) {
+    // `rules`: the team's bug label rules (rules.mjs parseBugLabels), or null.
+    async report(cfg, { key, targets = {}, rules = null }) {
       const type = String(targets.bug_type?.raw || "Bug").replace(/["\\]/g, "").slice(0, 60), days = windowDays(targets);
       const scope = `project = "${key}" AND issuetype = "${type}"`, fields = ["summary", "status", "issuetype", "labels", "priority", "created"];
       const [open, moved, used, cats] = await Promise.all([
@@ -109,8 +114,8 @@ export function createBugs({ jira, L, now = () => Date.now() }) {
       const byKey = new Map([...(open.issues || []), ...(moved.issues || [])].map((i) => [i.key, i]));
       return {
         type, days, open: (open.issues || []).length,
-        labels: labelReport([...byKey.values()], cfg.site), vocabulary: vocabulary(used.issues || []),
-        metrics: qualityMetrics({ issues: moved.issues || [], categories: cats, targets, days, site: cfg.site, now: now() }),
+        rules: !!rules, labels: labelReport([...byKey.values()], cfg.site, rules), vocabulary: vocabulary(used.issues || [], rules),
+        metrics: qualityMetrics({ issues: moved.issues || [], categories: cats, targets, days, site: cfg.site, now: now(), rules }),
         more: !moved.isLast && !!moved.nextPageToken,
       };
     },

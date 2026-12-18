@@ -94,10 +94,10 @@ const teamPart = (f) => `${f.team ? `It is ${line(f.team.url)}` : "No team docum
 - "Configuración": the Jira board, the language of communications, who has which role, "Aviso de listo para QA" and "Título de las PR".
 - "Para todos", "DEV", "QA", "EM", "PM": each heading inside is a skill for those people, and its first sentence is what Claude uses to pick it. Keep that sentence specific.
 - "Flujo de Jira": a table with the statuses in order. The panel moves tickets by it, so keep its columns and the exact status names.
-- "Definition of Done", "Definition of Ready", "Change Quality Record": one item per line; the panel checks what it can.
-- "Targets": a Key | Value | Source table with the team's numbers (ready_sprint, stuck_days, pr_old_days…). Keep the keys as they are.
+- "Definition of Done", "Definition of Ready", "Change Quality Record", "Etiquetas de bugs": one item per line; the panel checks what it can.
+- "Targets": a Key | Value | Source table with the team's numbers (stuck_days, ready_sprint…). Keep the keys as they are.
 
-Without a section, the panel checks nothing for it.`;
+Without a section, nothing is checked.`;
 
 export function guideMd(f) {
   return `---

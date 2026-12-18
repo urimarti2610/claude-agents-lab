@@ -1527,7 +1527,7 @@
     "sprint_close": "Sprint close summary",
     "sprint_close_what": "Draft for the team channel: goal, delivered, carried over and numbers",
     "bug_labels": "Bug labels",
-    "bug_labels_what": "Proposes the missing quality-* labels; labels nothing",
+    "bug_labels_what": "Proposes the labels the team's rules ask for; labels nothing",
     "quality_review": "Quality review",
     "quality_review_what": "Fills in the record: escaped, reopened and recurring bugs",
     "quality": "Quality",
@@ -1603,7 +1603,8 @@
     "record": "Change Quality Record",
     "qa_phrases_n": "ready-for-QA notice ({n})",
     "pr_title_key": "Jira key in PR titles",
-    "targets_n": "Targets ({n})"
+    "targets_n": "Targets ({n})",
+    "bug_labels": "Bug labels"
   },
   "terminal": {
     "console_check_press_enter": "In the console. Check it and press Enter.",
@@ -2404,7 +2405,7 @@
     "first_100": "Only the first 100.",
     "now_in": "now in {s}",
     "bugs_title": "Bugs and quality",
-    "bugs_aside": "Escaped, reopened, recurring and quality-* labels",
+    "bugs_aside": "Escaped, reopened, recurring and the team's labels",
     "escaped_n_days": "escaped to production in {n} days",
     "reopen_rate_max": "reopened {r} of {t} resolved (max {m} %)",
     "reopen_rate": "reopened {r} of {t} resolved",
@@ -2424,7 +2425,10 @@
     "next_no_owner": "No owner: {x}",
     "next_not_ready": "Not ready yet: {x}",
     "next_list_n": "The {n} tickets",
-    "dor_not_defined": "The team's document has no Definition of Ready, so the panel doesn't say what is ready. Add a “Definition of Ready” section with one item per line (acceptance criteria, estimate, design, dependencies…)."
+    "dor_not_defined": "The team's document has no Definition of Ready, so the panel doesn't say what is ready. Add a “Definition of Ready” section with one item per line (acceptance criteria, estimate, design, dependencies…).",
+    "recurrence": "recurring",
+    "bug_labels_not_defined": "The team's document has no “Bug labels” section, so the panel checks no labels and doesn't count escaped or recurring bugs. One rule per line: “One of quality-impact-*”, “One of quality-root-cause-* before closing it”, “quality-escape: reached production”, “quality-recurrence: happened before”.",
+    "bug_flags_missing": "To count escaped or recurring bugs, “Bug labels” has to say which label marks each (for example “quality-escape: reached production”)."
   },
   "dod": {
     "title": "Definition of Done",

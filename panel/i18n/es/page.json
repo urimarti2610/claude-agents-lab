@@ -1527,7 +1527,7 @@
     "sprint_close": "Resumen del cierre del sprint",
     "sprint_close_what": "Borrador para el canal del equipo: objetivo, entregado, arrastrado y números",
     "bug_labels": "Etiquetas de los bugs",
-    "bug_labels_what": "Propone las etiquetas quality-* que faltan; no etiqueta nada",
+    "bug_labels_what": "Propone las etiquetas que piden las reglas del equipo; no etiqueta nada",
     "quality_review": "Revisión de calidad",
     "quality_review_what": "Rellena el registro: escapados, reaperturas y recurrencia",
     "quality": "Calidad",
@@ -1603,7 +1603,8 @@
     "record": "Change Quality Record",
     "qa_phrases_n": "aviso de listo para QA ({n})",
     "pr_title_key": "clave de Jira en el título de las PR",
-    "targets_n": "Objetivos ({n})"
+    "targets_n": "Objetivos ({n})",
+    "bug_labels": "Etiquetas de bugs"
   },
   "terminal": {
     "console_check_press_enter": "En la consola. Revisa y pulsa Enter.",
@@ -2404,7 +2405,7 @@
     "first_100": "Solo los 100 primeros.",
     "now_in": "ahora en {s}",
     "bugs_title": "Bugs y calidad",
-    "bugs_aside": "Escapados, reaperturas, recurrencia y etiquetas quality-*",
+    "bugs_aside": "Escapados, reaperturas, recurrencia y las etiquetas del equipo",
     "escaped_n_days": "escapados a producción en {n} días",
     "reopen_rate_max": "reabiertos {r} de {t} resueltos (máximo {m} %)",
     "reopen_rate": "reabiertos {r} de {t} resueltos",
@@ -2424,7 +2425,10 @@
     "next_no_owner": "Sin dueño: {x}",
     "next_not_ready": "Aún no cumplen el Ready: {x}",
     "next_list_n": "Los {n} tickets",
-    "dor_not_defined": "El documento del equipo no tiene una Definition of Ready, así que el panel no dice qué está listo. Añade un apartado «Definition of Ready» con un punto por línea (criterios de aceptación, estimación, diseño, dependencias…)."
+    "dor_not_defined": "El documento del equipo no tiene una Definition of Ready, así que el panel no dice qué está listo. Añade un apartado «Definition of Ready» con un punto por línea (criterios de aceptación, estimación, diseño, dependencias…).",
+    "recurrence": "recurrentes",
+    "bug_labels_not_defined": "El documento del equipo no tiene un apartado «Etiquetas de bugs», así que el panel no revisa etiquetas ni cuenta escapados o recurrentes. Una regla por línea: «Una de quality-impact-*», «Una de quality-root-cause-* antes de cerrarlo», «quality-escape: llegó a producción», «quality-recurrence: ya había pasado».",
+    "bug_flags_missing": "Para contar escapados o recurrentes, «Etiquetas de bugs» tiene que decir qué etiqueta marca cada uno (por ejemplo «quality-escape: llegó a producción»)."
   },
   "dod": {
     "title": "Definition of Done",

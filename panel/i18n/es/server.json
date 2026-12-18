@@ -425,7 +425,7 @@
     "sprint_close": "Resumen del cierre del sprint",
     "sprint_close_p": "Redacta el resumen del cierre del sprint de {p} para el canal del equipo con health.json: objetivo, lo entregado, lo arrastrado y a qué sprint fue (nowIn) y los números frente a los objetivos. Corto. Lo publica la persona, no tú.",
     "bug_labels": "Etiquetas de los bugs",
-    "bug_labels_p": "Propón las etiquetas quality-* de los bugs de {p} que no cumplen las reglas (bugs.json): una de impact, discovery y component, root-cause antes de cerrar, y escape, known-issue o recurrence si aplican, de las que ya usa el equipo. No etiquetes nada.",
+    "bug_labels_p": "Propón las etiquetas de los bugs de {p} que no cumplen las reglas del apartado «Etiquetas de bugs» del documento del equipo (bugs.json), de las que ya usa el equipo. No etiquetes nada.",
     "quality_review": "Revisión de calidad",
     "quality_review_p": "Rellena la revisión de calidad de {p} con bugs.json: escapados a producción, tasa de reapertura (marca si llega al máximo) y recurrencia, con sus tickets. Sin fuente (CI, observabilidad) = no disponible, nunca cero. Usa la plantilla del equipo si la hay.",
     "next_sprint": "Próximo sprint",

@@ -425,7 +425,7 @@
     "sprint_close": "Sprint close summary",
     "sprint_close_p": "Draft the sprint close summary of {p} for the team channel from health.json: goal, what was delivered, what was carried over and which sprint it went to (nowIn), and the numbers against the targets. Short. The person posts it, not you.",
     "bug_labels": "Bug labels",
-    "bug_labels_p": "Propose the quality-* labels for {p}'s bugs that break the rules (bugs.json): one impact, one discovery and one component, a root-cause before closing, and escape, known-issue or recurrence when they apply, from the ones the team already uses. No severity label: priority is the severity. Don't label anything.",
+    "bug_labels_p": "Propose labels for the bugs of {p} that break the rules of the “Bug labels” section of the team's document (bugs.json), from the ones the team already uses. Don't label anything.",
     "quality_review": "Quality review",
     "quality_review_p": "Fill in {p}'s quality review record from bugs.json: bugs escaped to production, reopen rate (flag it at the team's maximum) and recurrence, with their tickets. Anything without a source (CI, observability) is unavailable, never zero. Use the team's template if you have it.",
     "next_sprint": "Next sprint",
