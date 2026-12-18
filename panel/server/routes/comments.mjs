@@ -35,11 +35,11 @@ export const post = {
     try { await commentsReply(id, { text: body.text, thread: String(body.thread || ""), mention: body.mention || null }); return sendJSON(res, 200, { ok: true }); }
     catch (e) { return sendJSON(res, 400, { error: short(e.message, 300) }); }
   },
-  // A reply written by Claude with the ticket, its PRs and the panel's tasks, for the person to review before sending (Jira only).
+  // A reply written by Claude with the ticket or PR, its comments and the panel's tasks, for the person to review before sending.
   async "/api/comments/propose"({ res, body }) {
     const id = String(body.id || "");
-    if (!JIRA_ID_RE.test(id)) return sendJSON(res, 400, { error: L("comments.not_found") });
-    try { return sendJSON(res, 200, { text: await commentsPropose(id, { to: String(body.to || ""), draft: String(body.draft || "") }) }); }
+    if (!validId(id)) return sendJSON(res, 400, { error: L("comments.not_found") });
+    try { return sendJSON(res, 200, { text: await commentsPropose(id, { to: String(body.to || ""), draft: String(body.draft || ""), thread: String(body.thread || "") }) }); }
     catch (e) { return sendJSON(res, 502, { error: short(e.message, 300) }); }
   },
   async "/api/comments/resolve"({ res, body }) {

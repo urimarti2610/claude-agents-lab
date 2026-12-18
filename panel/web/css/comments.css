@@ -49,7 +49,17 @@
   .cmt-rv { padding: 0 6px; border-radius: 2em; font-size: 11px; line-height: 16px; border: 1px solid currentColor; }
   .cmt-rv.approved { color: var(--success); } .cmt-rv.changes { color: var(--danger); } .cmt-rv.dismissed { color: var(--fg-muted); }
   .cmt-link { color: var(--fg-muted); display: inline-flex; }
-  .cmt-ch .cmt-ans { margin: 0 0 0 auto; }
+  .cmt-ch { cursor: pointer; }
+  .cmt-ch .cmt-ans { display: inline-flex; gap: 10px; margin: 0 0 0 auto; }
+  .cmt-fold { margin-left: -4px; }
+  .cmt-fold .oct { transition: transform .15s; }
+  .cmt-fold[aria-expanded="true"] .oct { transform: rotate(90deg); }
+  .cmt-c.shut .cmt-ch { margin-bottom: 0; }
+  .cmt-peek { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--fg-muted); padding-left: 24px; }
+  .cmt-c .md.cmt-clamp { max-height: 15em; overflow: hidden; mask-image: linear-gradient(#000 65%, transparent); }
+  .cmt-more { margin-top: 4px; font-size: 12px; }
+  .cmt-det { margin: 6px 0; }
+  .cmt-det > summary { cursor: pointer; font-weight: 600; }
   .cmt-th { display: grid; gap: 6px; padding: 8px; border: 1px solid var(--border); border-radius: 8px; min-width: 0; }
   .cmt-th.resolved { opacity: .85; }
   .cmt-thh { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; color: var(--fg-muted); min-width: 0; }
