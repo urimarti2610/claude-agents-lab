@@ -220,10 +220,18 @@ function cmtEntry(e, fresh, answer) {
 // inline tags become Markdown or plain text. Everything is still built from text nodes by renderMarkdown.
 const GH_TAGS = /<\/?(?:sub|sup|p|div|span|em|i|ins|del|kbd|small|center|picture|source|h[1-6]|hr|summary|details)\b[^>]*>/gi;
 // Repeated until nothing changes, so removing one piece can't leave another behind ("<!<!---->--", "<<p>iframe").
-const cmtStable = (s, f) => { for (let p; p !== s;) { p = s; s = f(s); } return s; };
-const noHtmlComments = (s) => cmtStable(s, (x) => x.replace(/<!--[\s\S]*?-->/g, ""));
-const ghTags = (s) => cmtStable(s, (t) => noHtmlComments(t).replace(/<br\s*\/?>/gi, "\n").replace(/<\/?(?:strong|b)>/gi, "**").replace(/<\/?code>/gi, "`")
-  .replace(/<a\s[^>]*href="(https?:[^"]+)"[^>]*>([\s\S]*?)<\/a>/gi, "[$2]($1)").replace(/<img\b[^>]*?(?:alt="([^"]*)")?[^>]*>/gi, "$1").replace(GH_TAGS, ""));
+function noHtmlComments(s) {
+  for (let p; p !== s;) { p = s; s = s.replace(/<!--[\s\S]*?-->/g, ""); }
+  return s;
+}
+function ghTags(s) {
+  for (let p; p !== s;) {
+    p = s;
+    s = noHtmlComments(s).replace(/<br\s*\/?>/gi, "\n").replace(/<\/?(?:strong|b)>/gi, "**").replace(/<\/?code>/gi, "`")
+      .replace(/<a\s[^>]*href="(https?:[^"]+)"[^>]*>([\s\S]*?)<\/a>/gi, "[$2]($1)").replace(/<img\b[^>]*?(?:alt="([^"]*)")?[^>]*>/gi, "$1").replace(GH_TAGS, "");
+  }
+  return s;
+}
 function cmtBody(text) {
   const root = el("div", "md");
   for (const part of noHtmlComments(text).split(/(<details\b[^>]*>[\s\S]*?<\/details>)/i)) {
