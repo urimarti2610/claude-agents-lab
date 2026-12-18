@@ -96,6 +96,12 @@ test("ADF becomes readable Markdown", () => {
   assert.match(md, /## 📊 Métricas/);
 });
 
+test("a Jira panel keeps its colour as a GitHub alert", () => {
+  const panel = (panelType) => ({ type: "panel", attrs: { panelType }, content: [p(t("ojo"))] });
+  assert.equal(adfToMarkdown({ type: "doc", content: [panel("warning")] }), "> [!WARNING]\n> ojo");
+  assert.equal(adfToMarkdown({ type: "doc", content: [panel("custom")] }), "> [!NOTE]\n> ojo");
+});
+
 test("the document gives its repos and links", () => {
   const d = parseDoc(mainDoc());
   assert.deepEqual(d.repos, ["acme/um-api", "acme/um-web"]);

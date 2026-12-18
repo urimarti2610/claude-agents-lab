@@ -2109,6 +2109,8 @@
     "pager": "Move between tickets",
     "n_of_m": "{n} of {m}",
     "step_n_of_m": "step {n} of {m}",
+    "day_short": "1 day",
+    "days_short": "{n} days",
     "day_here": "1 day in this status",
     "days_here": "{n} days in this status",
     "back_to": "Back to {k}",

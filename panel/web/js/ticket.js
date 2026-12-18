@@ -199,8 +199,13 @@ function tkView(v) {
   focus.title = L(tkFocus ? "ticket.focus_off" : "ticket.focus_title");
   const key = state.jiraSite ? extLink(`https://${state.jiraSite}/browse/${ticket.key}`, ticket.key) : el("span", null, ticket.key);
   where.append(pjIcon(project), el("span", "tk-project", project), key);
-  const facts = [ticket.type, ticket.assignee || L("common.unassigned"), ticket.epic && L("ticket.epic", { e: ticket.epic.name || ticket.epic.summary || ticket.epic.key || ticket.epic }), ticket.priority && L("ticket.priority", { p: ticket.priority }), ticket.points != null && L(ticket.points === 1 ? "ticket.point" : "ticket.points", { n: ticket.points }), ticket.days > 0 && L(ticket.days === 1 ? "ticket.day_here" : "ticket.days_here", { n: ticket.days })].filter((x) => typeof x === "string" && x);
-  head.append(where, el("h2", null, ticket.summary), tkTrail(data.states, at, ticket.status), el("p", "tk-facts", facts.join(" · ")));
+  // What it is, each with its icon: the short value in sight, the whole sentence on hover.
+  const facts = el("p", "tk-facts"), epic = ticket.epic && (ticket.epic.name || ticket.epic.summary || ticket.epic.key || ticket.epic);
+  [["type", "issue-opened", ticket.type], ["who", "person", ticket.assignee || L("common.unassigned")], ["epic", "zap", epic, epic && L("ticket.epic", { e: epic })], ["prio", "pulse", ticket.priority, ticket.priority && L("ticket.priority", { p: ticket.priority })],
+    ["points", "graph", ticket.points != null && L(ticket.points === 1 ? "ticket.point" : "ticket.points", { n: ticket.points })],
+    ["days", "clock", ticket.days > 0 && L(ticket.days === 1 ? "ticket.day_short" : "ticket.days_short", { n: ticket.days }), ticket.days > 0 && L(ticket.days === 1 ? "ticket.day_here" : "ticket.days_here", { n: ticket.days })]]
+    .forEach(([k, icon, text, title]) => { if (typeof text === "string" && text) { const f = el("span", k); f.title = title || text; f.append(oct(icon), el("span", null, text)); facts.append(f); } });
+  head.append(where, el("h2", null, ticket.summary), tkTrail(data.states, at, ticket.status), facts);
   const show = tkWide.matches && !tkBeside() && tkShow(v), bar = tkFocus ? tkPager(v) : where;
   if (show) bar.append(show);
   bar.append(focus);

@@ -124,7 +124,10 @@ function mdBlocks(root, chunk) {
       const inner = [];
       while (n < lines.length && /^\s*>/.test(lines[n])) inner.push(lines[n++].replace(/^\s*> ?/, ""));
       n--;
-      const bq = el("blockquote"); bq.append(...renderMarkdown(inner.join("\n")).childNodes); root.append(bq);
+      // A GitHub alert ("> [!WARNING]", also a Jira panel) keeps its colour; the marker itself is not shown.
+      const alert = /^\s*\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*$/i.exec(inner[0] || "");
+      if (alert) inner.shift();
+      const bq = el("blockquote", alert ? "md-alert " + alert[1].toLowerCase() : null); bq.append(...renderMarkdown(inner.join("\n")).childNodes); root.append(bq);
       continue;
     }
     if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) { flushPara(); list = null; root.append(el("hr")); continue; }
