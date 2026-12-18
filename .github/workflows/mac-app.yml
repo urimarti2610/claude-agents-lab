@@ -17,7 +17,7 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Compile the native window
         run: xcrun swiftc -O -swift-version 5 -o "$RUNNER_TEMP/ClaudePanel" panel/desktop-mac.swift
       - name: Check Info.plist
