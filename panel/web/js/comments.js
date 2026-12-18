@@ -5,6 +5,7 @@ const cmt = {
   items: [], loaded: false, busy: false, err: "", at: 0,
   view: "new", open: new Set(), threads: new Map(), drafts: new Map(), // the dialog: what it shows, what is unfolded, what is half written
   seen: new Map(), // id -> the last comment already announced, so each one is told once
+  fold: new Map(), full: new Set(), // comment id -> unfolded (true) or folded by hand; the long ones read in full
 };
 const CMT_EVERY = 90_000;
 const cmtUnread = (id) => cmt.items.find((x) => x.id === id)?.unread || 0;
@@ -181,19 +182,70 @@ function cmtDraw(body, x, t) {
 function isGithubUrl(u) {
   try { return new URL(u).hostname === "github.com"; } catch { return false; }
 }
+// A comment: the new ones open, the rest folded to one line (who, when and how it starts). A long one shows its start and "Leer
+// más". "Marcar como leído" folds a new one when you are done with it. What you fold or unfold stays so while the panel is open.
+const CMT_LONG = 700;
 function cmtEntry(e, fresh, answer) {
-  const d = el("div", "cmt-c" + (fresh.has(e.id) ? " fresh" : "") + (e.mine ? " mine" : "")), h = el("div", "cmt-ch");
+  const isNew = fresh.has(e.id) && cmt.fold.get(e.id) !== false, open = cmt.fold.get(e.id) ?? isNew;
+  const d = el("div", "cmt-c" + (isNew ? " fresh" : "") + (e.mine ? " mine" : "") + (open ? "" : " shut")), h = el("div", "cmt-ch");
+  const redraw = (v) => { cmt.fold.set(e.id, v); const n = cmtEntry(e, fresh, answer); d.replaceWith(n); n.querySelector(".cmt-fold").focus(); };
+  const fold = el("button", "iconbtn sm cmt-fold"); fold.type = "button"; fold.append(oct("chevron-right"));
+  fold.setAttribute("aria-expanded", String(open)); fold.title = L(open ? "comments.fold" : "comments.unfold"); fold.setAttribute("aria-label", fold.title);
+  fold.onclick = () => redraw(!open);
+  h.onclick = (ev) => { if (!ev.target.closest("a, button")) redraw(!open); };
   const t = new Date(e.at), when = el("time", null, `${t.toLocaleDateString(LANG, { day: "numeric", month: "short", ...(t.getFullYear() !== new Date().getFullYear() && { year: "numeric" }) })} · ${ago(e.at)}`); when.dateTime = e.at; when.title = new Date(e.at).toLocaleString(LANG);
-  h.append(el("b", null, e.mine ? L("comments.you") : e.author), when);
+  h.append(fold, el("b", null, e.mine ? L("comments.you") : e.author), when);
   if (e.edited) h.append(el("span", "cmt-ed", L("comments.edited")));
   if (e.review) h.append(el("span", "cmt-rv " + e.review, cmtVerdict(e.review)));
-  if (fresh.has(e.id)) h.append(el("span", "cmt-newtag", L("comments.new_tag")));
+  if (isNew) h.append(el("span", "cmt-newtag", L("comments.new_tag")));
   if (e.url) { const a = extLink(e.url, "", "cmt-link"); a.append(oct("link-external")); a.title = L(isGithubUrl(e.url) ? "comments.open_github" : "comments.open_jira"); a.setAttribute("aria-label", a.title); h.append(a); }
-  if (answer) { const b = el("button", "linkbtn cmt-ans", L("comments.answer")); b.type = "button"; b.title = L("comments.answer_x", { x: e.author }); b.onclick = answer; h.append(b); }
+  const right = el("span", "cmt-ans");
+  if (isNew) { const r = el("button", "linkbtn", L("comments.mark_read")); r.type = "button"; r.onclick = () => redraw(false); right.append(r); }
+  if (answer) { const b = el("button", "linkbtn", L("comments.answer")); b.type = "button"; b.title = L("comments.answer_x", { x: e.author }); b.onclick = answer; right.append(b); }
+  if (right.firstChild) h.append(right);
   d.append(h);
-  if (e.body.trim()) d.append(renderMarkdown(e.body));
+  if (!e.body.trim()) return d;
+  if (!open) { d.append(el("div", "cmt-peek", cmtPlain(e.body))); return d; }
+  const md = cmtBody(e.body), long = e.body.length > CMT_LONG || e.body.split("\n").length > 14;
+  d.append(md);
+  if (long) {
+    const all = cmt.full.has(e.id), more = el("button", "linkbtn cmt-more", L(all ? "comments.read_less" : "comments.read_more")); more.type = "button";
+    md.classList.toggle("cmt-clamp", !all); more.setAttribute("aria-expanded", String(all));
+    more.onclick = () => { if (cmt.full.has(e.id)) cmt.full.delete(e.id); else cmt.full.add(e.id); const n = cmtEntry(e, fresh, answer); d.replaceWith(n); n.querySelector(".cmt-more").focus(); };
+    d.append(more);
+  }
   return d;
 }
+// GitHub comments bring some HTML (Copilot's review, PR templates): HTML comments go, <details> folds as on GitHub, the usual
+// inline tags become Markdown or plain text. Everything is still built from text nodes by renderMarkdown.
+const GH_TAGS = /<\/?(?:sub|sup|p|div|span|em|i|ins|del|kbd|small|center|picture|source|h[1-6]|hr|summary|details)\b[^>]*>/gi;
+// Repeated until nothing changes, so removing one piece can't leave another behind ("<!<!---->--", "<<p>iframe").
+function noHtmlComments(s) {
+  for (let p; p !== s;) { p = s; s = s.replace(/<!--[\s\S]*?-->/g, ""); }
+  return s;
+}
+function ghTags(s) {
+  for (let p; p !== s;) {
+    p = s;
+    s = noHtmlComments(s).replace(/<br\s*\/?>/gi, "\n").replace(/<\/?(?:strong|b)>/gi, "**").replace(/<\/?code>/gi, "`");
+    s = s.replace(/<a\s[^>]*href="(https?:[^"]+)"[^>]*>([\s\S]*?)<\/a>/gi, "[$2]($1)");
+    s = s.replace(/<img\b[^>]*?(?:alt="([^"]*)")?[^>]*>/gi, "$1");
+    s = s.replace(GH_TAGS, "").replace(/[<>]/g, "");
+  }
+  return s;
+}
+function cmtBody(text) {
+  const root = el("div", "md");
+  for (const part of noHtmlComments(text).split(/(<details\b[^>]*>[\s\S]*?<\/details>)/i)) {
+    const m = part.match(/^<details\b[^>]*>\s*(?:<summary\b[^>]*>([\s\S]*?)<\/summary>)?([\s\S]*)<\/details>$/i);
+    if (!m) { if (part.trim()) root.append(...renderMarkdown(ghTags(part)).childNodes); continue; }
+    const d = el("details", "cmt-det"), s = el("summary", null, ghTags(m[1] || "").replace(/\*\*|`/g, "").trim() || L("comments.details"));
+    d.append(s, ...renderMarkdown(ghTags(m[2])).childNodes);
+    root.append(d);
+  }
+  return root;
+}
+const cmtPlain = (text) => ghTags(text).replace(/```[\s\S]*?```/g, " … ").replace(/[#>*`|]|\[([^\]]*)\]\([^)]*\)/g, (m, t) => t ?? " ").replace(/\s+/g, " ").trim();
 function cmtThread(x, h, fresh, redo) {
   const d = el("div", "cmt-th" + (h.resolved ? " resolved" : "")), top = el("div", "cmt-thh");
   top.append(oct("file"), el("code", null, h.path + (h.line ? ":" + h.line : "")));
@@ -249,19 +301,17 @@ function cmtComposer(x, thread, redo, canMention) {
   ta.oninput = keep;
   ta.onkeydown = (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); go(); } };
   const row = el("div", "cmt-send"); row.append(el("span", "cmt-hint", L("comments.send_hint")));
-  // Jira: Claude proposes the reply (or improves what is written) with the ticket, its PRs and the panel's tasks; you review it.
-  if (x.kind === "jira") {
-    const ask = el("button", "btn sm", L("comments.propose")); ask.type = "button"; ask.title = L("comments.propose_title"); ask.prepend(oct("sparkle-fill"));
-    ask.onclick = async () => {
-      ask.disabled = send.disabled = ta.disabled = true; ask.lastChild.textContent = L("comments.proposing");
-      try {
-        const r = await api("/api/comments/propose", { id: x.id, to: who?.name || "", draft: ta.value });
-        ta.value = r.text; keep();
-      } catch (e) { toast(e.message, "error"); }
-      ask.disabled = send.disabled = ta.disabled = false; ask.lastChild.textContent = L("comments.propose"); ta.focus();
-    };
-    row.append(ask);
-  }
+  // Claude proposes the reply (or improves what is written) with the ticket or PR, its comments and the panel's tasks; you review it.
+  const ask = el("button", "btn sm", L("comments.propose")); ask.type = "button"; ask.title = L(x.kind === "jira" ? "comments.propose_title" : "comments.propose_title_pr"); ask.prepend(oct("sparkle-fill"));
+  ask.onclick = async () => {
+    ask.disabled = send.disabled = ta.disabled = true; ask.lastChild.textContent = L("comments.proposing");
+    try {
+      const r = await api("/api/comments/propose", { id: x.id, to: who?.name || "", draft: ta.value, thread });
+      ta.value = r.text; keep();
+    } catch (e) { toast(e.message, "error"); }
+    ask.disabled = send.disabled = ta.disabled = false; ask.lastChild.textContent = L("comments.propose"); ta.focus();
+  };
+  row.append(ask);
   row.append(send);
   f.append(to, ta, row);
   f.mention = (m) => { who = m; keep(); showWho(); ta.focus(); };
