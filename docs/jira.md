@@ -97,12 +97,14 @@ Sprint health and the ready check load on their own, when their section is drawn
 rest doesn't need), cached for a minute; closed sprints' searches for an hour.
 
 **Bugs and quality** (QA, EM). The project's bugs (type *Bug*, or the one Targets names in `bug_type`) against the team's
-label rules: exactly one `quality-impact-*`, one `quality-discovery-*` and one `quality-component-*`, and a
-`quality-root-cause-*` before a bug is closed (`quality-escape`, `quality-known-issue` and `quality-recurrence` only when
-they apply; priority is the severity, so there is no severity label). It lists the open bugs and those that moved in the
-window whose labels miss or repeat a group, and the quality numbers over the window (the days in `reopen_rate_max`'s
-value, 28 by default): bugs escaped to production (created with `quality-escape`), the reopen rate (moved out of a done
-status ÷ moved into one, flagged at `reopen_rate_max`) and the recurrence (created with `quality-recurrence` ÷ created).
+label rules, from an *Etiquetas de bugs* / *Bug labels* section of the team document, one rule per line: *Una de
+quality-impact-\** (exactly one label with that prefix), *Una de quality-root-cause-\* antes de cerrarlo* (the same, once the
+bug is closed), and *label: what it means* lines for the labels that apply only sometimes; the one whose meaning says it
+reached production marks escaped bugs, the one that says it happened before marks recurring ones. It lists the open bugs and
+those that moved in the window whose labels miss or repeat a group, and the quality numbers over the window (the days in
+`reopen_rate_max`'s value, 28 by default): bugs escaped to production, the reopen rate (moved out of a done status ÷ moved
+into one, flagged at `reopen_rate_max`) and the recurrence (created with the recurring label ÷ created). Without the section
+the panel checks no labels, and escaped and recurrence are *unavailable*; the reopen rate needs no label.
 CI health and observability have no source here and say *unavailable*, never zero. Three searches (open bugs, bugs updated
 in the window with their changelog, and the labels in use), first 100 each; it doesn't read the Jira dashboard's saved
 filters. Its Claude actions, in a **Calidad** group (QA sees only that one, EM it too): *Etiquetas de los bugs* proposes

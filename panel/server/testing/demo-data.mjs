@@ -128,6 +128,10 @@ Para los cambios que tocan pagos o datos de clientes.
 - Validación realizada
 - Plan de vuelta atrás
 
+### Etiquetas de bugs
+- Una de bug-impact-*
+- bug-escape: llegó a producción
+
 ### Flujo de Jira
 | Estado | Qué significa | Quién lo mueve | Qué comprobar |
 | --- | --- | --- | --- |

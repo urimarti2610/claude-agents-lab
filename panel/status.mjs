@@ -419,7 +419,7 @@ export function createStatus({ jira, gh, dir, L = sourceL, now = () => Date.now(
       ...(data.merged ? [["merged.json", "PRs fusionados en los últimos 14 días"]] : []),
       ...(data.health ? [["health.json", "salud del sprint: comprometido, entregado, arrastrado y añadido (cada uno en % de lo comprometido, con sus tickets), frente a los objetivos del equipo; deuda técnica y velocidad"]] : []),
       ...(data.done ? [["done.json", "tickets terminados en los últimos 14 días, con su épica"]] : []),
-      ...(data.bugs ? [["bugs.json", "bugs del proyecto: los que no cumplen las reglas de etiquetas quality-* (qué falta o sobra), las etiquetas quality-* que ya usa el equipo, y las métricas de calidad de los últimos días (escapados, reabiertos, recurrencia; lo que no tiene fuente sale como no disponible)"]] : []),
+      ...(data.bugs ? [["bugs.json", "bugs del proyecto: los que no cumplen las reglas de etiquetas del documento del equipo (qué falta o sobra; vacío si no tiene), las etiquetas de esas reglas que ya usa el equipo, y las métricas de calidad de los últimos días (escapados, reabiertos, recurrencia; lo que no tiene fuente o regla sale como no disponible)"]] : []),
       ...(data.ready ? [["ready.json", "Definition of Ready de los tickets del sprint «Ready»: cada punto pass/fail/check/unknown por ticket, y cuántos sprints de trabajo hay listos"]] : []),
     ];
     return [

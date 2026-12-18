@@ -42,7 +42,7 @@ test("a page of the team's with that title is the whole list; a table's first co
   assert.deepEqual(r.dor.items.map((x) => x.check), ["criteria", "estimate", "epic", "assignee"]);
   assert.deepEqual(r.record, { title: "Registro de calidad del cambio", when: "Solo para cambios de alto riesgo.", fields: ["Resumen del cambio", "Plan de vuelta atrás", "Validación realizada", "PRs"] });
   assert.deepEqual(r.record.fields.map(recordFieldKind), ["summary", "", "validation", "prs"], "a rollback plan is never the panel's");
-  assert.deepEqual(parseRules([]), { dod: null, dor: null, record: null });
+  assert.deepEqual(parseRules([]), { dod: null, dor: null, record: null, bugLabels: null });
 });
 
 test("Configuración: the words of a ready-for-QA comment and the rule for PR titles, only when the team writes them", () => {
@@ -62,6 +62,7 @@ test("the template to start a team document from has every rule, so a team sees 
   const { parseTargets } = await import("./health.mjs");
   const r = parseRules([{ title: "Nombre del equipo", markdown: TEMPLATE }]);
   assert.deepEqual([r.dod.items.length, r.dor.items.length, r.record.fields.length], [5, 4, 4]);
+  assert.deepEqual([r.bugLabels.groups.map((g) => g.prefix), r.bugLabels.escape, r.bugLabels.recurrence], [["quality-impact-", "quality-root-cause-"], "quality-escape", "quality-recurrence"]);
   assert.ok(r.dod.items.every((x) => x.check), "the panel can check every item of the example");
   assert.deepEqual(Object.keys(parseTargets(TEMPLATE)), ["stuck_days", "pr_old_days", "epic_risk_days", "ready_sprint"]);
   const c = parseTeamConfig(TEMPLATE);

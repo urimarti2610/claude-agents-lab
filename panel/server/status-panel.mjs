@@ -27,7 +27,7 @@ export const bugsApi = createBugs({ jira: jiraApi, L });
 export function bugReport(project) {
   const cfg = jiraConfig();
   if (!cfg || !jiraLinks[project]) return Promise.resolve({ none: L(cfg ? "health.no_jira_project" : "jira.connect_jira_first") });
-  return bugsApi.report(cfg, { key: jiraLinks[project], targets: teamTargets(project) });
+  return bugsApi.report(cfg, { key: jiraLinks[project], targets: teamTargets(project), rules: teamRules(project).bugLabels });
 }
 export function readyCheck(project) {
   const cfg = jiraConfig();

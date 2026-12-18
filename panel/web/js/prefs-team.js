@@ -10,7 +10,7 @@ function teamConfigLine(c) {
   ];
   const line = el("small", null, L("team.settings") + ": " + bits.join(" · "));
   // The team's rules the panel checks, as its document has them: nothing is checked without them.
-  const rules = [c.dod && L("team.dod_n", { n: c.dod }), c.dor && L("team.dor_n", { n: c.dor }), c.record && L("team.record"),
+  const rules = [c.dod && L("team.dod_n", { n: c.dod }), c.dor && L("team.dor_n", { n: c.dor }), c.record && L("team.record"), c.bugLabels && L("team.bug_labels"),
     c.qaPhrases && L("team.qa_phrases_n", { n: c.qaPhrases }), c.prTitle && L("team.pr_title_key"), c.targets && L("team.targets_n", { n: c.targets })].filter(Boolean);
   const rl = el("small", null, L("team.rules") + ": " + (rules.length ? rules.join(" · ") : L("team.no_rules")));
   if (!c.unknown?.length) return [line, rl];
@@ -171,6 +171,14 @@ Para los cambios de alto riesgo. Un apartado por línea.
 - Por qué es de alto riesgo
 - Validación realizada
 - Plan de vuelta atrás
+
+### Etiquetas de bugs
+Las etiquetas que lleva cada bug. Una regla por línea.
+
+- Una de quality-impact-*
+- Una de quality-root-cause-* antes de cerrarlo
+- quality-escape: el bug llegó a producción
+- quality-recurrence: ya había pasado antes
 
 ### Flujo de Jira
 Los estados, en orden. «Lo mueve» dice quién pasa el ticket a ese estado: Jira (automático), Panel o una persona.

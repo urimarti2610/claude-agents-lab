@@ -133,23 +133,26 @@ Object.assign(esSections, {
     shFill(body, "ready", d.project, "", draw);
     return box;
   },
-  // Bugs (QA, EM): the quality numbers over the window and the bugs whose quality-* labels break the team's rules.
+  // Bugs (QA, EM): the quality numbers over the window and the bugs whose labels break the team's rules (its document's).
   bugs(d) {
     const { box, body } = pvBox("issue-opened", L("health.bugs_title"), null, L("health.bugs_aside"));
     if (!d.jira.configured || !d.jira.linked) { body.append(el("div", "jnote", d.jira.configured ? L("common.p_no_jira_project_yet", { p: d.project }) : L("common.jira_not_connected"))); return box; }
     const draw = (b) => {
       const m = b.metrics, out = [], stats = el("div", "esstats"), rr = m.reopenRate;
-      stats.append(esStat(m.escaped.count, L("health.escaped_n_days", { n: m.days }), m.escaped.count ? "warn" : ""));
+      // Escaped and recurring need the label the team's document gives each; without it, "—", never zero.
+      stats.append(esStat(m.escaped.unavailable ? "—" : m.escaped.count, L("health.escaped_n_days", { n: m.days }), m.escaped.count ? "warn" : ""));
       stats.append(esStat(shPct(rr.pct), rr.max != null ? L("health.reopen_rate_max", { r: rr.reopened, t: rr.resolved, m: rr.max }) : L("health.reopen_rate", { r: rr.reopened, t: rr.resolved }), rr.flag ? "bad" : ""));
-      stats.append(esStat(shPct(m.recurrence.pct), L("health.recurrence_n", { n: m.recurrence.count, t: m.created })));
-      stats.append(esStat(b.labels.length, L("health.label_gaps"), b.labels.length ? "warn" : ""));
+      stats.append(esStat(m.recurrence.unavailable ? "—" : shPct(m.recurrence.pct), m.recurrence.unavailable ? L("health.recurrence") : L("health.recurrence_n", { n: m.recurrence.count, t: m.created })));
+      if (b.rules) stats.append(esStat(b.labels.length, L("health.label_gaps"), b.labels.length ? "warn" : ""));
       out.push(stats, el("div", "jnote", L("health.bugs_unavailable", { t: b.type })));
+      if (!b.rules) out.push(el("div", "jnote", L("health.bug_labels_not_defined")));
+      else if (m.escaped.unavailable || m.recurrence.unavailable) out.push(el("div", "jnote", L("health.bug_flags_missing")));
       for (const [title, list] of [["health.escaped", m.escaped.tickets], ["health.reopened", rr.tickets], ["health.recurring", m.recurrence.tickets]]) if (list.length) out.push(esMore(`${L(title)} (${list.length})`, list.map((x) => pvIssue(x))));
       if (b.labels.length) {
         const rows = b.labels.map((x) => {
           const row = pvIssue(x, [], [x.priority]), why = el("div", "pvby");
-          if (x.missing.length) why.append(el("span", null, L("health.missing_x", { x: x.missing.map((k) => `quality-${k}-*`).join(", ") })));
-          if (x.repeated.length) why.append(el("span", null, L("health.repeated_x", { x: x.repeated.map((k) => `quality-${k}-*`).join(", ") })));
+          if (x.missing.length) why.append(el("span", null, L("health.missing_x", { x: x.missing.join(", ") })));
+          if (x.repeated.length) why.append(el("span", null, L("health.repeated_x", { x: x.repeated.join(", ") })));
           row.append(why);
           return row;
         });
