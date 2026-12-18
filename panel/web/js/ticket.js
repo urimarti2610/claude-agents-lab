@@ -197,7 +197,7 @@ function tkView(v) {
   focus.title = L(tkFocus ? "ticket.focus_off" : "ticket.focus_title");
   const key = state.jiraSite ? extLink(`https://${state.jiraSite}/browse/${ticket.key}`, ticket.key) : el("span", null, ticket.key);
   where.append(pjIcon(project), el("span", "tk-project", project), key);
-  const facts = [ticket.type, ticket.assignee || L("common.unassigned"), ticket.epic && L("ticket.epic", { e: ticket.epic.name || ticket.epic.summary || ticket.epic.key || ticket.epic }), ticket.days > 0 && L(ticket.days === 1 ? "ticket.day_here" : "ticket.days_here", { n: ticket.days })].filter((x) => typeof x === "string" && x);
+  const facts = [ticket.type, ticket.assignee || L("common.unassigned"), ticket.epic && L("ticket.epic", { e: ticket.epic.name || ticket.epic.summary || ticket.epic.key || ticket.epic }), ticket.priority && L("ticket.priority", { p: ticket.priority }), ticket.points != null && L(ticket.points === 1 ? "ticket.point" : "ticket.points", { n: ticket.points }), ticket.days > 0 && L(ticket.days === 1 ? "ticket.day_here" : "ticket.days_here", { n: ticket.days })].filter((x) => typeof x === "string" && x);
   head.append(where, el("h2", null, ticket.summary), tkTrail(data.states, at, ticket.status), el("p", "tk-facts", facts.join(" · ")));
   const show = tkWide.matches && !tkBeside() && tkShow(v), bar = tkFocus ? tkPager(v) : where;
   if (show) bar.append(show);

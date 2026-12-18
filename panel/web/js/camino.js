@@ -104,9 +104,9 @@ function cmWhy(t, c) {
 // ---- my stretch: what each role looks at first ----
 function cmGroups() {
   const all = cmAll().filter((t) => cmIn(t) && cmFound(t)), used = new Set(), out = [], role = state.role;
-  const add = (id, title, list, { open = true, hint = "", tone = "", again = false } = {}) => {
+  const add = (id, title, list, { open = true, hint = "", tone = "", again = false, keep = false } = {}) => {
     const rows = again ? list : list.filter((t) => !used.has(t)); rows.forEach((t) => used.add(t));
-    if (rows.length) out.push({ id, title, hint, tone, open: cmFold[`${role}:${id}`] ?? open, tickets: rows });
+    if (rows.length || keep) out.push({ id, title, hint, tone, open: cmFold[`${role}:${id}`] ?? open, tickets: rows });
   };
   const mineFirst = (a, b) => b.mine - a.mine || b.blocked - a.blocked || (b.days ?? 0) - (a.days ?? 0);
   const steps = new Map(); // every step of the paths on screen, by its name
@@ -118,22 +118,22 @@ function cmGroups() {
     return out;
   }
   add("waiting", L("camino.claude_waits"), all.filter((t) => cmChat(t)?.status === "waiting"), { tone: "attention" });
-  // The steps closest to the end first: finishing something goes before starting another.
-  const mine = [...steps.values()].filter((s) => s.mine).reverse();
+  // The steps in the order of the path, as the whole path shows them, each one even when it is empty.
+  const mine = [...steps.values()].filter((s) => s.mine);
   if (role === "dev") {
-    for (const s of mine) add(s.name, s.name, on(s).filter((t) => t.mine || cmChat(t) || (s.kind === "todo" && !t.assignee)));
+    for (const s of mine) add(s.name, s.name, on(s).filter((t) => t.mine || cmChat(t) || (s.kind === "todo" && !t.assignee)), { keep: true });
     add("team", L("camino.of_the_team"), mine.flatMap(on), { open: false });
   } else if (role === "pm") {
-    for (const s of mine.filter((x) => x.kind !== "todo")) add(s.name, L("camino.to_validate_s", { s: s.name }), on(s));
+    for (const s of mine.filter((x) => x.kind !== "todo")) add(s.name, L("camino.to_validate_s", { s: s.name }), on(s), { keep: true });
     const todo = mine.filter((x) => x.kind === "todo").flatMap(on);
     add("define", L("camino.to_define"), todo.filter((t) => !t.criteria), { hint: L("camino.to_define_hint") });
     add("defined", L("camino.defined"), todo);
     add("blocked", L("camino.blocked_n"), all.filter((t) => t.blocked), { open: false });
-  } else if (!cmManager()) for (const s of mine) add(s.name, s.name, on(s));
+  } else if (!cmManager()) for (const s of mine) add(s.name, s.name, on(s), { keep: true });
   else {
     add("blocked", L("camino.blocked_n"), all.filter((t) => t.blocked), { tone: "danger" });
     add("stuck", L("camino.stuck_n", { n: CM_STUCK }), all.filter(cmStuck).sort((a, b) => b.days - a.days), { tone: "attention" });
-    for (const s of steps.values()) if (s.kind !== "done") add(s.name, s.name, on(s), { open: false, again: true }); // as many as the path says
+    for (const s of steps.values()) if (s.kind !== "done") add(s.name, s.name, on(s), { open: false, again: true, keep: true }); // as many as the path says
   }
   const extra = all.filter((t) => cm.data.get(t.project)?.extra.includes(t.status));
   add("extra", L("camino.off_path"), extra, { open: false, hint: L("camino.off_path_hint") });
@@ -311,7 +311,7 @@ function cmDrawMine() {
       return d;
     });
     if (cm.stage) out.unshift(pjButton("stage", "linkbtn cm-clear", [oct("x"), L("camino.clear_stage", { s: cm.stage })], () => { cm.stage = ""; renderCamino(); }));
-    if (!groups.some((g) => g.id !== "loose") && known) out.unshift(el("p", "cm-none", cm.q ? L("camino.nothing_found", { q: cm.q }) : cm.stage ? L("camino.stage_empty") : L("camino.stretch_empty")));
+    if (!groups.some((g) => g.id !== "loose" && g.rows.length) && known) out.unshift(el("p", "cm-none", cm.q ? L("camino.nothing_found", { q: cm.q }) : cm.stage ? L("camino.stage_empty") : L("camino.stretch_empty")));
     if (cm.q && cmOnly() !== "0" && cmAll().some((t) => cmFound(t) && !cmIn(t))) out.push(pjButton("out", "linkbtn cm-more", [L("camino.search_outside")], () => { localStorage.setItem("panelCmOnly", "0"); renderCamino(); }));
     return out;
   });

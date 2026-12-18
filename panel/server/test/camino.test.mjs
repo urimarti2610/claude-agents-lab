@@ -43,7 +43,7 @@ globalThis.fetch = async (url, opts = {}) => {
     return json({ issues: list, isLast: true });
   }
   if (u.pathname.endsWith("/myself")) return json({ accountId: "me", displayName: "Me" });
-  if (u.pathname.endsWith("/field")) return json([{ id: "customfield_9", name: "Flagged", clauseNames: ["Flagged"] }]);
+  if (u.pathname.endsWith("/field")) return json([{ id: "customfield_9", name: "Flagged", clauseNames: ["Flagged"] }, { id: "customfield_10", name: "Story Points" }]);
   if (u.pathname.endsWith("/statuses")) return json([{ statuses: names.map(status) }]);
   if (u.pathname.endsWith("/configuration")) return json({ columnConfig: { columns: names.map((n) => ({ name: n, statuses: [{ id: status(n).id }] })) } });
   if (u.pathname.endsWith("/sprint")) return json({ values: sprint ? [sprint] : [] });
@@ -103,17 +103,17 @@ test("without a document, without its workflow or with another project's: Jira's
   assert.equal(other.tickets[0].kind, "progress");
 });
 
-test("each ticket: whose it is, its days there, its epic, what holds it, and its status outside the path", async () => {
+test("each ticket: whose it is, its days there, its epic, priority and points, what holds it, and its status outside the path", async () => {
   names = [...DEFAULT.slice(0, 7), "Parked", "Done"];
   document(DEFAULT.map((n) => [n, "", "", ""]));
   sprint = { id: 5, name: "Sprint 1", goal: "Pay", endDate: ago(-3) };
-  tickets = [t("SH-1", "In progress", { days: 6, sprint: true, fields: { assignee: { accountId: "me", displayName: "Me" }, customfield_9: [{ value: "Impediment" }], parent: { key: "SH-90", fields: { summary: "Payments" } } } }),
+  tickets = [t("SH-1", "In progress", { days: 6, sprint: true, fields: { assignee: { accountId: "me", displayName: "Me" }, customfield_9: [{ value: "Impediment" }], parent: { key: "SH-90", fields: { summary: "Payments" } }, priority: { name: "High" }, customfield_10: 3 } }),
     t("SH-2", "Parked", { fields: { issuelinks: [{ type: { inward: "is blocked by" }, inwardIssue: { key: "SH-1", fields: { status: { statusCategory: { key: "done" } } } } }] } }),
     t("SH-3", "To Do", { fields: { issuelinks: [{ type: { inward: "is blocked by" }, inwardIssue: { key: "SH-1", fields: { status: status("In progress") } } }] } }),
     t("SH-4", "Done", { sprint: true }), t("SH-90", "In progress", { fields: { issuetype: { name: "Epic", hierarchyLevel: 1 } } })];
   const { tickets: all, extra, sprint: s } = await way("em"), of = (k) => all.find((x) => x.key === k);
   assert.deepEqual(of("SH-1"), { key: "SH-1", summary: "SH-1 text", type: "Task", status: "In progress", category: "indeterminate", assignee: "Me", mine: true, days: 6,
-    epic: { key: "SH-90", summary: "Payments" }, sprint: true, url: "https://acme.atlassian.net/browse/SH-1", blocked: true, kind: "progress", chatId: null, pr: null });
+    epic: { key: "SH-90", summary: "Payments" }, priority: "High", points: 3, sprint: true, url: "https://acme.atlassian.net/browse/SH-1", blocked: true, kind: "progress", chatId: null, pr: null });
   assert.deepEqual([of("SH-2").blocked, of("SH-3").blocked, of("SH-3").mine, of("SH-3").sprint], [false, true, false, false], "a blocker that is done holds nothing");
   assert.equal(of("SH-90"), undefined, "an epic holds tickets, it is not one");
   assert.deepEqual(extra, ["Parked"]); assert.equal(all.at(-1).key, "SH-2");

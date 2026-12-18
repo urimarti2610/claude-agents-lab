@@ -292,7 +292,7 @@ export function createStatus({ jira, gh, dir, L = sourceL, now = () => Date.now(
   async function way(cfg, key, epics = [], { me = "", ready = false } = {}) {
     const [a, f] = await Promise.all([activeSprint(cfg, key), fields(cfg)]), scope = projectScope(key, epics), at = now();
     if (a.sprint && !/^\d{1,12}$/.test(String(a.sprint.id))) throw new Error(L("common.invalid_sprint"));
-    const want = ["summary", "status", "issuetype", "assignee", "parent", "created", "issuelinks", ...(f.flag ? [f.flag] : []), ...(ready ? ["description", "attachment", ...f.ac] : [])];
+    const want = ["summary", "status", "issuetype", "assignee", "parent", "created", "issuelinks", "priority", ...f.sp, ...(f.flag ? [f.flag] : []), ...(ready ? ["description", "attachment", ...f.ac] : [])];
     async function all(jql) {
       const issues = [];
       let token;
@@ -312,7 +312,7 @@ export function createStatus({ jira, gh, dir, L = sourceL, now = () => Date.now(
       return {
         key: i.key, summary: x.summary || "", type: x.issuetype?.name || "", status: x.status?.name || "?", category: x.status?.statusCategory?.key || "new",
         assignee: x.assignee?.displayName || "", mine: !!me && x.assignee?.accountId === me, days: Number.isFinite(since) ? Math.max(0, Math.floor((at - since) / DAY)) : null,
-        epic: x.parent?.key ? { key: x.parent.key, summary: x.parent.fields?.summary || "" } : null, sprint: inSprint.has(i.key), url: `https://${cfg.site}/browse/${i.key}`,
+        epic: x.parent?.key ? { key: x.parent.key, summary: x.parent.fields?.summary || "" } : null, priority: x.priority?.name || "", points: pointsOf(x, f.sp), sprint: inSprint.has(i.key), url: `https://${cfg.site}/browse/${i.key}`,
         // Flagged, or waiting for another ticket that is still open.
         blocked: !done && ((Array.isArray(flag) ? flag.length > 0 : !!flag) || (x.issuelinks || []).some((l) => l.inwardIssue && /is blocked by|bloquead/i.test(l.type?.inward || "") && l.inwardIssue.fields?.status?.statusCategory?.key !== "done")),
         ...(ready && ticketReadiness(i, f.names)),
