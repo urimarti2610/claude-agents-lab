@@ -1945,6 +1945,7 @@
     "gh_branches": "Ramas"
   },
   "camino": {
+    "open_chat": "Abrir la conversación",
     "title": "El camino del ticket",
     "project": "Proyecto",
     "new_ticket": "Nuevo ticket",
@@ -2139,6 +2140,7 @@
     "task_waiting": "Claude espera tu respuesta.",
     "task_working": "Claude está trabajando en él.",
     "task_idle": "Claude ha terminado. Mira qué ha hecho.",
+    "task_archived": "Claude trabajó en él. Su tarea está archivada.",
     "see_talk": "Ver la conversación",
     "not_started": "Nadie ha empezado con Claude.",
     "yours": "Te toca a ti. Nadie ha empezado con Claude.",

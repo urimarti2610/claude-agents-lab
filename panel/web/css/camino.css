@@ -94,6 +94,7 @@
   .cm-item[aria-current] { background: var(--cm-bg); border-color: color-mix(in srgb, var(--cm) 45%, var(--border)); }
   .cm-item:focus-visible, .cm-card:focus-visible { outline-color: var(--cm); }
   .cm-icon { padding-top: 2px; }
+  .cm-go { display: inline-flex; cursor: pointer; border-radius: 50%; } .cm-go:hover { outline: 2px solid var(--cm); outline-offset: 1px; }
   .cm-text { display: grid; gap: 2px; min-width: 0; }
   .cm-name { font-weight: 500; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .cm-why { font-size: 13px; color: var(--fg-muted); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-variant-numeric: tabular-nums; }

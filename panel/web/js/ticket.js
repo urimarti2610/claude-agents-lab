@@ -170,6 +170,8 @@ function tkForm(id, label, place, send, run) {
 
 // The tasks that work on it, the last used first.
 const tkTasks = (project, key) => state.chats.filter((c) => c.project === project && !c.archived && jiraKeyOf(c) === key).sort((a, b) => b.updated - a.updated);
+// With none open, the last archived one that worked on it: the ticket still says so and opens its conversation.
+const tkArchived = (project, key) => (state.archivedLinks || []).filter((c) => c.project === project && c.jiraKey === key).sort((a, b) => b.updated - a.updated)[0] || null;
 
 function renderTicket(box, ticket, data) {
   if (!ticket) { closeTicket(); tkDraw(box, "none", () => [el("p", "tk-none", L("ticket.none_open"))]); return; }
@@ -184,8 +186,9 @@ function renderTicket(box, ticket, data) {
   if (!flowMem.has(project)) loadFlow(project).then(renderPages, () => {});
   const holds = ticketHolds(), info = tkInfo(project), quality = (holds ? current.quality : tasks[0]?.quality)?.items || [];
   const v = { project, ticket, data, info, holds, id, doc: flowMem.get(project)?.data?.doc || null, quality: quality.map(({ name, kind, run, state: s }) => ({ name, kind, run, state: s })),
-    tasks: tasks.map((c) => ({ id: c.id, title: c.title, status: c.status, qa: !!c.qa || / · QA · /.test(c.title || ""), on: current?.id === c.id })) };
-  const sig = JSON.stringify([v.ticket, data.states, data.mine, data.flow, data.error, info?.docs?.length, info?.skills?.length, info?.hasDoc, info?.instructions?.length, holds, id, v.doc, v.quality, v.tasks,
+    tasks: tasks.map((c) => ({ id: c.id, title: c.title, status: c.status, qa: !!c.qa || / · QA · /.test(c.title || ""), on: current?.id === c.id })),
+    archived: tasks.length ? "" : tkArchived(project, ticket.key)?.id || "" };
+  const sig = JSON.stringify([v.ticket, data.states, data.mine, data.flow, data.error, info?.docs?.length, info?.skills?.length, info?.hasDoc, info?.instructions?.length, holds, id, v.doc, v.quality, v.tasks, v.archived,
     tkPrMem.get(`${project}|${ticket.key}`)?.t || 0, tkDescMem.get(`${project}|${ticket.key}`)?.t || 0,
     // The Definition of Done: open or not, and when it came (ticket-dod.js), so it shows once it arrives.
     tkDodOpen.has(ticket.key), tkDodData.get(ticket.key)?.t || 0, !!tkDodData.get(ticket.key)?.loading, tkRecordOpen.has(ticket.key), !!cxInfo.get(project)?.error, tkWide.matches, tkBeside(), tkFocus, tkMoving, tkPast.has(ticket.key), tkDescMore.has(ticket.key), state.role, data.tickets.map((t) => t.key).join()]);
@@ -340,6 +343,9 @@ function tkNowBox(v, s) {
   if (task) {
     say.append(oct(STATUS_ICON[task.status] || "check-circle", "st-" + task.status + (task.status === "working" ? " spin" : "")), el("span", null, L({ waiting: "ticket.task_waiting", working: "ticket.task_working" }[task.status] || "ticket.task_idle")));
     if (!tkWide.matches || !v.holds) acts.append(tkButton("talk", "btn" + (task.status === "waiting" ? " primary" : ""), "comment-discussion", L("ticket.see_talk"), () => tkTalk(task.id, true)));
+  } else if (v.archived) {
+    say.append(oct("archive"), el("span", null, L("ticket.task_archived")));
+    acts.append(tkButton("talk", "btn", "comment-discussion", L("ticket.see_talk"), () => tkTalk(v.archived, true)));
   } else if (s.kind !== "done") say.append(oct("person"), el("span", null, L(!path ? "ticket.not_started" : mine ? "ticket.yours" : "ticket.not_yours")));
   if (say.childNodes.length) box.append(say);
   if (!pm) { const prs = tkPrBox(v); if (prs) box.append(prs); }
