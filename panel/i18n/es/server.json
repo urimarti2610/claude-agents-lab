@@ -191,7 +191,7 @@
     "k_waits_prs": "{k} sigue donde está: aún tiene PRs abiertas ({p})",
     "k_stays_s_jira_moves": "{k} sigue en «{s}»: a «{t}» la mueve Jira",
     "k_stays_s_moving_t": "{k} sigue en «{s}»: pasarla a «{t}» se saltaría {x}",
-    "k_stays_s_project_statuses": "{k} sigue en «{s}»: el proyecto tiene estados después del merge ({x}). Define el flujo en el documento del equipo",
+    "k_stays_no_flow": "{k} sigue en «{s}»: el documento del equipo no tiene flujo de Jira, así que el panel no mueve tickets. Añade el apartado «Flujo de Jira» al documento del equipo.",
     "k_stays_s_q_moves": "{k} sigue en «{s}»: a «{t}» la mueve {q}",
     "k_stays_s_which_not": "{k} sigue en «{s}», que no está en el flujo del equipo",
     "no_issue_type_create": "No encuentro un tipo de incidencia para crear en ",
@@ -605,7 +605,8 @@
     "empty": "Escribe la respuesta antes de enviarla."
   },
   "health": {
-    "no_ready_sprint": "No encuentro el sprint del Ready («Planning – Ready for a Sprint») entre los sprints futuros del tablero. Ponle ese nombre o di cuál es con una fila ready_sprint en la tabla Targets del documento del equipo.",
-    "no_jira_project": "Vincula un proyecto de Jira para medirlo."
+    "no_ready_sprint": "No encuentro el sprint «{s}» (la fila ready_sprint de la tabla Targets del documento del equipo) entre los sprints futuros del tablero.",
+    "no_jira_project": "Vincula un proyecto de Jira para medirlo.",
+    "no_ready_sprint_target": "El documento del equipo no dice cuál es su sprint del Ready. Añade una fila ready_sprint, con el nombre de ese sprint, a la tabla Targets."
   }
 }

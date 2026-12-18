@@ -40,9 +40,7 @@ function flowBody(d) {
     return out;
   }
   out.push(el("p", "flowsrc", d.defined ? L("jira_flow.k_doesnt_follow_teams_workflow", { k: d.linked }) : L("jira_flow.team_hasnt_defined_what_each")));
-  out.push(el("p", "flowsrc", d.after?.length
-    ? L("jira_flow.meanwhile_merging_pr_doesnt_move", { k: d.linked, x: d.after.join(", ") })
-    : L("jira_flow.meanwhile_start_moves_ticket_progress")));
+  out.push(el("p", "flowsrc", L("jira_flow.meanwhile_panel_moves_nothing")));
   if (!d.defined) out.push(prefs());
   return out;
 }

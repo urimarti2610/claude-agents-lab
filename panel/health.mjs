@@ -179,27 +179,33 @@ function hasContext(f, contextFields = {}) {
 }
 const DEP_RE = /blocked by|depends on|depende de|bloquead[oa] por|is caused by/i;
 /**
- * The Definition of Ready, per ticket: context, acceptance criteria (and whether QA reviewed them: not readable yet), design
- * if it is UI, an estimate under the split size, and dependencies with an owner. pass | fail | check | unknown per item.
- * `owners`: linked ticket key -> its assignee's name ("" when nobody). Pure.
+ * The team's Definition of Ready (rules.mjs), per ticket: each item of its document's list, pass | fail | check | unknown, by what
+ * the item says (context, acceptance criteria, whether QA reviewed them — not readable yet —, design, an estimate under the split
+ * size, dependencies with an owner, epic, someone on it, a description); "check" for what the panel can't tell. Without a list,
+ * no verdict: `ready` is null. `owners`: linked ticket key -> its assignee's name ("" when nobody). Pure.
  */
-export function readyCheck({ issues = [], spFields = [], acNames = {}, contextFields = {}, owners = {}, targets = {}, velocity = null, site = "" }) {
-  const split = targets.max_estimate_before_split?.num ?? null;
+export function readyCheck({ issues = [], spFields = [], acNames = {}, contextFields = {}, owners = {}, targets = {}, velocity = null, site = "", dor = null }) {
+  const split = targets.max_estimate_before_split?.num ?? null, rules = dor?.items || [];
   const tickets = issues.filter((i) => !(i.fields?.issuetype?.hierarchyLevel > 0) && !i.fields?.issuetype?.subtask).map((i) => {
     const f = i.fields || {}, r = ticketReadiness(i, acNames), points = pointsOf(f, spFields);
     const deps = (f.issuelinks || []).filter((l) => l.inwardIssue && DEP_RE.test(l.type?.inward || "")).map((l) => l.inwardIssue)
       .filter((x) => x.fields?.status?.statusCategory?.key !== "done").map((x) => ({ key: x.key, owner: owners[x.key] ?? null }));
-    const items = {
-      context: hasContext(f, contextFields) ? "pass" : "fail",
-      criteria: r.criteria ? "pass" : "fail",
-      qaReviewed: "unknown",
-      design: r.design ? "pass" : "check",
-      estimate: points == null ? "fail" : split != null && points >= split ? "fail" : "pass",
-      dependencies: deps.some((d) => !d.owner) ? "fail" : "pass",
-    };
+    const desc = String(adfToMarkdown(f.description) || (typeof f.description === "string" ? f.description : "")).trim();
+    const state = (check) => ({
+      context: () => (hasContext(f, contextFields) ? "pass" : "fail"),
+      criteria: () => (r.criteria ? "pass" : "fail"),
+      qa_reviewed: () => "unknown",
+      design: () => (r.design ? "pass" : "check"),
+      estimate: () => (points == null ? "fail" : split != null && points >= split ? "fail" : "pass"),
+      dependencies: () => (deps.some((d) => !d.owner) ? "fail" : "pass"),
+      epic: () => (f.parent ? "pass" : "fail"),
+      assignee: () => (f.assignee ? "pass" : "fail"),
+      description: () => (desc ? "pass" : "fail"),
+    })[check]?.() || "check";
+    const items = rules.map((it) => ({ text: it.text, check: it.check || "", state: state(it.check) }));
     return {
       key: i.key, summary: f.summary || "", status: f.status?.name || "", category: f.status?.statusCategory?.key || "new", type: f.issuetype?.name || "",
-      assignee: f.assignee?.displayName || "", points, deps, items, ready: !Object.values(items).includes("fail"), url: site ? `https://${site}/browse/${i.key}` : "",
+      assignee: f.assignee?.displayName || "", points, deps, items, ready: rules.length ? !items.some((x) => x.state === "fail") : null, url: site ? `https://${site}/browse/${i.key}` : "",
     };
   });
   // Is Ready holding enough work: its estimate against the average velocity, in sprints.
@@ -207,7 +213,7 @@ export function readyCheck({ issues = [], spFields = [], acNames = {}, contextFi
   const sprints = velocity?.value ? Math.round((10 * total) / velocity.value) / 10 : null, want = targets.ready_buffer;
   const low = want?.num, high = want?.max ?? want?.num;
   return {
-    tickets, ready: tickets.filter((t) => t.ready).length, split,
+    tickets, defined: !!rules.length, title: dor?.title || "", ready: tickets.filter((t) => t.ready).length, split,
     buffer: { total, unit: velocity?.unit || (tickets.some((t) => t.points != null) ? "points" : "issues"), velocity: velocity?.value ?? null, sprints,
       target: want ? { raw: want.raw, num: low, max: high } : null, verdict: sprints == null || low == null ? null : sprints < low ? "low" : sprints > high ? "high" : "ok" },
   };
@@ -230,7 +236,7 @@ export function nextSprint(tickets = [], velocity = null) {
     pick.push(t.key); used += size(t);
   }
   return { capacity, unit: velocity?.unit || "", used, tickets: capacity == null ? [] : pick, next, noEstimate, noOwner,
-    notReady: capacity == null ? [] : pick.filter((k) => !tickets.find((t) => t.key === k)?.ready) };
+    notReady: capacity == null ? [] : pick.filter((k) => tickets.find((t) => t.key === k)?.ready === false) };
 }
 
 // ---------- reading Jira ----------
@@ -303,17 +309,18 @@ export function createHealth({ jira, status, L, now = () => Date.now() }) {
       const [h, v] = await Promise.all([one(cfg, pick, key, epics, targets), velocity(cfg, b, key, epics, targets, closed)]);
       return { board: b, sprint: h, velocity: v, sprints: list.map((s) => ({ id: s.id, name: s.name || "", state: s.state })), targets: Object.keys(targets).length };
     },
-    /** The tickets waiting in the Ready sprint («Planning – Ready for a Sprint»), checked against the Definition of Ready. */
-    async ready(cfg, { key, board, epics = [], targets = {} }) {
+    /** The tickets waiting in the team's Ready sprint (its ready_sprint Target), checked against its Definition of Ready. */
+    async ready(cfg, { key, board, epics = [], targets = {}, dor = null }) {
+      const want = fold(targets.ready_sprint?.raw || "");
+      if (!want) return { none: L("health.no_ready_sprint_target"), sprints: [] };
       const b = await boardOf(cfg, key, board);
       const future = await sprintsOf(cfg, b, "future");
-      const want = fold(targets.ready_sprint?.raw || "");
-      const bucket = future.find((s) => want && fold(s.name) === want) || future.find((s) => /ready for (a|the next)? ?sprint|listo para (un )?sprint/i.test(s.name || ""));
-      if (!bucket) return { none: L("health.no_ready_sprint"), sprints: future.map((s) => s.name) };
+      const bucket = future.find((s) => fold(s.name) === want);
+      if (!bucket) return { none: L("health.no_ready_sprint", { s: targets.ready_sprint.raw }), sprints: future.map((s) => s.name) };
       const f = await status.fields(cfg);
       const all = await get(cfg, "/rest/api/3/field", DAY).catch(() => []);
       const contextFields = Object.fromEntries((Array.isArray(all) ? all : []).filter((x) => /^customfield_\d+$/.test(x.id) && /^context\b/i.test(x.name || "")).slice(0, 4).map((x) => [x.id, x.name]));
-      const fields = ["summary", "status", "issuetype", "assignee", "description", "attachment", "issuelinks", ...f.ac, ...f.sp, ...Object.keys(contextFields)];
+      const fields = ["summary", "status", "issuetype", "assignee", "parent", "description", "attachment", "issuelinks", ...f.ac, ...f.sp, ...Object.keys(contextFields)];
       const r = await search(cfg, { jql: `sprint = ${bucket.id}${epics.length ? ` AND ${projectScope(key, epics)}` : ""} ORDER BY rank ASC`, maxResults: 100, fields }, 60_000);
       const issues = r.issues || [];
       // Who owns each open dependency: one search for all of them.
@@ -325,7 +332,7 @@ export function createHealth({ jira, status, L, now = () => Date.now() }) {
       }
       const v = await velocity(cfg, b, key, epics, targets).catch(() => null);
       return { board: b, sprint: { id: bucket.id, name: bucket.name }, more: !r.isLast && !!r.nextPageToken, velocity: v,
-        ...withPlan(readyCheck({ issues, spFields: f.sp, acNames: f.names, contextFields, owners, targets, velocity: v, site: cfg.site }), v) };
+        ...withPlan(readyCheck({ issues, spFields: f.sp, acNames: f.names, contextFields, owners, targets, velocity: v, site: cfg.site, dor }), v) };
     },
   };
 }

@@ -92,33 +92,33 @@ test("merged: never to done over QA and the deploy", async () => {
   assert.deepEqual(r.moves, ["Ready for QA"]); assert.equal(r.status, "Ready for QA");
   // Already there, or further: not moved, and never backwards.
   for (const at of ["Ready for QA", "In QA", "Done"]) assert.deepEqual((await run("merged", STATUSES, at, panelMoves)).moves, [], at);
-  // No workflow defined, but the project has statuses after the merge.
+  // No workflow in the team's document, or one this Jira doesn't follow: the panel doesn't move it, and says why.
   r = await run("merged", STATUSES, "In Code Review");
-  assert.deepEqual(r.moves, []); assert.match(r.note, /Ready for QA, In QA/);
-  // Three columns: done, as always, also when the team's workflow is another.
-  assert.deepEqual((await run("merged", SIMPLE, "In Progress")).moves, ["Done"]);
-  assert.deepEqual((await run("merged", SIMPLE, "In Progress", panelMoves)).moves, ["Done"]);
+  assert.deepEqual(r.moves, []); assert.match(r.note, /no tiene flujo de Jira/);
+  assert.deepEqual((await run("merged", SIMPLE, "In Progress")).moves, []);
+  assert.deepEqual((await run("merged", SIMPLE, "In Progress", panelMoves)).moves, []);
 });
 
 test("reviewed: to the review status when the PR is opened, only if the panel moves it and without jumping", async () => {
   const byPanel = flowOf(PLAIN), rev = byPanel.states.find((s) => s.kind === "review");
+  // Without the team's workflow, nowhere.
   const free = await run("reviewed", STATUSES, "In Progress");
-  assert.equal(free.moved, true); assert.equal(free.from, "In Progress"); assert.equal(free.status, "In Code Review"); assert.equal(free.moves.length, 1);
-  for (const at of ["To Do", "In Code Review", "In QA", "Done"]) { const r = await run("reviewed", STATUSES, at); assert.deepEqual([r.moved, r.status, r.moves.length], [false, at, 0], at); }
+  assert.deepEqual([free.moved, free.plan.to, free.moves.length], [false, null, 0]);
   const jira = await run("reviewed", STATUSES, "In Progress", { ...byPanel, states: byPanel.states.map((s) => (s === rev ? { ...s, by: "jira" } : s)) });
   assert.deepEqual([jira.moved, jira.plan.by, jira.plan.to, jira.moves.length], [false, "jira", rev.name, 0]);
   const mine = { ...byPanel, states: byPanel.states.map((s) => (s === rev ? { ...s, by: "panel" } : s)) };
-  assert.equal((await run("reviewed", STATUSES, "In Progress", mine)).moved, true);
+  const moved = await run("reviewed", STATUSES, "In Progress", mine);
+  assert.deepEqual([moved.moved, moved.from, moved.status, moved.moves.length], [true, "In Progress", "In Code Review", 1]);
+  for (const at of ["In Code Review", "In QA", "Done"]) { const r = await run("reviewed", STATUSES, at, mine); assert.deepEqual([r.moved, r.status, r.moves.length], [false, at, 0], at); }
   const jump = await run("reviewed", STATUSES, "To Do", mine);
   assert.equal(jump.moved, false); assert.match(jump.note, /In Progress/i);
-  const three = await run("reviewed", STATUSES.filter((s) => /^(To Do|In Progress|Done)$/i.test(s.name)), "In Progress");
+  const three = await run("reviewed", STATUSES.filter((s) => /^(To Do|In Progress|Done)$/i.test(s.name)), "In Progress", mine);
   assert.deepEqual([three.moved, three.plan.to], [false, null]);
 });
-test("start: to in progress, not to the first status Jira offers, and never backwards", async () => {
-  for (const f of [null, panelMoves]) {
-    assert.deepEqual((await run("start", STATUSES, "To Do", f)).moves, ["In Progress"]);
-    assert.deepEqual((await run("start", STATUSES, "In QA", f)).moves, []);
-  }
+test("start: to the workflow's in progress, not to the first status Jira offers, and never backwards; without one, nowhere", async () => {
+  assert.deepEqual((await run("start", STATUSES, "To Do", panelMoves)).moves, ["In Progress"]);
+  assert.deepEqual((await run("start", STATUSES, "In QA", panelMoves)).moves, []);
+  assert.deepEqual((await run("start", STATUSES, "To Do")).moves, []);
 });
 
 test("for QA, with the workflow: code review and ready for QA, not in QA nor after the deploy; with the day it got to its status", async () => {

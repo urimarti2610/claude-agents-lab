@@ -9,8 +9,12 @@ function teamConfigLine(c) {
     c.me ? L("team.role_r", { r: L(TEAM_ROLE_LABEL[c.me]) }) : c.people ? L("team.not_list_roles_n_people", { n: c.people }) : L("team.no_list_roles"),
   ];
   const line = el("small", null, L("team.settings") + ": " + bits.join(" · "));
-  if (!c.unknown?.length) return [line];
-  return [line, el("small", "err", L("team.not_understood_x", { x: c.unknown.join(" · ") }))];
+  // The team's rules the panel checks, as its document has them: nothing is checked without them.
+  const rules = [c.dod && L("team.dod_n", { n: c.dod }), c.dor && L("team.dor_n", { n: c.dor }), c.record && L("team.record"),
+    c.qaPhrases && L("team.qa_phrases_n", { n: c.qaPhrases }), c.prTitle && L("team.pr_title_key"), c.targets && L("team.targets_n", { n: c.targets })].filter(Boolean);
+  const rl = el("small", null, L("team.rules") + ": " + (rules.length ? rules.join(" · ") : L("team.no_rules")));
+  if (!c.unknown?.length) return [line, rl];
+  return [line, rl, el("small", "err", L("team.not_understood_x", { x: c.unknown.join(" · ") }))];
 }
 // The teams that come with the projects: each project whose shared document links its team.
 function renderProjectTeams() {
@@ -117,6 +121,8 @@ $("#pTeamTpl").textContent = `# Nombre del equipo
 ## Configuración
 - Tablero de Jira: https://tu-equipo.atlassian.net/jira/software/projects/ABC/boards/1
 - Idioma de comunicaciones: inglés
+- Aviso de listo para QA: «listo para QA», «ready for QA»
+- Título de las PR: empieza por la clave de Jira
 
 ### Roles
 Con el nombre o el email de su cuenta de Atlassian.
@@ -126,13 +132,45 @@ Con el nombre o el email de su cuenta de Atlassian.
 | Nombre Apellido | DEV |
 | otra.persona@empresa.com | QA |
 
+### Objetivos
+Los números del equipo. Sin una fila, el panel no marca nada por ella.
+
+| Clave | Valor | Fuente |
+| --- | --- | --- |
+| stuck_days | 3 | Un ticket en curso sin cambios estos días está parado |
+| pr_old_days | 3 | Una PR abierta más días que esto es antigua |
+| epic_risk_days | 14 | Una épica que vence en estos días con menos de la mitad hecha está en riesgo |
+| ready_sprint | Nombre del sprint del Ready | Dónde espera lo que está listo para un sprint |
+
 ## Para todos
 
 ### Cómo creamos tickets en Jira
 Qué tipo usar, cómo se escribe el título, qué lleva la descripción, criterios de aceptación, etiquetas, épica.
 
+### Definition of Ready
+Lo que tiene que tener un ticket para entrar en un sprint. Un punto por línea.
+
+- Criterios de aceptación
+- Estimado
+- Enlazado a una épica
+- Diseño enlazado si es de interfaz
+
 ### Definition of Done
-Lo que tiene que cumplir algo para darlo por terminado: revisado, probado, documentado, desplegado…
+Lo que tiene que cumplir un ticket para darlo por terminado. Un punto por línea.
+
+- PR mergeada
+- Revisada y aprobada por otra persona
+- Verificado en PRE (un comentario en el ticket)
+- Tests donde hay lógica
+- Sin bugs abiertos
+
+### Change Quality Record
+Para los cambios de alto riesgo. Un apartado por línea.
+
+- Resumen del cambio
+- Por qué es de alto riesgo
+- Validación realizada
+- Plan de vuelta atrás
 
 ### Flujo de Jira
 Los estados, en orden. «Lo mueve» dice quién pasa el ticket a ese estado: Jira (automático), Panel o una persona.

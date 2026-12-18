@@ -91,10 +91,13 @@ The document is links under free section titles. If it has an "Enlaces" / "Links
 
 const teamPart = (f) => `${f.team ? `It is ${line(f.team.url)}` : "No team document is linked: it is set in Preferencias → Equipo (which has a template), or by linking it from the \"Team\" section of the shared document"}. Other projects may share it, so show the change and get a yes before saving. Then save it like any other page${f.team && f.doc && sourceOf(f.team.url) === sourceOf(f.doc.url) ? " (as above)" : f.team ? (sourceOf(f.team.url) === "github" ? ", with a pull request" : ":\n\n" + CONFLUENCE) : ""}.
 
-- "Configuración": the Jira board, the language of communications and who has which role.
+- "Configuración": the Jira board, the language of communications, who has which role, "Aviso de listo para QA" and "Título de las PR".
 - "Para todos", "DEV", "QA", "EM", "PM": each heading inside is a skill for those people, and its first sentence is what Claude uses to pick it. Keep that sentence specific.
 - "Flujo de Jira": a table with the statuses in order. The panel moves tickets by it, so keep its columns and the exact status names.
-- "Targets": a Key | Value | Source table with the team's numbers (delivered_vs_committed_min, carry_over_max, ready_buffer…) that sprint health and the ready check use. Keep the keys as they are.`;
+- "Definition of Done", "Definition of Ready", "Change Quality Record": one item per line; the panel checks what it can.
+- "Targets": a Key | Value | Source table with the team's numbers (ready_sprint, stuck_days, pr_old_days…). Keep the keys as they are.
+
+Without a section, the panel checks nothing for it.`;
 
 export function guideMd(f) {
   return `---

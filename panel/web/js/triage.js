@@ -54,14 +54,15 @@ function renderTriage() {
   sub.append(a, document.createTextNode(" · " + L(d.board.withSprints ? "triage.n_backlog_no_sprint" : "triage.n_do", { n: d.issues.length }) + (d.skill ? " · " + L("triage.team_skill_k", { k: d.skill }) : "")));
   $("#triClaude").hidden = !d.issues.length;
   const count = (k) => k === "all" ? d.issues.length : k === "new" ? d.issues.filter((i) => i.isNew).length : d.issues.filter((i) => i.gaps.includes(k)).length;
-  $("#triChips").replaceChildren(...TRI_FILTERS.filter(([k]) => k !== "estimate" || d.estimateField).map(([k, label]) => {
+  // Only the filters for what the team's Definition of Ready asks: without one, nothing is "missing".
+  $("#triChips").replaceChildren(...TRI_FILTERS.filter(([k]) => k === "all" || k === "new" || ((d.checks || []).includes(k) && (k !== "estimate" || d.estimateField))).map(([k, label]) => {
     const b = el("button", null, `${L(label)} ${count(k)}`); b.type = "button"; b.setAttribute("aria-pressed", String(triFilter === k));
     b.onclick = () => { triFilter = k; renderTriage(); };
     return b;
   }));
   const list = d.issues.filter((i) => triFilter === "all" || (triFilter === "new" ? i.isNew : i.gaps.includes(triFilter)));
   if (!list.length) { body.replaceChildren(el("div", "tri", el("div", "jnote", L(d.issues.length ? "triage.nothing_filter" : "triage.nothing_waiting_triage")))); return; }
-  body.replaceChildren(...list.map((i) => triRow(i, d)));
+  body.replaceChildren(...(d.dor ? [] : [el("div", "tri", el("div", "jnote", L("triage.dor_not_defined")))]), ...list.map((i) => triRow(i, d)));
 }
 function triRow(i, d) {
   const row = el("div", "tri"), hd = el("div", "trihd"), a = el("a", null, i.key);
@@ -70,7 +71,7 @@ function triRow(i, d) {
   const gaps = el("div", "tgaps");
   if (i.isNew) gaps.append(el("span", "tgap new", L("triage.new")));
   for (const g of i.gaps) gaps.append(el("span", "tgap", L(TRI_GAP[g])));
-  if (!i.gaps.length) gaps.append(el("span", "tgap ok", L("triage.complete")));
+  if (!i.gaps.length && d.dor) gaps.append(el("span", "tgap ok", L("triage.complete")));
   const acts = el("div", "tacts");
   const change = async (action, value, ctl) => {
     ctl.disabled = true;

@@ -14,7 +14,7 @@ import { jiraCreate, jiraFlow, jiraForProject, jiraOverview, jiraProjects, jiraS
 import { projects } from "../projects.mjs";
 import { jiraDod, jiraQa, jiraReady, jiraTicket, qaSetup, ticketDescription } from "../qa-panel.mjs";
 import { bugReport, prepareStatus, projectStatus, readyCheck, sprintHealth, statusForPage } from "../status-panel.mjs";
-import { boardFor, loadMe, setJiraMe, triageSkill } from "../teams.mjs";
+import { boardFor, loadMe, setJiraMe, teamRules, triageSkill } from "../teams.mjs";
 import { short, writeJSON } from "../util.mjs";
 
 export const get = {
@@ -35,7 +35,7 @@ export const get = {
     const project = url.searchParams.get("project") || "", cfg = jiraConfig(), b = boardFor(project);
     if (!cfg) return sendJSON(res, 200, { configured: false });
     if (!b) return sendJSON(res, 200, { configured: true, board: null });
-    try { return sendJSON(res, 200, { configured: true, ...(await triage.load(cfg, b.id, { fresh: url.searchParams.has("fresh") })), skill: triageSkill(project) }); }
+    try { return sendJSON(res, 200, { configured: true, ...(await triage.load(cfg, b.id, { fresh: url.searchParams.has("fresh"), dor: teamRules(project).dor })), skill: triageSkill(project) }); }
     catch (e) { return sendJSON(res, 200, { configured: true, board: b, error: short(e.message, 300) }); }
   },
   async "/api/triage/boards"({ res, url }) {
@@ -151,7 +151,7 @@ export const post = {
     const project = String(body.project || ""), cfg = jiraConfig(), b = boardFor(project);
     if (!cfg || !b) return sendJSON(res, 400, { error: L("jira.pick_teams_board_first_preferences") });
     try {
-      const data = await triage.load(cfg, b.id);
+      const data = await triage.load(cfg, b.id, { dor: teamRules(project).dor });
       if (!data.issues.length) return sendJSON(res, 400, { error: L("jira.nothing_waiting_triage_b", { b: data.board.name }) });
       const r = triage.prepare(data, triageSkill(project));
       return sendJSON(res, 200, { id: r.id, text: r.text, count: data.issues.length, board: data.board.name });

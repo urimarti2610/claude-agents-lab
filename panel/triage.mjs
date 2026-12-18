@@ -23,22 +23,23 @@ export function adfText(n) {
   return own + kids + (["paragraph", "heading", "listItem", "codeBlock", "blockquote", "tableRow"].includes(n.type) ? "\n" : "");
 }
 
-// What a backlog ticket is missing, from its fields. `est` is the board's estimation field (story points…), if any.
-export function gaps(f, est, now = Date.now()) {
+// What the triage can tell from a backlog ticket's fields: the items of the team's Definition of Ready (rules.mjs) about an
+// epic, an estimate, a description, acceptance criteria or someone on it. The rest of the list needs a person or more of Jira.
+export const TRIAGE_CHECKS = ["epic", "estimate", "description", "criteria", "assignee"];
+/**
+ * What a backlog ticket is missing, from its fields, of what the team's Definition of Ready asks (`dor`, its items; nothing
+ * without one). `est` is the board's estimation field (story points…), if any.
+ */
+export function gaps(f, est, now = Date.now(), dor = null) {
   const desc = adfText(f.description).trim();
-  const type = String(f.issuetype?.name || "");
-  const isBug = /^(bug|error|fallo|incidencia|defect)$/i.test(type);
-  const out = [];
-  if (!f.parent) out.push("epic");
-  if (est && (f[est] === null || f[est] === undefined)) out.push("estimate");
-  if (!desc) out.push("description");
-  else if (!isBug && !AC_RE.test(desc)) out.push("criteria");
-  if (!f.assignee) out.push("assignee");
+  const want = new Set((dor?.items || []).map((x) => x.check).filter((c) => TRIAGE_CHECKS.includes(c)));
+  const lacks = { epic: !f.parent, estimate: !!est && (f[est] === null || f[est] === undefined), description: !desc, criteria: !AC_RE.test(desc), assignee: !f.assignee };
+  const out = TRIAGE_CHECKS.filter((c) => want.has(c) && lacks[c] && !(c === "criteria" && want.has("description") && !desc));
   const days = Math.floor((now - new Date(f.created || now)) / 86_400_000);
   return { gaps: out, days, isNew: days <= NEW_DAYS };
 }
 
-export function row(site, i, est, now) {
+export function row(site, i, est, now, dor = null) {
   const f = i.fields || {};
   return {
     key: i.key, url: `https://${site}/browse/${i.key}`, summary: f.summary || "", type: f.issuetype?.name || "",
@@ -46,7 +47,7 @@ export function row(site, i, est, now) {
     assignee: f.assignee?.displayName || "", reporter: f.reporter?.displayName || "",
     epic: f.parent ? { key: f.parent.key, summary: f.parent.fields?.summary || "" } : null,
     estimate: est ? f[est] ?? null : undefined, labels: f.labels || [], created: f.created || "",
-    ...gaps(f, est, now),
+    ...gaps(f, est, now, dor),
   };
 }
 
@@ -65,7 +66,8 @@ export function createTriage({ jira, dir, L = sourceL, now = () => Date.now() })
     return (r.values || []).map((b) => ({ id: b.id, name: b.name, type: b.type, project: b.location?.projectKey || "" }));
   }
 
-  async function load(cfg, boardId, { fresh = false } = {}) {
+  // `dor`: the team's Definition of Ready (rules.mjs), what a ticket is checked against; without one, nothing is "missing".
+  async function load(cfg, boardId, { fresh = false, dor = null } = {}) {
     if (!BOARD_ID_RE.test(String(boardId))) throw new Error(L("common.invalid_board"));
     const ttl = fresh ? 0 : 60_000;
     const [board, conf] = await Promise.all([
@@ -87,10 +89,11 @@ export function createTriage({ jira, dir, L = sourceL, now = () => Date.now() })
     ]);
     const t = now();
     // Epics (and anything above) are containers, not tickets to triage.
-    const rows = (issues.issues || []).filter((i) => !(i.fields?.issuetype?.hierarchyLevel > 0) && !/^(epic|épica)$/i.test(i.fields?.issuetype?.name || "")).map((i) => row(cfg.site, i, est, t)).sort(order);
+    const rows = (issues.issues || []).filter((i) => !(i.fields?.issuetype?.hierarchyLevel > 0) && !/^(epic|épica)$/i.test(i.fields?.issuetype?.name || "")).map((i) => row(cfg.site, i, est, t, dor)).sort(order);
     return {
       board: { id: board.id, name: board.name, type: board.type, withSprints, url: board.location?.projectKey ? `https://${cfg.site}/jira/software/projects/${board.location.projectKey}/boards/${board.id}${withSprints ? "/backlog" : ""}` : `https://${cfg.site}/secure/RapidBoard.jspa?rapidView=${board.id}` },
       estimateField: est, total: issues.total ?? rows.length, issues: rows,
+      checks: TRIAGE_CHECKS.filter((c) => (dor?.items || []).some((x) => x.check === c)), dor: !!dor?.items?.length,
       sprints: (sprints.values || []).map((s) => ({ id: s.id, name: s.name, state: s.state })),
       epics: (epics.values || []).map((e) => ({ key: e.key, summary: e.summary || e.name || "" })),
       priorities: (Array.isArray(prios) ? prios : prios.values || []).map((p) => ({ id: String(p.id), name: p.name })),

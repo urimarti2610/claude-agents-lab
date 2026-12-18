@@ -11,7 +11,7 @@ import { prExtras, projectRepo } from "./github.mjs";
 import { L } from "./i18n.mjs";
 import { jira, jiraApi, jiraCached, jiraConfig } from "./jira-core.mjs";
 import { projectTarget, projects } from "./projects.mjs";
-import { publishLang, teamFor } from "./teams.mjs";
+import { publishLang, teamFor, teamQaPhrases, teamRules } from "./teams.mjs";
 import { toolCatalog } from "./tools.mjs";
 import { short } from "./util.mjs";
 
@@ -47,7 +47,7 @@ const readiness = createReadiness({
 export async function jiraReady(projectName, keys, fresh) {
   if (!jiraConfig()) throw new Error(L("common.jira_not_set_up"));
   const repos = await qaRepos(projectName, "");
-  return readiness.forIssues(keys, { repos, fresh });
+  return readiness.forIssues(keys, { repos, fresh, phrases: teamQaPhrases(projectName) });
 }
 // One ticket in full: for each PR of a repo of the project, what the panel can do with it there: the folder /api/gh/* takes, the
 // repo's merge methods and whether you may merge past its protection. Other repos: only the link. Its description comes apart
@@ -108,6 +108,8 @@ export async function qaByPrs(qa, repos) {
 export async function jiraDod(projectName, key, fresh) {
   const cfg = jiraConfig();
   if (!cfg) throw new Error(L("common.jira_not_set_up"));
+  // Nothing to check without the team's list: don't ask Jira and GitHub for it.
+  if (!teamRules(projectName).dod && !teamRules(projectName).record) return { ...dodCheck({ issue: { key }, dod: null }), record: null };
   const [r, issue] = await Promise.all([jiraReady(projectName, [key], fresh).then((x) => x[key]),
     jiraCached(cfg, `/rest/api/3/issue/${encodeURIComponent(key)}?fields=summary,status,description,comment,issuelinks`, fresh ? 0 : 60_000)]);
   if (!r || r.error) throw new Error(r?.error || L("common.jira_not_set_up"));
@@ -116,8 +118,8 @@ export async function jiraDod(projectName, key, fresh) {
     try { const v = JSON.parse(await gh(["pr", "view", p.url, "--json", "body,files"]) || "{}"); details[p.url] = { body: String(v.body || "").slice(0, 20_000), files: (v.files || []).map((x) => x.path).slice(0, 300) }; }
     catch { details[p.url] = null; }
   }));
-  const dod = dodCheck({ issue: { ...issue, key }, prs: r.prs, details });
-  // The Change Quality Record for a high-risk change, in the language of what the project publishes.
+  const rules = teamRules(projectName), dod = dodCheck({ issue: { ...issue, key }, prs: r.prs, details, dod: rules.dod });
+  // The team's Change Quality Record, if its document has one, in the language of what the project publishes.
   const lang = publishLang(projectName) === "es" ? "es" : "en";
-  return { ...dod, record: changeRecord({ dod, summary: issue?.fields?.summary || "", url: `https://${cfg.site}/browse/${key}`, lang }) };
+  return { ...dod, record: changeRecord({ dod, record: rules.record, summary: issue?.fields?.summary || "", url: `https://${cfg.site}/browse/${key}`, lang }) };
 }

@@ -191,7 +191,7 @@
     "k_waits_prs": "{k} stays where it is: it still has open PRs ({p})",
     "k_stays_s_jira_moves": "{k} stays in \"{s}\": Jira moves it to \"{t}\"",
     "k_stays_s_moving_t": "{k} stays in \"{s}\": moving it to \"{t}\" would skip {x}",
-    "k_stays_s_project_statuses": "{k} stays in \"{s}\": the project has statuses after the merge ({x}). Define the workflow in the team document",
+    "k_stays_no_flow": "{k} stays in \"{s}\": the team's document has no Jira workflow, so the panel doesn't move tickets. Add a \"Jira workflow\" section to the team's document.",
     "k_stays_s_q_moves": "{k} stays in \"{s}\": {q} moves it to \"{t}\"",
     "k_stays_s_which_not": "{k} stays in \"{s}\", which is not in the team's workflow",
     "no_issue_type_create": "No issue type to create in ",
@@ -605,7 +605,8 @@
     "empty": "Write the reply before sending it."
   },
   "health": {
-    "no_ready_sprint": "I can't find the Ready sprint («Planning – Ready for a Sprint») among the board's future sprints. Give it that name, or say which one with a ready_sprint row in the team document's Targets table.",
-    "no_jira_project": "Link a Jira project to measure it."
+    "no_ready_sprint": "I can't find the sprint “{s}” (the ready_sprint row of the Targets table in the team's document) among the board's future sprints.",
+    "no_jira_project": "Link a Jira project to measure it.",
+    "no_ready_sprint_target": "The team's document doesn't say which sprint is its Ready one. Add a ready_sprint row, with that sprint's name, to the Targets table."
   }
 }

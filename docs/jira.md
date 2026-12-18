@@ -65,8 +65,8 @@ These sections read the linked Jira project:
 | Section | What it shows | Jira requests |
 | --- | --- | --- |
 | **Blockers** | Open issues that are flagged (*Impediment*, `flagged is not EMPTY`) or *is blocked by* an issue that is not done yet (from `issuelinks`; one whose blockers are all done drops out). Who has each one, which issues block it, and since when (from the changelog: when the flag was set or the blocking link added), the longest blocked first. | 1 search with the changelog |
-| **Epics** | Open epics with progress: children done / total, counted from one search `parent in (…)` (paged by 100). The due date, or the *Target end* of Plans when there is no due date. *Overdue* when the date has passed; *At risk* when it is 14 days away or less and under half is done. When the project's shared document links epics, those are the ones shown, in its order, from any Jira project and closed ones too, with the progress of the whole project on top, and no others. Blockers, For QA and Sprint then count only the tickets of those epics. | 2 searches (or more past 100 children) |
-| **For QA** | Issues in a status whose name looks like QA, testing or review (`QA`, `UAT`, `Test`, `Testing`, `Review`, `En revisión`, `Pruebas`, `Validación`, `Verificar`…; matched in the project's statuses, done ones left out, and asked to Jira by status id), and what was done in the last 14 days. Without such statuses it says so and only lists the done ones. | 1 search |
+| **Epics** | Open epics with progress: children done / total, counted from one search `parent in (…)` (paged by 100). The due date, or the *Target end* of Plans when there is no due date. *Overdue* when the date has passed; *At risk* when it is `epic_risk_days` (Targets) away or less and under half is done; without that row, only *Overdue*. When the project's shared document links epics, those are the ones shown, in its order, from any Jira project and closed ones too, with the progress of the whole project on top, and no others. Blockers, For QA and Sprint then count only the tickets of those epics. | 2 searches (or more past 100 children) |
+| **For QA** | Issues in the statuses that come before QA in the team's Jira workflow (code review, ready for QA; asked to Jira by status id), and what was done in the last 14 days. Without the workflow in the team document no status is QA's: it says so and only lists the done ones. | 1 search |
 | **Create a ticket** | Type (the project's standard types; *Bug* preselected for QA, *Task* otherwise), title, description and an optional open epic as parent. Same path as **New issue (+)**: assigned to you. | 1 create |
 
 Searches are cached for 60 seconds, like the rest of the tab; ↻ reads them again. The *Flagged* and *Target end*
@@ -81,14 +81,14 @@ when you go back to DEV or QA).
 
 | Section | What it shows | Where it comes from |
 | --- | --- | --- |
-| **Sprint** | The board's active sprint: name, goal, dates, days left; progress by status category (to do / in progress / done) in tickets and story points when the site has that field; scope added after it started (created later, or moved into it later per the changelog's *Sprint* field); blocked tickets in it; tickets in progress with no change for 3+ days. | Board and active sprint (agile API), 1 search `sprint = <id>` (plus the document's epics, when it lists some) with the changelog (paged by 100) |
+| **Sprint** | The board's active sprint: name, goal, dates, days left; progress by status category (to do / in progress / done) in tickets and story points when the site has that field; scope added after it started (created later, or moved into it later per the changelog's *Sprint* field); blocked tickets in it; tickets in progress with no change for `stuck_days` (Targets) or more; none without that row. | Board and active sprint (agile API), 1 search `sprint = <id>` (plus the document's epics, when it lists some) with the changelog (paged by 100) |
 | **Ask Claude** | Two groups, both always there: **Producto** (stakeholder report, release notes, tickets without acceptance criteria or design, missing documentation) and **Equipo** (sprint report, prepare the daily, prepare the retro, what has been stuck for days and why, message to the team, sprint health for the retro opener); *Producto* also has the ready check. PM sees *Producto* first; EM *Equipo* first. | — |
 | **Epics** | The overview's epics with progress. | Same as the project overview (shared cache) |
 | **Context health** | Whether the project has a shared document, its last check and error, links that fail, and the open epics it never mentions (by key or title, in the local copy of the document and what it links; not when the document lists its epics: the rest are other projects'). | The local copy (`context/<project>/`) |
 | **PRs** | Open PRs of the project's repos (every repo of a workspace) that are 3+ days old or have no review yet (drafts don't wait for review). | `gh pr list` per repo, in parallel |
 | **QA queue** | The overview's *For QA*. | Same as the project overview |
 | **Sprint health** (EM, PM) | One sprint (the running one, or any of the last 6 closed, in a select): **committed** (in it at the start), **delivered** (committed and done at its end), **carry-over** (in it at the end and not done) and **added mid-sprint**, each as % of the commitment, in story points when the tickets have them, else in tickets; each against the team's target (*Targets*, below) as *OK* or *Drifting*, never as one score. Delivered and carry-over get a verdict only once the sprint is closed. Tech debt's share shows only when Targets says which label marks it (`tech_debt_label`); otherwise *Unavailable*, not zero. Also the velocity: what was delivered on average in the last closed sprints (`velocity_window`, 3 by default), not adjusted to working days. Each number folds out into its tickets. | The board's sprints (agile API) and 1 search per sprint with the changelog: membership and status at the start and the end are rebuilt from each ticket's *Sprint* and *status* changes, so a closed sprint gives the same numbers as on the day it closed. Tickets removed from the sprint while it ran don't come back in that search, so they don't count. Sub-tasks and epics don't count. |
-| **Ready check** (PM, EM) | The tickets in the future sprint named like *Planning – Ready for a Sprint* (or the one Targets names in `ready_sprint`), each against the Definition of Ready: context (a *Context* field, a *Context* heading or an info panel in the description), acceptance criteria, design if it is UI (*Check* when none is found: the panel can't tell UI work apart), an estimate under `max_estimate_before_split`, and an owner for every open ticket it is blocked by or depends on. Whether QA reviewed the criteria can't be read from Jira yet, so it says so. Also how many sprints of work Ready holds (its estimate ÷ the velocity) against `ready_buffer`. Never moves a ticket. | 1 search of that sprint (first 100), 1 for the owners of the dependencies, and the velocity as above |
+| **Ready check** (PM, EM) | The tickets in the future sprint Targets names in `ready_sprint` (without that row it asks for it), each against the team's **Definition of Ready**, item by item in the document's words. The panel checks the items it can tell from Jira: context (a *Context* field, a *Context* heading or an info panel in the description), acceptance criteria, design (*Check* when none is found: the panel can't tell UI work apart), an estimate under `max_estimate_before_split`, an owner for every open ticket it is blocked by or depends on, an epic, someone assigned, a description. Whether QA reviewed the criteria can't be read from Jira yet, so it says so; any other item is for a person. Without a Definition of Ready there is no verdict. Also how many sprints of work Ready holds (its estimate ÷ the velocity) against `ready_buffer`. Never moves a ticket. | 1 search of that sprint (first 100), 1 for the owners of the dependencies, and the velocity as above |
 
 Every section loads on its own (one failing shows its error), the whole screen is cached for 60 seconds per project and ↻
 reads it again. Nothing is written to Jira or GitHub.
@@ -115,12 +115,13 @@ no owner and those that don't pass the Definition of Ready yet. Not adjusted to 
 them from yet). The action *Próximo sprint* has Claude draft a sprint goal and the proposal from `ready.json`; only the
 refinement owner and the EM change Jira.
 
-**Stuck work.** Tickets in progress with no change for `stuck_days` (Targets; 3 by default) are in the Sprint section, with
+**Stuck work.** Tickets in progress with no change for `stuck_days` (Targets; none without it) are in the Sprint section, with
 the ones **waiting for QA** (in the workflow's step before QA), the longest first, and the scope added mid-sprint, for the
 "same size goes out" decision.
 
-**PR hygiene** (PRs section, and the GitHub tab's PR cards). An open PR whose title doesn't start with the project's Jira key
-(`CBNVX-12: …` or `[CBNVX-12] …`) is flagged; the team needs it for the ticket to move to Code Review. The PRs section also
+**PR hygiene** (PRs section, and the GitHub tab's PR cards). When the team document's Configuración says *Título de las PR:
+empieza por la clave de Jira*, an open PR whose title doesn't start with the project's Jira key (`ABC-12: …` or `[ABC-12] …`)
+is flagged; without that line, titles are not checked. An open PR is *old* after `pr_old_days` (Targets). The PRs section also
 checks in Jira, in one bulk request, that the ticket it names (in the title, else the branch) exists, and flags a PR with no
 ticket. Drafts are left alone. Conventional commits are not checked.
 
@@ -137,21 +138,25 @@ them (it says so when it doesn't).
 closed) drafts the summary for the team's channel: goal, what was delivered, what was carried over and which sprint each
 ticket is in now, and the numbers against the targets. The person posts it.
 
-**Definition of Done** (a ticket in Ready for QA, QA, deploy, verification or done; not for PM). Folded in the step the
-ticket is in, and read when you open it: a PR linked and every one merged; each approved by someone; a feature flag named in
-the PR or the ticket (*check yourself* otherwise: only user-facing work needs one); a ticket comment that says it was
-verified in PRE; test files changed in the PR (*check yourself* otherwise: only logic needs them); design conformity
-(always for a person); no open bug or blocker linked; and any known gap the ticket names comes with a follow-up ticket (a
-key in the same line, or a linked ticket). It only says what is missing; the ticket is moved by whoever the workflow says.
-Its PRs as the QA check reads them, the issue's comments and links, and `gh pr view --json body,files` per PR.
+**Definition of Done** (a ticket in Ready for QA, QA, deploy, verification or done; not for PM). The team's own list, from a
+*Definition of Done* (or *Definición de hecho*) heading in the team document, or a page with that title in the project's
+*Team* section: one item per line, shown in the document's words and order. Folded in the step the ticket is in, and read
+when you open it. The panel checks the items it can tell, by what they say: a PR linked and every one merged; each approved
+by someone; a feature flag named in the PR or the ticket (*check yourself* otherwise); a ticket comment that says it was
+verified in the environment the item names (*Verificado en PRE*, *Tested in staging*); test files changed in the PR (*check
+yourself* otherwise); no open bug or blocker linked; and any known gap the ticket names comes with a follow-up ticket (a key
+in the same line, or a linked ticket). Any other item is *check yourself*. Without the list the panel checks nothing and says
+how to add it. It only says what is missing; the ticket is moved by whoever the workflow says. Its PRs as the QA check reads
+them, the issue's comments and links, and `gh pr view --json body,files` per PR.
 
-**Change Quality Record** (inside the Definition of Done, folded). For high-risk changes (they block a critical journey,
-affect data correctness or impact many vendors): the record ready to paste as a ticket comment, in the language the project
-publishes in (English by default). The panel fills only what the ticket and its PRs say: the change summary with the
-ticket's link, each PR with whether it is merged and who approved it, the PRE verification comment, and the known gaps the
-ticket names. Why it is high risk, the environment and test data and the rollback plan are left *TO FILL IN* for a person;
-the panel never writes a rollback plan. **Copiar** copies it; **Completarlo con Claude** starts a task with it that fills
-what the code says and asks the person for the rest, without posting anything.
+**Change Quality Record** (inside the Definition of Done, folded). The team's own record, from a *Change Quality Record* (or
+*Registro de calidad del cambio*) heading or page: its first line says when it applies, and each item is a field. Ready to
+paste as a ticket comment, in the language the project publishes in (English by default). The panel fills only the fields
+it can from what the ticket and its PRs say: the change summary with the ticket's link and its PRs (merged or not, who
+approved them), the validation (the verification comment above) and the known gaps the ticket names. The rest is left *TO
+FILL IN* for a person; the panel never writes a rollback plan. **Copiar** copies it; **Completarlo con Claude** starts a
+task with it that fills what the code says and asks the person for the rest, without posting anything. Without that
+section there is no record.
 
 **The team's numbers: Targets.** A *Targets* (or *Objetivos*, *Umbrales*, *Thresholds*) heading in the team document,
 with a `Key | Value | Source` table (or `key: value` lines). The panel reads the first number of each value, a range's
@@ -167,10 +172,12 @@ end (`1–1.5`) and whether it is a %:
 | `velocity_window` | last 3 sprints | Velocity: how many closed sprints |
 | `ready_buffer` | 1–1.5 sprints of estimated work | Ready check: *OK*, *Too little* or *Too much* |
 | `max_estimate_before_split` | 8 points | Ready check: an estimate this size or bigger fails |
-| `ready_sprint` | Planning – Ready for a Sprint | Ready check: the sprint that holds Ready, by its exact name |
+| `ready_sprint` | Planning – Ready for a Sprint | Ready check: the sprint that holds Ready, by its exact name (required) |
 | `reopen_rate_max` | 5% (28 days) | Bugs: the reopen rate is flagged at it; its days are the window |
 | `bug_type` | Bug | Bugs: the issue type of bugs |
 | `stuck_days` | 3 | Sprint: a ticket in progress with no change for this long is stuck |
+| `pr_old_days` | 3 | PRs: an open PR older than this is flagged |
+| `epic_risk_days` | 14 | Epics: one due within this many days with less than half done is at risk |
 
 Other rows are kept and shown to Claude. Without the table the numbers show with no target and no verdict: the panel never
 makes a threshold up. The table may be in the team document or another page of the project's *Team* section.
@@ -266,7 +273,7 @@ tasks don't have it.
 
 Choose the team's board in Preferences → Equipo. The **Triaje** button in the Proyecto tab lists what's pending on it: the backlog when the board has sprints (Jira Agile `/board/{id}/backlog`), otherwise every open issue on the board. Epics are left out.
 
-- Each issue shows what's missing to plan it: no epic, no estimate (only when the board has an estimation field), no description, no acceptance criteria (looked for in the description: *criterios de aceptación*, *acceptance criteria*, *AC:*, *DoD*, *dado/cuando/entonces*, *given/when/then*; bugs are exempt), no assignee. Issues created in the last 7 days are *Nuevos*. Chips filter by each gap, with counts.
+- Each issue shows what's missing to plan it, of what the team's **Definition of Ready** asks (see the ready check): an epic, an estimate (only when the board has an estimation field), a description, acceptance criteria (looked for in the description: *criterios de aceptación*, *acceptance criteria*, *AC:*, *DoD*, *dado/cuando/entonces*, *given/when/then*), someone assigned. Without a Definition of Ready nothing is marked missing, and the list says how to add one. Issues created in the last 7 days are *Nuevos*. Chips filter by each gap the list asks for, with counts.
 - On each issue: priority, epic and sprint (applied in Jira when changed), **Asignármelo**, and **Pedir lo que falta**: an editable draft comment to the reporter, published only when you press *Publicar en Jira*.
 - **Que Claude haga el triaje** writes the list to a folder in the data folder (`triage/<board>-<id>/BACKLOG.md` and `backlog.json`, purged after 7 days) and starts a task with a short message pointing to it, plus the team's triage skill when the team document has one. Claude proposes; it doesn't change Jira until you tell it.
 ## For QA
@@ -305,14 +312,16 @@ when you point at it.
 
 **What it changes:**
 
-- **Start / Give to Claude** move the ticket to the workflow's *in progress* status, never backwards.
+- **Start / Give to Claude** move the ticket to the workflow's *in progress* status, never backwards. Without the workflow they
+  don't move it.
 - **Claude opening its PR** moves the ticket to the workflow's *review* status, only when the document says the panel moves it
   and without skipping statuses.
 - **Merging a PR** moves its ticket to the status after the merge only when the document says the panel moves it. If Jira
   or a person does, the panel leaves it and says so.
 - **Change status**: a move that skips statuses names them before you confirm it.
 - **QA**: the queue is grouped by *ready for QA*, *in QA* and *verification after the deploy*; code review is no longer in
-  it. *Listo para probar* counts only the first two; past those, a ticket shows *Ya pasó QA*.
+  it. *Listo para probar* counts only the first two; past those, a ticket shows *Ya pasó QA*. A ticket comment counts as
+  the dev's notice only when it uses the words the team document's Configuración gives (*Aviso de listo para QA: …*).
 - **EM and PM**: *Por estado* in the Proyecto tab shows the active sprint along the workflow: tickets per status, blocked
   ones and how many days the oldest has been there. Claude's reports get the same data.
 - **Claude**: the section is a skill, described so that Claude reads it before moving a ticket, with the rules (one status
@@ -332,9 +341,8 @@ A strip above the message box, in every task that works on a ticket:
 
 A ticket on the path shows the same PRs in its *PRs en GitHub* box, also when its task is archived.
 
-Claude opens the PR; the panel, not Claude, moves the ticket when the turn ends, through Jira's REST API. Without a team
-workflow it goes from *in progress* to the project's review status (*In review*, *Code review*…), and stays where it is if
-there is none. It never goes backwards, a draft PR doesn't move it, and each PR moves it once: if you move the ticket back
+Claude opens the PR; the panel, not Claude, moves the ticket when the turn ends, through Jira's REST API. Without the team's
+workflow it stays where it is: the panel doesn't guess the review status from the names. It never goes backwards, a draft PR doesn't move it, and each PR moves it once: if you move the ticket back
 by hand, it stays there.
 
 ## Closing the loop
@@ -349,8 +357,7 @@ Jira issue (`ABC-12`), the panel moves that issue on once none of its PRs is sti
 moves it):
 
 - With the team's workflow: as above.
-- Without one, to the first *done* status, unless the project has statuses that look like they come after the merge (QA,
-  deploy, verification): then it stays where it is and the panel says why.
+- Without one, it stays where it is and the panel says why: it doesn't guess which status comes after the merge.
 
 If Jira refuses (a required field, a workflow rule) the merge still happens and the panel shows Jira's message.
 

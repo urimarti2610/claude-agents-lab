@@ -65,7 +65,7 @@ function ghPrTiles(p, talk) {
 // The PR. opts: into (the element to fill, else a new one), named (its repo before the number: false where the repo is known),
 // lead (before the verdict: a checkbox), sub (more for the quiet line), talk (its comments: the comments tile opens it),
 // acts (its buttons), rest (what goes under them). Merged or closed, its first line is enough.
-// hygiene: the project's Jira key, to say when an open PR's title doesn't start with one of its tickets (the team's rule).
+// hygiene: the project's Jira key when the team's document asks PR titles to start with one, to point out those that don't.
 function GithubPr(raw, { repo, into, named = true, lead, sub = [], talk, acts, rest = [], hygiene = "" } = {}) {
   const p = ghPrNorm(raw, repo), [kind, icon, label] = ghPrVerdict(p), row = into || el("div");
   row.className = "ghpr v-" + kind; row.replaceChildren();

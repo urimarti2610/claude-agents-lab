@@ -33,7 +33,7 @@ test("computeSprint: dates, progress by category with points, scope added, stopp
     issue("UM-8", "new", { customfield_10016: null }),
     { key: "UM-9", fields: { summary: "Épica", status: st("new"), issuetype: { name: "Epic", hierarchyLevel: 1 } } }, // ignored
   ];
-  const s = computeSprint({ sprint: SPRINT, issues, spFields: ["customfield_10016"], blockedKeys: ["UM-3", "UM-1", "UM-99"], site: "acme.atlassian.net", now: NOW });
+  const s = computeSprint({ sprint: SPRINT, issues, spFields: ["customfield_10016"], blockedKeys: ["UM-3", "UM-1", "UM-99"], site: "acme.atlassian.net", now: NOW, staleDays: 3 });
   assert.equal(s.name, "Sprint 7");
   assert.equal(s.daysLeft, 7);
   assert.equal(s.totalDays, 14);
@@ -44,7 +44,8 @@ test("computeSprint: dates, progress by category with points, scope added, stopp
   assert.deepEqual(s.added.map((a) => [a.key, a.how]), [["UM-5", "created"], ["UM-6", "moved"]]);
   assert.equal(s.addedPoints, 6);
   assert.equal(s.blockers, 1, "UM-1 is done and UM-99 is not in the sprint");
-  assert.deepEqual(s.stale.map((x) => [x.key, x.idleDays, x.blocked]), [["UM-3", 6, true]]);
+  assert.deepEqual(s.stale.map((x) => [x.key, x.idleDays, x.blocked]), [["UM-3", 6, true]], "the team's stuck_days: 3");
+  assert.deepEqual(computeSprint({ sprint: SPRINT, issues, now: NOW }).stale, [], "without the team's stuck_days, nothing is stopped");
   assert.equal(s.list[0].url, "https://acme.atlassian.net/browse/UM-1");
   assert.deepEqual(s.people.map((p) => p.name), ["Ana", "—"]);
 });
@@ -67,6 +68,7 @@ test("prHealth: old, without review, drafts are not waiting for review", () => {
   assert.deepEqual(list.map((p) => [p.number, p.old, p.noReview, p.review]), [[1, true, false, "approved"], [2, false, true, "none"], [3, false, false, "none"], [4, false, false, "commented"]]);
   assert.equal(list[0].ageDays, 13);
   assert.equal(list[0].repo, "o/r");
+  assert.equal(prHealth([{ number: 1, createdAt: "2026-12-01T10:00:00Z" }], { now: NOW })[0].old, false, "without the team's pr_old_days, no PR is old");
 });
 
 test("epicsNotInDoc: by key or by title, not by a longer key", () => {

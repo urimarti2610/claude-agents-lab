@@ -1,5 +1,5 @@
 // Jira of a project: list, create, start, move, overview and triage (see ../jira.mjs and ../triage.mjs).
-import { AFTER_MERGE, flowSteps, kindOf } from "../flow.mjs";
+import { flowSteps } from "../flow.mjs";
 import { JIRA_ISSUE_RE, cleanEpics, projectScope } from "../jira.mjs";
 import { createTriage } from "../triage.mjs";
 import { TRIAGE_DIR, panelConfig } from "./config.mjs";
@@ -8,7 +8,7 @@ import { L } from "./i18n.mjs";
 import { JIRA_CONFIG, JIRA_LINKS_FILE, jira, jiraApi, jiraCache, jiraCached, jiraConfig, jiraLinks } from "./jira-core.mjs";
 import { projectContext } from "./project-context.mjs";
 import { qaByPrs } from "./qa-panel.mjs";
-import { boardFor, docEpics, projectTeams, team, teamFlow } from "./teams.mjs";
+import { boardFor, docEpics, projectTeams, targetDays, team, teamFlow } from "./teams.mjs";
 import { writeJSON } from "./util.mjs";
 
 export const triage = createTriage({ jira: jiraApi, dir: TRIAGE_DIR, L });
@@ -123,8 +123,7 @@ export async function jiraFlow(projectName) {
   if (!key) return { linked: null, doc };
   const on = flow ? await jiraApi.flowFor(cfg, key) : null;
   if (on) return { linked: key, doc, steps: flowSteps(on), missing: on.missing, extra: on.extra };
-  const after = (await jiraApi.statuses(cfg, key)).filter((s) => s.category !== "done" && AFTER_MERGE.has(kindOf(s.name))).map((s) => s.name);
-  return { linked: key, doc, defined: !!flow, after };
+  return { linked: key, doc, defined: !!flow };
 }
 // A project with no Jira yet takes the one its document's epics belong to (the most common, if there are several).
 export function linkJiraFromDoc(project) {
@@ -144,7 +143,7 @@ export async function jiraOverview(projectName, fresh) {
   const key = jiraLinks[projectName];
   if (!key) return { configured: true, linked: null };
   if (fresh) jiraCache.clear();
-  const [o, repos] = await Promise.all([jiraApi.overview(cfg, key, { docEpics: docEpics(projectName) }), projectRepos(projectName)]);
+  const [o, repos] = await Promise.all([jiraApi.overview(cfg, key, { docEpics: docEpics(projectName), epicRiskDays: targetDays(projectName, "epic_risk_days") }), projectRepos(projectName)]);
   return { configured: true, ...o, qa: await qaByPrs(o.qa, repos) };
 }
 

@@ -3,7 +3,7 @@
 // shows to QA, product and engineering managers. Kept apart from server.mjs so it can be tested with a fake fetch.
 
 import { sourceL } from "./i18n/index.mjs";
-import { AFTER_MERGE, kindOf, matchFlow, mergedState, nextStatus, reviewState, skipped, startState, stateIndex, stateOf, statusIn, statusOrder, testedState } from "./flow.mjs";
+import { matchFlow, mergedState, nextStatus, reviewState, skipped, startState, stateIndex, stateOf, statusIn, statusOrder, testedState } from "./flow.mjs";
 
 export const JIRA_KEY_RE = /^[A-Z][A-Z0-9_]{0,19}$/;
 export const JIRA_ISSUE_RE = /^[A-Z][A-Z0-9_]{0,19}-\d{1,9}$/;
@@ -14,7 +14,6 @@ export const FOR_QA = new Set(["review", "ready"]);
 export const QA_STATUS_RE = /(^|[^a-z])(qa|q\.a\.|uat|test|tests|testing|tested|review|reviewing|revisi[oó]n|revisar|pruebas?|probando|probar|verif\w*|validaci[oó]n|validation|validar|validating)([^a-z]|$)/i;
 const TTL = 60_000; // overview searches: one minute, like the rest of the tab
 const RECENT_DAYS = 14; // "recently done" for QA
-const SOON_DAYS = 14; // an epic due within this many days with less than half done is at risk
 const MAX_CHILD_PAGES = 20; // epic children: 100 per page
 
 const short = (s, n) => (s = String(s ?? "").replace(/\s+/g, " ").trim()).length > n ? s.slice(0, n - 1) + "…" : s;
@@ -129,48 +128,42 @@ export function createJira({ L = sourceL, configPath = "jira.json", fetchImpl = 
   }
   const toState = (list, s) => list.find((t) => (s.id && String(t.to?.id) === s.id) || stateIndex({ states: [s] }, t.to?.name) === 0);
 
-  // Someone starts an issue: to the workflow's "in progress", never backwards. Without a workflow, only from "to do",
-  // and not to a later status that Jira also counts as in progress (review, QA…) when there is a plainer one.
+  // Someone starts an issue: to the workflow's "in progress", never backwards. Without the team's workflow (its document), the
+  // panel doesn't move it: it doesn't guess which status is "in progress" from the names.
   async function start(cfg, issueKey) {
-    const [cur, flow, list] = await Promise.all([issueStatus(cfg, issueKey), flowFor(cfg, projectOf(issueKey)).catch(() => null), transitionsOf(cfg, issueKey)]);
-    const target = flow && startState(flow), at = flow ? stateIndex(flow, cur.name) : -1;
-    let t = null;
-    if (target && at >= 0) t = at < stateIndex(flow, target.name) ? toState(list, target) : null;
-    else if (cur.category === "new") {
-      const open = list.filter((x) => x.to?.statusCategory?.key === "indeterminate");
-      t = open.find((x) => kindOf(x.to?.name) === "progress") || open.find((x) => !kindOf(x.to?.name)) || open[0];
-    }
+    const flow = await flowFor(cfg, projectOf(issueKey)).catch(() => null), target = flow && startState(flow);
+    if (!target) return { status: null };
+    const [cur, list] = await Promise.all([issueStatus(cfg, issueKey), transitionsOf(cfg, issueKey)]);
+    const at = stateIndex(flow, cur.name);
+    const t = at >= 0 && at < stateIndex(flow, target.name) ? toState(list, target) : null;
     return { status: t ? await go(cfg, issueKey, t) : null };
   }
 
-  // Where a ticket goes when Claude opens its PR, and who takes it there: the team's workflow says it. Without one, the
-  // project's own review status, moved by the panel. `to` is null when there is no such status: it stays until the merge.
+  // Where a ticket goes when Claude opens its PR, and who takes it there: the team's workflow says it. Without one, nowhere.
+  // `to` is null when there is no such status: it stays until the merge.
   async function reviewPlan(cfg, key) {
     const all = await statuses(cfg, key), flow = teamFlow(key) ? matchFlow(teamFlow(key), all) : null;
-    const target = reviewState(flow ? flow.states.filter((s) => s.id) : all.filter((s) => s.category === "indeterminate").map((s) => ({ ...s, kind: kindOf(s.name) })));
-    return { flow, target, plan: target ? { to: target.name, by: flow ? target.by || "jira" : "panel", who: target.who || "" } : { to: null, by: "", who: "" } };
+    const target = flow && reviewState(flow.states.filter((s) => s.id));
+    return { flow, target, plan: target ? { to: target.name, by: target.by || "jira", who: target.who || "" } : { to: null, by: "", who: "" } };
   }
   // Its PR was opened: moves the ticket as planned, never backwards nor over a status. Says where it was and where it is.
   async function reviewed(cfg, issueKey) {
     const [cur, { flow, target, plan }] = await Promise.all([issueStatus(cfg, issueKey), reviewPlan(cfg, projectOf(issueKey))]);
     const stay = (note = "") => ({ from: cur.name, status: cur.name, moved: false, plan, note });
     if (!target || cur.category === "done" || stateIndex({ states: [target] }, cur.name) === 0) return stay();
-    if (flow) {
-      const at = stateIndex(flow, cur.name);
-      if (at < 0) return stay(L("jira.k_stays_s_which_not", { k: issueKey, s: cur.name }));
-      if (at >= stateIndex(flow, target.name)) return stay();
-      if (plan.by !== "panel") return stay();
-      const over = skipped(flow, cur.name, target.name);
-      if (over.length) return stay(L("jira.k_stays_s_moving_t", { k: issueKey, s: cur.name, t: target.name, x: over.join(", ") }));
-    } else if (cur.category !== "indeterminate" || !["progress", ""].includes(kindOf(cur.name))) return stay();
+    const at = stateIndex(flow, cur.name);
+    if (at < 0) return stay(L("jira.k_stays_s_which_not", { k: issueKey, s: cur.name }));
+    if (at >= stateIndex(flow, target.name)) return stay();
+    if (plan.by !== "panel") return stay();
+    const over = skipped(flow, cur.name, target.name);
+    if (over.length) return stay(L("jira.k_stays_s_moving_t", { k: issueKey, s: cur.name, t: target.name, x: over.join(", ") }));
     const t = toState(await transitionsOf(cfg, issueKey), target);
     if (!t) return stay(L("jira.k_stays_s_jira_doesnt", { k: issueKey, s: cur.name, t: target.name }));
     return { from: cur.name, status: await go(cfg, issueKey, t), moved: true, plan, note: "" };
   }
 
   // Its PR was merged. With the team's workflow: the status that follows the merge, moved by the panel only when the
-  // document says the panel moves it (Jira's automations usually do). Without one: "done", unless the project has statuses
-  // between the merge and the end (QA, deploy…), where finishing it would skip them. `note` says why it stayed.
+  // document says the panel moves it (Jira's automations usually do). Without one, it stays. `note` says why it stayed.
   async function merged(cfg, issueKey) {
     const key = projectOf(issueKey);
     const [cur, all] = await Promise.all([issueStatus(cfg, issueKey), statuses(cfg, key)]);
@@ -187,10 +180,7 @@ export function createJira({ L = sourceL, configPath = "jira.json", fetchImpl = 
       if (!t) return { status: null, note: L("jira.k_stays_s_jira_doesnt", { k: issueKey, s: cur.name, t: target.name }) };
       return { status: await go(cfg, issueKey, t) };
     }
-    const between = all.filter((s) => s.category !== "done" && AFTER_MERGE.has(kindOf(s.name)));
-    if (between.length) return { status: null, note: L("jira.k_stays_s_project_statuses", { k: issueKey, s: cur.name, x: between.slice(0, 3).map((s) => s.name).join(", ") }) };
-    const t = (await transitionsOf(cfg, issueKey)).find((x) => x.to?.statusCategory?.key === "done");
-    return { status: t ? await go(cfg, issueKey, t) : null };
+    return { status: null, ...(!flow && { note: L("jira.k_stays_no_flow", { k: issueKey, s: cur.name }) }) };
   }
 
   // Where a ticket goes when QA is done, with the project's own status names. `plan`: parseQaPlan (flow.mjs), or null.
@@ -287,7 +277,9 @@ export function createJira({ L = sourceL, configPath = "jira.json", fetchImpl = 
   // Epics with progress: their children in one search (paged), counted here. `docEpics`: the ones the project's shared
   // document lists, the only ones when there are any (from any Jira project, closed ones too, in the document's order).
   // Without them, the Jira project's open epics.
-  async function epics(cfg, key, ids, docEpics = []) {
+  // `soon`: the team's epic_risk_days (Targets): an epic due within that many days with less than half done is at risk.
+  // Without it, only a late epic is flagged.
+  async function epics(cfg, key, ids, docEpics = [], soon = null) {
     const fields = ["summary", "status", "duedate", ...(ids.target ? [ids.target] : [])];
     let list;
     if (docEpics.length) {
@@ -320,13 +312,14 @@ export function createJira({ L = sourceL, configPath = "jira.json", fetchImpl = 
       const days = due ? Math.round((new Date(due + "T00:00:00") - today) / 86_400_000) : null;
       const pct = total ? done / total : 0;
       // late: due date gone and not finished; risk: due soon with less than half done.
-      const warn = days == null || f.status?.statusCategory?.key === "done" ? "" : days < 0 ? "late" : days <= SOON_DAYS && pct < 0.5 ? "risk" : "";
+      const warn = days == null || f.status?.statusCategory?.key === "done" ? "" : days < 0 ? "late" : soon != null && days <= soon && pct < 0.5 ? "risk" : "";
       return { ...row(cfg, i), done, total, due, dueKind: f.duedate ? "due" : due ? "target" : "", days, warn };
     });
   }
 
-  // For QA, as the team defines it: the tickets in "Ready for QA" or "In code review" (the server then keeps those whose
-  // PRs allow it, readiness.mjs readyForQa), and what was done lately. One search.
+  // For QA, as the team defines it: the tickets in the steps of its document's Jira workflow that come before QA (code review,
+  // ready for QA; the server then keeps those whose PRs allow it, readiness.mjs readyForQa), and what was done lately. One
+  // search. Without the workflow in the document, no status is QA's: the panel doesn't guess them from their names.
   // `keys`: the linked Jira project and any other the document's epics belong to, each with its own statuses.
   async function qa(cfg, keys, scope) {
     const seen = new Map();
@@ -335,10 +328,9 @@ export function createJira({ L = sourceL, configPath = "jira.json", fetchImpl = 
       let st;
       try { st = await statuses(cfg, key); } catch (e) { if (!n) throw e; continue; }
       const flow = teamFlow(key) ? matchFlow(teamFlow(key), st) : null;
-      // With the team's workflow its own statuses, else the name says it: code review or ready for QA.
       const of = flow?.states.filter((s) => s.id && s.category !== "done" && FOR_QA.has(s.kind));
       if (!n) mine = of || null;
-      for (const s of of || st) if (/^\d{1,12}$/.test(s.id) && (of || (s.category !== "done" && FOR_QA.has(kindOf(s.name))))) seen.set(s.id, s.name);
+      for (const s of of || []) if (/^\d{1,12}$/.test(s.id)) seen.set(s.id, s.name);
     }
     const ids = [...seen.keys()];
     const recent = `(statusCategory = Done AND statusCategoryChangedDate >= -${RECENT_DAYS}d)`;
@@ -359,14 +351,15 @@ export function createJira({ L = sourceL, configPath = "jira.json", fetchImpl = 
   }
 
   // Every section on its own: one that fails shows its error and the others still load.
-  async function overview(cfg, key, { docEpics = [] } = {}) {
+  // `epicRiskDays`: the team's epic_risk_days (Targets), or null.
+  async function overview(cfg, key, { docEpics = [], epicRiskDays = null } = {}) {
     if (!JIRA_KEY_RE.test(key)) throw new Error(L("jira.invalid_jira_project_key"));
     const ids = await fieldIds(cfg);
     const part = (p) => p.then((data) => ({ data }), (e) => ({ error: short(e.message, 300) }));
     docEpics = cleanEpics(docEpics);
     // The blockers and QA are the project's too: its epics' tickets, with the statuses of every Jira project they are in.
     const away = docEpics.filter((k) => projectOf(k) !== key), scope = projectScope(key, docEpics);
-    const [b, e, q, t] = await Promise.all([part(blockers(cfg, scope, ids)), part(epics(cfg, key, ids, docEpics)), part(qa(cfg, [key, ...new Set(away.map(projectOf))], scope)), part(issueTypes(cfg, key))]);
+    const [b, e, q, t] = await Promise.all([part(blockers(cfg, scope, ids)), part(epics(cfg, key, ids, docEpics, epicRiskDays)), part(qa(cfg, [key, ...new Set(away.map(projectOf))], scope)), part(issueTypes(cfg, key))]);
     return {
       linked: key, site: cfg.site, projectUrl: `https://${cfg.site}/browse/${key}`,
       blocked: b.error ? { error: b.error, issues: [] } : { issues: b.data },
