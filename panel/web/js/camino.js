@@ -61,9 +61,9 @@ function cmKeep() { if (cm.open) sessionStorage.setItem("cmOpen", JSON.stringify
 function cmClose() { cm.open = null; cmKeep(); closeTicket(); renderCamino(); }
 
 // ---- what there is ----
-// With a sprint running, its tickets and yours; product sees the whole backlog until it says otherwise.
+// With a sprint running, only its tickets; product sees the whole backlog until it says otherwise.
 const cmOnly = () => localStorage.getItem("panelCmOnly") ?? (state.role === "pm" ? "0" : "1");
-const cmIn = (t) => cmOnly() === "0" || !cm.data.get(t.project)?.sprint || t.sprint || t.mine || !!cmChat(t);
+const cmIn = (t) => cmOnly() === "0" || !cm.data.get(t.project)?.sprint || t.sprint;
 // Projects that share a Jira project bring the same ticket once each: with a task in one of them, that is the one that counts.
 const cmTaken = (t) => !cmChat(t) && state.chats.some((c) => c.project !== t.project && jiraKeyOf(c) === t.key && cmShown().includes(c.project) && cm.data.get(c.project)?.tickets.some((x) => x.key === t.key));
 const cmTickets = (p) => (cm.data.get(p)?.tickets || []).filter((t) => !cmTaken(t));
