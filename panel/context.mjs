@@ -97,7 +97,8 @@ function block(n, indent = "") {
       const pad = (r) => [...r, ...Array(w - r.length).fill("")];
       return ["| " + pad(rows[0]).join(" | ") + " |", "|" + " --- |".repeat(w), ...rows.slice(1).map((r) => "| " + pad(r).join(" | ") + " |")].join("\n");
     }
-    case "panel": return kids(n.content).split("\n").map((l) => "> " + l).join("\n");
+    // A panel keeps its colour as a GitHub alert ("> [!NOTE]"), which the page paints and Claude reads as such.
+    case "panel": return [`[!${PANEL_ALERT[n.attrs?.panelType] || "NOTE"}]`, ...kids(n.content).split("\n")].map((l) => "> " + l).join("\n");
     case "expand":
     case "nestedExpand": return (n.attrs?.title ? `**${n.attrs.title}**\n\n` : "") + kids(n.content);
     case "mediaSingle":
@@ -108,6 +109,7 @@ function block(n, indent = "") {
     default: return n.content ? kids(n.content) : inline([n]);
   }
 }
+const PANEL_ALERT = { info: "NOTE", note: "IMPORTANT", success: "TIP", warning: "WARNING", error: "CAUTION" };
 export function adfToMarkdown(adf) {
   if (!adf || typeof adf !== "object") return "";
   return block(adf).replace(/\n{3,}/g, "\n\n").trim();

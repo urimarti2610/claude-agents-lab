@@ -2100,6 +2100,8 @@
     "pager": "Pasar de ticket",
     "n_of_m": "{n} de {m}",
     "step_n_of_m": "paso {n} de {m}",
+    "day_short": "1 día",
+    "days_short": "{n} días",
     "day_here": "1 día en este estado",
     "days_here": "{n} días en este estado",
     "back_to": "Volver a {k}",
