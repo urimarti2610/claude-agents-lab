@@ -281,11 +281,17 @@ function cmDrawNotes() {
   ]);
 }
 
+// The task's icon on a ticket opens its conversation; the rest of the row opens the ticket. The ticket also has "See the conversation".
+function cmChatIcon(c) {
+  const i = el("span", "cm-go"); i.append(statusIcon(c)); i.title = L("camino.open_chat");
+  i.onclick = (e) => { e.stopPropagation(); goPage("proyecto", { project: c.project, chat: c.id }); };
+  return i;
+}
 // One row of the list: a ticket, or a task without one.
 function cmRow(r) {
   const b = pjButton(r.k, "cm-item" + (r.needs ? " needs" : ""), [], r.go, false), text = el("span", "cm-text"), icon = el("span", "cm-icon");
   if (r.on) b.setAttribute("aria-current", "true");
-  icon.append(r.chat ? statusIcon(r.chat) : jiraTypeIcon(r.type));
+  icon.append(r.chat ? (r.key ? cmChatIcon(r.chat) : statusIcon(r.chat)) : jiraTypeIcon(r.type));
   text.append(el("span", "cm-name", r.title), el("span", "cm-why" + (r.bad ? " bad" : ""), (r.key ? r.key + " · " : "") + r.why));
   b.append(icon, text);
   if (r.key) b.append(cmtBadge("jira:" + r.key, true));
@@ -375,7 +381,7 @@ function cmDrawAll() {
         const col = el("section", "cm-col" + (c.mine ? " mine" : "")), h = el("h2", null, c.n), id = `col:${i}:${c.n}`, all = cm.more.has(id) || c.rows.length <= 21; h.append(el("span", "num", String(c.rows.length))); h.title = c.off ? L("camino.off_path_hint") : c.help; col.append(h);
         for (const r of all ? c.rows : c.rows.slice(0, 20)) {
           const b = pjButton(r.k, "cm-card" + (r.needs ? " needs" : ""), [], r.go, r.on), top = el("span", "cm-cardtop"), who = el("span", "cm-who", r.who);
-          top.append(r.chat ? statusIcon(r.chat) : jiraTypeIcon(r.type), el("span", null, r.key)); if (!cm.project) { const ic = pjIcon(r.project); ic.title = r.project; top.append(ic); }
+          top.append(r.chat ? cmChatIcon(r.chat) : jiraTypeIcon(r.type), el("span", null, r.key)); if (!cm.project) { const ic = pjIcon(r.project); ic.title = r.project; top.append(ic); }
           b.append(top, el("span", "cm-name", r.title), who);
           if (r.warn) { const x = el("span", "cm-warn"); x.append(oct("alert"), document.createTextNode(r.warn)); b.append(x); }
           if (r.needs) { const x = el("span", "cm-warn"); x.append(document.createTextNode(L("camino.claude_waits"))); b.append(x); }

@@ -1945,6 +1945,7 @@
     "gh_branches": "Branches"
   },
   "camino": {
+    "open_chat": "Open the conversation",
     "title": "The ticket's path",
     "project": "Project",
     "new_ticket": "New ticket",
@@ -2139,6 +2140,7 @@
     "task_waiting": "Claude is waiting for your answer.",
     "task_working": "Claude is working on it.",
     "task_idle": "Claude has finished. See what it did.",
+    "task_archived": "Claude worked on it. Its task is archived.",
     "see_talk": "See the conversation",
     "not_started": "Nobody has started it with Claude.",
     "yours": "It's your turn. Nobody has started it with Claude.",
