@@ -1,7 +1,14 @@
   /* the open project's tasks, the path's "Tareas" tab (todos.js): .tq- the layout, .td- its pieces */
-  .tq { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 32px; align-items: start; max-width: 1376px; }
+  .tq { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 32px; align-items: start; }
   .tq-main { display: grid; gap: 24px; min-width: 0; }
   .tq-side { display: grid; gap: 16px; position: sticky; top: 16px; min-width: 0; }
+  /* wide: the groups two abreast under the box to ask; the box, "nothing going on" and a lone group take the whole row */
+  @container cm (min-width: 1680px) {
+    .tq { grid-template-columns: minmax(0, 1fr) 360px; }
+    .tq-main { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 24px 20px; }
+    .tq-main > :not(.tq-group) { grid-column: 1 / -1; }
+    .tq-main:not(:has(.tq-group:not([hidden]) ~ .tq-group:not([hidden]))) > .tq-group { grid-column: 1 / -1; } /* only one group: the whole row */
+  }
 
   /* asking for something: the page's first thing */
   .td-ask { display: grid; border: 1px solid var(--border); border-radius: 10px; background: var(--canvas); box-shadow: 0 1px 3px color-mix(in srgb, var(--fg) 6%, transparent);
