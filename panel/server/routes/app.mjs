@@ -19,6 +19,7 @@ import { BOOT, restartSelf, runUpdate, stopSelf, update, updateCheck, version, w
 import { planUsage } from "../usage-plan.mjs";
 import { short, today } from "../util.mjs";
 import { sharedDocs } from "../workspaces.mjs";
+import { REVIEW_MODES, reviewMode } from "../../review.mjs";
 
 export const get = {
   async "/api/state"({ res }) {
@@ -31,7 +32,7 @@ export const get = {
     // Archived tasks opened from the right panel, so its rows can still link to them.
     const archivedLinks = [...chats.values()].filter((c) => c.archived && (c.sources?.length || ticketOf(c)))
       .map((c) => ({ id: c.id, title: c.title, project: c.project, repo: c.repo || "", updated: c.updated, archived: true, sources: c.sources || [], jiraKey: ticketOf(c), qa: c.qa || "", qaKind: c.qaKind || "", delivery: c.delivery }));
-    return sendJSON(res, 200, { chats: list, projects: projs, spendToday: spend[today()] || 0, spendTotal: total, chromeDefault: chromeOn({}), archivedCount, archivedLinks, jiraSite: jiraConfig()?.site || "", jiraLinks, root: tilde(DEV), rootLocked: ROOT_FROM_ENV, onboarded: !!panelConfig.onboarded, publishLang: panelConfig.publishLang || {}, qualityAutoPr: panelConfig.qualityAutoPr || {}, role: myRole(), roleSet: ROLES.has(panelConfig.role), docRole: docRole(), projectTeams: projectTeamsInfo(), suggestNearLimit: panelConfig.suggestNearLimit === true, archiveDays: panelConfig.archiveDays ?? 30, team: teamStatus(), teamBoard: teamBoard(), sharedDocs: sharedDocs(), started: BOOT, version, updatePending: update.pending ? { commits: update.pending.commits } : null });
+    return sendJSON(res, 200, { chats: list, projects: projs, spendToday: spend[today()] || 0, spendTotal: total, chromeDefault: chromeOn({}), archivedCount, archivedLinks, jiraSite: jiraConfig()?.site || "", jiraLinks, root: tilde(DEV), rootLocked: ROOT_FROM_ENV, onboarded: !!panelConfig.onboarded, publishLang: panelConfig.publishLang || {}, qualityAutoPr: panelConfig.qualityAutoPr || {}, role: myRole(), roleSet: ROLES.has(panelConfig.role), docRole: docRole(), projectTeams: projectTeamsInfo(), suggestNearLimit: panelConfig.suggestNearLimit === true, deptReview: reviewMode(panelConfig.deptReview), archiveDays: panelConfig.archiveDays ?? 30, team: teamStatus(), teamBoard: teamBoard(), sharedDocs: sharedDocs(), started: BOOT, version, updatePending: update.pending ? { commits: update.pending.commits } : null });
   },
   async "/api/usage"({ res }) {
     try {
@@ -127,6 +128,12 @@ export const post = {
       for (const c of chats.values()) { const rt = runtime.get(c.id); if (rt && c.status === "idle" && !runningNow(c).procs) rt.input.close(); }
     }
     return sendJSON(res, 200, { ok: true, nearLimit: body.nearLimit });
+  },
+  // The departments' review of a Jira task's PR (Preferences → Tareas): auto, manual or off.
+  async "/api/dept-review"({ res, body }) {
+    if (!REVIEW_MODES.includes(body.mode)) return sendJSON(res, 400, { error: L("panel.invalid_value") });
+    saveConfig({ deptReview: body.mode });
+    return sendJSON(res, 200, { ok: true, mode: body.mode });
   },
   // Who uses this panel (the select in the top bar): dev, qa, em or pm. It changes what the page puts first.
   async "/api/role"({ res, body }) {

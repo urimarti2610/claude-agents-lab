@@ -8,9 +8,9 @@ PR is merged from the panel, the issue moves to Done.
 and writes that in the PR description, leaving the decisions that aren't its own as questions. Once the PR is open and the
 task stops, the panel runs a separate, read-only reviewer (the ticket, the PRs' diff, the code around it and the project's
 shared context; `CLAUDE_PANEL_REVIEW_MODEL`, Sonnet by default) that says, per department, *agrees*, *has doubts* or
-*against*, and why. It shows under the task's PRs; each doubt comes with a question the person edits and posts on the ticket
+*against*, and why. It shows under the task's PRs and on the ticket in Camino (for Product too); each doubt comes with a question the person edits and posts on the ticket
 with one click, mentioning who has that role in the team document's Configuración (no one if it doesn't say). The panel never
-posts it alone. *Revisar otra vez* runs it again; a new PR does too.
+posts it alone. *Revisar otra vez* runs it again; a new PR does too. **Preferences → Tareas → Revisión por departamentos**: on its own once the PR is open (default), only when you ask (*Revisar*), or off (no self-review step either).
 
 [← Back to the README](../README.md) · [Agents](agents.md) · [GitHub](github.md)
 

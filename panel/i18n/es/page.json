@@ -1010,7 +1010,12 @@
     "updates_itself_when_panel_opens": "Se actualiza sola al abrir el panel, con lo último de main.",
     "version": "Versión",
     "what_every_new_task_starts": "Con qué empieza cada tarea nueva. Cada tarea puede cambiarlo después.",
-    "when_finishes_claude_suggests_next": "Al terminar, Claude propone tu siguiente mensaje. Cerca del límite de tu plan Claude Code deja de hacerlo para ahorrar; gastan muy poco. Al llegar al límite se paran siempre."
+    "when_finishes_claude_suggests_next": "Al terminar, Claude propone tu siguiente mensaje. Cerca del límite de tu plan Claude Code deja de hacerlo para ahorrar; gastan muy poco. Al llegar al límite se paran siempre.",
+    "dept_review": "Revisión por departamentos",
+    "dept_review_hint": "Al terminar una tarea de Jira: ¿estarían de acuerdo Producto, Ingeniería y QA? Cada revisión es una llamada más a Claude.",
+    "dept_review_auto": "Automática al ver el PR",
+    "dept_review_manual": "Solo cuando la pida",
+    "dept_review_off": "Apagada"
   },
   "project_tab": {
     "blocked": "Bloqueada por",
@@ -2481,6 +2486,12 @@
     "nobody": "El documento del equipo no dice quién es {d}: el comentario no menciona a nadie.",
     "asked": "Preguntado en Jira a {who}",
     "sent": "Publicado en {k}",
-    "pending": "Al ver el PR, un revisor aparte mirará el cambio como Producto, Ingeniería y QA."
+    "pending": "Al ver el PR, un revisor aparte mirará el cambio como Producto, Ingeniería y QA.",
+    "n_doubts": "{n} con dudas",
+    "all_agree": "De acuerdo",
+    "reviewing": "Revisando…",
+    "asked_none": "Ya comentado en Jira",
+    "run": "Revisar",
+    "manual": "Pídela con «Revisar»: un revisor aparte mirará el cambio como Producto, Ingeniería y QA."
   }
 }

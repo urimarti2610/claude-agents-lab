@@ -19,6 +19,7 @@ $("#pRootBtn").onclick = () => pickRoot();
 $("#pSetup").onclick = () => { $("#prefsDlg").close(); openSetup(); };
 $("#pSave").onclick = async () => {
   await saveSuggest();
+  await saveDeptReview();
   await saveArchiveDays();
   await saveProjLang();
   await saveProjQualityPr();

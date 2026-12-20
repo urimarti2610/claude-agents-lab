@@ -6,6 +6,9 @@
 
 // The departments it looks from, as the panel's roles (team.mjs): who decides what is built, who builds it, who checks it.
 export const DEPTS = ["pm", "dev", "qa"];
+// Preferences → Tareas: on its own once the PR is open (the default), only when the person asks, or off (no self-review either).
+export const REVIEW_MODES = ["auto", "manual", "off"];
+export const reviewMode = (v) => (REVIEW_MODES.includes(v) ? v : "auto");
 export const VERDICTS = ["ok", "doubt", "no"];
 const LOOK = {
   pm: "Producto (PM): ¿es lo que pide el ticket, ni más ni menos? ¿Cada valor, texto o comportamiento que el cambio deja o cambia tiene un requisito que lo respalde (ticket, criterios de aceptación, documentos del proyecto)? Si el código antiguo tenía algo que el ticket contradice o no menciona y se ha mantenido o cambiado, Producto tiene que decidir.",
