@@ -34,7 +34,7 @@ function setPage(name, project = null) {
   $("#strip").hidden = $("#projHead").hidden = name !== "proyecto";
 }
 // Draws the page on screen again. renderSide() calls it at the end, so every live change reaches it.
-function renderPages() { if (state.ready && pageNow.name) PAGES[pageNow.name](); }
+function renderPages() { if (state.ready && pageNow.name) { PAGES[pageNow.name](); if (pageNow.name === "camino") caminoScroll.check(); } }
 // Goes to a page: goPage("camino"), goPage("proyecto", { project, chat, tab }). With a chat it opens that task.
 async function goPage(name, { project, chat, tab } = {}) {
   if (name === "proyecto") {
@@ -67,6 +67,34 @@ function pageFromHash(hash) {
   else if (pageNow.name !== "camino") goPage("camino");
   return true;
 }
+// Drawn again, a page can be shorter for a moment (a part says "Cargando…" until it is read again): the browser pulls
+// what you were reading up and, with something focused there, doesn't bring it back once the page is as long as before.
+// Here it comes back, unless you scrolled, clicked or typed since. keepScroll(box) gives check(), for after drawing it,
+// and forget(), for another view.
+function keepScroll(box) {
+  let want = null, last = box.scrollTop, yours = -Infinity;
+  const fresh = () => performance.now() - yours < 800;
+  for (const ev of ["wheel", "touchmove", "pointerdown", "keydown"]) addEventListener(ev, () => { yours = performance.now(); want = null; }, { capture: true, passive: true });
+  let since = 0;
+  const check = () => {
+    const top = box.scrollTop;
+    // What was read is put back while it is being read again, not long after.
+    if (fresh() || (want != null && performance.now() - since > 15_000)) { want = null; last = top; return; }
+    // Up without you, to where the page now ends: it got shorter under you (moved by anything else, the browser knows why).
+    if (want == null && top < last - 1 && top >= box.scrollHeight - box.clientHeight - 1) { want = last; since = performance.now(); }
+    if (want == null) { last = top; return; }
+    box.scrollTop = want; last = box.scrollTop;
+    if (box.scrollTop >= want - 1) want = null; // all of it: done; else, the rest when it grows again
+  };
+  // The page drawn again, its size changed or the browser moved it: each is a chance to see it and to put it back.
+  box.addEventListener("scroll", check, { passive: true });
+  const sizes = new ResizeObserver(check);
+  for (const c of box.children) sizes.observe(c);
+  // Another view: where the last one was is nothing to go back to, even when the new one starts shorter.
+  return { check, forget: () => { want = null; last = -Infinity; } };
+}
+const caminoScroll = keepScroll($("#pageCamino"));
+
 // The role came or changed: its first page, unless something is open already or the address says another.
 let pagesRole = null;
 function applyPages() {

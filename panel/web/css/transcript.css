@@ -2,6 +2,8 @@
   #log { padding: 16px 0 24px; width: 100%; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--chat-gap, 14px); align-content: start; }
   /* Entries off screen skip layout and paint until scrolled near: a long log stays cheap to open. */
   #log > * { min-width: 0; content-visibility: auto; contain-intrinsic-size: auto 80px; }
+  /* Drawn whole for one frame (measureLog, log.js): each entry keeps its real height instead of the 80px guess. */
+  #log.measure > * { content-visibility: visible; }
   .sidebar { background: var(--canvas); }
   .olderBtn { display: block; margin: 4px auto 12px; }
   .daysep { display: flex; align-items: center; gap: 12px; color: var(--fg-muted); font-size: 12px; margin: 4px 0; }

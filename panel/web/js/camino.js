@@ -189,6 +189,9 @@ function renderCamino() {
   // With only one project there is nothing to choose: it is the one open.
   if (!cm.project && state.projects.length === 1) cmPick(state.projects[0].name);
   cmDrawStrip();
+  // Another project, tab or ticket: where the last one was read is not kept for it (pages.js).
+  const view = JSON.stringify([cm.project, cm.tab, cm.open?.key]);
+  if (cm.view !== view) { cm.view = view; caminoScroll.forget(); }
   // No project open: the page to choose one (landing.js).
   const landing = !cm.project;
   $("#cmLanding").hidden = !landing; $("#cmHead").hidden = $("#cmNotes").hidden = landing;
