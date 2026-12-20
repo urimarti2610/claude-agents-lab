@@ -195,12 +195,25 @@ function renderLog(scroll, changed) {
     // The server's count includes the queued ones, which only count once they leave the queue.
     logCtx.hiddenMsgs = Math.max(0, (current.msgCount || 0) - logCtx.msgs - current.log.filter((e) => e.t === "user" && e.queued).length);
     if (!current.log.length) { const b = el("div", "blank"); b.append(el("p", null, L("chat.write_below_what_want_claude"))); box.append(b); }
+    measureLog();
   }
   $("#cntConv").textContent = logCtx.msgs + logCtx.hiddenMsgs;
   if (scroll) follow = true;
   if (follow) toEnd();
   updToBottom();
 }
+// Entries off screen wait at a guessed 80px until first drawn (transcript.css). Scrolling up, each one that then took its
+// real height moved the conversation under the reader. Drawn whole for one frame, every entry keeps its own height.
+let measureFrame = 0;
+function measureLog() {
+  const box = $("#log");
+  cancelAnimationFrame(measureFrame); box.classList.add("measure");
+  // Heights are kept when the frame is drawn, so the class stays for one whole frame.
+  measureFrame = requestAnimationFrame(() => { measureFrame = requestAnimationFrame(() => box.classList.remove("measure")); });
+}
+// Narrower or wider, the text wraps anew and the kept heights no longer hold.
+let logWidth = 0;
+new ResizeObserver(([e]) => { const w = Math.round(e.contentRect.width); if (w && logWidth && w !== logWidth && current) measureLog(); logWidth = w; }).observe($("#log"));
 // Streamed events for the open task are painted at most once per frame.
 let paintQueued = false;
 const changedRows = new Set();
