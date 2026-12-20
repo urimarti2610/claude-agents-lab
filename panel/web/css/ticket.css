@@ -165,7 +165,7 @@
   }
 
   /* ---- «Contexto y normas» ---- */
-  .tk-return { position: sticky; top: 0; z-index: 2; max-width: 1376px; padding: 10px 0; background: var(--canvas); }
+  .tk-return { position: sticky; top: var(--cm-stick, 0px); z-index: 2; max-width: 1376px; padding: 10px 0; background: var(--canvas); }
   .tk-cols { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 40px 72px; max-width: 1376px; } /* starts where its project select does */
   .tk-cols > div { min-width: 0; }
   .tk-cols h2 { font-size: 18px; line-height: 1.35; font-weight: 600; text-wrap: balance; }
