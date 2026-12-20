@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { textToAdf } from "./comments.mjs";
-import { DEPTS, parseReview, peopleFor, reviewFor, reviewPrompt } from "./review.mjs";
+import { DEPTS, parseReview, peopleFor, reviewFor, reviewMode, reviewPrompt } from "./review.mjs";
 
 test("the prompt carries the ticket, each PR's diff and where the requirements are", () => {
   const p = reviewPrompt({ key: "AB-1", ticket: "Mostrar siempre 5 imágenes", prs: [{ repo: "o/r", number: 7, title: "AB-1: imágenes", body: "Refactor", diff: "-const MAX = 4\n+const MAX_IMAGES = 4" }], contextDir: "/ctx", lang: "español" });
@@ -38,4 +38,11 @@ test("a Jira comment can mention several people", () => {
   assert.deepEqual(first.filter((n) => n.type === "mention").map((n) => n.attrs.id), ["a1", "e2"]);
   assert.equal(first.at(-1).text, "¿4 o 5?");
   assert.equal(textToAdf("hola", { id: "a1", name: "Ana" }).content[0].content[0].type, "mention"); // one, as before
+});
+
+test("the review is on its own unless Preferences says otherwise", () => {
+  assert.equal(reviewMode(undefined), "auto");
+  assert.equal(reviewMode("manual"), "manual");
+  assert.equal(reviewMode("off"), "off");
+  assert.equal(reviewMode("nope"), "auto");
 });

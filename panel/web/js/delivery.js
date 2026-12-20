@@ -27,7 +27,7 @@ function renderDelivery() {
     else if (acted || t.status) rows.push(row("", "issue-opened", key(), text(L("delivery.s", { s: t.status }) + (to && to !== t.status && t.plan.by !== "panel" ? ` · ${L("delivery.t", { t: to })} ${mover(t.plan)}` : ""))));
     else if (t.plan) rows.push(row("", "issue-opened", key(), text(to ? `→ ${to} · ${mover(t.plan)}` : L("delivery.stays_progress_until_pr_merged"))));
   }
-  const rv = t && !t.plan?.qa && prs.some((p) => p.state === "open" || p.state === "draft") ? reviewRows(d.review, row, text, { id: current.id, key: jiraKeyOf(current) }) : [];
+  const rv = t && !t.plan?.qa && (state.deptReview !== "off" || d.review) && prs.some((p) => p.state === "open" || p.state === "draft") ? reviewRows(d.review, row, text, { id: current.id, key: jiraKeyOf(current) }) : [];
   box.classList.toggle("rv", !!rv.length);
   box.classList.toggle("done", !!prs.length && !d.review?.depts?.some((x) => x.verdict !== "ok"));
   const head = el("div", "dvhead", prs.length ? L(prs.length === 1 ? "delivery.created_1_pr" : "delivery.created_n_prs", { n: prs.length }) : L("delivery.when_done"));
@@ -47,11 +47,11 @@ const RV_VERDICT = { ok: "review.ok", doubt: "review.doubt", no: "review.no" }, 
 // Also on the ticket in Camino (ticket.js), where its <summary> carries the title: `bare` leaves it out.
 function reviewRows(r, row, text, { id, key, bare = false }) {
   const head = el("div", "dvhead", bare ? "" : L("review.title"));
-  const again = el("button", "linkbtn dvsee", L("review.again")); again.type = "button";
+  const again = el("button", "linkbtn dvsee", L(r ? "review.again" : "review.run")); again.type = "button";
   again.disabled = r?.state === "running";
   again.onclick = async () => { again.disabled = true; try { await api(`/api/chats/${id}/review`, {}); } catch (e) { toast(e.message, 6000, "error"); again.disabled = false; } };
-  if (r?.state !== "running") head.append(again);
-  if (!r) return [head, row("wrap", "info", text(L("review.pending")))];
+  if (r?.state !== "running" && state.deptReview !== "off") head.append(again);
+  if (!r) return [head, row("wrap", "info", text(L(state.deptReview === "manual" ? "review.manual" : "review.pending")))];
   if (r.state === "running") return [head, row("wrap", "sync", text(L("review.running")))];
   if (r.state === "error") return [head, row("bad wrap", "alert", text(L("review.error_e", { e: r.error })))];
   const out = [head];

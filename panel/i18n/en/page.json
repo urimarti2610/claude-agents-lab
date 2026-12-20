@@ -1010,7 +1010,12 @@
     "updates_itself_when_panel_opens": "It updates itself when the panel opens, with the latest from main.",
     "version": "Version",
     "what_every_new_task_starts": "What every new task starts with. Each task can change it later.",
-    "when_finishes_claude_suggests_next": "When it finishes, Claude suggests your next message. Near your plan's limit Claude Code stops doing it to save; they cost very little. At the limit they always stop."
+    "when_finishes_claude_suggests_next": "When it finishes, Claude suggests your next message. Near your plan's limit Claude Code stops doing it to save; they cost very little. At the limit they always stop.",
+    "dept_review": "Department review",
+    "dept_review_hint": "When a Jira task finishes: would Product, Engineering and QA agree? Each review is one more Claude call.",
+    "dept_review_auto": "On its own once the PR is open",
+    "dept_review_manual": "Only when I ask",
+    "dept_review_off": "Off"
   },
   "project_tab": {
     "blocked": "Blocked by",
@@ -2485,6 +2490,8 @@
     "n_doubts": "{n} with doubts",
     "all_agree": "Agreed",
     "reviewing": "Reviewing…",
-    "asked_none": "Already commented in Jira"
+    "asked_none": "Already commented in Jira",
+    "run": "Review",
+    "manual": "Ask for it with «Review»: a separate reviewer will look at the change as Product, Engineering and QA."
   }
 }

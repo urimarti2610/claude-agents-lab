@@ -188,7 +188,7 @@ function renderTicket(box, ticket, data) {
   const v = { project, ticket, data, info, holds, id, doc: flowMem.get(project)?.data?.doc || null, quality: quality.map(({ name, kind, run, state: s }) => ({ name, kind, run, state: s })),
     tasks: tasks.map((c) => ({ id: c.id, title: c.title, status: c.status, qa: !!c.qa || / · QA · /.test(c.title || ""), on: current?.id === c.id })),
     archived: tasks.length ? "" : tkArchived(project, ticket.key)?.id || "", review: tkReviewOf(tasks) };
-  const sig = JSON.stringify([v.ticket, data.states, data.mine, data.flow, data.error, info?.docs?.length, info?.skills?.length, info?.hasDoc, info?.instructions?.length, holds, id, v.doc, v.quality, v.tasks, v.archived, v.review, tkReviewOpen.get(ticket.key),
+  const sig = JSON.stringify([v.ticket, data.states, data.mine, data.flow, data.error, info?.docs?.length, info?.skills?.length, info?.hasDoc, info?.instructions?.length, holds, id, v.doc, v.quality, v.tasks, v.archived, v.review, state.deptReview, tkReviewOpen.get(ticket.key),
     tkPrMem.get(`${project}|${ticket.key}`)?.t || 0, tkDescMem.get(`${project}|${ticket.key}`)?.t || 0,
     // The Definition of Done: open or not, and when it came (ticket-dod.js), so it shows once it arrives.
     tkDodOpen.has(ticket.key), tkDodData.get(ticket.key)?.t || 0, !!tkDodData.get(ticket.key)?.loading, tkRecordOpen.has(ticket.key), !!cxInfo.get(project)?.error, tkWide.matches, tkBeside(), tkFocus, tkMoving, tkPast.has(ticket.key), tkDescMore.has(ticket.key), state.role, data.tickets.map((t) => t.key).join()]);
@@ -414,7 +414,7 @@ document.addEventListener("keydown", (e) => {
 const tkReviewOpen = new Map(); // KEY -> open, once you toggled it
 function tkReviewOf(tasks) {
   const c = tasks.find((x) => !x.qa && x.delivery?.prs?.some((p) => p.state === "open" || p.state === "draft") && x.delivery?.ticket && !x.delivery.ticket.plan?.qa);
-  return c ? { id: c.id, review: c.delivery.review || null } : null;
+  return c && (state.deptReview !== "off" || c.delivery.review) ? { id: c.id, review: c.delivery.review || null } : null;
 }
 function tkReview({ ticket, review: { id, review: r } }) {
   const d = el("details", "tk-desc tk-review"), s = el("summary"), doubts = (r?.depts || []).filter((x) => x.verdict !== "ok").length;

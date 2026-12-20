@@ -2,7 +2,7 @@ $("#spendBtn").onclick = () => { $("#spendDlg").showModal(); loadSpend(); };
 $("#spendDays").onchange = loadSpend;
 $("#prefsBtn").onclick = () => {
   if (!$("#pMode").options.length) for (const [v, label, help] of MODES) { const o = el("option", null, label); o.value = v; o.title = help; $("#pMode").append(o); }
-  fillModels($("#pModel"), prefs.model); fillEfforts($("#pEffort"), prefs.model, prefs.effort); fillAuto($("#pAuto"), prefs.autoModel); $("#pAutoAccept").value = prefs.autoAccept ? "auto" : "ask"; $("#pSuggest").value = state.suggestNearLimit ? "on" : "off";
+  fillModels($("#pModel"), prefs.model); fillEfforts($("#pEffort"), prefs.model, prefs.effort); fillAuto($("#pAuto"), prefs.autoModel); $("#pAutoAccept").value = prefs.autoAccept ? "auto" : "ask"; $("#pSuggest").value = state.suggestNearLimit ? "on" : "off"; $("#pDeptReview").value = state.deptReview || "auto";
   for (const o of $("#pArchiveDays").options) if (o.value !== "0") o.textContent = L("preferences.after_n_days", { n: o.value });
   $("#pArchiveDays").value = String(state.archiveDays);
   $("#pLang").value = LANG; $("#pMode").value = prefs.mode; $("#pWorktree").value = prefs.worktree; $("#pMerge").value = prefs.merge; $("#pMascot").value = prefs.mascot === false ? "off" : "on";
