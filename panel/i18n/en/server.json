@@ -619,6 +619,7 @@
     "log_asked": "Question to {d} posted on {k} (mentions {who}).",
     "dept_pm": "Product",
     "dept_dev": "Engineering",
-    "dept_qa": "QA"
+    "dept_qa": "QA",
+    "turned_off": "The department review is off in Preferences → Tasks."
   }
 }

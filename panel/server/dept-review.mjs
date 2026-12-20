@@ -5,7 +5,8 @@
 import fs from "node:fs";
 import { query } from "@anthropic-ai/claude-agent-sdk";
 import { textToAdf } from "../comments.mjs";
-import { DEPTS, parseReview, peopleFor, reviewFor, reviewPrompt } from "../review.mjs";
+import { DEPTS, parseReview, peopleFor, reviewFor, reviewMode, reviewPrompt } from "../review.mjs";
+import { panelConfig } from "./config.mjs";
 import { save, summary, touch } from "./chats.mjs";
 import { broadcast } from "./events.mjs";
 import { gh, ghJSON } from "./gh.mjs";
@@ -27,12 +28,14 @@ const changed = (chat) => { save(chat); broadcast({ type: "chat", chat: summary(
 /** On its own, once per set of open PRs: when the task has stopped and its PRs are there. */
 export function maybeReview(chat) {
   const d = chat.delivery, sig = reviewFor(d?.prs);
+  if (reviewMode(panelConfig.deptReview) !== "auto") return;
   if (!sig || !ticketTask(chat) || chat.archived || chat.status !== "idle" || !jiraConfig()) return;
   if (d.review?.for === sig || running.has(chat.id)) return;
   runReview(chat).catch(() => {});
 }
 
 export async function runReview(chat) {
+  if (reviewMode(panelConfig.deptReview) === "off") throw new Error(L("review.turned_off"));
   if (!ticketTask(chat)) throw new Error(L("review.not_a_ticket_task"));
   const cfg = jiraConfig();
   if (!cfg) throw new Error(L("common.jira_not_set_up"));

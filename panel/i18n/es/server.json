@@ -619,6 +619,7 @@
     "log_asked": "Pregunta a {d} publicada en {k} (menciona a {who}).",
     "dept_pm": "Producto",
     "dept_dev": "Ingeniería",
-    "dept_qa": "QA"
+    "dept_qa": "QA",
+    "turned_off": "La revisión por departamentos está apagada en Preferencias → Tareas."
   }
 }

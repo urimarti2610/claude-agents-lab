@@ -144,7 +144,9 @@ async function giveToClaude(i, btn, pending) {
   // From an open folder with no task: in a workspace, the repo the GitHub tab shows.
   const repo = cur.pseudo ? (ws ? ghRepoName : "") : cur.repo || "";
   const isRepo = cur.pseudo ? !ws || !!repo : cur.isRepo !== false;
-  const text = L("jira_flow.work_key_sum_url_1", { key: i.key, sum: i.summary, url: i.url || "" })
+  // Without the departments' review (Preferences → Tareas), the self-review step (2b) goes too.
+  const ask = L("jira_flow.work_key_sum_url_1", { key: i.key, sum: i.summary, url: i.url || "" });
+  const text = (state.deptReview === "off" ? ask.replace(/\n2b\. [^\n]*/, "") : ask)
     + (flowStep(project, i.status) ? "\n" + (teamFlowSkill(project) ? L("jira_flow.4_dont_move_ticket_jira", { k: teamFlowSkill(project) }) : L("jira_flow.4_dont_move_ticket_jira_each")) : "\n" + L("jira_flow.4_dont_move_ticket_jira_2"))
     + (review?.to && review.by === "panel" ? " " + L("jira_flow.when_finish_panel_moves_t", { t: review.to }) : "")
     + "\n" + L("jira_flow.5_when_finish_tell_me");

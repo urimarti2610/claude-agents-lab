@@ -36,6 +36,12 @@ async function saveSuggest() {
   try { await api("/api/suggestions", { nearLimit: on }); state.suggestNearLimit = on; renderSuggest(); }
   catch (e) { toast(e.message, 6000, "error"); }
 }
+async function saveDeptReview() {
+  const mode = $("#pDeptReview").value;
+  if (mode === (state.deptReview || "auto")) return;
+  try { await api("/api/dept-review", { mode }); state.deptReview = mode; if (current) renderDelivery(); renderPages(); }
+  catch (e) { toast(e.message, 6000, "error"); }
+}
 // Empty: back to whatever the team's document says.
 async function saveRole(role) {
   const sel = $("#roleSel"); sel.disabled = true;

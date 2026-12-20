@@ -66,6 +66,12 @@
                 <option value="merge">Merge commit</option>
                 <option value="rebase">Rebase and merge</option>
               </select></div></div>
+            <div class="prow"><div class="plbl"><label for="pDeptReview">{{preferences.dept_review}}</label><small>{{preferences.dept_review_hint}}</small></div>
+              <div class="pctl"><select id="pDeptReview" class="input">
+                <option value="auto">{{preferences.dept_review_auto}}</option>
+                <option value="manual">{{preferences.dept_review_manual}}</option>
+                <option value="off">{{preferences.dept_review_off}}</option>
+              </select></div></div>
           </div>
         </section>
         <section role="tabpanel" id="ppProjects" aria-labelledby="ptProjects" hidden>
