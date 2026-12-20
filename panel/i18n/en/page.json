@@ -2062,7 +2062,9 @@
     "links": "Project links",
     "jira_project_k": "{k} project in Jira",
     "team_doc_sub": "Team document: flow and rules",
-    "no_links": "No links yet: link the project document."
+    "no_links": "No links yet: link the project document.",
+    "see_all_n": "See all {n}",
+    "github_fine": "Nothing pending on GitHub"
   },
   "ticket": {
     "prs_title": "PRs on GitHub",
