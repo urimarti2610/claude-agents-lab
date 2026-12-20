@@ -11,6 +11,7 @@ import { toolPrefs, usageCache } from "./caches.mjs";
 import { chats, chromeOn, runtime, save, setEntry, summary, touch } from "./chats.mjs";
 import { EVIDENCE, IDLE_CLOSE_MS, UPLOADS, panelConfig } from "./config.mjs";
 import { handOver, notePrCall, notePrResults, planQa } from "./delivery-flow.mjs";
+import { maybeReview } from "./dept-review.mjs";
 import { broadcast } from "./events.mjs";
 import { hooks } from "./hooks.mjs";
 import { L } from "./i18n.mjs";
@@ -71,7 +72,7 @@ function makeInput() {
 }
 
 export function armIdle(chat) {
-  if (chat.status === "idle") { handOver(chat, { move: true }); planQa(chat); }
+  if (chat.status === "idle") { handOver(chat, { move: true }).then(() => maybeReview(chat)); planQa(chat); }
   const rt = runtime.get(chat.id);
   if (!rt) return;
   clearTimeout(rt.idleTimer);

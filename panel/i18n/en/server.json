@@ -608,5 +608,17 @@
     "no_ready_sprint": "I can't find the sprint “{s}” (the ready_sprint row of the Targets table in the team's document) among the board's future sprints.",
     "no_jira_project": "Link a Jira project to measure it.",
     "no_ready_sprint_target": "The team's document doesn't say which sprint is its Ready one. Add a ready_sprint row, with that sprint's name, to the Targets table."
+  },
+  "review": {
+    "not_a_ticket_task": "Only a Jira ticket's tasks are reviewed.",
+    "no_open_pr": "The task has no open PR to review.",
+    "failed": "The review did not finish",
+    "not_found": "There is no review from that department.",
+    "log_doubts": "Department review: {n} with doubts or against. Look at it before taking the PR as good.",
+    "log_ok": "Department review: Product, Engineering and QA would agree.",
+    "log_asked": "Question to {d} posted on {k} (mentions {who}).",
+    "dept_pm": "Product",
+    "dept_dev": "Engineering",
+    "dept_qa": "QA"
   }
 }

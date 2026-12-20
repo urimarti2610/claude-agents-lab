@@ -43,10 +43,11 @@ export function jiraItem(issue, { me, site, readAt, project = "", now = Date.now
     last: last && { author: last.author, at: last.at, text: excerpt(last.body) },
   };
 }
-// A reply as an Atlassian document: paragraphs, line breaks and, first, a mention of who it answers.
+// A reply as an Atlassian document: paragraphs, line breaks and, first, a mention of who it answers (one, or several).
 export function textToAdf(text, mention) {
   const paras = String(text || "").trim().slice(0, BODY_MAX).split(/\n{2,}/).map((p) => ({ type: "paragraph", content: p.split("\n").flatMap((l, i) => [...(i ? [{ type: "hardBreak" }] : []), ...(l ? [{ type: "text", text: l }] : [])]) }));
-  if (mention?.id && ACCOUNT_RE.test(mention.id) && paras[0]) paras[0].content.unshift({ type: "mention", attrs: { id: mention.id, text: "@" + String(mention.name || "").slice(0, 80) } }, { type: "text", text: " " });
+  const who = (Array.isArray(mention) ? mention : [mention]).filter((m) => m?.id && ACCOUNT_RE.test(m.id)).slice(0, 10);
+  if (who.length && paras[0]) paras[0].content.unshift(...who.flatMap((m) => [{ type: "mention", attrs: { id: m.id, text: "@" + String(m.name || "").slice(0, 80) } }, { type: "text", text: " " }]));
   return { type: "doc", version: 1, content: paras };
 }
 

@@ -608,5 +608,17 @@
     "no_ready_sprint": "No encuentro el sprint «{s}» (la fila ready_sprint de la tabla Targets del documento del equipo) entre los sprints futuros del tablero.",
     "no_jira_project": "Vincula un proyecto de Jira para medirlo.",
     "no_ready_sprint_target": "El documento del equipo no dice cuál es su sprint del Ready. Añade una fila ready_sprint, con el nombre de ese sprint, a la tabla Targets."
+  },
+  "review": {
+    "not_a_ticket_task": "Solo se revisan las tareas de un ticket de Jira.",
+    "no_open_pr": "La tarea no tiene ningún PR abierto que revisar.",
+    "failed": "La revisión no ha terminado",
+    "not_found": "No hay revisión de ese departamento.",
+    "log_doubts": "Revisión por departamentos: {n} con dudas o en contra. Míralo antes de dar el PR por bueno.",
+    "log_ok": "Revisión por departamentos: Producto, Ingeniería y QA estarían de acuerdo.",
+    "log_asked": "Pregunta a {d} publicada en {k} (menciona a {who}).",
+    "dept_pm": "Producto",
+    "dept_dev": "Ingeniería",
+    "dept_qa": "QA"
   }
 }

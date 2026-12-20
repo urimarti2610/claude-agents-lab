@@ -62,6 +62,16 @@ export const TASKS = [
     questions: [{ header: "Dirección", question: "¿La dirección de facturación se pide siempre o solo si es distinta?", multiSelect: false, options: [{ label: "Solo si es distinta", description: "Una casilla la muestra. Menos campos para casi todos." }, { label: "Siempre", description: "Las dos a la vista en el mismo paso." }] }] },
   { project: "cafe", title: "Filtro de cafés por tueste", jiraKey: "CAF-30", hours: 0.05, ask: "Añade un filtro por tueste a la lista de cafés.", act: "slow", say: "Estoy arreglando el test que falla en el filtro." },
   { project: "academia", title: "ENG-9 · Recordar la última lección", jiraKey: "ENG-9", hours: 0.02, ask: "Al volver, abre la última lección que se estaba viendo.", act: "slow", say: "Guardo la lección en el perfil y escribo los tests." },
+  // Finished, with its PR open and the departments' review: Product has a question (the old code's 4 stayed).
+  { project: "cafe", title: "CAF-34 · La galería del café muestra siempre 5 fotos", jiraKey: "CAF-34", hours: 0.5, ask: "Trabaja en CAF-34.", reply: "PR abierto: https://github.com/acme/cafe-web/pull/44",
+    delivery: { prs: [{ url: "https://github.com/acme/cafe-web/pull/44", repo: "acme/cafe-web", number: 44, title: "CAF-34: galería de fotos", state: "open" }],
+      ticket: { key: "CAF-34", status: "In code review", acted: ["https://github.com/acme/cafe-web/pull/44"] },
+      review: { state: "done", for: "https://github.com/acme/cafe-web/pull/44", at: Date.now(), summary: "El refactor está bien, pero el ticket pide 5 fotos y el cambio sigue mostrando 4: falta que Producto decida.",
+        depts: [
+          { role: "pm", verdict: "doubt", why: "El ticket dice «5 imágenes siempre»; Gallery.tsx mantiene MAX_IMAGES = 4 del código antiguo. No hay requisito en los documentos del proyecto que diga 4.", ask: "En CAF-34 se pide que la galería muestre siempre 5 fotos, pero el código anterior limitaba a 4 y el cambio lo mantiene (MAX_IMAGES = 4). ¿Son 5 o 4? Si son 5, ¿qué se muestra cuando un café tiene menos?", people: ["Lucía Gómez"] },
+          { role: "dev", verdict: "ok", why: "El refactor de Gallery a un hook es correcto y no cambia a quién lo usa.", ask: "", people: [] },
+          { role: "qa", verdict: "doubt", why: "No hay test para un café con menos de 5 fotos.", ask: "¿Qué debe verse con un café que tiene 2 fotos? Falta ese caso en los tests.", people: [] },
+        ] } } },
   { project: "recetas", title: "Receta de lentejas con verduras", hours: 26, ask: "Escribe la receta de lentejas con verduras para cuatro.", reply: "La receta está publicada, con los pasos y la lista de la compra." },
   { project: "recetas", title: "Arreglar las fotos que tardan en cargar", hours: 80, ask: "Las fotos tardan mucho en el móvil.", reply: "Ahora pesan un 70 % menos." },
   { project: "yoga", title: "Horario de enero", hours: 50, archived: true, ask: "Actualiza el horario de enero.", reply: "El horario de enero ya está en la web." },
@@ -78,6 +88,7 @@ export const JIRA = {
     t("CAF-28", "Pedidos con dos direcciones", "In progress", "Marta", { type: "Story", days: 2 }),
     t("CAF-29", "Pagar con el móvil", "In progress", "Nadia", { type: "Story", days: 5, flagged: true }),
     t("CAF-30", "Filtro de cafés por tueste", "In code review", "Marta", { days: 4 }),
+    t("CAF-34", "La galería del café muestra siempre 5 fotos", "In code review", "Marta", { days: 1 }),
     t("CAF-24", "Error al cambiar la dirección de envío", "Ready for QA", "Iván", { type: "Bug" }),
     t("CAF-25", "Exportar pedidos a CSV", "In QA", "Marta"),
     t("CAF-22", "La web se cierra al girar el móvil", "Ready for deployment", "Leo", { type: "Bug" }),
@@ -97,6 +108,7 @@ const TEAM = `# Cómo trabajamos
 - Idioma: español
 - Aviso de listo para QA: «listo para QA», «para probar»
 - Título de las PR: empieza por la clave de Jira
+- Lucía Gómez: PM
 
 ### Objetivos
 | Clave | Valor | Fuente |

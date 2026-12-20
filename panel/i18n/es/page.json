@@ -711,7 +711,7 @@
     "t_skips_s": "«{t}» se salta: {s}.",
     "team_hasnt_defined_what_each": "Tu equipo aún no ha definido qué significa cada estado ni quién lo mueve.",
     "when_finish_panel_moves_t": "Cuando termines, el panel lo pasa a «{t}» al ver tu PR.",
-    "work_key_sum_url_1": "Trabaja en {key}: \"{sum}\". {url}\n1. Lee la incidencia en Jira, resume qué pide y propón un plan antes de tocar código.\n2. Cuando esté hecho y probado: commit, push de esta rama y abre un PR con `gh pr create` con el título \"{key}: {sum}\" y en la descripción el enlace a la incidencia y cómo lo has probado.\n3. No hagas merge: lo hago yo desde el panel.",
+    "work_key_sum_url_1": "Trabaja en {key}: \"{sum}\". {url}\n1. Lee la incidencia en Jira, resume qué pide y propón un plan antes de tocar código.\n2. Cuando esté hecho y probado: commit, push de esta rama y abre un PR con `gh pr create` con el título \"{key}: {sum}\" y en la descripción el enlace a la incidencia y cómo lo has probado.\n2b. Antes de abrir el PR, revisa el cambio con ojo crítico como lo harían Producto, Ingeniería y QA: ¿es lo que pide el ticket, ni más ni menos? ¿Algún valor, límite, texto o comportamiento del código antiguo que se mantiene o cambia sin que el ticket ni los documentos del proyecto lo respalden? ¿El refactor es necesario y correcto? ¿Se cumple cada criterio de aceptación? Pon en la descripción del PR un apartado «Revisión por departamentos» con lo que diría cada uno y, sobre todo, las decisiones que no te tocan a ti (por ejemplo, un requisito que no encuentras): no las decidas, déjalas como pregunta para quien corresponda.\n3. No hagas merge: lo hago yo desde el panel.",
     "x_assigned": "{x} asignada a ti",
     "x_new_agent": "{x}: agente nuevo",
     "x_new_agent_branch_b": "{x}: agente nuevo en su rama {b}",
@@ -2463,5 +2463,24 @@
     "not_defined": "El documento del equipo no tiene una Definition of Done, así que el panel no comprueba nada. Añade un apartado «Definition of Done» con un punto por línea y el panel comprobará los que pueda (PR mergeada, revisada, verificado en un entorno, tests, bugs abiertos…).",
     "verified_by": "Verificado en {e} por {a} el {d}",
     "record_rules": "Lo marcado POR RELLENAR lo pone una persona; un plan de vuelta atrás nunca lo escribe el panel."
+  },
+  "review": {
+    "title": "¿Estarían de acuerdo los departamentos?",
+    "running": "Un revisor aparte está leyendo el ticket, el cambio y el contexto del proyecto…",
+    "error_e": "La revisión ha fallado: {e}",
+    "again": "Revisar otra vez",
+    "dept_pm": "Producto",
+    "dept_dev": "Ingeniería",
+    "dept_qa": "QA",
+    "ok": "de acuerdo",
+    "doubt": "tiene dudas",
+    "no": "en contra",
+    "ask_d": "Preguntar a {d} en Jira",
+    "comment": "Comentar en Jira",
+    "mentions": "Menciona a {who} (documento del equipo).",
+    "nobody": "El documento del equipo no dice quién es {d}: el comentario no menciona a nadie.",
+    "asked": "Preguntado en Jira a {who}",
+    "sent": "Publicado en {k}",
+    "pending": "Al ver el PR, un revisor aparte mirará el cambio como Producto, Ingeniería y QA."
   }
 }

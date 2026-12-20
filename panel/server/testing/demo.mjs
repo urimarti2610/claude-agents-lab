@@ -62,7 +62,7 @@ TASKS.filter((t) => !t.act).forEach((t, i) => {
   const ts = Date.now() - t.hours * 3_600_000, id = `00000000-0000-4000-8000-00000000000${i}`;
   write(path.join(DATA, "chats", id + ".json"), { id, project: t.project, cwd: path.join(DEV, t.project), title: t.title, titleManual: true, mode: "default", created: ts - 900_000, updated: ts, status: "idle", activity: "",
     costUsd: 0.2, turns: 1, asks: [{ ts: ts - 900_000, text: t.ask }], pending: null, archived: !!t.archived, sdkSessionId: null, lastReply: t.reply,
-    log: [{ t: "user", ts: ts - 900_000, text: t.ask }, { t: "claude", ts: ts - 1000, text: t.reply }] });
+    log: [{ t: "user", ts: ts - 900_000, text: t.ask }, { t: "claude", ts: ts - 1000, text: t.reply }], ...(t.jiraKey && { jiraKey: t.jiraKey }), ...(t.delivery && { delivery: t.delivery }) });
 });
 
 for (const sig of ["SIGINT", "SIGTERM"]) process.once(sig, () => setTimeout(() => process.exit(0), 50));
