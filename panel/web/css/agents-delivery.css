@@ -22,28 +22,28 @@
   #delivery { border: 1px solid var(--border); border-radius: 10px; background: var(--canvas-subtle); padding: 6px 10px; display: grid; gap: 2px; font-size: 13px; max-height: 168px; overflow-y: auto; }
   #delivery[hidden] { display: none; }
   #delivery.done { border-color: var(--success); }
-  #delivery .dvhead { font-size: 12px; font-weight: 600; color: var(--fg-muted); }
-  #delivery .dvhead:has(.dvsee) { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
-  #delivery .dvsee { margin-left: auto; font-size: 12px; font-weight: 500; }
-  #delivery .dvrow { display: flex; align-items: center; gap: 6px; min-width: 0; line-height: 22px; }
-  #delivery .dvrow > .oct { width: 14px; height: 14px; flex: none; color: var(--fg-muted); }
-  #delivery .dvrow.ok > .oct { color: var(--success); }
-  #delivery .dvrow.bad > .oct { color: var(--danger); }
+  :is(#delivery, .rvbox) .dvhead { font-size: 12px; font-weight: 600; color: var(--fg-muted); }
+  :is(#delivery, .rvbox) .dvhead:has(.dvsee) { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+  :is(#delivery, .rvbox) .dvsee { margin-left: auto; font-size: 12px; font-weight: 500; }
+  :is(#delivery, .rvbox) .dvrow { display: flex; align-items: center; gap: 6px; min-width: 0; line-height: 22px; }
+  :is(#delivery, .rvbox) .dvrow > .oct { width: 14px; height: 14px; flex: none; color: var(--fg-muted); }
+  :is(#delivery, .rvbox) .dvrow.ok > .oct { color: var(--success); }
+  :is(#delivery, .rvbox) .dvrow.bad > .oct { color: var(--danger); }
   #delivery .dvrow.merged > .oct { color: var(--done); }
-  #delivery .dvrow a { color: var(--accent); flex: none; }
-  #delivery .dvtext { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #delivery .dvrow.wrap { align-items: flex-start; }
-  #delivery .dvrow.wrap > .oct { margin-top: 4px; }
-  #delivery .dvrow.wrap .dvtext { white-space: normal; overflow-wrap: anywhere; }
+  :is(#delivery, .rvbox) .dvrow a { color: var(--accent); flex: none; }
+  :is(#delivery, .rvbox) .dvtext { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  :is(#delivery, .rvbox) .dvrow.wrap { align-items: flex-start; }
+  :is(#delivery, .rvbox) .dvrow.wrap > .oct { margin-top: 4px; }
+  :is(#delivery, .rvbox) .dvrow.wrap .dvtext { white-space: normal; overflow-wrap: anywhere; }
   #delivery .dvacts { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 0 6px; margin-bottom: -6px; position: sticky; bottom: -6px; background: var(--canvas-subtle); } /* in sight with many steps */
   #delivery .dvacts .btn { max-width: 100%; white-space: normal; text-align: left; }
   #delivery.rv { max-height: min(50vh, 420px); }
-  #delivery .rvask { margin: 0 0 4px 20px; }
-  #delivery .rvask > summary { cursor: pointer; color: var(--accent); font-size: 12px; line-height: 22px; }
-  #delivery .rvask[open] { display: grid; gap: 6px; padding-bottom: 6px; }
-  #delivery .rvask[open] > .btn { justify-self: start; }
-  #delivery .rvtext { width: 100%; box-sizing: border-box; font: inherit; font-size: 13px; color: var(--fg); background: var(--canvas); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; resize: vertical; }
-  #delivery .rvnote { font-size: 12px; color: var(--fg-muted); }
+  :is(#delivery, .rvbox) .rvask { margin: 0 0 4px 20px; }
+  :is(#delivery, .rvbox) .rvask > summary { cursor: pointer; color: var(--accent); font-size: 12px; line-height: 22px; }
+  :is(#delivery, .rvbox) .rvask[open] { display: grid; gap: 6px; padding-bottom: 6px; }
+  :is(#delivery, .rvbox) .rvask[open] > .btn { justify-self: start; }
+  :is(#delivery, .rvbox) .rvtext { width: 100%; box-sizing: border-box; font: inherit; font-size: 13px; color: var(--fg); background: var(--canvas); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; resize: vertical; }
+  :is(#delivery, .rvbox) .rvnote { font-size: 12px; color: var(--fg-muted); }
   #delivery .dvst { margin-left: auto; flex: none; font-size: 12px; color: var(--fg-muted); }
   .jdeliv { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 12px; color: var(--fg-muted); }
   .jdeliv a { color: var(--accent); }

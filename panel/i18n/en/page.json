@@ -2481,6 +2481,10 @@
     "nobody": "The team document doesn't say who {d} is: the comment mentions no one.",
     "asked": "Asked in Jira to {who}",
     "sent": "Posted on {k}",
-    "pending": "Once it sees the PR, a separate reviewer will look at the change as Product, Engineering and QA."
+    "pending": "Once it sees the PR, a separate reviewer will look at the change as Product, Engineering and QA.",
+    "n_doubts": "{n} with doubts",
+    "all_agree": "Agreed",
+    "reviewing": "Reviewing…",
+    "asked_none": "Already commented in Jira"
   }
 }

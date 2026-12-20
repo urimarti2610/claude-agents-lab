@@ -187,8 +187,8 @@ function renderTicket(box, ticket, data) {
   const holds = ticketHolds(), info = tkInfo(project), quality = (holds ? current.quality : tasks[0]?.quality)?.items || [];
   const v = { project, ticket, data, info, holds, id, doc: flowMem.get(project)?.data?.doc || null, quality: quality.map(({ name, kind, run, state: s }) => ({ name, kind, run, state: s })),
     tasks: tasks.map((c) => ({ id: c.id, title: c.title, status: c.status, qa: !!c.qa || / · QA · /.test(c.title || ""), on: current?.id === c.id })),
-    archived: tasks.length ? "" : tkArchived(project, ticket.key)?.id || "" };
-  const sig = JSON.stringify([v.ticket, data.states, data.mine, data.flow, data.error, info?.docs?.length, info?.skills?.length, info?.hasDoc, info?.instructions?.length, holds, id, v.doc, v.quality, v.tasks, v.archived,
+    archived: tasks.length ? "" : tkArchived(project, ticket.key)?.id || "", review: tkReviewOf(tasks) };
+  const sig = JSON.stringify([v.ticket, data.states, data.mine, data.flow, data.error, info?.docs?.length, info?.skills?.length, info?.hasDoc, info?.instructions?.length, holds, id, v.doc, v.quality, v.tasks, v.archived, v.review, tkReviewOpen.get(ticket.key),
     tkPrMem.get(`${project}|${ticket.key}`)?.t || 0, tkDescMem.get(`${project}|${ticket.key}`)?.t || 0,
     // The Definition of Done: open or not, and when it came (ticket-dod.js), so it shows once it arrives.
     tkDodOpen.has(ticket.key), tkDodData.get(ticket.key)?.t || 0, !!tkDodData.get(ticket.key)?.loading, tkRecordOpen.has(ticket.key), !!cxInfo.get(project)?.error, tkWide.matches, tkBeside(), tkFocus, tkMoving, tkPast.has(ticket.key), tkDescMore.has(ticket.key), state.role, data.tickets.map((t) => t.key).join()]);
@@ -349,6 +349,7 @@ function tkNowBox(v, s) {
   } else if (s.kind !== "done") say.append(oct("person"), el("span", null, L(!path ? "ticket.not_started" : mine ? "ticket.yours" : "ticket.not_yours")));
   if (say.childNodes.length) box.append(say);
   if (!pm) { const prs = tkPrBox(v); if (prs) box.append(prs); }
+  if (v.review) box.append(tkReview(v)); // Product reads it too: its questions are often for them
   if (!pm && ["ready", "qa", "deploy", "verify", "done"].includes(s.kind)) box.append(tkDod(v));
   const give = !pm && !task && ["todo", "progress", "review", ""].includes(s.kind || ""), test = !pm && qa && !v.tasks.some((t) => t.qa);
   const issue = { ...ticket, url: ticket.url || (state.jiraSite ? `https://${state.jiraSite}/browse/${ticket.key}` : ""), category: ticket.category || (s.kind === "done" ? "done" : s.kind === "todo" ? "new" : "indeterminate") };
@@ -406,3 +407,25 @@ document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape" || !tkFocus || !ticketNow || e.defaultPrevented || document.querySelector("dialog[open]") || e.target.closest?.("input, textarea, select")) return;
   tkFocus = false; renderPages();
 });
+
+// ---------- "¿Estarían de acuerdo los departamentos?" on the ticket ----------
+// The departments' review of its task's open PRs (server/dept-review.mjs), the same as under the task's PRs (delivery.js):
+// open by itself while a department has doubts, until you fold it.
+const tkReviewOpen = new Map(); // KEY -> open, once you toggled it
+function tkReviewOf(tasks) {
+  const c = tasks.find((x) => !x.qa && x.delivery?.prs?.some((p) => p.state === "open" || p.state === "draft") && x.delivery?.ticket && !x.delivery.ticket.plan?.qa);
+  return c ? { id: c.id, review: c.delivery.review || null } : null;
+}
+function tkReview({ ticket, review: { id, review: r } }) {
+  const d = el("details", "tk-desc tk-review"), s = el("summary"), doubts = (r?.depts || []).filter((x) => x.verdict !== "ok").length;
+  s.dataset.k = "review"; s.append(oct("chevron-right", "tk-talk-chev"), oct("shield-check"), el("span", null, L("review.title")));
+  if (r?.state === "done") s.append(el("span", "pvtag " + (doubts ? "attention" : "ok"), doubts ? L("review.n_doubts", { n: doubts }) : L("review.all_agree")));
+  else if (r?.state === "running") s.append(el("span", "pvtag", L("review.reviewing")));
+  d.open = tkReviewOpen.get(ticket.key) ?? (doubts > 0 || r?.state === "running");
+  d.append(s);
+  d.addEventListener("toggle", () => tkReviewOpen.set(ticket.key, d.open));
+  const body = el("div", "tk-desc-body rvbox");
+  body.append(...reviewRows(r, dvRow, dvText, { id, key: ticket.key, bare: true }));
+  d.append(body);
+  return d;
+}
