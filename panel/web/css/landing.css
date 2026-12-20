@@ -1,11 +1,13 @@
   /* no project open: one card per project to choose it (landing.js); classes start with .ln- */
-  .ln-page { max-width: 1440px; padding: 32px 32px 96px; }
+  .ln-page { padding: 32px 32px 96px; }
   .ln-top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px 24px; margin-bottom: 24px; }
   .ln-top h1 { margin: 0; font-size: 26px; line-height: 1.25; font-weight: 600; letter-spacing: -.012em; text-wrap: balance; }
   .ln-top p { margin: 4px 0 0; color: var(--fg-muted); font-variant-numeric: tabular-nums; }
   .ln-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   .ln-acts .input { width: 220px; max-width: 100%; }
   .ln-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 16px; }
+  /* a wide screen gets more columns, never stretched cards */
+  @media (min-width: 1920px) { .ln-grid { grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 20px; } }
   /* what waits for you, in any project */
   .ln-wait { margin-bottom: 28px; }
   .ln-wait h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 14px; font-weight: 600; }

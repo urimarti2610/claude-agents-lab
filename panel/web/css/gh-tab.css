@@ -108,4 +108,9 @@
   .gh-tip .linkbtn { display: inline-flex; margin: 2px 0 0; padding: 0; font-size: 13px; min-height: 24px; }
   .gh-advice-ok { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; color: var(--fg-muted); }
   .gh-advice-ok svg { color: var(--success); }
+  /* wide: the pull requests two abreast; the heading, the filter and the bulk buttons take the whole row */
+  @container cm (min-width: 1800px) {
+    #gh-prs[role="tabpanel"]:not([hidden]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; align-items: start; }
+    #gh-prs[role="tabpanel"] > :not(.ghpr) { grid-column: 1 / -1; }
+  }
   @container cm (max-width: 980px) { .gh-cols { grid-template-columns: minmax(0, 1fr); } .gh-advice { position: static; } }

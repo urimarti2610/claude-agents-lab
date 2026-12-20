@@ -64,6 +64,36 @@ function cmHowLinks(project, d) {
   acts.append(ctx); box.append(acts);
   return box;
 }
+// On a wide screen, a third column: the project's tasks (the ones that wait for you first) and how GitHub is. Each goes
+// to its tab, where the rest of it is.
+const CM_HOW_TASKS = 8;
+function cmHowMore(project) {
+  const more = el("aside", "cm-how-more"), cs = state.chats.filter((c) => c.project === project)
+    .toSorted((a, b) => (b.status === "waiting") - (a.status === "waiting") || (b.status === "working") - (a.status === "working") || b.updated - a.updated);
+  const tasks = el("section", "cm-side-box"); tasks.append(el("h3", null, L("camino.tasks")));
+  if (!cs.length) tasks.append(el("p", "cm-quiet", L("camino.no_tasks_yet")));
+  else {
+    const ul = el("ul", "cm-mini");
+    for (const c of cs.slice(0, CM_HOW_TASKS)) {
+      const li = el("li"), b = tdButton("cm-item" + (c.status === "waiting" ? " needs" : "")), txt = el("span", "cm-text");
+      txt.append(el("span", "cm-name", cmTitle(c)), el("span", "cm-why", c.status === "waiting" ? cmAsks(c) : [statusText(c), ago(c.updated)].filter(Boolean).join(" · ")));
+      b.dataset.k = "more:" + c.id; b.append(el("span", "cm-icon"), txt); b.firstChild.append(statusIcon(c)); b.onclick = () => goPage("proyecto", { chat: c.id });
+      li.append(b); ul.append(li);
+    }
+    tasks.append(ul);
+  }
+  if (cs.length > CM_HOW_TASKS) { const all = tdButton("btn sm", L("camino.see_all_n", { n: cs.length })); all.prepend(oct("comment-discussion")); all.dataset.k = "more-tasks"; all.onclick = () => goCamino({ tab: "tareas" }); tasks.append(all); }
+  more.append(tasks);
+  if (state.role !== "pm") {
+    const gh = el("section", "cm-side-box"), sig = signalItems(project); gh.append(el("h3", null, "GitHub"));
+    const ul = el("ul", "cm-linklist");
+    if (!sig.length) { const li = el("li", "ln-signal ok"); li.append(oct("check-circle-fill"), el("span", null, L("camino.github_fine"))); ul.append(li); }
+    for (const x of sig) { const li = el("li", "ln-signal " + x.kind); li.append(oct(x.icon), el("span", null, x.repo ? `${x.text} · ${x.repo}` : x.text)); ul.append(li); }
+    const go = tdButton("btn sm", L("camino.tile_prs_sub")); go.prepend(oct("git-pull-request")); go.dataset.k = "more-gh"; go.onclick = () => goCamino({ tab: "github" });
+    gh.append(ul, go); more.append(gh);
+  }
+  return more;
+}
 function cmDrawHow() {
   const box = $("#cmHow"), names = cmLinked(), project = cmHowProject(names), linked = names.includes(project);
   if (!project && cm.busy) { if (cm.howKey !== "wait") { cm.howKey = "wait"; box.replaceChildren(loading(L("common.loading"))); } return; }
@@ -93,7 +123,7 @@ function cmDrawHow() {
     else main.append(b);
   }
   if (d && !state.sharedDocs?.[project]) { const x = el("details", "cm-note"); x.append(el("summary", null, L("camino.no_project_document")), proEmpty(project)); main.append(x); }
-  const cols = el("div", "cm-how"); cols.append(main, side);
+  const cols = el("div", "cm-how"); cols.append(main, cmHowMore(project), side);
   box.replaceChildren(head, cmHowTiles(project, d), cols);
   const back = (typing || was) && box.querySelector(typing ? `[data-f="${typing}"]` : `[data-k="${was}"]`);
   if (back) { back.focus({ preventScroll: true }); if (caret != null && back.setSelectionRange) back.setSelectionRange(caret, caret); }
