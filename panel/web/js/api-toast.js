@@ -42,7 +42,11 @@ function showToast(msg, ms, kind, act, task) {
     t.setAttribute("role", kind === "error" ? "alert" : "status");
     const x = el("button", "tx"); x.type = "button"; x.setAttribute("aria-label", L("common.close")); x.append(oct("x"));
     t.append(oct(TOAST_ICON[kind]), el("span", "tmsg", msg), x);
-    if (act) { const b = el("button", "tact", act.label); b.type = "button"; b.onclick = () => { t._close(); act.fn(); }; x.before(b); }
+    // The whole toast is the link: a click anywhere but its ✕ (or on text being selected to copy) does what the button does.
+    if (act) {
+      const b = el("button", "tact", act.label); b.type = "button"; x.before(b); t.classList.add("link");
+      t.onclick = (e) => { if (e.target.closest(".tx") || (e.target !== b && String(getSelection()))) return; t._close(); act.fn(); };
+    }
     const close = () => { clearTimeout(t._t); t.classList.add("out"); setTimeout(() => t.remove(), 180); };
     t._close = close; x.onclick = close;
     // Hovering keeps it open, to read or copy a long error.

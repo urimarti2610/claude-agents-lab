@@ -31,7 +31,9 @@
   .toast .tmsg { flex: 1; overflow-wrap: anywhere; white-space: pre-line; }
   .toast .tx { flex: none; border: 0; background: none; color: var(--fg-muted); cursor: pointer; padding: 0 2px; border-radius: 4px; line-height: 0; }
   .toast .tact { flex: none; font: inherit; font-weight: 600; border: 0; background: none; color: var(--accent); cursor: pointer; padding: 0 4px; border-radius: 4px; }
-  .toast .tact:hover { text-decoration: underline; }
+  .toast .tact:hover, .toast.link:hover .tact { text-decoration: underline; }
+  .toast.link { cursor: pointer; }
+  .toast.link:hover { --th: color-mix(in srgb, var(--tc) 10%, transparent); background: linear-gradient(var(--th), var(--th)), linear-gradient(var(--tb), var(--tb)), var(--canvas); }
   .toast .tx:hover { color: var(--fg); background: var(--row-hover); }
   .toast.info { --tc: var(--accent); --tb: var(--accent-subtle); }
   .toast.warning { --tc: var(--attention); --tb: var(--attention-subtle); }
