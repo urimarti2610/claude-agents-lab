@@ -1,7 +1,7 @@
   /* «Contexto y normas»: an index, and every part in its own card with the buttons that change it (normas.js). */
   .tk.tk-rules > .nm-page { max-width: none; margin-inline: 0; }
   .nm-page { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 28px; align-items: start; }
-  .nm-nav { position: sticky; top: 12px; display: grid; gap: 2px; }
+  .nm-nav { position: sticky; top: calc(var(--cm-stick, 0px) + 12px); display: grid; gap: 2px; }
   .nm-link { font: inherit; font-size: 14px; color: var(--fg-muted); text-align: left; background: none; border: 0; border-radius: 6px; padding: 7px 10px; cursor: pointer;
     display: flex; align-items: center; gap: 8px; min-width: 0; }
   .nm-link span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

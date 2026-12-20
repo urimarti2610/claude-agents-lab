@@ -20,8 +20,11 @@
   .cm-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   .cm-tools p { margin: 0 8px 0 0; color: var(--cm-soft); }
   .cm-tools p:empty { display: none; }
-  /* one tab per project, at the very top, when there is more than one */
-  .cm-strip { display: flex; align-items: center; height: 41px; padding: 0 var(--cm-x); border-bottom: 1px solid var(--border-muted); background: var(--canvas); }
+  /* one tab per project, at the very top, when there is more than one; it stays in sight while the page scrolls, like the top bar.
+     What else sticks inside the page goes below it (--cm-stick), and so do the anchors jumped to. */
+  .cm-strip { display: flex; align-items: center; height: 41px; padding: 0 var(--cm-x); border-bottom: 1px solid var(--border-muted); background: var(--canvas);
+    position: sticky; top: 0; z-index: 5; }
+  #pageCamino:has(> .cm-page > .cm-strip:not([hidden])) { --cm-stick: 41px; scroll-padding-top: var(--cm-stick); }
   .cm-strip .pj-scroll { flex: 1; }
   .cm-strip .pj-one[aria-current] { background: var(--cm-bg); border-color: color-mix(in srgb, var(--cm) 45%, var(--border)); }
   .cm-strip .pj-one:focus-visible { outline-color: var(--cm); }
