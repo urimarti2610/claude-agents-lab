@@ -20,6 +20,8 @@
   details.sb > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 4px; margin: 0 0 8px; border-radius: var(--radius); }
   details.sb > summary::-webkit-details-marker { display: none; }
   details.sb > summary h2 { margin: 0; }
+  #sbPrsRefresh { margin-left: auto; }
+  details.sb:not([open]) > summary .iconbtn .oct { transform: none; }
   #extManage { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; font-size: 12px; }
   details.sb > summary .oct { color: var(--fg-muted); transition: transform .15s ease-out; }
   details.sb:not([open]) > summary { margin-bottom: 0; }

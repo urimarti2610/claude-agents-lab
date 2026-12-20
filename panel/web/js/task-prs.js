@@ -7,7 +7,7 @@ function taskPrData(c, fresh) {
   if (!m || m.urls !== urls) tpMem.set(c.id, (m = { urls, t: 0 }));
   if (!urls || m.busy || (!fresh && Date.now() - m.t < 60_000)) return m;
   m.busy = true;
-  api(`/api/gh/prs?project=${encodeURIComponent(c.project)}&urls=${encodeURIComponent(urls)}${fresh ? "&fresh=1" : ""}`)
+  m.p = api(`/api/gh/prs?project=${encodeURIComponent(c.project)}&urls=${encodeURIComponent(urls)}${fresh ? "&fresh=1" : ""}`)
     .then((r) => { m.data = r; }, (e) => { m.data = { error: e.message }; })
     .finally(() => { m.busy = false; m.t = Date.now(); if (current?.id === c.id) renderTaskPrs(current, true); });
   return m;
@@ -32,6 +32,13 @@ function renderTaskPrs(c, force) {
     return GithubPr(p, { acts: p.state === "OPEN" && p.gh && ghPrActs(ctx, p) });
   }));
 }
+// Its ⟳: GitHub asked again now (not the minute-old copy), spinning until the answer is drawn.
+$("#sbPrsRefresh").onclick = async (ev) => {
+  ev.preventDefault();
+  const b = ev.currentTarget, c = current; if (!c?.id) return;
+  setBusy(b, $("#sbPrs"), true);
+  try { await taskPrData(c, true).p; } finally { setBusy(b, $("#sbPrs"), false); }
+};
 // "Ver en detalles" in what the task hands over: the panel open at its Tarea tab, on these PRs.
 async function showTaskPrs() {
   if (ticketHolds()) await tkWhole();
