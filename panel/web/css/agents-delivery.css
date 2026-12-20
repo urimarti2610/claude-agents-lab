@@ -37,6 +37,13 @@
   #delivery .dvrow.wrap .dvtext { white-space: normal; overflow-wrap: anywhere; }
   #delivery .dvacts { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 0 6px; margin-bottom: -6px; position: sticky; bottom: -6px; background: var(--canvas-subtle); } /* in sight with many steps */
   #delivery .dvacts .btn { max-width: 100%; white-space: normal; text-align: left; }
+  #delivery.rv { max-height: min(50vh, 420px); }
+  #delivery .rvask { margin: 0 0 4px 20px; }
+  #delivery .rvask > summary { cursor: pointer; color: var(--accent); font-size: 12px; line-height: 22px; }
+  #delivery .rvask[open] { display: grid; gap: 6px; padding-bottom: 6px; }
+  #delivery .rvask[open] > .btn { justify-self: start; }
+  #delivery .rvtext { width: 100%; box-sizing: border-box; font: inherit; font-size: 13px; color: var(--fg); background: var(--canvas); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; resize: vertical; }
+  #delivery .rvnote { font-size: 12px; color: var(--fg-muted); }
   #delivery .dvst { margin-left: auto; flex: none; font-size: 12px; color: var(--fg-muted); }
   .jdeliv { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 12px; color: var(--fg-muted); }
   .jdeliv a { color: var(--accent); }

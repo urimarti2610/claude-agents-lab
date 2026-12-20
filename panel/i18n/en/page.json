@@ -711,7 +711,7 @@
     "t_skips_s": "\"{t}\" skips: {s}.",
     "team_hasnt_defined_what_each": "Your team hasn't defined what each status means or who moves it yet.",
     "when_finish_panel_moves_t": "When you finish, the panel moves it to “{t}” once it sees your PR.",
-    "work_key_sum_url_1": "Work on {key}: \"{sum}\". {url}\n1. Read the issue in Jira, summarize what it asks for and propose a plan before touching code.\n2. When it is done and tested: commit, push this branch and open a PR with `gh pr create` titled \"{key}: {sum}\", with the issue link and how you tested it in the description.\n3. Don't merge: I do that from the panel.",
+    "work_key_sum_url_1": "Work on {key}: \"{sum}\". {url}\n1. Read the issue in Jira, summarize what it asks for and propose a plan before touching code.\n2. When it is done and tested: commit, push this branch and open a PR with `gh pr create` titled \"{key}: {sum}\", with the issue link and how you tested it in the description.\n2b. Before opening the PR, review the change critically as Product, Engineering and QA would: is it what the ticket asks, no more and no less? Is any value, limit, text or behaviour from the old code kept or changed without the ticket or the project's documents backing it? Is the refactor needed and right? Is every acceptance criterion met? Add a \"Department review\" section to the PR description with what each would say and, above all, the decisions that aren't yours (for example, a requirement you can't find): don't decide them, leave them as a question for whoever owns them.\n3. Don't merge: I do that from the panel.",
     "x_assigned": "{x} assigned to you",
     "x_new_agent": "{x}: new agent",
     "x_new_agent_branch_b": "{x}: new agent on its branch {b}",
@@ -2463,5 +2463,24 @@
     "not_defined": "The team's document has no Definition of Done, so the panel checks nothing. Add a \"Definition of Done\" section with one item per line and the panel will check the ones it can (PR merged, reviewed, verified in an environment, tests, open bugs…).",
     "verified_by": "Verified in {e} by {a} on {d}",
     "record_rules": "What is marked TO FILL IN is for a person; a rollback plan is never written by the panel."
+  },
+  "review": {
+    "title": "Would the departments agree?",
+    "running": "A separate reviewer is reading the ticket, the change and the project's context…",
+    "error_e": "The review failed: {e}",
+    "again": "Review again",
+    "dept_pm": "Product",
+    "dept_dev": "Engineering",
+    "dept_qa": "QA",
+    "ok": "agrees",
+    "doubt": "has doubts",
+    "no": "against",
+    "ask_d": "Ask {d} in Jira",
+    "comment": "Comment in Jira",
+    "mentions": "Mentions {who} (team document).",
+    "nobody": "The team document doesn't say who {d} is: the comment mentions no one.",
+    "asked": "Asked in Jira to {who}",
+    "sent": "Posted on {k}",
+    "pending": "Once it sees the PR, a separate reviewer will look at the change as Product, Engineering and QA."
   }
 }

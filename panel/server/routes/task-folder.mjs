@@ -7,6 +7,7 @@ import { findFile } from "../../changes.mjs";
 import { runtime, save, summary, touch } from "../chats.mjs";
 import { DEV, tilde } from "../config.mjs";
 import { qaResult, qaTask } from "../delivery-flow.mjs";
+import { askDept, runReview } from "../dept-review.mjs";
 import { broadcast } from "../events.mjs";
 import { chatGit, gitAction } from "../git-state.mjs";
 import { git } from "../git.mjs";
@@ -42,6 +43,15 @@ export const actions = {
   async "qa-result"({ res, body, chat }) {
     if (!qaTask(chat) || !["ok", "fail"].includes(body.result)) return sendJSON(res, 400, { error: "bad request" });
     try { return sendJSON(res, 200, await qaResult(chat, body.result)); }
+    catch (e) { return sendJSON(res, 502, { error: short(e.message, 300) }); }
+  },
+  // The departments' review of what a ticket's task delivered: again, by hand; and a department's question, sent to Jira.
+  async review({ res, chat }) {
+    try { return sendJSON(res, 200, { review: await runReview(chat) }); }
+    catch (e) { return sendJSON(res, 400, { error: short(e.message, 300) }); }
+  },
+  async "review-ask"({ res, body, chat }) {
+    try { return sendJSON(res, 200, await askDept(chat, String(body.role || ""), body.text)); }
     catch (e) { return sendJSON(res, 502, { error: short(e.message, 300) }); }
   },
   async quality({ res, parts, body, chat }) {

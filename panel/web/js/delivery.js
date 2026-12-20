@@ -27,10 +27,55 @@ function renderDelivery() {
     else if (acted || t.status) rows.push(row("", "issue-opened", key(), text(L("delivery.s", { s: t.status }) + (to && to !== t.status && t.plan.by !== "panel" ? ` · ${L("delivery.t", { t: to })} ${mover(t.plan)}` : ""))));
     else if (t.plan) rows.push(row("", "issue-opened", key(), text(to ? `→ ${to} · ${mover(t.plan)}` : L("delivery.stays_progress_until_pr_merged"))));
   }
-  box.classList.toggle("done", !!prs.length);
+  const rv = t && !t.plan?.qa && prs.some((p) => p.state === "open" || p.state === "draft") ? reviewRows(d.review, row, text) : [];
+  box.classList.toggle("rv", !!rv.length);
+  box.classList.toggle("done", !!prs.length && !d.review?.depts?.some((x) => x.verdict !== "ok"));
   const head = el("div", "dvhead", prs.length ? L(prs.length === 1 ? "delivery.created_1_pr" : "delivery.created_n_prs", { n: prs.length }) : L("delivery.when_done"));
   if (prs.length) { const see = el("button", "linkbtn dvsee", L("delivery.see_prs")); see.type = "button"; see.onclick = showTaskPrs; head.append(see); } // checks, reviews and buttons: the task's details
-  box.replaceChildren(head, ...rows);
+  box.replaceChildren(head, ...rows, ...rv);
+}
+// "¿Estarían de acuerdo los departamentos?": a separate reviewer's view as Product, Engineering and QA (server/dept-review.mjs).
+// What a department doesn't accept comes with its question, which the person edits and posts on the ticket, mentioning who
+// the team document gives that role. The panel never posts it alone.
+// What the person is writing survives the strip being drawn again (each update of the task redraws it).
+const rvDraft = new Map(); // `${task}|${role}` -> { text, open }
+const RV_ICON = { ok: ["ok", "check-circle-fill"], doubt: ["", "question"], no: ["bad", "x-circle-fill"] };
+const RV_VERDICT = { ok: "review.ok", doubt: "review.doubt", no: "review.no" }, RV_DEPT = { pm: "review.dept_pm", dev: "review.dept_dev", qa: "review.dept_qa" };
+function reviewRows(r, row, text) {
+  const id = current.id, head = el("div", "dvhead", L("review.title"));
+  const again = el("button", "linkbtn dvsee", L("review.again")); again.type = "button";
+  again.disabled = r?.state === "running";
+  again.onclick = async () => { again.disabled = true; try { await api(`/api/chats/${id}/review`, {}); } catch (e) { toast(e.message, 6000, "error"); again.disabled = false; } };
+  if (r?.state !== "running") head.append(again);
+  if (!r) return [head, row("wrap", "info", text(L("review.pending")))];
+  if (r.state === "running") return [head, row("wrap", "sync", text(L("review.running")))];
+  if (r.state === "error") return [head, row("bad wrap", "alert", text(L("review.error_e", { e: r.error })))];
+  const out = [head];
+  if (r.summary) out.push(row("wrap", "comment", text(r.summary)));
+  for (const x of r.depts || []) {
+    const [cls, icon] = RV_ICON[x.verdict] || RV_ICON.doubt, dept = L(RV_DEPT[x.role] || RV_DEPT.dev);
+    const said = text(""); said.append(el("b", null, `${dept}: ${L(RV_VERDICT[x.verdict] || RV_VERDICT.doubt)}`), document.createTextNode(x.why ? " · " + x.why : ""));
+    said.title = `${dept}: ${x.why}`;
+    out.push(row(cls + " wrap", icon, said));
+    if (x.verdict === "ok") continue;
+    const asked = r.asked?.[x.role];
+    const box = el("details", "rvask"), sum = el("summary", null, asked ? `${L("review.asked", { who: asked.who.join(", ") || "—" })} · ${L(x.people?.length ? "review.ask_d" : "review.comment", { d: dept })}` : L(x.people?.length ? "review.ask_d" : "review.comment", { d: dept }));
+    const k = `${id}|${x.role}`, kept = rvDraft.get(k);
+    box.open = !!kept?.open; box.ontoggle = () => rvDraft.set(k, { text: area.value, open: box.open });
+    const area = el("textarea", "rvtext"); area.value = kept?.text ?? (x.ask || ""); area.rows = 4;
+    area.oninput = () => rvDraft.set(k, { text: area.value, open: box.open }); area.setAttribute("aria-label", L("review.ask_d", { d: dept }));
+    const note = el("div", "rvnote", x.people?.length ? L("review.mentions", { who: x.people.join(", ") }) : L("review.nobody", { d: dept }));
+    const send = el("button", "btn sm primary", L(x.people?.length ? "review.ask_d" : "review.comment", { d: dept })); send.type = "button";
+    send.onclick = async () => {
+      send.disabled = true;
+      try { await api(`/api/chats/${id}/review-ask`, { role: x.role, text: area.value }); rvDraft.delete(k); toast(L("review.sent", { k: jiraKeyOf(current) })); jiraChanged(); }
+      catch (e) { toast(e.message, 6000, "error"); }
+      finally { send.disabled = false; }
+    };
+    box.append(sum, area, note, send);
+    out.push(box);
+  }
+  return out;
 }
 // A QA task: the team's steps, and one button per result that moves the ticket (the person decides, not Claude).
 function qaRows(qa, t, done, row, text, key) {
