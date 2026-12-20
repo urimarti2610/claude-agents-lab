@@ -27,7 +27,7 @@ function renderDelivery() {
     else if (acted || t.status) rows.push(row("", "issue-opened", key(), text(L("delivery.s", { s: t.status }) + (to && to !== t.status && t.plan.by !== "panel" ? ` · ${L("delivery.t", { t: to })} ${mover(t.plan)}` : ""))));
     else if (t.plan) rows.push(row("", "issue-opened", key(), text(to ? `→ ${to} · ${mover(t.plan)}` : L("delivery.stays_progress_until_pr_merged"))));
   }
-  const rv = t && !t.plan?.qa && prs.some((p) => p.state === "open" || p.state === "draft") ? reviewRows(d.review, row, text) : [];
+  const rv = t && !t.plan?.qa && prs.some((p) => p.state === "open" || p.state === "draft") ? reviewRows(d.review, row, text, { id: current.id, key: jiraKeyOf(current) }) : [];
   box.classList.toggle("rv", !!rv.length);
   box.classList.toggle("done", !!prs.length && !d.review?.depts?.some((x) => x.verdict !== "ok"));
   const head = el("div", "dvhead", prs.length ? L(prs.length === 1 ? "delivery.created_1_pr" : "delivery.created_n_prs", { n: prs.length }) : L("delivery.when_done"));
@@ -37,12 +37,16 @@ function renderDelivery() {
 // "¿Estarían de acuerdo los departamentos?": a separate reviewer's view as Product, Engineering and QA (server/dept-review.mjs).
 // What a department doesn't accept comes with its question, which the person edits and posts on the ticket, mentioning who
 // the team document gives that role. The panel never posts it alone.
+// A row of the strip, outside it too (the ticket's review uses the same look, under .rvbox).
+function dvRow(cls, icon, ...kids) { const r = el("div", "dvrow " + cls); r.append(oct(icon), ...kids); return r; }
+function dvText(s) { const x = el("span", "dvtext", s); x.title = s; return x; }
 // What the person is writing survives the strip being drawn again (each update of the task redraws it).
 const rvDraft = new Map(); // `${task}|${role}` -> { text, open }
 const RV_ICON = { ok: ["ok", "check-circle-fill"], doubt: ["", "question"], no: ["bad", "x-circle-fill"] };
 const RV_VERDICT = { ok: "review.ok", doubt: "review.doubt", no: "review.no" }, RV_DEPT = { pm: "review.dept_pm", dev: "review.dept_dev", qa: "review.dept_qa" };
-function reviewRows(r, row, text) {
-  const id = current.id, head = el("div", "dvhead", L("review.title"));
+// Also on the ticket in Camino (ticket.js), where its <summary> carries the title: `bare` leaves it out.
+function reviewRows(r, row, text, { id, key, bare = false }) {
+  const head = el("div", "dvhead", bare ? "" : L("review.title"));
   const again = el("button", "linkbtn dvsee", L("review.again")); again.type = "button";
   again.disabled = r?.state === "running";
   again.onclick = async () => { again.disabled = true; try { await api(`/api/chats/${id}/review`, {}); } catch (e) { toast(e.message, 6000, "error"); again.disabled = false; } };
@@ -59,7 +63,7 @@ function reviewRows(r, row, text) {
     out.push(row(cls + " wrap", icon, said));
     if (x.verdict === "ok") continue;
     const asked = r.asked?.[x.role];
-    const box = el("details", "rvask"), sum = el("summary", null, asked ? `${L("review.asked", { who: asked.who.join(", ") || "—" })} · ${L(x.people?.length ? "review.ask_d" : "review.comment", { d: dept })}` : L(x.people?.length ? "review.ask_d" : "review.comment", { d: dept }));
+    const box = el("details", "rvask"), sum = el("summary", null, asked ? `${(asked.who?.length ? L("review.asked", { who: asked.who.join(", ") }) : L("review.asked_none"))} · ${L(x.people?.length ? "review.ask_d" : "review.comment", { d: dept })}` : L(x.people?.length ? "review.ask_d" : "review.comment", { d: dept }));
     const k = `${id}|${x.role}`, kept = rvDraft.get(k);
     box.open = !!kept?.open; box.ontoggle = () => rvDraft.set(k, { text: area.value, open: box.open });
     const area = el("textarea", "rvtext"); area.value = kept?.text ?? (x.ask || ""); area.rows = 4;
@@ -68,7 +72,7 @@ function reviewRows(r, row, text) {
     const send = el("button", "btn sm primary", L(x.people?.length ? "review.ask_d" : "review.comment", { d: dept })); send.type = "button";
     send.onclick = async () => {
       send.disabled = true;
-      try { await api(`/api/chats/${id}/review-ask`, { role: x.role, text: area.value }); rvDraft.delete(k); toast(L("review.sent", { k: jiraKeyOf(current) })); jiraChanged(); }
+      try { await api(`/api/chats/${id}/review-ask`, { role: x.role, text: area.value }); rvDraft.delete(k); toast(L("review.sent", { k: key })); jiraChanged(); }
       catch (e) { toast(e.message, 6000, "error"); }
       finally { send.disabled = false; }
     };

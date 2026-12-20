@@ -2481,6 +2481,10 @@
     "nobody": "El documento del equipo no dice quién es {d}: el comentario no menciona a nadie.",
     "asked": "Preguntado en Jira a {who}",
     "sent": "Publicado en {k}",
-    "pending": "Al ver el PR, un revisor aparte mirará el cambio como Producto, Ingeniería y QA."
+    "pending": "Al ver el PR, un revisor aparte mirará el cambio como Producto, Ingeniería y QA.",
+    "n_doubts": "{n} con dudas",
+    "all_agree": "De acuerdo",
+    "reviewing": "Revisando…",
+    "asked_none": "Ya comentado en Jira"
   }
 }
