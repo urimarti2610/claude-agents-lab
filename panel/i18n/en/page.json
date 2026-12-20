@@ -2076,6 +2076,7 @@
     "prs_refresh": "Refresh",
     "prs_loading": "Looking at its PRs on GitHub…",
     "prs_error": "Couldn't read its PRs: {e}",
+    "prs_refresh": "Check its PRs on GitHub again",
     "prs_none": "This ticket has no PRs yet.",
     "prs_on_merge": "Once all its PRs are merged from here, the panel moves it to \"{s}\".",
     "pr_review": "See changes",
