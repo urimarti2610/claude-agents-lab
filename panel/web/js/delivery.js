@@ -7,7 +7,11 @@ const dvFolded = dvLoad("panelDvFold"), dvHidden = dvLoad("panelDvHidden"); // t
 const dvSave = () => { localStorage.setItem("panelDvFold", JSON.stringify(dvFolded)); localStorage.setItem("panelDvHidden", JSON.stringify(dvHidden)); };
 const mover = (plan) => (plan.by === "panel" ? L("delivery.panel_moves") : plan.by === "person" ? L("delivery.q_moves", { q: plan.who }) : L("delivery.jira_moves"));
 function renderDelivery() {
-  const box = $("#delivery"), d = current?.delivery, t = d?.ticket, prs = d?.prs || [];
+  const box = $("#delivery");
+  // Writing in it (the question for a department): it waits until you leave it, so neither the text nor the cursor goes.
+  if (box.contains(document.activeElement) && document.activeElement.matches("textarea, input") && current?.id === box.dataset.task) { box.dataset.stale = "1"; return; }
+  box.dataset.task = current?.id || ""; delete box.dataset.stale;
+  const d = current?.delivery, t = d?.ticket, prs = d?.prs || [];
   // A task archived without PRs has nothing left to announce.
   const qa = !current?.archived && t?.plan?.qa;
   box.hidden = !prs.length && (!t?.plan || !!current?.archived);
@@ -206,3 +210,7 @@ function deliveryLine(t) {
   for (const p of prs) { const s = el("span"); const a = extLink(p.url, `PR #${p.number}`); a.title = p.title || p.repo; s.append(a, document.createTextNode(" " + L(PR_STATE[p.state] || PR_STATE.open).toLowerCase())); line.append(s); }
   return line;
 }
+$("#delivery").addEventListener("focusout", (ev) => {
+  const box = ev.currentTarget;
+  if (box.dataset.stale && !box.contains(ev.relatedTarget)) setTimeout(() => { if (!box.contains(document.activeElement)) renderDelivery(); });
+});

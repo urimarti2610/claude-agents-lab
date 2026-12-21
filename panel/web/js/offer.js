@@ -27,9 +27,14 @@ function renderOffer(box) {
 
 function renderPending() {
   renderSuggest(); renderQueue();
-  const box = $("#pending"); box.replaceChildren();
+  // Every event of the task comes through here: drawn again only when what it asks changes, so an option picked, a
+  // half-written answer and the cursor stay while Claude's turn moves on in the background.
+  const box = $("#pending"), p = current.pending, o = current.modelOffer;
+  const sig = JSON.stringify([current.id, p || null, o?.id || null]);
+  if (box.dataset.sig === sig && (box.childElementCount || (!p && !o))) return;
+  box.dataset.sig = sig; box.replaceChildren();
   renderOffer(box);
-  const p = current.pending; if (!p) return;
+  if (!p) return;
   const isQ = p.kind !== "permission";
   const wrap = el("div", "merge");
   const ic = el("div", "icon" + (isQ ? " q" : "")); ic.append(oct(isQ ? "question" : "shield-check")); wrap.append(ic);
