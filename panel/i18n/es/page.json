@@ -2351,7 +2351,19 @@
     "nav_flow": "Flujo y normas",
     "nav_skills": "Skills",
     "nav_claude": "CLAUDE.md",
-    "nav_checks": "Antes de terminar"
+    "nav_checks": "Antes de terminar",
+    "nav_dept": "Revisión por departamentos",
+    "dept_help": "Antes de dar por bueno el PR de una tarea de Jira, un revisor aparte lo mira como cada departamento que diga el documento del proyecto.",
+    "dept_auto": "Se hace sola al abrir el PR.",
+    "dept_manual": "Se hace cuando la pides con «Revisar».",
+    "dept_off": "Está apagada.",
+    "dept_yours": "En tus Preferencias: {m}",
+    "dept_mentions": "Pregunta a {r}",
+    "dept_nobody": "No menciona a nadie",
+    "dept_none_title": "Este proyecto no tiene revisión por departamentos",
+    "dept_none": "Añade al documento del proyecto (o al del equipo) una sección «Revisión por departamentos»: un departamento por línea, su rol entre paréntesis para saber a quién preguntar en Jira, y qué mira. La línea «Cuándo» es opcional: al abrir el PR, a mano o nunca. El panel la lee en unos minutos, o al momento con Actualizar en Preferencias → Proyectos.",
+    "dept_copy": "Copiar el ejemplo",
+    "dept_example": "## Revisión por departamentos\n\nCuándo: al abrir el PR\n\n- Producto (PM): ¿es lo que pide el ticket, ni más ni menos? ¿Cada valor o texto que cambia tiene un requisito detrás?\n- Ingeniería (DEV): ¿el diseño y el refactor son correctos y del tamaño justo? ¿Se rompe algo que usaba el código antiguo?\n- QA: ¿se cumple cada criterio de aceptación? ¿Qué casos faltan por probar?\n"
   },
   "secfix": {
     "head": "Arreglar seguridad",
@@ -2498,6 +2510,8 @@
     "talk_hint": "Pone la revisión en la caja de mensaje de la tarea para comentarla con Claude",
     "chat_intro": "Un revisor aparte ha mirado el cambio como lo harían los departamentos del equipo:",
     "chat_ask": "¿Qué opinas? Dime con qué estás de acuerdo y qué cambiarías; no toques nada todavía.",
-    "failed_tag": "Ha fallado"
+    "failed_tag": "Ha fallado",
+    "none": "Sin revisión por departamentos",
+    "none_how": "Cómo añadirla"
   }
 }

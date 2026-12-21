@@ -6,7 +6,7 @@ const tkGithub = (url) => /^https:\/\/([\w-]+\.)*github\.com(\/|$)/i.test(url ||
 const tkDoc = (url, title) => (url && !(state.role === "pm" && tkGithub(url)) ? extLink(url, title || url) : el("span", null, title || L("team.team_document")));
 const tkTeamPrefs = () => { $("#prefsBtn").click(); $("#ptTeam").click(); };
 
-const NM_NAV = { flow: "norms.nav_flow", skills: "norms.nav_skills", docs: "ctx.documents", claude: "norms.nav_claude", checks: "norms.nav_checks", propose: "ticket.propose" };
+const NM_NAV = { flow: "norms.nav_flow", skills: "norms.nav_skills", docs: "ctx.documents", claude: "norms.nav_claude", checks: "norms.nav_checks", dept: "norms.nav_dept", propose: "ticket.propose" };
 function renderNormas(box, project, data) {
   // A project without Jira has no path, but it may have the team's rules and its own context.
   const flow = flowMem.get(project)?.data || null, linked = !!state.jiraLinks?.[project];
@@ -74,8 +74,39 @@ function tkNormsCol(project, data, info, flow) {
     box.append(el("h3", null, L(some ? "ticket.no_flow_title" : "ticket.no_team_title")), el("p", null, L(!some ? "ticket.no_team" : data.linked ? "ticket.no_flow" : "ctx.no_jira")));
     out.push(nmCard("flow", "checklist", L("ticket.rules_title"), "", acts, [box]));
   }
-  out.push(...tkSkills(info, project));
+  out.push(...tkSkills(info, project), nmDeptCard(project, doc));
   return out;
+}
+// The departments' review (server/dept-review.mjs): who reviews a Jira task's PR, as its section in the document says;
+// without one, the example to copy and where to paste it.
+const NM_DEPT_MODE = { auto: "norms.dept_auto", manual: "norms.dept_manual", off: "norms.dept_off" };
+function nmDeptCard(project, teamDoc) {
+  const r = deptReviewOf(project), shared = state.sharedDocs?.[project]?.url || "", acts = [];
+  const copy = nmBtn("dept-copy", "copy", L("norms.dept_copy"), async () => { try { await navigator.clipboard.writeText(L("norms.dept_example")); toast(L("project_tab.example_copied"), 2500, "success"); } catch (e) { toast(e.message, "error"); } });
+  let sec;
+  if (r.list?.length) {
+    const p = el("p", "tk-src"); p.append(document.createTextNode(L("ticket.rules_from") + " "), tkDoc(r.from?.url, r.from?.title));
+    p.append(document.createTextNode(". " + L(NM_DEPT_MODE[r.docMode] || NM_DEPT_MODE.auto) + (r.mode !== r.docMode && r.mode !== "none" ? " " + L("norms.dept_yours", { m: L(NM_DEPT_MODE[r.mode]) }) : "")));
+    if (r.from?.url && !(state.role === "pm" && tkGithub(r.from.url))) acts.push(nmExt(r.from.url, "link-external", L("norms.edit_in_doc")));
+    const ul = el("ul", "tk-norms");
+    for (const x of r.list) {
+      const li = el("li"), mid = el("div"), who = el("span", "tk-who" + (x.role ? " ok" : ""));
+      who.append(oct("person"), el("span", null, x.role ? L("norms.dept_mentions", { r: L(TEAM_ROLE_LABEL[x.role] || x.role.toUpperCase()) }) : L("norms.dept_nobody")));
+      mid.append(el("b", null, x.name)); if (x.look) mid.append(el("small", null, x.look));
+      li.append(mid, who); ul.append(li);
+    }
+    sec = nmCard("dept", "shield-check", L("norms.nav_dept"), p, acts, [ul]);
+  } else {
+    // Paste it where the project's rules live: its shared document, else its team's.
+    const url = shared || teamDoc?.url || "";
+    if (url && !ctxHides(url)) acts.push(nmExt(url, "link-external", L("norms.edit_doc")));
+    acts.push(copy);
+    const box = el("div", "tk-empty");
+    box.append(el("h3", null, L("norms.dept_none_title")), el("p", null, L("norms.dept_none")), renderMarkdown(L("norms.dept_example")));
+    sec = nmCard("dept", "shield-check", L("norms.nav_dept"), L("norms.dept_help"), acts, [box]);
+  }
+  tkHere(sec, "dept");
+  return sec;
 }
 function tkNormState(s, info, n) {
   const li = el("li", "nm-step"), items = Array.isArray(info?.quality) ? info.quality : [], top = el("div", "nm-stepname");

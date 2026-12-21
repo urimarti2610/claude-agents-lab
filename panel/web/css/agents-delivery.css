@@ -48,6 +48,8 @@
   #delivery .rvfold[open] .rvchev { transform: rotate(90deg); }
   #delivery .rvfold > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 4px; }
   #delivery .rvbody { min-width: 0; display: grid; gap: 2px; padding-left: 4px; }
+  #delivery .dvrow.rvnone { color: var(--fg-muted); font-size: 12px; }
+  #delivery .dvrow.rvnone .linkbtn { flex: none; font-size: 12px; }
   :is(#delivery, .rvbox) .rvacts { margin-left: auto; display: inline-flex; flex-wrap: wrap; gap: 2px 12px; }
   :is(#delivery, .rvbox) .rvacts .dvsee { margin-left: 0; }
   :is(#delivery, .rvbox) .rvask { margin: 0 0 4px 20px; }

@@ -2351,7 +2351,19 @@
     "nav_flow": "Flow and rules",
     "nav_skills": "Skills",
     "nav_claude": "CLAUDE.md",
-    "nav_checks": "Before finishing"
+    "nav_checks": "Before finishing",
+    "nav_dept": "Department review",
+    "dept_help": "Before a Jira task's PR is taken as good, a separate reviewer looks at it as each department the project's document names.",
+    "dept_auto": "It runs on its own once the PR is open.",
+    "dept_manual": "It runs when you ask for it with “Review”.",
+    "dept_off": "It is off.",
+    "dept_yours": "In your Preferences: {m}",
+    "dept_mentions": "Asks {r}",
+    "dept_nobody": "Mentions no one",
+    "dept_none_title": "This project has no department review",
+    "dept_none": "Add a “Department review” section to the project's document (or the team's): one department per line, its role in brackets so the panel knows whom to ask in Jira, and what it looks at. The “When” line is optional: when the PR opens, by hand or never. The panel reads it within minutes, or at once with Refresh in Preferences → Projects.",
+    "dept_copy": "Copy the example",
+    "dept_example": "## Department review\n\nWhen: when the PR opens\n\n- Product (PM): is it what the ticket asks, no more and no less? Does every value or text that changes have a requirement behind it?\n- Engineering (DEV): are the design and the refactor right and the right size? Does anything the old code used break?\n- QA: is every acceptance criterion met? Which cases are left to test?\n"
   },
   "secfix": {
     "head": "Fix security",
@@ -2498,6 +2510,8 @@
     "talk_hint": "Puts the review in the task's message box to discuss it with Claude",
     "chat_intro": "A separate reviewer looked at the change as the team's departments would:",
     "chat_ask": "What do you think? Tell me what you agree with and what you would change; don't touch anything yet.",
-    "failed_tag": "Failed"
+    "failed_tag": "Failed",
+    "none": "No department review",
+    "none_how": "How to add it"
   }
 }

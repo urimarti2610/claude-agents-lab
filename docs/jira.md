@@ -8,7 +8,9 @@ PR is merged from the panel, the issue moves to Done.
 departamentos* / *Department review* section of the project's team document or shared document, one department per line
 (*Producto (PM): ¿es lo que pide el ticket?*; the role in brackets says whom its question mentions), after an optional
 *Cuándo:* line (*al abrir el PR*, *a mano* or *nunca*). Without the section there is no review: the panel makes no
-departments up. Before opening its PR, the agent reviews its own change as those departments would
+departments up: a Jira task whose PR is open says so in one quiet line, *Cómo añadirla*, which leads to the
+*Revisión por departamentos* card of *Contexto y normas*. That card shows the departments, whom each asks and when it runs,
+or, without the section, an example to copy and a link to the document. Before opening its PR, the agent reviews its own change as those departments would
 and writes that in the PR description, leaving the decisions that aren't its own as questions. Once the PR is open and the
 task stops, the panel runs a separate, read-only reviewer (the ticket, the PRs' diff, the code around it and the project's
 shared context; `CLAUDE_PANEL_REVIEW_MODEL`, Sonnet by default) that says, per department, *agrees*, *has doubts* or
