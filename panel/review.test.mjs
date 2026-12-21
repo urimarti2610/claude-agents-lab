@@ -13,10 +13,11 @@ test("the prompt carries the ticket, each PR's diff and where the requirements a
 });
 
 test("the answer becomes one verdict per department, in the document's order, and a question when it isn't ok", () => {
-  const r = parseReview('Aquí va:\n{"summary":"No del todo","depts":[{"id":"d3","verdict":"ok","why":"Sin secretos","ask":"nada"},{"id":"d1","verdict":"doubt","why":"Pide 5, quedan 4","ask":"¿4 o 5?"},{"id":"d2","verdict":"weird","why":"Refactor correcto"},{"id":"d9","verdict":"no"}]}', DEPTS);
+  const r = parseReview('Aquí va:\n{"summary":"No del todo","depts":[{"id":"d3","verdict":"ok","why":"Sin secretos","ask":"nada"},{"id":"d1","verdict":"doubt","short":"¿4 o 5 fotos?","why":"Pide 5, quedan 4","ask":"¿4 o 5?"},{"id":"d2","verdict":"weird","why":"Refactor correcto"},{"id":"d9","verdict":"no"}]}', DEPTS);
   assert.deepEqual(r.depts.map((d) => d.id), ["d1", "d2", "d3"]);
   assert.equal(r.summary, "No del todo");
-  assert.deepEqual(r.depts[0], { id: "d1", name: "Producto", role: "pm", verdict: "doubt", why: "Pide 5, quedan 4", ask: "¿4 o 5?" });
+  assert.deepEqual(r.depts[0], { id: "d1", name: "Producto", role: "pm", verdict: "doubt", short: "¿4 o 5 fotos?", why: "Pide 5, quedan 4", ask: "¿4 o 5?" });
+  assert.equal(r.depts[1].short, ""); // an older answer without it: the page shows the verdict instead
   assert.equal(r.depts[1].verdict, "doubt"); // unknown verdict: someone has to look
   assert.equal(r.depts[1].ask, "Refactor correcto"); // no question: the reason goes instead
   assert.equal(r.depts[2].ask, ""); // ok: nothing to ask

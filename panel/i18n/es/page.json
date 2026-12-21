@@ -2500,8 +2500,6 @@
     "asked": "Preguntado en Jira a {who}",
     "sent": "Publicado en {k}",
     "pending": "Al ver el PR, un revisor aparte mirará el cambio como {d}.",
-    "n_doubts": "{n} con dudas",
-    "all_agree": "De acuerdo",
     "reviewing": "Revisando…",
     "asked_none": "Ya comentado en Jira",
     "run": "Revisar",
@@ -2512,6 +2510,7 @@
     "chat_ask": "¿Qué opinas? Dime con qué estás de acuerdo y qué cambiarías; no toques nada todavía.",
     "failed_tag": "Ha fallado",
     "none": "Sin revisión por departamentos",
+    "more": "Leer más",
     "none_how": "Cómo añadirla"
   }
 }

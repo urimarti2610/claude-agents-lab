@@ -2500,8 +2500,6 @@
     "asked": "Asked in Jira to {who}",
     "sent": "Posted on {k}",
     "pending": "Once the PR is there, a separate reviewer will look at the change as {d}.",
-    "n_doubts": "{n} with doubts",
-    "all_agree": "Agreed",
     "reviewing": "Reviewing…",
     "asked_none": "Already commented in Jira",
     "run": "Review",
@@ -2512,6 +2510,7 @@
     "chat_ask": "What do you think? Tell me what you agree with and what you would change; don't touch anything yet.",
     "failed_tag": "Failed",
     "none": "No department review",
+    "more": "Read more",
     "none_how": "How to add it"
   }
 }
