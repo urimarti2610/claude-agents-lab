@@ -53,15 +53,24 @@ function dvRow(cls, icon, ...kids) { const r = el("div", "dvrow " + cls); r.appe
 function dvText(s) { const x = el("span", "dvtext", s); x.title = s; return x; }
 // What the person is writing survives the strip being drawn again (each update of the task redraws it).
 const rvDraft = new Map(); // `${task}|${dept}` -> { text, open }
+const rvDeptOpen = new Map(); // `${task}|${dept}` -> its «Leer más» open
 const RV_ICON = { ok: ["ok", "check-circle-fill"], doubt: ["", "question"], no: ["bad", "x-circle-fill"] };
 const RV_VERDICT = { ok: "review.ok", doubt: "review.doubt", no: "review.no" }, RV_DEPT = { pm: "review.dept_pm", dev: "review.dept_dev", qa: "review.dept_qa" };
 // A department's name: the document's; a review from before that has only the role.
 const rvName = (x) => x.name || L(RV_DEPT[x.role] || RV_DEPT.dev);
 // Under the task's chat it folds into one line, closed until you open it: the chat keeps the room.
 const rvFoldOpen = new Map(); // task -> open, once you toggled it
+// Done: one chip per department (✓, ? or ✗ and its name), to see at a glance who agrees.
 function rvTag(r) {
-  const doubts = (r?.depts || []).filter((x) => x.verdict !== "ok").length;
-  if (r?.state === "done") return el("span", "pvtag " + (doubts ? "attention" : "ok"), doubts ? L("review.n_doubts", { n: doubts }) : L("review.all_agree"));
+  if (r?.state === "done" && r.depts?.length) {
+    const chips = el("span", "rvchips");
+    for (const x of r.depts) {
+      const [cls, icon] = RV_ICON[x.verdict] || RV_ICON.doubt, c = el("span", "rvchip " + (cls || "doubt"));
+      c.append(oct(icon), document.createTextNode(rvName(x))); c.title = `${rvName(x)}: ${L(RV_VERDICT[x.verdict] || RV_VERDICT.doubt)}`;
+      chips.append(c);
+    }
+    return chips;
+  }
   if (r?.state === "running") return el("span", "pvtag", L("review.reviewing"));
   if (r?.state === "error") return el("span", "pvtag attention", L("review.failed_tag"));
   return null;
@@ -106,10 +115,15 @@ function reviewRows(r, row, text, { id, key, project, bare = false }) {
   if (r.state === "error") return [...out, row("bad wrap", "alert", text(L("review.error_e", { e: r.error })))];
   if (r.summary) out.push(row("wrap", "comment", text(r.summary)));
   for (const x of r.depts || []) {
+    // One short line per department; its reasons and the question for Jira under «Leer más».
     const [cls, icon] = RV_ICON[x.verdict] || RV_ICON.doubt, dept = rvName(x), did = x.id || x.role;
-    const said = text(""); said.append(el("b", null, `${dept}: ${L(RV_VERDICT[x.verdict] || RV_VERDICT.doubt)}`), document.createTextNode(x.why ? " · " + x.why : ""));
-    said.title = `${dept}: ${x.why}`;
-    out.push(row(cls + " wrap", icon, said));
+    const said = text(""); said.append(el("b", null, `${dept}: `), document.createTextNode(x.short || L(RV_VERDICT[x.verdict] || RV_VERDICT.doubt)));
+    const more = el("details", "rvdept"), line = el("summary"), mk = `${id}|${did}`;
+    more.open = !!rvDeptOpen.get(mk) || !!rvDraft.get(mk)?.open; more.ontoggle = () => rvDeptOpen.set(mk, more.open);
+    line.append(row(cls, icon, said, el("span", "rvmore", L("review.more"))));
+    more.append(line);
+    if (x.why) more.append(el("div", "rvwhy", x.why));
+    out.push(more);
     if (x.verdict === "ok") continue;
     const asked = r.asked?.[did];
     const box = el("details", "rvask"), sum = el("summary", null, asked ? `${(asked.who?.length ? L("review.asked", { who: asked.who.join(", ") }) : L("review.asked_none"))} · ${L(x.people?.length ? "review.ask_d" : "review.comment", { d: dept })}` : L(x.people?.length ? "review.ask_d" : "review.comment", { d: dept }));
@@ -126,7 +140,7 @@ function reviewRows(r, row, text, { id, key, project, bare = false }) {
       finally { send.disabled = false; }
     };
     box.append(sum, area, note, send);
-    out.push(box);
+    more.append(box);
   }
   return out;
 }

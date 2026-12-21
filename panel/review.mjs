@@ -37,12 +37,12 @@ export function reviewPrompt({ key, ticket = "", prs = [], depts = [], contextDi
     "No inventes problemas para rellenar: si un departamento estaría de acuerdo, dilo. «doubt» es que falta información o una decisión de alguien; «no» es que el cambio está mal para ese departamento.",
     "",
     `Responde SOLO con JSON válido, en ${lang}:`,
-    `{"summary": "una o dos frases: ¿se puede dar por bueno?", "depts": [{"id": "${depts.map((d) => d.id).join("|")}", "verdict": "ok|doubt|no", "why": "qué has visto, concreto (fichero, valor, criterio)", "ask": "si no es ok: la pregunta o el aviso para ese departamento, listo para publicarlo en el ticket de Jira; vacío si es ok"}]}`,
+    `{"summary": "una frase corta: ¿se puede dar por bueno?", "depts": [{"id": "${depts.map((d) => d.id).join("|")}", "verdict": "ok|doubt|no", "short": "lo esencial en 3 a 6 palabras, para verlo de un vistazo (p. ej. «falta la prueba en local», «decisión de producto pendiente»)", "why": "qué has visto, concreto (fichero, valor, criterio)", "ask": "si no es ok: la pregunta o el aviso para ese departamento, listo para publicarlo en el ticket de Jira; vacío si es ok"}]}`,
     `Un elemento por departamento (${depts.map((d) => d.id).join(", ")}), en ese orden.`,
   ].join("\n");
 }
 
-/** The reviewer's answer → { summary, depts: [{ id, name, role, verdict, why, ask }] }, one per department. Throws when it isn't JSON. */
+/** The reviewer's answer → { summary, depts: [{ id, name, role, verdict, short, why, ask }] }, one per department. Throws when it isn't JSON. */
 export function parseReview(text, depts = []) {
   const s = String(text || ""), j = JSON.parse(s.slice(s.indexOf("{"), s.lastIndexOf("}") + 1));
   const got = Array.isArray(j.depts) ? j.depts : [];
@@ -50,7 +50,7 @@ export function parseReview(text, depts = []) {
     const d = got.find((x) => String(x?.id ?? x?.role ?? "").toLowerCase() === dept.id);
     if (!d) return null;
     const verdict = VERDICTS.includes(d.verdict) ? d.verdict : "doubt";
-    return { id: dept.id, name: dept.name, role: dept.role || "", verdict, why: one(d.why, 1000), ask: verdict === "ok" ? "" : one(d.ask, 1200) || one(d.why, 1200) };
+    return { id: dept.id, name: dept.name, role: dept.role || "", verdict, short: one(d.short, 80), why: one(d.why, 1000), ask: verdict === "ok" ? "" : one(d.ask, 1200) || one(d.why, 1200) };
   }).filter(Boolean);
   if (!out.length) throw new Error("no departments");
   return { summary: one(j.summary, 400), depts: out };
