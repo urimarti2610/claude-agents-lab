@@ -33,6 +33,12 @@ function renderDelivery() {
   box.classList.toggle("done", !!prs.length && !d.review?.depts?.some((x) => x.verdict !== "ok"));
   const head = el("div", "dvhead", prs.length ? L(prs.length === 1 ? "delivery.created_1_pr" : "delivery.created_n_prs", { n: prs.length }) : L("delivery.when_done"));
   if (prs.length) { const see = el("button", "linkbtn dvsee", L("delivery.see_prs")); see.type = "button"; see.onclick = showTaskPrs; head.append(see); } // checks, reviews and buttons: the task's details
+  // A Jira task with its PR open in a project whose document doesn't say who reviews it: one quiet line on how to add it.
+  if (!rv && t && !t.plan?.qa && open && mode === "none" && !current.archived) {
+    const how = el("button", "linkbtn", L("review.none_how")); how.type = "button";
+    how.onclick = () => tkToNorm({ project: current.project, part: "dept" });
+    rows.push(row("rvnone", "shield-check", text(L("review.none")), how));
+  }
   box.replaceChildren(head, ...rows, ...(rv ? [rv] : []));
 }
 // "¿Estarían de acuerdo los departamentos?": a separate reviewer's view from each department the project's document names

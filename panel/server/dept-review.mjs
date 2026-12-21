@@ -44,10 +44,15 @@ export function deptReviewDoc(project) {
   docMemo.set(project, { mtime, parsed });
   return parsed;
 }
-/** What applies to a project ("auto", "manual", "off" or "none" without its section), and its departments' names. */
+/** What applies to a project ("auto", "manual", "off" or "none" without its section), its departments, and where it is written. */
 export function deptReviewFor(project) {
-  const doc = deptReviewDoc(project);
-  return { mode: effectiveMode(panelConfig.deptReview, doc), depts: (doc?.depts || []).map((x) => x.name), title: doc?.title || "" };
+  const doc = deptReviewDoc(project), team = teamRules(project).deptReview ? teamFor(project) : null;
+  return {
+    mode: effectiveMode(panelConfig.deptReview, doc), docMode: doc?.mode || "", depts: (doc?.depts || []).map((x) => x.name),
+    list: (doc?.depts || []).map(({ name, role, look }) => ({ name, role, look })), title: doc?.title || "",
+    // Where it is written: the team's document (or page), else the project's shared document.
+    from: doc ? (team ? { url: team.url || "", title: team.title || "" } : { url: sharedDoc(project) || "", title: projectContext.status(project).title || "" }) : null,
+  };
 }
 /** Each project's, for the page. */
 export const deptReviews = (projects) => Object.fromEntries(projects.map((p) => [p, deptReviewFor(p)]));

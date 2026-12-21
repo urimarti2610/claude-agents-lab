@@ -37,15 +37,15 @@ Don't put it in CLAUDE.md, a README or your own memory instead without asking: t
 const CONFLUENCE = `Edit the page with the Confluence / Atlassian connector you have in this session (search your deferred tools if it isn't loaded):
 
 1. Read the live page in full, in its rich format (HTML or ADF, not Markdown): the local copy is a simplified version and may be minutes old.
-2. Make the smallest edit that does it: insert or change only the part that applies. Never send back the whole page from the local copy or from Markdown: that destroys macros, tables, mentions and images.
-3. If the page changed in the meantime (version or snapshot conflict), read it again and redo the edit on top.
+2. Change only the part that applies. Never send back the whole page from the local copy or Markdown: that destroys macros, tables, mentions and images.
+3. If the page changed meanwhile (version or snapshot conflict), read it again and redo the edit on top.
 4. Publish it, with a short version message, and read that part again to check it was saved.
 
 No connector, or no permission on the page? Say it, and give the person the exact text, the section and the link, so they can paste it. Never look for tokens in the panel's files.`;
 
 const GITHUB = `The file lives in a GitHub repo. Read its current version on GitHub, not the local copy. If the repo is this task's, edit it in this task's branch; if not, use a branch of its own. Then open a pull request with only that change, unless the person asks for a direct commit. Say that the context changes when the PR is merged into the branch the link points to.`;
 
-const addTo = (f) => `1. **Pin down what "this" is**: the text, decision or link the person means, usually from this conversation. Ask only if it is really unclear.
+const addTo = (f) => `1. **Pin down what "this" is**: the text, decision or link the person means. Ask only if unclear.
 2. **Choose where it goes.** Look at INDEX.md and proyecto.md in the local copy; if it is already there, update it instead of repeating it.
 
    | What it is | Where |
@@ -56,7 +56,7 @@ const addTo = (f) => `1. **Pin down what "this" is**: the text, decision or link
    | A short fact, rule or decision about the project | The shared document, section "Contexto" |
    | Detail on a subject that already has a linked page | That page, not the shared document |
    | Something long with no page yet | Propose a new page next to the document, linked from it. Ask before creating it |
-   | How the team works (process, Definition of Done, Jira workflow, roles, board) | The team document: see below |
+   | How the team works (process, Definition of Done, Jira workflow, roles, board, who reviews PRs) | The team document: see below |
    | Something only for someone coding in one repo | That repo's CLAUDE.md or docs, not the shared context |
 
    | Linked from | Becomes |
@@ -69,13 +69,13 @@ const addTo = (f) => `1. **Pin down what "this" is**: the text, decision or link
 
    One level deep (Team pages: two): a page that only lists its subpages comes empty (link the subpages). A linked folder comes whole, 10 levels down; 200 links per project. A page linked twice goes where the shared document first links it.
 
-   Download it (under Team if it is the team's) if Claude must apply it on its own and it is stable and used often: a skill's full steps, commit or PR title conventions, rollback, bug taxonomy. A team skill that is a sentence and a link needs that page downloaded, or Claude knows when but not what. Leave only a link for drafts and proposals with open decisions (they would read as rules), empty index pages, plans, OKRs, long documents read now and then. Removing a link saves one line per task and loses reading it at once: never remove one just to save weight.
+   Download it (under Team if it is the team's) if Claude must apply it on its own and it is stable and used often: a skill's full steps, commit or PR title conventions, rollback, bug taxonomy. A team skill that is a sentence and a link needs that page downloaded, or Claude knows when but not what. Leave only a link for drafts and proposals with open decisions (they would read as rules), empty index pages, plans, OKRs, long documents read now and then. Never remove a link just to save weight (one line per task).
 
-   Before adding or removing a link, read the page (local copy or live) and its size: a near-empty copy is an index page. Say what it will become and what changes for tasks; when removing, what will no longer be at hand.
+   Before adding or removing a link, read the page (copy or live) and its size: a near-empty copy is an index page. Say what it will become and what changes for tasks; when removing, what will no longer be at hand.
 
 3. **Write it** short and self-contained, in the language the document is written in, in its style, with absolute dates. No passwords, tokens or personal data.
 4. **Save it.** "Add this to the context" is already the permission to add it; don't ask again. Ask first if you would delete or rewrite what someone else wrote.
-5. **Say what you did**: the text added, the section and the link to the page. If you added or removed a link, ask the person to check with Actualizar in Preferencias → Proyectos that the skills and INDEX.md are as expected.
+5. **Say what you did**: the text added, the section and the link to the page. If you added or removed a link, ask the person to check the skills and INDEX.md with Actualizar in Preferencias → Proyectos.
 
 ### Saving it
 
@@ -85,7 +85,7 @@ If what has to change is a linked page kept somewhere else, ${sourceOf(f.doc.url
 
 ### Afterwards
 
-Never edit the files in the local copy: the panel overwrites them. It downloads the change by itself within 5 minutes, or at once with Actualizar in Preferencias → Proyectos. Tasks read the new content from then on; a task that was already running keeps its old map of files until its session starts again.
+Never edit the files in the local copy: the panel overwrites them. It downloads the change by itself within 5 minutes, or at once with Actualizar in Preferencias → Proyectos. A task already running keeps its old map of files until its session restarts.
 
 The document is links under free section titles. If it has an "Enlaces" / "Links" heading, links written in the introduction or in "Contexto" are not downloaded: put those under a section.`;
 
@@ -94,7 +94,8 @@ const teamPart = (f) => `${f.team ? `It is ${line(f.team.url)}` : "No team docum
 - "Configuración": the Jira board, the language of communications, who has which role, "Aviso de listo para QA" and "Título de las PR".
 - "Para todos", "DEV", "QA", "EM", "PM": each heading inside is a skill for those people, and its first sentence is how Claude picks it: keep it specific.
 - "Flujo de Jira": a table with the statuses in order. The panel moves tickets by it, so keep its columns and the exact status names.
-- "Definition of Done", "Definition of Ready", "Change Quality Record", "Etiquetas de bugs", "Revisión por departamentos": one item per line; the panel checks what it can.
+- "Definition of Done", "Definition of Ready", "Change Quality Record", "Etiquetas de bugs": one item per line; the panel checks what it can.
+- "Revisión por departamentos": who reviews a Jira task's PR. An optional "Cuándo: al abrir el PR / a mano / nunca", then one per line, "Producto (PM): what it checks" (role: whom its question mentions). Or in the shared document.
 - "Targets": a Key | Value | Source table with the team's numbers (stuck_days, ready_sprint…). Keep the keys as they are.
 
 Without a section, nothing is checked.`;

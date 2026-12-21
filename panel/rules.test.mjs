@@ -85,3 +85,14 @@ test("the departments' review: one department per line, its role, what it looks 
   assert.equal(parseDeptReview([{ title: "T", markdown: "## Department review\n\nNothing yet." }]), null); // no departments, no review
   assert.equal(parseDeptReview([{ title: "T", markdown: "## Definition of Done\n\n- PR merged" }]), null);
 });
+
+test("the example the page offers to copy is a department review the panel reads, in both languages", async () => {
+  const fs = await import("node:fs");
+  for (const lang of ["es", "en"]) {
+    const ex = JSON.parse(fs.readFileSync(new URL(`./i18n/${lang}/page.json`, import.meta.url), "utf8")).norms.dept_example;
+    const r = parseDeptReview([{ title: "", markdown: ex }]);
+    assert.equal(r.mode, "auto", lang);
+    assert.deepEqual(r.depts.map((d) => d.role), ["pm", "dev", "qa"], lang);
+    assert.ok(r.depts.every((d) => d.look), lang);
+  }
+});
