@@ -1,5 +1,10 @@
 // ---------- what the task hands over: its PRs and its ticket ----------
 const PR_STATE = { open: "common.open", draft: "common.draft", merged: "common.merged", closed: "delivery.closed" };
+// Under the chat it can fold to its first line, and each PR can be taken off it (only here: the PR stays as it is on
+// GitHub and in the task's details). Kept in this browser, per task.
+const dvLoad = (k) => { try { return JSON.parse(localStorage.getItem(k) || "{}"); } catch { return {}; } };
+const dvFolded = dvLoad("panelDvFold"), dvHidden = dvLoad("panelDvHidden"); // task -> true; task -> [PR urls]
+const dvSave = () => { localStorage.setItem("panelDvFold", JSON.stringify(dvFolded)); localStorage.setItem("panelDvHidden", JSON.stringify(dvHidden)); };
 const mover = (plan) => (plan.by === "panel" ? L("delivery.panel_moves") : plan.by === "person" ? L("delivery.q_moves", { q: plan.who }) : L("delivery.jira_moves"));
 function renderDelivery() {
   const box = $("#delivery"), d = current?.delivery, t = d?.ticket, prs = d?.prs || [];
@@ -10,13 +15,34 @@ function renderDelivery() {
   const row = (cls, icon, ...kids) => { const r = el("div", "dvrow " + cls); r.append(oct(icon), ...kids); return r; };
   const text = (s) => { const x = el("span", "dvtext", s); x.title = s; return x; };
   const key = () => (state.jiraSite ? extLink(`https://${state.jiraSite}/browse/${t.key}`, t.key) : el("b", null, t.key));
-  const rows = prs.map((p) => row(p.state === "merged" ? "merged" : p.state === "open" ? "ok" : "", p.state === "merged" ? "git-merge" : "git-pull-request",
-    extLink(p.url, `#${p.number}`), text(p.title || p.repo), el("span", "dvst", L(PR_STATE[p.state] || PR_STATE.open))));
+  const id = current.id, gone = new Set((dvHidden[id] || []).filter((u) => prs.some((p) => p.url === u)));
+  const rows = prs.filter((p) => !gone.has(p.url)).map((p) => {
+    const x = el("button", "iconbtn sm dvx"); x.type = "button"; x.append(oct("x"));
+    x.title = L("delivery.hide_pr"); x.setAttribute("aria-label", L("delivery.hide_pr_n", { n: p.number }));
+    x.onclick = () => { dvHidden[id] = [...gone, p.url]; dvSave(); renderDelivery(); };
+    return row(p.state === "merged" ? "merged" : p.state === "open" ? "ok" : "", p.state === "merged" ? "git-merge" : "git-pull-request",
+      extLink(p.url, `#${p.number}`), text(p.title || p.repo), el("span", "dvst", L(PR_STATE[p.state] || PR_STATE.open)), x);
+  });
+  if (gone.size) {
+    const back = el("button", "linkbtn dvback", L("delivery.show_hidden_n", { n: gone.size })); back.type = "button";
+    back.onclick = () => { delete dvHidden[id]; dvSave(); renderDelivery(); };
+    rows.push(back);
+  }
+  // The first line folds the rest away (a chevron before its title), so a task with many PRs gives the chat its room back.
+  const fold = (head) => {
+    const folded = !!dvFolded[id], b = el("button", "dvfold"); b.type = "button";
+    b.setAttribute("aria-expanded", String(!folded)); b.title = L(folded ? "delivery.unfold" : "delivery.fold");
+    b.append(oct("chevron-down", "dvchev"), ...head.childNodes.length && head.firstChild.nodeType === 3 ? [head.firstChild] : []);
+    b.onclick = () => { if (dvFolded[id]) delete dvFolded[id]; else dvFolded[id] = true; dvSave(); renderDelivery(); };
+    head.prepend(b); head.classList.add("dvtop");
+    box.classList.toggle("folded", folded);
+    return head;
+  };
   if (qa) {
     const done = !!t.moved && t.status === t.moved;
     rows.push(...qaRows(qa, t, done, row, text, key));
     box.classList.toggle("done", done);
-    return box.replaceChildren(el("div", "dvhead", L(done ? "delivery.qa_done" : "delivery.when_qa_done")), ...rows);
+    return box.replaceChildren(fold(el("div", "dvhead", L(done ? "delivery.qa_done" : "delivery.when_qa_done"))), ...rows);
   }
   if (!prs.length) rows.push(row("", "git-pull-request", text(L("delivery.open_pr"))));
   if (t && !t.plan?.qa) {
@@ -39,7 +65,7 @@ function renderDelivery() {
     how.onclick = () => tkToNorm({ project: current.project, part: "dept" });
     rows.push(row("rvnone", "shield-check", text(L("review.none")), how));
   }
-  box.replaceChildren(head, ...rows, ...(rv ? [rv] : []));
+  box.replaceChildren(fold(head), ...rows, ...(rv ? [rv] : []));
 }
 // "¿Estarían de acuerdo los departamentos?": a separate reviewer's view from each department the project's document names
 // in its "Revisión por departamentos" section (server/dept-review.mjs). What a department doesn't accept comes with its
