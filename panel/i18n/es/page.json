@@ -711,7 +711,7 @@
     "t_skips_s": "«{t}» se salta: {s}.",
     "team_hasnt_defined_what_each": "Tu equipo aún no ha definido qué significa cada estado ni quién lo mueve.",
     "when_finish_panel_moves_t": "Cuando termines, el panel lo pasa a «{t}» al ver tu PR.",
-    "work_key_sum_url_1": "Trabaja en {key}: \"{sum}\". {url}\n1. Lee la incidencia en Jira, resume qué pide y propón un plan antes de tocar código.\n2. Cuando esté hecho y probado: commit, push de esta rama y abre un PR con `gh pr create` con el título \"{key}: {sum}\" y en la descripción el enlace a la incidencia y cómo lo has probado.\n2b. Antes de abrir el PR, revisa el cambio con ojo crítico como lo harían Producto, Ingeniería y QA: ¿es lo que pide el ticket, ni más ni menos? ¿Algún valor, límite, texto o comportamiento del código antiguo que se mantiene o cambia sin que el ticket ni los documentos del proyecto lo respalden? ¿El refactor es necesario y correcto? ¿Se cumple cada criterio de aceptación? Pon en la descripción del PR un apartado «Revisión por departamentos» con lo que diría cada uno y, sobre todo, las decisiones que no te tocan a ti (por ejemplo, un requisito que no encuentras): no las decidas, déjalas como pregunta para quien corresponda.\n3. No hagas merge: lo hago yo desde el panel.",
+    "work_key_sum_url_1": "Trabaja en {key}: \"{sum}\". {url}\n1. Lee la incidencia en Jira, resume qué pide y propón un plan antes de tocar código.\n2. Cuando esté hecho y probado: commit, push de esta rama y abre un PR con `gh pr create` con el título \"{key}: {sum}\" y en la descripción el enlace a la incidencia y cómo lo has probado.\n2b. Antes de abrir el PR, revisa el cambio con ojo crítico como lo harían los departamentos del equipo ({d}): ¿es lo que pide el ticket, ni más ni menos? ¿Algún valor, límite, texto o comportamiento del código antiguo que se mantiene o cambia sin que el ticket ni los documentos del proyecto lo respalden? ¿El refactor es necesario y correcto? ¿Se cumple cada criterio de aceptación? Pon en la descripción del PR un apartado «Revisión por departamentos» con lo que diría cada uno y, sobre todo, las decisiones que no te tocan a ti (por ejemplo, un requisito que no encuentras): no las decidas, déjalas como pregunta para quien corresponda.\n3. No hagas merge: lo hago yo desde el panel.",
     "x_assigned": "{x} asignada a ti",
     "x_new_agent": "{x}: agente nuevo",
     "x_new_agent_branch_b": "{x}: agente nuevo en su rama {b}",
@@ -1012,7 +1012,7 @@
     "what_every_new_task_starts": "Con qué empieza cada tarea nueva. Cada tarea puede cambiarlo después.",
     "when_finishes_claude_suggests_next": "Al terminar, Claude propone tu siguiente mensaje. Cerca del límite de tu plan Claude Code deja de hacerlo para ahorrar; gastan muy poco. Al llegar al límite se paran siempre.",
     "dept_review": "Revisión por departamentos",
-    "dept_review_hint": "Al terminar una tarea de Jira: ¿estarían de acuerdo Producto, Ingeniería y QA? Cada revisión es una llamada más a Claude.",
+    "dept_review_hint": "Al terminar una tarea de Jira: ¿estarían de acuerdo los departamentos? Cuáles y qué mira cada uno lo dice la sección «Revisión por departamentos» del documento de cada proyecto; sin ella no se revisa. Cada revisión es una llamada más a Claude.",
     "dept_review_auto": "Automática al ver el PR",
     "dept_review_manual": "Solo cuando la pida",
     "dept_review_off": "Apagada"
@@ -2487,12 +2487,17 @@
     "nobody": "El documento del equipo no dice quién es {d}: el comentario no menciona a nadie.",
     "asked": "Preguntado en Jira a {who}",
     "sent": "Publicado en {k}",
-    "pending": "Al ver el PR, un revisor aparte mirará el cambio como Producto, Ingeniería y QA.",
+    "pending": "Al ver el PR, un revisor aparte mirará el cambio como {d}.",
     "n_doubts": "{n} con dudas",
     "all_agree": "De acuerdo",
     "reviewing": "Revisando…",
     "asked_none": "Ya comentado en Jira",
     "run": "Revisar",
-    "manual": "Pídela con «Revisar»: un revisor aparte mirará el cambio como Producto, Ingeniería y QA."
+    "manual": "Pídela con «Revisar»: un revisor aparte mirará el cambio como {d}.",
+    "talk": "Hablarlo en el chat",
+    "talk_hint": "Pone la revisión en la caja de mensaje de la tarea para comentarla con Claude",
+    "chat_intro": "Un revisor aparte ha mirado el cambio como lo harían los departamentos del equipo:",
+    "chat_ask": "¿Qué opinas? Dime con qué estás de acuerdo y qué cambiarías; no toques nada todavía.",
+    "failed_tag": "Ha fallado"
   }
 }

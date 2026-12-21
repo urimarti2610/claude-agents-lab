@@ -4,13 +4,18 @@
 ticket to a new Claude agent, create tickets, move them through the workflow and see which agent is working on each one. When the agent's
 PR is merged from the panel, the issue moves to Done.
 
-**Would the departments agree?** Before opening its PR, the agent reviews its own change as Product, Engineering and QA would
+**Would the departments agree?** Which departments review, what each looks at and when come from a *Revisión por
+departamentos* / *Department review* section of the project's team document or shared document, one department per line
+(*Producto (PM): ¿es lo que pide el ticket?*; the role in brackets says whom its question mentions), after an optional
+*Cuándo:* line (*al abrir el PR*, *a mano* or *nunca*). Without the section there is no review: the panel makes no
+departments up. Before opening its PR, the agent reviews its own change as those departments would
 and writes that in the PR description, leaving the decisions that aren't its own as questions. Once the PR is open and the
 task stops, the panel runs a separate, read-only reviewer (the ticket, the PRs' diff, the code around it and the project's
 shared context; `CLAUDE_PANEL_REVIEW_MODEL`, Sonnet by default) that says, per department, *agrees*, *has doubts* or
-*against*, and why. It shows under the task's PRs and on the ticket in Camino (for Product too); each doubt comes with a question the person edits and posts on the ticket
+*against*, and why. It shows under the task's PRs, folded into one line until you open it, and on the ticket in Camino (for Product too);
+*Hablarlo en el chat* puts it in the task's message box to discuss it with Claude; each doubt comes with a question the person edits and posts on the ticket
 with one click, mentioning who has that role in the team document's Configuración (no one if it doesn't say). The panel never
-posts it alone. *Revisar otra vez* runs it again; a new PR does too. **Preferences → Tareas → Revisión por departamentos**: on its own once the PR is open (default), only when you ask (*Revisar*), or off (no self-review step either).
+posts it alone. *Revisar otra vez* runs it again; a new PR does too. **Preferences → Tareas → Revisión por departamentos** can only hold it back for you: only when you ask (*Revisar*), or off (no self-review step either).
 
 [← Back to the README](../README.md) · [Agents](agents.md) · [GitHub](github.md)
 

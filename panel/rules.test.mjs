@@ -1,7 +1,7 @@
 // node --test: the team's rules (Definition of Done, of Ready, Change Quality Record) read from its document.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseRules, recordFieldKind } from "./rules.mjs";
+import { parseDeptReview, parseRules, recordFieldKind } from "./rules.mjs";
 import { parseTeamConfig } from "./team.mjs";
 
 test("a section of the team document: its list, in the team's words, and what the panel can check of each item", () => {
@@ -42,7 +42,7 @@ test("a page of the team's with that title is the whole list; a table's first co
   assert.deepEqual(r.dor.items.map((x) => x.check), ["criteria", "estimate", "epic", "assignee"]);
   assert.deepEqual(r.record, { title: "Registro de calidad del cambio", when: "Solo para cambios de alto riesgo.", fields: ["Resumen del cambio", "Plan de vuelta atrás", "Validación realizada", "PRs"] });
   assert.deepEqual(r.record.fields.map(recordFieldKind), ["summary", "", "validation", "prs"], "a rollback plan is never the panel's");
-  assert.deepEqual(parseRules([]), { dod: null, dor: null, record: null, bugLabels: null });
+  assert.deepEqual(parseRules([]), { dod: null, dor: null, record: null, bugLabels: null, deptReview: null });
 });
 
 test("Configuración: the words of a ready-for-QA comment and the rule for PR titles, only when the team writes them", () => {
@@ -67,4 +67,21 @@ test("the template to start a team document from has every rule, so a team sees 
   assert.deepEqual(Object.keys(parseTargets(TEMPLATE)), ["stuck_days", "pr_old_days", "epic_risk_days", "ready_sprint"]);
   const c = parseTeamConfig(TEMPLATE);
   assert.deepEqual([c.qaPhrases, c.prTitle, c.unknown], [["listo para qa", "ready for qa"], "key", []]);
+});
+
+test("the departments' review: one department per line, its role, what it looks at, and when", () => {
+  const md = "# Equipo\n\n## Revisión por departamentos\n\nCuándo: a mano\n\n- **Producto (PM)**: ¿es lo que pide el ticket?\n- Ingeniería — diseño y refactor\n- QA: criterios de aceptación\n- Seguridad\n\n## Otra cosa\n\n- no es un departamento\n";
+  const r = parseDeptReview([{ title: "Equipo", markdown: md }]);
+  assert.equal(r.title, "Revisión por departamentos");
+  assert.equal(r.mode, "manual");
+  assert.deepEqual(r.depts, [
+    { id: "d1", name: "Producto", role: "pm", look: "¿es lo que pide el ticket?" },
+    { id: "d2", name: "Ingeniería", role: "dev", look: "diseño y refactor" },
+    { id: "d3", name: "QA", role: "qa", look: "criterios de aceptación" },
+    { id: "d4", name: "Seguridad", role: "", look: "" },
+  ]);
+  assert.equal(parseDeptReview([{ title: "T", markdown: "## Department review\n\nNever, for now.\n\n- Product: scope" }]).mode, "off");
+  assert.equal(parseDeptReview([{ title: "T", markdown: "## Department review\n\n- Product: scope" }]).mode, "auto");
+  assert.equal(parseDeptReview([{ title: "T", markdown: "## Department review\n\nNothing yet." }]), null); // no departments, no review
+  assert.equal(parseDeptReview([{ title: "T", markdown: "## Definition of Done\n\n- PR merged" }]), null);
 });

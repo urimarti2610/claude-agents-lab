@@ -38,6 +38,18 @@
   #delivery .dvacts { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 0 6px; margin-bottom: -6px; position: sticky; bottom: -6px; background: var(--canvas-subtle); } /* in sight with many steps */
   #delivery .dvacts .btn { max-width: 100%; white-space: normal; text-align: left; }
   #delivery.rv { max-height: min(50vh, 420px); }
+  #delivery .rvfold { min-width: 0; border-top: 1px solid var(--border-muted, var(--border)); margin-top: 4px; padding-top: 2px; }
+  #delivery .rvfold > summary { display: flex; align-items: center; gap: 6px; min-width: 0; cursor: pointer; list-style: none; line-height: 24px; font-size: 12px; font-weight: 600; color: var(--fg-muted); }
+  #delivery .rvfold > summary::-webkit-details-marker { display: none; }
+  #delivery .rvfold > summary .oct { width: 14px; height: 14px; flex: none; }
+  #delivery .rvfold > summary .pvtag { flex: none; }
+  #delivery .rvfold > summary .rvtitle { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #delivery .rvfold .rvchev { transition: transform .15s; }
+  #delivery .rvfold[open] .rvchev { transform: rotate(90deg); }
+  #delivery .rvfold > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 4px; }
+  #delivery .rvbody { min-width: 0; display: grid; gap: 2px; padding-left: 4px; }
+  :is(#delivery, .rvbox) .rvacts { margin-left: auto; display: inline-flex; flex-wrap: wrap; gap: 2px 12px; }
+  :is(#delivery, .rvbox) .rvacts .dvsee { margin-left: 0; }
   :is(#delivery, .rvbox) .rvask { margin: 0 0 4px 20px; }
   :is(#delivery, .rvbox) .rvask > summary { cursor: pointer; color: var(--accent); font-size: 12px; line-height: 22px; }
   :is(#delivery, .rvbox) .rvask[open] { display: grid; gap: 6px; padding-bottom: 6px; }

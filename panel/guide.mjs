@@ -89,12 +89,12 @@ Never edit the files in the local copy: the panel overwrites them. It downloads 
 
 The document is links under free section titles. If it has an "Enlaces" / "Links" heading, links written in the introduction or in "Contexto" are not downloaded: put those under a section.`;
 
-const teamPart = (f) => `${f.team ? `It is ${line(f.team.url)}` : "No team document is linked: it is set in Preferencias → Equipo (which has a template), or by linking it from the \"Team\" section of the shared document"}. Other projects may share it, so show the change and get a yes before saving. Then save it like any other page${f.team && f.doc && sourceOf(f.team.url) === sourceOf(f.doc.url) ? " (as above)" : f.team ? (sourceOf(f.team.url) === "github" ? ", with a pull request" : ":\n\n" + CONFLUENCE) : ""}.
+const teamPart = (f) => `${f.team ? `It is ${line(f.team.url)}` : "No team document is linked: it is set in Preferencias → Equipo (it has a template), or by linking it from the \"Team\" section of the shared document"}. Other projects may share it: show the change and get a yes before saving. Then save it like any other page${f.team && f.doc && sourceOf(f.team.url) === sourceOf(f.doc.url) ? " (as above)" : f.team ? (sourceOf(f.team.url) === "github" ? ", with a pull request" : ":\n\n" + CONFLUENCE) : ""}.
 
 - "Configuración": the Jira board, the language of communications, who has which role, "Aviso de listo para QA" and "Título de las PR".
-- "Para todos", "DEV", "QA", "EM", "PM": each heading inside is a skill for those people, and its first sentence is what Claude uses to pick it. Keep that sentence specific.
+- "Para todos", "DEV", "QA", "EM", "PM": each heading inside is a skill for those people, and its first sentence is how Claude picks it: keep it specific.
 - "Flujo de Jira": a table with the statuses in order. The panel moves tickets by it, so keep its columns and the exact status names.
-- "Definition of Done", "Definition of Ready", "Change Quality Record", "Etiquetas de bugs": one item per line; the panel checks what it can.
+- "Definition of Done", "Definition of Ready", "Change Quality Record", "Etiquetas de bugs", "Revisión por departamentos": one item per line; the panel checks what it can.
 - "Targets": a Key | Value | Source table with the team's numbers (stuck_days, ready_sprint…). Keep the keys as they are.
 
 Without a section, nothing is checked.`;
