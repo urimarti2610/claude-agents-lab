@@ -68,9 +68,9 @@ export const TASKS = [
       ticket: { key: "CAF-34", status: "In code review", acted: ["https://github.com/acme/cafe-web/pull/44"] },
       review: { state: "done", for: "https://github.com/acme/cafe-web/pull/44", at: Date.now(), summary: "El refactor está bien, pero el ticket pide 5 fotos y el cambio sigue mostrando 4: falta que Producto decida.",
         depts: [
-          { role: "pm", verdict: "doubt", why: "El ticket dice «5 imágenes siempre»; Gallery.tsx mantiene MAX_IMAGES = 4 del código antiguo. No hay requisito en los documentos del proyecto que diga 4.", ask: "En CAF-34 se pide que la galería muestre siempre 5 fotos, pero el código anterior limitaba a 4 y el cambio lo mantiene (MAX_IMAGES = 4). ¿Son 5 o 4? Si son 5, ¿qué se muestra cuando un café tiene menos?", people: ["Lucía Gómez"] },
-          { role: "dev", verdict: "ok", why: "El refactor de Gallery a un hook es correcto y no cambia a quién lo usa.", ask: "", people: [] },
-          { role: "qa", verdict: "doubt", why: "No hay test para un café con menos de 5 fotos.", ask: "¿Qué debe verse con un café que tiene 2 fotos? Falta ese caso en los tests.", people: [] },
+          { id: "d1", name: "Producto", role: "pm", verdict: "doubt", why: "El ticket dice «5 imágenes siempre»; Gallery.tsx mantiene MAX_IMAGES = 4 del código antiguo. No hay requisito en los documentos del proyecto que diga 4.", ask: "En CAF-34 se pide que la galería muestre siempre 5 fotos, pero el código anterior limitaba a 4 y el cambio lo mantiene (MAX_IMAGES = 4). ¿Son 5 o 4? Si son 5, ¿qué se muestra cuando un café tiene menos?", people: ["Lucía Gómez"] },
+          { id: "d2", name: "Ingeniería", role: "dev", verdict: "ok", why: "El refactor de Gallery a un hook es correcto y no cambia a quién lo usa.", ask: "", people: [] },
+          { id: "d3", name: "QA", role: "qa", verdict: "doubt", why: "No hay test para un café con menos de 5 fotos.", ask: "¿Qué debe verse con un café que tiene 2 fotos? Falta ese caso en los tests.", people: [] },
         ] } } },
   { project: "recetas", title: "Receta de lentejas con verduras", hours: 26, ask: "Escribe la receta de lentejas con verduras para cuatro.", reply: "La receta está publicada, con los pasos y la lista de la compra." },
   { project: "recetas", title: "Arreglar las fotos que tardan en cargar", hours: 80, ask: "Las fotos tardan mucho en el móvil.", reply: "Ahora pesan un 70 % menos." },
@@ -143,6 +143,13 @@ Para los cambios que tocan pagos o datos de clientes.
 ### Etiquetas de bugs
 - Una de bug-impact-*
 - bug-escape: llegó a producción
+
+### Revisión por departamentos
+Cuándo: al abrir el PR
+
+- Producto (PM): ¿es lo que pide el ticket, ni más ni menos?
+- Ingeniería (DEV): ¿el diseño es correcto y del tamaño justo?
+- QA: ¿se cumple cada criterio de aceptación?
 
 ### Flujo de Jira
 | Estado | Qué significa | Quién lo mueve | Qué comprobar |

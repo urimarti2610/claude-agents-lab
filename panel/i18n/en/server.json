@@ -615,11 +615,9 @@
     "failed": "The review did not finish",
     "not_found": "There is no review from that department.",
     "log_doubts": "Department review: {n} with doubts or against. Look at it before taking the PR as good.",
-    "log_ok": "Department review: Product, Engineering and QA would agree.",
+    "log_ok": "Department review: they would all agree.",
     "log_asked": "Question to {d} posted on {k} (mentions {who}).",
-    "dept_pm": "Product",
-    "dept_dev": "Engineering",
-    "dept_qa": "QA",
-    "turned_off": "The department review is off in Preferences → Tasks."
+    "turned_off": "The department review is off in Preferences → Tasks.",
+    "not_defined": "The project's document has no “Department review” section: add one with a department per line (“Product (PM): what it looks at”) and the panel will run it."
   }
 }

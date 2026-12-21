@@ -269,6 +269,15 @@ Las etiquetas que lleva cada bug. Una regla por línea.
 - quality-escape: el bug llegó a producción
 - quality-recurrence: ya había pasado antes
 
+### Revisión por departamentos
+Quién revisa el PR de una tarea de Jira antes de darlo por bueno. Un departamento por línea: su nombre, su rol entre paréntesis (a quién menciona su pregunta) y qué mira. La primera línea dice cuándo: al abrir el PR, a mano o nunca.
+
+Cuándo: al abrir el PR
+
+- Producto (PM): ¿es lo que pide el ticket, ni más ni menos? ¿Cada valor o texto que cambia tiene un requisito detrás?
+- Ingeniería (DEV): ¿el diseño y el refactor son correctos y del tamaño justo? ¿Se rompe algo que usaba el código antiguo?
+- QA: ¿se cumple cada criterio de aceptación? ¿Qué casos faltan por probar?
+
 ### Flujo de Jira
 Los estados, en orden. «Lo mueve» dice quién pasa el ticket a ese estado: Jira (automático), Panel o una persona.
 

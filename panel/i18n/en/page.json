@@ -711,7 +711,7 @@
     "t_skips_s": "\"{t}\" skips: {s}.",
     "team_hasnt_defined_what_each": "Your team hasn't defined what each status means or who moves it yet.",
     "when_finish_panel_moves_t": "When you finish, the panel moves it to “{t}” once it sees your PR.",
-    "work_key_sum_url_1": "Work on {key}: \"{sum}\". {url}\n1. Read the issue in Jira, summarize what it asks for and propose a plan before touching code.\n2. When it is done and tested: commit, push this branch and open a PR with `gh pr create` titled \"{key}: {sum}\", with the issue link and how you tested it in the description.\n2b. Before opening the PR, review the change critically as Product, Engineering and QA would: is it what the ticket asks, no more and no less? Is any value, limit, text or behaviour from the old code kept or changed without the ticket or the project's documents backing it? Is the refactor needed and right? Is every acceptance criterion met? Add a \"Department review\" section to the PR description with what each would say and, above all, the decisions that aren't yours (for example, a requirement you can't find): don't decide them, leave them as a question for whoever owns them.\n3. Don't merge: I do that from the panel.",
+    "work_key_sum_url_1": "Work on {key}: \"{sum}\". {url}\n1. Read the issue in Jira, summarize what it asks for and propose a plan before touching code.\n2. When it is done and tested: commit, push this branch and open a PR with `gh pr create` titled \"{key}: {sum}\", with the issue link and how you tested it in the description.\n2b. Before opening the PR, review the change critically as the team's departments ({d}) would: is it what the ticket asks, no more and no less? Is any value, limit, text or behaviour from the old code kept or changed without the ticket or the project's documents backing it? Is the refactor needed and right? Is every acceptance criterion met? Add a \"Department review\" section to the PR description with what each would say and, above all, the decisions that aren't yours (for example, a requirement you can't find): don't decide them, leave them as a question for whoever owns them.\n3. Don't merge: I do that from the panel.",
     "x_assigned": "{x} assigned to you",
     "x_new_agent": "{x}: new agent",
     "x_new_agent_branch_b": "{x}: new agent on its branch {b}",
@@ -1012,7 +1012,7 @@
     "what_every_new_task_starts": "What every new task starts with. Each task can change it later.",
     "when_finishes_claude_suggests_next": "When it finishes, Claude suggests your next message. Near your plan's limit Claude Code stops doing it to save; they cost very little. At the limit they always stop.",
     "dept_review": "Department review",
-    "dept_review_hint": "When a Jira task finishes: would Product, Engineering and QA agree? Each review is one more Claude call.",
+    "dept_review_hint": "When a Jira task finishes: would the departments agree? Which ones and what each looks at come from the “Department review” section of each project's document; without it there is no review. Each review is one more Claude call.",
     "dept_review_auto": "On its own once the PR is open",
     "dept_review_manual": "Only when I ask",
     "dept_review_off": "Off"
@@ -2487,12 +2487,17 @@
     "nobody": "The team document doesn't say who {d} is: the comment mentions no one.",
     "asked": "Asked in Jira to {who}",
     "sent": "Posted on {k}",
-    "pending": "Once it sees the PR, a separate reviewer will look at the change as Product, Engineering and QA.",
+    "pending": "Once the PR is there, a separate reviewer will look at the change as {d}.",
     "n_doubts": "{n} with doubts",
     "all_agree": "Agreed",
     "reviewing": "Reviewing…",
     "asked_none": "Already commented in Jira",
     "run": "Review",
-    "manual": "Ask for it with «Review»: a separate reviewer will look at the change as Product, Engineering and QA."
+    "manual": "Ask for it with “Review”: a separate reviewer will look at the change as {d}.",
+    "talk": "Talk about it in the chat",
+    "talk_hint": "Puts the review in the task's message box to discuss it with Claude",
+    "chat_intro": "A separate reviewer looked at the change as the team's departments would:",
+    "chat_ask": "What do you think? Tell me what you agree with and what you would change; don't touch anything yet.",
+    "failed_tag": "Failed"
   }
 }

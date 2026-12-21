@@ -57,7 +57,7 @@ export const teamFor = (project) => projectTeams.get(project) || globalTeam();
 // The team's numbers (its document's Targets table): { key: { raw, num, max, pct, source } }, empty without one.
 export const teamTargets = (project) => teamFor(project)?.targets || {};
 // The team's Definition of Done, of Ready and Change Quality Record (../rules.mjs); each null when its document has none.
-export const teamRules = (project) => teamFor(project)?.rules || { dod: null, dor: null, record: null, bugLabels: null };
+export const teamRules = (project) => teamFor(project)?.rules || { dod: null, dor: null, record: null, bugLabels: null, deptReview: null };
 // The Configuración lines the checks read: the words of a "ready for QA" comment, the rule for PR titles.
 export const teamQaPhrases = (project) => teamFor(project)?.config?.qaPhrases || [];
 export const teamPrTitle = (project) => teamFor(project)?.config?.prTitle || "";
@@ -88,7 +88,7 @@ export function refreshProjectTeam(project) {
     const targets = [doc, ...parsed].map((p) => p && parseTargets(p.markdown)).find((t) => t && Object.keys(t).length) || (!doc && base?.targets) || {};
     // Definition of Done / of Ready, Change Quality Record: in the team document or another of the team's pages, else Preferences'.
     const own = parseRules(doc ? [doc, ...parsed.filter((p) => p !== doc)] : parsed);
-    const rules = own.dod || own.dor || own.record || own.bugLabels || doc ? own : base?.rules || own;
+    const rules = own.dod || own.dor || own.record || own.bugLabels || own.deptReview || doc ? own : base?.rules || own;
     projectTeams.set(project, { ...from, targets, rules, skills, flow: parseFlow(skills), files: pages.map((p) => p.file), dir: projectTeamDir(project), sig });
   }
   buildTeams();

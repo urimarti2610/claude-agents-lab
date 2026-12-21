@@ -188,7 +188,7 @@ function renderTicket(box, ticket, data) {
   const v = { project, ticket, data, info, holds, id, doc: flowMem.get(project)?.data?.doc || null, quality: quality.map(({ name, kind, run, state: s }) => ({ name, kind, run, state: s })),
     tasks: tasks.map((c) => ({ id: c.id, title: c.title, status: c.status, qa: !!c.qa || / · QA · /.test(c.title || ""), on: current?.id === c.id })),
     archived: tasks.length ? "" : tkArchived(project, ticket.key)?.id || "", review: tkReviewOf(tasks) };
-  const sig = JSON.stringify([v.ticket, data.states, data.mine, data.flow, data.error, info?.docs?.length, info?.skills?.length, info?.hasDoc, info?.instructions?.length, holds, id, v.doc, v.quality, v.tasks, v.archived, v.review, state.deptReview, tkReviewOpen.get(ticket.key),
+  const sig = JSON.stringify([v.ticket, data.states, data.mine, data.flow, data.error, info?.docs?.length, info?.skills?.length, info?.hasDoc, info?.instructions?.length, holds, id, v.doc, v.quality, v.tasks, v.archived, v.review, deptReviewOf(project), tkReviewOpen.get(ticket.key),
     tkPrMem.get(`${project}|${ticket.key}`)?.t || 0, tkDescMem.get(`${project}|${ticket.key}`)?.t || 0,
     // The Definition of Done: open or not, and when it came (ticket-dod.js), so it shows once it arrives.
     tkDodOpen.has(ticket.key), tkDodData.get(ticket.key)?.t || 0, !!tkDodData.get(ticket.key)?.loading, tkRecordOpen.has(ticket.key), !!cxInfo.get(project)?.error, tkWide.matches, tkBeside(), tkFocus, tkMoving, tkPast.has(ticket.key), tkDescMore.has(ticket.key), state.role, data.tickets.map((t) => t.key).join()]);
@@ -414,18 +414,17 @@ document.addEventListener("keydown", (e) => {
 const tkReviewOpen = new Map(); // KEY -> open, once you toggled it
 function tkReviewOf(tasks) {
   const c = tasks.find((x) => !x.qa && x.delivery?.prs?.some((p) => p.state === "open" || p.state === "draft") && x.delivery?.ticket && !x.delivery.ticket.plan?.qa);
-  return c && (state.deptReview !== "off" || c.delivery.review) ? { id: c.id, review: c.delivery.review || null } : null;
+  return c && (reviewOn(deptReviewOf(c.project).mode) || c.delivery.review) ? { id: c.id, project: c.project, review: c.delivery.review || null } : null;
 }
-function tkReview({ ticket, review: { id, review: r } }) {
-  const d = el("details", "tk-desc tk-review"), s = el("summary"), doubts = (r?.depts || []).filter((x) => x.verdict !== "ok").length;
+function tkReview({ ticket, review: { id, project, review: r } }) {
+  const d = el("details", "tk-desc tk-review"), s = el("summary"), doubts = (r?.depts || []).filter((x) => x.verdict !== "ok").length, tag = rvTag(r);
   s.dataset.k = "review"; s.append(oct("chevron-right", "tk-talk-chev"), oct("shield-check"), el("span", null, L("review.title")));
-  if (r?.state === "done") s.append(el("span", "pvtag " + (doubts ? "attention" : "ok"), doubts ? L("review.n_doubts", { n: doubts }) : L("review.all_agree")));
-  else if (r?.state === "running") s.append(el("span", "pvtag", L("review.reviewing")));
+  if (tag) s.append(tag);
   d.open = tkReviewOpen.get(ticket.key) ?? (doubts > 0 || r?.state === "running");
   d.append(s);
   d.addEventListener("toggle", () => tkReviewOpen.set(ticket.key, d.open));
   const body = el("div", "tk-desc-body rvbox");
-  body.append(...reviewRows(r, dvRow, dvText, { id, key: ticket.key, bare: true }));
+  body.append(...reviewRows(r, dvRow, dvText, { id, key: ticket.key, project, bare: true }));
   d.append(body);
   return d;
 }

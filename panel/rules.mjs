@@ -96,6 +96,7 @@ export function parseRules(pages = []) {
     dor: dor?.length ? { title: dorSec.title, items: dor } : null,
     record: rec?.items.length ? { title: recSec.title, when: rec.intro, fields: rec.items } : null,
     bugLabels: parseBugLabels(list),
+    deptReview: parseDeptReview(list),
   };
 }
 
@@ -139,4 +140,37 @@ export function parseBugLabels(pages = []) {
     else if (!recurrence && /recurr\w*|repet\w*|repit\w*|otra vez|de nuevo|again|ya habia|happened before/.test(t)) recurrence = label;
   }
   return groups.length || flags.length ? { title: sec.title, groups, flags, escape, recurrence } : null;
+}
+
+// ---------- the departments' review ----------
+// Who looks at what a ticket's task delivered before its PR is taken as good (server/dept-review.mjs), from a
+// "Revisión por departamentos" / "Department review" section, one department per line, and an optional line before them
+// that says when:
+//   Cuándo: al abrir el PR | a mano | nunca
+//   - Producto (PM): ¿es lo que pide el ticket, ni más ni menos?
+//   - Ingeniería (DEV): ¿el diseño y el refactor son correctos?
+//   - QA: ¿se cumple cada criterio de aceptación?
+// The role in brackets (or the name) says whom a question mentions (the team document's people). Without the section,
+// no review: the panel never makes departments up.
+export const DEPT_REVIEW_RE = /^(revisi[oó]n (por |de (los )?)departamentos|department(s'?|al)? reviews?|review by departments)\b/i;
+const MAX_DEPTS = 6;
+const ROLE_OF = [["pm", /\b(pm|po|producto|product\w*|negocio|business)\b/], ["qa", /\b(qa|calidad|quality|testing|tester\w*)\b/], ["em", /\b(em|managers?|gestion|delivery)\b/], ["dev", /\b(dev\w*|ingenier\w*|engineer\w*|desarroll\w*|tech\w*|tecnic\w*|arquitect\w*)\b/]];
+export function deptReviewMode(text) {
+  const t = fold(text);
+  if (/\b(nunca|never|no se hace|desactivad[ao]|apagad[ao]|off|disabled?)\b/.test(t)) return "off";
+  if (/\b(a mano|manual\w*|cuando (se )?(pida|pidan|pide)|on request|on demand|when asked|by hand)\b/.test(t)) return "manual";
+  return "auto";
+}
+export function parseDeptReview(pages = []) {
+  const sec = sectionOf(pages.filter((p) => p && p.markdown != null), DEPT_REVIEW_RE);
+  if (!sec) return null;
+  const { items, intro } = itemsOf(sec.lines), depts = [];
+  for (const text of items) {
+    const m = text.match(/^([^:]{1,60}?)\s*[:—–]\s*(.*)$/), head = (m ? m[1] : text).trim(), look = m ? m[2].trim() : "";
+    const tag = head.match(/\(([^)]{1,20})\)\s*$/)?.[1] || "", name = head.replace(/\s*\([^)]*\)\s*$/, "").trim().slice(0, 40);
+    if (!name || depts.length >= MAX_DEPTS) continue;
+    const role = ROLE_OF.find(([, re]) => re.test(fold(tag)))?.[0] || ROLE_OF.find(([, re]) => re.test(fold(name)))?.[0] || "";
+    depts.push({ id: `d${depts.length + 1}`, name, role, look });
+  }
+  return depts.length ? { title: sec.title, mode: deptReviewMode(intro), depts } : null;
 }

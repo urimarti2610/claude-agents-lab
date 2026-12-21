@@ -615,11 +615,9 @@
     "failed": "La revisión no ha terminado",
     "not_found": "No hay revisión de ese departamento.",
     "log_doubts": "Revisión por departamentos: {n} con dudas o en contra. Míralo antes de dar el PR por bueno.",
-    "log_ok": "Revisión por departamentos: Producto, Ingeniería y QA estarían de acuerdo.",
+    "log_ok": "Revisión por departamentos: todos estarían de acuerdo.",
     "log_asked": "Pregunta a {d} publicada en {k} (menciona a {who}).",
-    "dept_pm": "Producto",
-    "dept_dev": "Ingeniería",
-    "dept_qa": "QA",
-    "turned_off": "La revisión por departamentos está apagada en Preferencias → Tareas."
+    "turned_off": "La revisión por departamentos está apagada en Preferencias → Tareas.",
+    "not_defined": "El documento del proyecto no tiene una sección «Revisión por departamentos»: añádela con un departamento por línea («Producto (PM): qué mira») y el panel la hará."
   }
 }

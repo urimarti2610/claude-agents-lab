@@ -27,44 +27,87 @@ function renderDelivery() {
     else if (acted || t.status) rows.push(row("", "issue-opened", key(), text(L("delivery.s", { s: t.status }) + (to && to !== t.status && t.plan.by !== "panel" ? ` · ${L("delivery.t", { t: to })} ${mover(t.plan)}` : ""))));
     else if (t.plan) rows.push(row("", "issue-opened", key(), text(to ? `→ ${to} · ${mover(t.plan)}` : L("delivery.stays_progress_until_pr_merged"))));
   }
-  const rv = t && !t.plan?.qa && (state.deptReview !== "off" || d.review) && prs.some((p) => p.state === "open" || p.state === "draft") ? reviewRows(d.review, row, text, { id: current.id, key: jiraKeyOf(current) }) : [];
-  box.classList.toggle("rv", !!rv.length);
+  const open = prs.some((p) => p.state === "open" || p.state === "draft"), mode = deptReviewOf(current.project).mode;
+  const rv = t && !t.plan?.qa && open && (reviewOn(mode) || d.review) ? reviewFold(d.review, row, text, { id: current.id, key: jiraKeyOf(current), project: current.project }) : null;
+  box.classList.toggle("rv", !!rv?.open);
   box.classList.toggle("done", !!prs.length && !d.review?.depts?.some((x) => x.verdict !== "ok"));
   const head = el("div", "dvhead", prs.length ? L(prs.length === 1 ? "delivery.created_1_pr" : "delivery.created_n_prs", { n: prs.length }) : L("delivery.when_done"));
   if (prs.length) { const see = el("button", "linkbtn dvsee", L("delivery.see_prs")); see.type = "button"; see.onclick = showTaskPrs; head.append(see); } // checks, reviews and buttons: the task's details
-  box.replaceChildren(head, ...rows, ...rv);
+  box.replaceChildren(head, ...rows, ...(rv ? [rv] : []));
 }
-// "¿Estarían de acuerdo los departamentos?": a separate reviewer's view as Product, Engineering and QA (server/dept-review.mjs).
-// What a department doesn't accept comes with its question, which the person edits and posts on the ticket, mentioning who
-// the team document gives that role. The panel never posts it alone.
+// "¿Estarían de acuerdo los departamentos?": a separate reviewer's view from each department the project's document names
+// in its "Revisión por departamentos" section (server/dept-review.mjs). What a department doesn't accept comes with its
+// question, which the person edits and posts on the ticket, mentioning who the team document gives that role. The panel
+// never posts it alone.
+// What applies to a project: "auto", "manual", "off" (Preferences or its document) or "none" (its document has no section).
+const deptReviewOf = (project) => state.deptReviews?.[project] || { mode: "none", depts: [] };
+const reviewOn = (mode) => mode === "auto" || mode === "manual";
 // A row of the strip, outside it too (the ticket's review uses the same look, under .rvbox).
 function dvRow(cls, icon, ...kids) { const r = el("div", "dvrow " + cls); r.append(oct(icon), ...kids); return r; }
 function dvText(s) { const x = el("span", "dvtext", s); x.title = s; return x; }
 // What the person is writing survives the strip being drawn again (each update of the task redraws it).
-const rvDraft = new Map(); // `${task}|${role}` -> { text, open }
+const rvDraft = new Map(); // `${task}|${dept}` -> { text, open }
 const RV_ICON = { ok: ["ok", "check-circle-fill"], doubt: ["", "question"], no: ["bad", "x-circle-fill"] };
 const RV_VERDICT = { ok: "review.ok", doubt: "review.doubt", no: "review.no" }, RV_DEPT = { pm: "review.dept_pm", dev: "review.dept_dev", qa: "review.dept_qa" };
+// A department's name: the document's; a review from before that has only the role.
+const rvName = (x) => x.name || L(RV_DEPT[x.role] || RV_DEPT.dev);
+// Under the task's chat it folds into one line, closed until you open it: the chat keeps the room.
+const rvFoldOpen = new Map(); // task -> open, once you toggled it
+function rvTag(r) {
+  const doubts = (r?.depts || []).filter((x) => x.verdict !== "ok").length;
+  if (r?.state === "done") return el("span", "pvtag " + (doubts ? "attention" : "ok"), doubts ? L("review.n_doubts", { n: doubts }) : L("review.all_agree"));
+  if (r?.state === "running") return el("span", "pvtag", L("review.reviewing"));
+  if (r?.state === "error") return el("span", "pvtag attention", L("review.failed_tag"));
+  return null;
+}
+function reviewFold(r, row, text, opts) {
+  const f = el("details", "rvfold"), s = el("summary");
+  s.append(oct("chevron-right", "rvchev"), oct("shield-check"), el("span", "rvtitle", L("review.title")));
+  const tag = rvTag(r);
+  if (tag) s.append(tag);
+  f.open = !!rvFoldOpen.get(opts.id);
+  f.addEventListener("toggle", () => { rvFoldOpen.set(opts.id, f.open); $("#delivery").classList.toggle("rv", f.open); });
+  const body = el("div", "rvbody");
+  body.append(...reviewRows(r, row, text, { ...opts, bare: true }));
+  f.append(s, body);
+  return f;
+}
+// The review as a message in the task's box, to talk about it with Claude: the person adds or sends it.
+async function reviewToChat(id, r) {
+  const lines = (r.depts || []).map((x) => `- ${rvName(x)}: ${L(RV_VERDICT[x.verdict] || RV_VERDICT.doubt)}${x.why ? " · " + x.why : ""}${x.verdict !== "ok" && x.ask && x.ask !== x.why ? "\n  " + x.ask : ""}`);
+  const msg = [L("review.chat_intro"), r.summary ? "\n" + r.summary : "", "", ...lines, "", L("review.chat_ask")].join("\n").replace(/\n{3,}/g, "\n\n").trim();
+  if (current?.id !== id) { location.hash = id; await openChat(id); }
+  if (current?.id === id) toComposer(msg);
+}
 // Also on the ticket in Camino (ticket.js), where its <summary> carries the title: `bare` leaves it out.
-function reviewRows(r, row, text, { id, key, bare = false }) {
+function reviewRows(r, row, text, { id, key, project, bare = false }) {
+  const cfg = deptReviewOf(project), on = reviewOn(cfg.mode), names = cfg.depts.join(", ");
   const head = el("div", "dvhead", bare ? "" : L("review.title"));
   const again = el("button", "linkbtn dvsee", L(r ? "review.again" : "review.run")); again.type = "button";
   again.disabled = r?.state === "running";
   again.onclick = async () => { again.disabled = true; try { await api(`/api/chats/${id}/review`, {}); } catch (e) { toast(e.message, 6000, "error"); again.disabled = false; } };
-  if (r?.state !== "running" && state.deptReview !== "off") head.append(again);
-  if (!r) return [head, row("wrap", "info", text(L(state.deptReview === "manual" ? "review.manual" : "review.pending")))];
-  if (r.state === "running") return [head, row("wrap", "sync", text(L("review.running")))];
-  if (r.state === "error") return [head, row("bad wrap", "alert", text(L("review.error_e", { e: r.error })))];
-  const out = [head];
+  const acts = el("span", "rvacts");
+  if (r?.state === "done" && r.depts?.length) {
+    const talk = el("button", "linkbtn dvsee", L("review.talk")); talk.type = "button"; talk.title = L("review.talk_hint");
+    talk.onclick = () => reviewToChat(id, r).catch((e) => toast(e.message, 6000, "error"));
+    acts.append(talk);
+  }
+  if (r?.state !== "running" && on) acts.append(again);
+  if (acts.childNodes.length) head.append(acts);
+  const out = head.childNodes.length ? [head] : [];
+  if (!r) return [...out, row("wrap", "info", text(L(cfg.mode === "manual" ? "review.manual" : "review.pending", { d: names })))];
+  if (r.state === "running") return [...out, row("wrap", "sync", text(L("review.running")))];
+  if (r.state === "error") return [...out, row("bad wrap", "alert", text(L("review.error_e", { e: r.error })))];
   if (r.summary) out.push(row("wrap", "comment", text(r.summary)));
   for (const x of r.depts || []) {
-    const [cls, icon] = RV_ICON[x.verdict] || RV_ICON.doubt, dept = L(RV_DEPT[x.role] || RV_DEPT.dev);
+    const [cls, icon] = RV_ICON[x.verdict] || RV_ICON.doubt, dept = rvName(x), did = x.id || x.role;
     const said = text(""); said.append(el("b", null, `${dept}: ${L(RV_VERDICT[x.verdict] || RV_VERDICT.doubt)}`), document.createTextNode(x.why ? " · " + x.why : ""));
     said.title = `${dept}: ${x.why}`;
     out.push(row(cls + " wrap", icon, said));
     if (x.verdict === "ok") continue;
-    const asked = r.asked?.[x.role];
+    const asked = r.asked?.[did];
     const box = el("details", "rvask"), sum = el("summary", null, asked ? `${(asked.who?.length ? L("review.asked", { who: asked.who.join(", ") }) : L("review.asked_none"))} · ${L(x.people?.length ? "review.ask_d" : "review.comment", { d: dept })}` : L(x.people?.length ? "review.ask_d" : "review.comment", { d: dept }));
-    const k = `${id}|${x.role}`, kept = rvDraft.get(k);
+    const k = `${id}|${did}`, kept = rvDraft.get(k);
     box.open = !!kept?.open; box.ontoggle = () => rvDraft.set(k, { text: area.value, open: box.open });
     const area = el("textarea", "rvtext"); area.value = kept?.text ?? (x.ask || ""); area.rows = 4;
     area.oninput = () => rvDraft.set(k, { text: area.value, open: box.open }); area.setAttribute("aria-label", L("review.ask_d", { d: dept }));
@@ -72,7 +115,7 @@ function reviewRows(r, row, text, { id, key, bare = false }) {
     const send = el("button", "btn sm primary", L(x.people?.length ? "review.ask_d" : "review.comment", { d: dept })); send.type = "button";
     send.onclick = async () => {
       send.disabled = true;
-      try { await api(`/api/chats/${id}/review-ask`, { role: x.role, text: area.value }); rvDraft.delete(k); toast(L("review.sent", { k: key })); jiraChanged(); }
+      try { await api(`/api/chats/${id}/review-ask`, { dept: did, text: area.value }); rvDraft.delete(k); toast(L("review.sent", { k: key })); jiraChanged(); }
       catch (e) { toast(e.message, 6000, "error"); }
       finally { send.disabled = false; }
     };

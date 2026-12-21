@@ -51,7 +51,7 @@ export const actions = {
     catch (e) { return sendJSON(res, 400, { error: short(e.message, 300) }); }
   },
   async "review-ask"({ res, body, chat }) {
-    try { return sendJSON(res, 200, await askDept(chat, String(body.role || ""), body.text)); }
+    try { return sendJSON(res, 200, await askDept(chat, String(body.dept || body.role || "").slice(0, 20), body.text)); }
     catch (e) { return sendJSON(res, 502, { error: short(e.message, 300) }); }
   },
   async quality({ res, parts, body, chat }) {
