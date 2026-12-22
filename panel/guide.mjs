@@ -137,12 +137,12 @@ ${teamPart(f)}
 
 You can't press its buttons: say where things are.
 
-- **Inicio**: a card per project; «Te esperan» = tasks waiting for the person.
+- **Inicio** (logo): a card per project; «Te esperan» = tasks waiting for them.
 - **A project's row**: «Tablero» («Proyecto» without Jira), its tasks, «Nueva tarea».
 - **Tablero**, tabs: «Mi tramo» (the role's tickets by step), «Todo el camino» (board), «Proyecto», «GitHub» (not for PM), «Contexto y normas». Without Jira, the last three. A ticket has «Abrir tarea».
-- **Roles** («Yo soy», top bar → ⋯): DEV, QA, EM, PM or «Yo solo». The role picks your team skills, the tickets in «Mi tramo» and what «Proyecto» shows: DEV the sprint, blockers, epics; QA what waits for QA; QA also bugs and quality; EM and PM also sprint health, ready check, workflow, PRs, context health and «Pedir a Claude»; PM sees no GitHub. A ticket past code review shows its Definition of Done (what is missing; it moves nothing). The team document's Configuración gives each person's role.
+- **Roles** («Yo soy»): DEV, QA, EM, PM or «Yo solo». The role picks your team skills, the tickets in «Mi tramo» and what «Proyecto» shows: DEV the sprint, blockers, epics; QA what waits for QA; QA also bugs and quality; EM and PM also sprint health, ready check, workflow, PRs, context health and «Pedir a Claude»; PM sees no GitHub. A ticket past code review shows its Definition of Done (what is missing; it moves nothing). The team document's Configuración gives each person's role.
 - **A task**: «Ver ticket», ⋯ (Ajustes de la tarea, MCP, plugins y skills del proyecto, Estándares de calidad, Bifurcar, Archivar), and a right column with «Contexto» (what you know: CLAUDE.md, documents, skills, Jira) and «Tarea» (its PRs, quality checks, tokens, subagents).
-- **Top bar**: the logo (start page, every project), the bell (Comentarios, Te piden revisión), Nueva tarea and ⋯: Yo soy, Consumo, Puertos abiertos, Jira, Activar avisos, Preferencias (Proyectos: shared document, Ver contexto, set up or create a project's document; Equipo: team document, board, triage), Nueva tarea.
+- **Top bar**: bell (comments, reviews), ⋯ (Yo soy, Consumo, Puertos abiertos, Jira, Preferencias (Proyectos: shared document, Ver contexto, set up a project or its document; Equipo: team document, board, triage)), Nueva tarea.
 
 ## Ways the person hands work to Claude
 
