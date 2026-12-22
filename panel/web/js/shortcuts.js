@@ -7,6 +7,7 @@ const KEY_ACTIONS = [
   ["nextTask", "shortcuts.next_task_list", ["Ctrl+Tab", "Alt+ArrowDown"], () => stepTask(1), ["Alt+ArrowDown", "Ctrl+Tab"]],
   ["prevTask", "shortcuts.previous_task", ["Ctrl+Shift+Tab", "Alt+ArrowUp"], () => stepTask(-1), ["Alt+ArrowUp", "Ctrl+Shift+Tab"]],
   ["nextWaiting", "proyecto.next_waiting", ["Alt+J"], () => openNextWaiting(), ["Alt+J"]],
+  ["acts", "shortcuts.ticket_acts", ["Ctrl+K"], () => openActs(), ["Cmd+K"]],
   ["mode", "shortcuts.change_mode", ["Shift+Tab"], () => cycleMode()],
   ["model", "shortcuts.change_model", [], () => cycleSelect($("#model"))],
   ["effort", "shortcuts.change_effort", [], () => !$("#effort").hidden && cycleSelect($("#effort"))],

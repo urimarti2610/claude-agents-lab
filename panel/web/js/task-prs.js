@@ -41,7 +41,6 @@ $("#sbPrsRefresh").onclick = async (ev) => {
 };
 // "Ver en detalles" in what the task hands over: the panel open at its Tarea tab, on these PRs.
 async function showTaskPrs() {
-  if (ticketHolds()) await tkWhole();
   const box = $("#sbPrsBox"); if (!box || box.hidden) return;
   if (document.body.classList.contains("noside") || $("#panelBtn").getAttribute("aria-pressed") === "false") $("#panelBtn").click();
   $("#sbtDet").click(); box.open = true; box.scrollIntoView({ block: "start", behavior: "smooth" });

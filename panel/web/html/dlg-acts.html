@@ -1,0 +1,13 @@
+<dialog id="actsDlg" aria-labelledby="actsTitle">
+  <div class="acts">
+    <h2 id="actsTitle" class="cm-sr"></h2>
+    <div class="acts-find"><span data-oct="search"></span><input type="text" id="actsQ" autocomplete="off" spellcheck="false" aria-controls="actsList" aria-label="{{ticket.acts_find}}" placeholder="{{ticket.acts_find}}"><kbd>Esc</kbd></div>
+    <div id="actsList"></div>
+    <p id="actsNone" class="acts-none" role="status" hidden>{{ticket.acts_none}}</p>
+  </div>
+</dialog>
+<aside id="tkc" aria-labelledby="tkcTitle" hidden>
+  <header><h2 id="tkcTitle">{{comments.title}}</h2><span id="tkcKey"></span><button type="button" class="iconbtn sm" id="tkcClose" aria-label="{{common.close}}" title="{{common.close}}"><span data-oct="x"></span></button></header>
+  <div class="tabbar" id="tkcTabs" role="tablist" aria-label="{{comments.title}}"></div>
+  <div id="tkcBody" class="cmt-body" role="tabpanel"></div>
+</aside>

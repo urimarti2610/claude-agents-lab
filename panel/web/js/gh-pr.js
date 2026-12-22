@@ -45,9 +45,9 @@ function ghPrTiles(p, talk) {
   box.append(ghTile(ap.length ? "ok" : "muted", ap.length ? "check-circle-fill" : "person", ap.length, L(ap.length === 1 ? "ticket.pr_t_approval" : "ticket.pr_t_approvals"), ap));
   if (ch.length || p.review === "CHANGES_REQUESTED") box.append(ghTile("pend", "file-diff", ch.length || "!", L("ticket.pr_t_changes"), ch));
   if (p.comments != null) {
-    // Its comments fold when it has one, else the comments dialog at this PR.
+    // Where the place says, else the comments dialog at this PR.
     const n = p.comments || 0, id = `gh:${p.repo}#${p.number}`;
-    const open = talk ? () => { talk.open = true; talk.scrollIntoView({ block: "nearest", behavior: "smooth" }); talk.querySelector("summary")?.focus({ preventScroll: true }); } : n ? () => cmtOpen(id) : null;
+    const open = talk || (n ? () => cmtOpen(id) : null);
     box.append(ghTile(cmtUnread(id) ? "info new" : n ? "info" : "muted", "comment-discussion", n, L(n === 1 ? "ticket.pr_t_comment" : "ticket.pr_t_comments"), null, open));
   }
   if (p.unresolved) box.append(ghTile("pend", "comment", p.unresolved, L(p.unresolved === 1 ? "ticket.pr_t_thread" : "ticket.pr_t_threads")));
@@ -63,7 +63,7 @@ function ghPrTiles(p, talk) {
   return box;
 }
 // The PR. opts: into (the element to fill, else a new one), named (its repo before the number: false where the repo is known),
-// lead (before the verdict: a checkbox), sub (more for the quiet line), talk (its comments: the comments tile opens it),
+// lead (before the verdict: a checkbox), sub (more for the quiet line), talk (what the comments tile does),
 // acts (its buttons), rest (what goes under them). Merged or closed, its first line is enough.
 // hygiene: the project's Jira key when the team's document asks PR titles to start with one, to point out those that don't.
 function GithubPr(raw, { repo, into, named = true, lead, sub = [], talk, acts, rest = [], hygiene = "" } = {}) {
@@ -86,7 +86,7 @@ function GithubPr(raw, { repo, into, named = true, lead, sub = [], talk, acts, r
     const t = ghTile("pend", "tag", "", L("github.title_without_key", { k: hygiene })); t.title = L("github.title_without_key_title", { k: hygiene }); tiles.append(t);
   }
   row.append(tiles);
-  row.append(...[acts, talk, ...rest].filter(Boolean));
+  row.append(...[acts, ...rest].filter(Boolean));
   return row;
 }
 

@@ -1,7 +1,7 @@
 // ---------- a ticket's PRs on GitHub, on the team's path: what each one is at, at a glance, and its comments ----------
-// Each PR is a GithubPr (gh-pr.js): where it is in one colour, what matters in tiles, its buttons, and its conversation and review
-// threads, to read, answer and resolve here (comments.js draws them, the same as in the comments dialog). The ticket's own Jira
-// comments go the same way.
+// Each PR is one line: where it is, its number and name, and what stops it. Open, the rest of its GithubPr (gh-pr.js). What can be
+// done with it is in the menu of actions (its ⋯, ticket-acts.js), and its conversation and review
+// threads in the panel at the side (ticket-talk.js).
 const tkPrMem = new Map(); // "project|KEY" -> { t, data } of /api/jira/ticket, the PRs with what the panel can do with them
 let tkPrBusy = "";
 function tkPrData(project, key, fresh) {
@@ -41,15 +41,16 @@ function tkPrBox(v) {
   if (!r) {
     const card = el("div", "ghpr tk-skel-card");
     box.setAttribute("aria-busy", "true"); head.append(el("h3", null, L("ticket.prs_title")));
-    card.append(el("span", "cm-sr", L("ticket.prs_loading")), tkSkel("", [45, 40, 18, 100]));
+    card.append(el("span", "cm-sr", L("ticket.prs_loading")), tkSkel("", [70]));
     box.append(head, card);
     return box;
   }
   // Spins while GitHub answers (the button is made again when the answer comes, still spinning if it is not over).
-  const fresh = tkButton("prs-fresh", "btn sm", "sync", L("ticket.prs_refresh"), (b) => {
+  const fresh = tkButton("prs-fresh", "iconbtn sm", "sync", "", (b) => {
     tkSpunAt = Date.now(); tkSpin(b); tkPrData(project, ticket.key, true);
     setTimeout(() => { if (ticketNow?.project === project && ticketNow.key === ticket.key) renderPages(); }, 750);
   });
+  fresh.title = L("ticket.prs_refresh"); fresh.setAttribute("aria-label", fresh.title);
   if (tkPrBusy === `${project}|${ticket.key}` || Date.now() - tkSpunAt < 700) tkSpin(fresh);
   head.append(el("h3", null, L("ticket.prs_title")), fresh);
   box.append(head);
@@ -59,53 +60,25 @@ function tkPrBox(v) {
   if (merge && prs.some((p) => p.state === "OPEN")) box.append(el("p", "tk-quiet", L("ticket.prs_on_merge", { s: merge.name })));
   return box;
 }
-// One PR: the same GithubPr as the GitHub tab and a task's details (gh-pr.js), with its buttons and its comments.
+const tkPrOpen = new Set(); // the PRs with their detail in sight, by url
 function tkPr(v, p) {
-  const { project, ticket } = v, open = p.state !== "MERGED" && p.state !== "CLOSED";
-  const talk = open && state.role !== "pm" && tkCmtBox(`gh:${p.repo}#${p.number}`, "pr", `${p.repo}#${p.number}`, L("ticket.pr_talk"));
-  const ctx = { project, jiraKey: ticket.key, refresh: () => { tkPrData(project, ticket.key, true); refreshCamino(true); }, sent: (id) => tkTalk(id, true) };
-  return GithubPr(p, { talk, acts: open && p.state === "OPEN" && p.gh && state.role !== "pm" && ghPrActs(ctx, p) });
-}
-
-// ---- comments, kept through redraws: a fold that reads the conversation when it opens. It starts closed, always: its line says what is new ----
-const tkCmtOwn = new Map(); // id -> the item for a ticket or PR that is not in the comments list (not yours, or older)
-const tkCmtItem = (id, kind, ref) => cmt.items.find((x) => x.id === id) || tkCmtOwn.get(id) || tkCmtOwn.set(id, { id, kind, ref, unread: 0, count: 0 }).get(id);
-const tkPeeking = new Set();
-// What is in it before it is opened: one look, without counting it as read.
-function tkCmtPeek(d) {
-  const id = d.dataset.tkc;
-  if (cmt.threads.has(id) || tkPeeking.has(id)) return;
-  tkPeeking.add(id);
-  api("/api/comments/thread?id=" + encodeURIComponent(id)).then((t) => {
-    if (!cmt.threads.has(id)) cmt.threads.set(id, t);
-    const x = tkCmtOwn.get(id); if (x && !cmt.items.some((i) => i.id === id)) x.unread = t.unread || 0;
-    tkCmtSum(d);
-  }, () => {}).finally(() => tkPeeking.delete(id));
-}
-function tkCmtBox(id, kind, ref, title) {
-  const k = "cmt:" + id;
-  let d = tkNodes.get(k);
-  if (!d) {
-    d = el("details", "tk-talk"); d.dataset.tkc = id;
-    const s = el("summary"), body = el("div", "cmt-body tk-talk-body");
-    s.dataset.k = "sum:" + id; s.dataset.title = title;
-    d.append(s, body);
-    body.onThread = () => tkCmtSum(d);
-    d.addEventListener("toggle", () => { if (d.open) cmtFill(body, tkCmtItem(id, kind, ref)); });
-    tkNodes.set(k, d);
+  const id = `gh:${p.repo}#${p.number}`, full = GithubPr(p, { talk: state.role !== "pm" && (() => tkcOpen(id)) });
+  if (p.state === "MERGED") return full;
+  const d = el("details", full.className + " tk-pr"), s = el("summary"), top = full.querySelector(".ghpr-top"), [, , said] = ghPrVerdict(p);
+  // What stops it, but for what its word already says.
+  const stops = [p.ci?.fail && [L("ticket.pr_t_ci_fail"), `${p.ci.fail}/${p.ci.total} ${L("ticket.pr_t_ci_fail")}`], p.conflicts && [L("ticket.pr_v_conflicts")], p.behind && [L("signals.gh_behind", { b: p.base || "main" })],
+    p.unresolved && [L(p.unresolved === 1 ? "ticket.thread_open_1" : "ticket.thread_open_n", { n: p.unresolved })]].filter((x) => x && x[0].toLowerCase() !== said.toLowerCase()).map((x) => x.at(-1));
+  s.dataset.k = "pr:" + p.url;
+  s.append(oct("chevron-right", "tk-talk-chev"), ...top.childNodes);
+  if (stops.length) s.append(el("span", "tk-pr-stops", stops.join(" · ")));
+  if (p.state === "OPEN" && p.gh && state.role !== "pm") {
+    const b = tkButton("pr-acts:" + p.url, "iconbtn sm", "kebab-horizontal", "", () => openActs(p)); b.title = L("ticket.acts_title", { k: "#" + p.number }); b.setAttribute("aria-label", b.title); b.setAttribute("aria-haspopup", "dialog");
+    b.addEventListener("click", (e) => e.preventDefault()); // it is inside the line that unfolds
+    s.append(b);
   }
-  tkCmtSum(d); tkCmtPeek(d);
+  top.remove();
+  const body = el("div", "tk-pr-body"); body.append(...full.childNodes);
+  d.open = tkPrOpen.has(p.url); d.append(s, body);
+  d.addEventListener("toggle", () => { if (d.open) tkPrOpen.add(p.url); else tkPrOpen.delete(p.url); });
   return d;
-}
-// Its line when folded: how many comments, how many new, review threads still open or all resolved.
-function tkCmtSum(d) {
-  const id = d.dataset.tkc, s = d.firstChild, t = cmt.threads.get(id), x = cmt.items.find((i) => i.id === id) || tkCmtOwn.get(id);
-  const all = t && [...(t.entries || []), ...(t.talk || []), ...(t.threads || []).flatMap((h) => h.entries)];
-  const n = all ? all.length : x?.count || 0, fresh = x?.unread || 0, threads = t?.threads || [], open = threads.filter((h) => !h.resolved).length;
-  const bits = [el("span", "counter num", String(n))];
-  if (fresh) bits.push(el("span", "tk-talk-chip new", L(fresh === 1 ? "comments.n_new_1" : "comments.n_new", { n: fresh })));
-  if (open) { const c = el("span", "tk-talk-chip open"); c.append(oct("comment"), document.createTextNode(L(open === 1 ? "ticket.thread_open_1" : "ticket.thread_open_n", { n: open }))); bits.push(c); }
-  else if (threads.length) { const c = el("span", "tk-talk-chip done"); c.append(oct("check"), document.createTextNode(L("ticket.threads_done"))); bits.push(c); }
-  s.replaceChildren(oct("chevron-right", "tk-talk-chev"), oct("comment-discussion"), el("span", "tk-talk-t", s.dataset.title), ...bits);
-  d.classList.toggle("has-new", !!fresh);
 }
