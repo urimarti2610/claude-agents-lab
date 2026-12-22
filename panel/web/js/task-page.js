@@ -105,13 +105,13 @@ async function openChat(id) {
   projView = null; $("#main").classList.remove("projmode"); pageOpened(current.project);
   $("#welcome").hidden = true; $("#main").hidden = false;
   setTab("conv"); renderChat(true); renderSide(); refreshRepos(); loadDraft(); updToBottom(); $("#text").focus();
-  if (termUI.open) { $("#termPane").hidden = false; $("#mainWrap").classList.add("withTerm"); $("#consoleBtn").setAttribute("aria-pressed", "true"); termEnsure(); termAttach(); }
+  if (termUI.open) { $("#termPane").hidden = false; $("#mainWrap").classList.add("withTerm"); $("#consoleBtn").setAttribute("aria-checked", "true"); termEnsure(); termAttach(); }
 }
 function setTab(t) {
-  $("#tabConv").setAttribute("aria-selected", String(t === "conv"));
-  $("#tabAsks").setAttribute("aria-selected", String(t === "asks"));
+  $("#tabConv").hidden = t !== "asks"; // the way back, over the list
+  $("#tabAsks").setAttribute("aria-checked", String(t === "asks"));
   $("#log").hidden = t !== "conv"; $("#askTab").hidden = t !== "asks";
 }
-$("#tabConv").onclick = () => { setTab("conv"); renderLog(true); };
-$("#tabAsks").onclick = () => setTab("asks");
+$("#tabConv").onclick = () => { setTab("conv"); renderLog(true); $("#text").focus(); };
+$("#tabAsks").onclick = () => ($("#log").hidden ? $("#tabConv").click() : setTab("asks"));
 

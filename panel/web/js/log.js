@@ -197,7 +197,6 @@ function renderLog(scroll, changed) {
     if (!current.log.length) { const b = el("div", "blank"); b.append(el("p", null, L("chat.write_below_what_want_claude"))); box.append(b); }
     measureLog();
   }
-  $("#cntConv").textContent = logCtx.msgs + logCtx.hiddenMsgs;
   if (scroll) follow = true;
   if (follow) toEnd();
   updToBottom();

@@ -110,12 +110,13 @@ function renderTools() {
 $("#toolsFilter").addEventListener("input", renderTools);
 $("#toolsRefresh").onclick = () => { $("#toolsBody").replaceChildren(loading(L("common.reading"))); loadToolsUse(); loadTools(true); };
 // Claude in Chrome for this task: the label says what it is now; clicking flips it (applies from the next message).
-$("#moreMenu").addEventListener("toggle", () => {
-  if (!$("#moreMenu").open || !current) return;
+function sayChrome() {
+  if (!current) return;
   const on = !!current.chromeOn;
   $("#chromeBtn").setAttribute("aria-checked", String(on));
   $("#chromeLbl").textContent = L(on ? "tools.claude_chrome" : "tools.claude_chrome_off");
-});
+}
+$("#moreMenu").addEventListener("toggle", () => { if ($("#moreMenu").open) sayChrome(); else $("#foldMenu").open = false; });
 $("#chromeBtn").onclick = async () => {
   $("#moreMenu").open = false;
   if (!current) return;

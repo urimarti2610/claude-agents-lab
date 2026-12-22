@@ -112,7 +112,8 @@
   #agentDock { border: 1px solid var(--agent-border); border-bottom: 0; border-radius: 10px 10px 0 0; background: var(--agent-subtle); margin-bottom: -12px; padding: 6px 6px 4px; display: grid; gap: 1px; }
   #agentDock[hidden] { display: none; }
   #agentDock:not([hidden]) + .editor { border-top-left-radius: 0; border-top-right-radius: 0; border-color: var(--agent-border); }
-  #agentDock .adhead { display: flex; gap: 6px; align-items: center; font-size: 12px; font-weight: 600; color: var(--agent); padding: 0 6px 2px; }
+  #agentDock .adhead { font-family: inherit; width: 100%; border: 0; background: none; cursor: pointer; border-radius: 6px; min-height: 26px; display: flex; gap: 6px; align-items: center; font-size: 12px; font-weight: 600; color: var(--agent); padding: 0 6px 2px; }
+  #agentDock .adhead:hover { background: var(--canvas); } #agentDock .adhead > .oct:last-child { margin-left: auto; } #agentDock .adhead[aria-expanded="true"] > .oct:last-child { rotate: 180deg; }
   #agentDock .adhead .oct { width: 14px; height: 14px; }
   #agentDock .adrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px; }
   #agentDock .sa { grid-template-columns: 14px auto minmax(0, max-content) minmax(0, 1fr) auto; font-size: 13px; }

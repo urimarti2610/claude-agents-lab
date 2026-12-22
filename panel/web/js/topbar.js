@@ -46,11 +46,13 @@ function usageFlag() {
 usageMq.addEventListener("change", placeUsage);
 placeUsage();
 
-// Both menus close after a pick, with Escape and with a click elsewhere. The focus goes to the menu's button first, so a
+// These menus close after a pick, with Escape and with a click elsewhere. The focus goes to the menu's button first, so a
 // dialog opened from it gives it back there and not to a button that is no longer in sight.
-for (const m of [$("#noticeMenu"), $("#topMore")]) {
+function autoMenu(m) {
   const close = () => { m.open = false; m.querySelector("summary").focus({ preventScroll: true }); };
-  m.querySelector(".pop").addEventListener("click", (e) => { if (m.open && e.target.closest("button")) close(); }, true);
+  m.querySelector(".pop").addEventListener("click", (e) => { if (m.open && e.target.closest("button, a")) close(); }, true);
   m.addEventListener("keydown", (e) => { if (e.key === "Escape" && m.open) { e.preventDefault(); e.stopPropagation(); close(); } });
-  document.addEventListener("click", (e) => { if (m.open && !m.contains(e.target)) m.open = false; });
+  m.classList.add("auto");
 }
+document.addEventListener("click", (e) => { for (const m of document.querySelectorAll("details.menu.auto[open]")) if (!m.contains(e.target)) m.open = false; });
+for (const m of [$("#noticeMenu"), $("#topMore"), $("#cmMore"), $("#moreMenu")]) autoMenu(m);

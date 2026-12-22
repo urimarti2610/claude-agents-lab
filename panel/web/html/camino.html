@@ -9,16 +9,22 @@
         <div class="cm-tools">
           <p id="cmSprint" class="num"></p>
           <button type="button" class="btn" id="cmNew" title="{{camino.new_ticket}}" aria-label="{{camino.new_ticket}}"><span data-oct="plus"></span>{{camino.new_ticket}}</button>
-          <button type="button" class="iconbtn" id="cmRefresh" aria-label="{{camino.refresh}}" title="{{camino.refresh}}"><span data-oct="sync"></span></button>
+          <details class="menu" id="cmMore"><summary class="btn" aria-label="{{main.more_actions}}" title="{{main.more_actions}}"><span data-oct="kebab-horizontal"></span></summary>
+            <div class="pop"><button type="button" id="cmRefresh"><span data-oct="sync"></span>{{camino.refresh}}</button><div id="cmLinks"></div></div></details>
         </div>
       </div>
-      <div id="cmPaths"></div>
       <div class="cm-tabs" role="tablist" id="cmTabs" aria-label="{{camino.title}}">
-        <button type="button" role="tab" id="cmTab-mio" aria-controls="cmMio" data-tab="mio">{{camino.my_stretch}}</button>
-        <button type="button" role="tab" id="cmTab-todo" aria-controls="cmTodo" data-tab="todo">{{camino.whole_path}}</button>
+        <button type="button" role="tab" id="cmTab-mio" data-tab="mio">{{camino.tickets}}</button>
         <button type="button" role="tab" id="cmTab-proyecto" aria-controls="cmProyecto" data-tab="proyecto">{{common.project}}</button>
         <button type="button" role="tab" id="cmTab-github" aria-controls="cmGithub" data-tab="github">GitHub <span class="counter num" id="cntGh" hidden></span></button>
         <button type="button" role="tab" id="cmTab-normas" aria-controls="cmNormas" data-tab="normas">{{camino.norms}}</button>
+      </div>
+      <div class="cm-bar" id="cmBar">
+        <div class="cm-seg" role="group" aria-label="{{camino.which_tickets}}">
+          <button type="button" id="cmSeeMio" data-tab="mio">{{camino.my_stretch}}</button>
+          <button type="button" id="cmSeeTodo" data-tab="todo">{{camino.whole_path}}</button>
+        </div>
+        <div id="cmPaths"></div>
       </div>
     </header>
     <div id="cmNotes" data-nofocus></div>
@@ -42,7 +48,7 @@
         <div id="ghBody"></div>
       </div>
     </section>
-    <section id="cmTodo" role="tabpanel" aria-labelledby="cmTab-todo" class="cm-all"></section>
+    <section id="cmTodo" role="tabpanel" aria-labelledby="cmTab-mio" class="cm-all"></section>
     <section id="cmNormas" role="tabpanel" aria-labelledby="cmTab-normas" class="cm-norms"><div id="cmNormasFor"></div><div id="cmNormasBox"></div></section>
   </div>
 </main>

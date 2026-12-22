@@ -11,12 +11,12 @@ function applyCols() {
   $("#mainWrap").classList.toggle("noterm", !!max);
   $("#main").classList.toggle("nochat", wide && !shown("chat", "panelChat"));
   if (wide) $("#scroller").classList.toggle("noside", !shown("right", "panelDetails", "0"));
-  for (const b of [$("#stopBtn"), $("#consoleBtn"), $("#chatBtn"), $("#panelBtn")]) if (!b.hasAttribute("aria-label")) b.setAttribute("aria-label", b.querySelector(".lbl").textContent); // some heads show only the icon
+  for (const b of [$("#stopBtn"), $("#chatBtn"), $("#panelBtn")]) if (!b.hasAttribute("aria-label")) b.setAttribute("aria-label", b.querySelector(".lbl").textContent); // some heads show only the icon
   if (wide) $("#panelBtn").setAttribute("aria-pressed", String(shown("right", "panelDetails", "0")));
   for (const b of document.querySelectorAll(".colmax")) {
     const on = max === b.dataset.col, t = L(on ? "main.exit_full_screen" : "main.full_screen");
     b.setAttribute("aria-pressed", String(on)); b.title = t; b.setAttribute("aria-label", t);
-    b.replaceChildren(oct(on ? "screen-normal" : "screen-full"));
+    b.replaceChildren(oct(on ? "screen-normal" : "screen-full"), ...(b.id === "chatMax" ? [t] : [])); // in ⋯, with its name
   }
 }
 // Showing or hiding a column leaves full screen. The session and the right panel never both hide: hiding one shows the other.

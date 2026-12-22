@@ -1,6 +1,5 @@
 // ---------- no project open: the page to choose one ----------
-// A card per project with what it has going on: its Jira and sprint, its tasks and what waits for you, and GitHub's
-// notices. One click opens its page (camino.js) on its first tab. Classes start with .ln-
+// A card per project with something going on: its tasks, its sprint and tickets, and GitHub's notices; the rest, in a list. One click opens its page (camino.js) on its first tab. Classes start with .ln-
 let lnQ = "";
 const LN_FIND = 8; // from this many projects on, a box to find one
 
@@ -11,44 +10,48 @@ function lnTickets(p) {
   return { n: all.filter((t) => cmChat(t)?.status === "waiting" || (cmInMine(t) && (t.mine || (t.kind === "todo" && !t.assignee)))).length, key: ["landing.one_mine", "landing.n_mine"] };
 }
 const LN_TASKS = 3; // tasks named on a card
+// What GitHub says that is not going well, in one icon with how many; each one, when you point at it (and in its GitHub tab).
+function lnAlerts(name) {
+  const bad = signalItems(name).filter((x) => x.kind !== "ok"); if (!bad.length) return null;
+  const s = el("span", "ln-alerts" + (bad.some((x) => x.kind === "bad") ? " bad" : "")), text = bad.map((x) => x.text).join(" · ");
+  s.append(oct("alert"), document.createTextNode(String(bad.length))); s.title = text; s.dataset.say = text; return s;
+}
+// Where its code is and its last commit: said when you point at it.
+const lnWhere = (p) => [state.role !== "pm" && (p.workspace ? L(p.repos.length === 1 ? "todos.one_repo" : "todos.n_repos", { n: p.repos.length }) : p.branch),
+  p.lastCommit ? L("todos.last_commit_t", { t: ago(p.lastCommit * 1000) }) : L("todos.no_commits")].filter(Boolean).join(" · ");
+// Something going on: a task, or a ticket that needs you.
+const lnActive = (p) => state.chats.some((c) => c.project === p.name) || (cmLinked().includes(p.name) && cm.data.has(p.name) && lnTickets(p.name).n > 0);
 function lnCard(p) {
-  const name = p.name, jira = cmLinked().includes(name), d = cm.data.get(name), cs = tdTasks(name);
-  const waiting = cs.filter((c) => c.status === "waiting").length, working = cs.filter((c) => c.status === "working").length;
-  const card = pjButton("ln:" + name, "ln-card" + (waiting ? " needs" : ""), [], () => lnOpen(name));
-  card.style.setProperty("--td-hue", projectHue(name));
-  // Its name, where its code is, and how it is now.
-  const head = el("span", "ln-head"), who = el("span", "ln-who"), title = el("span", "ln-name", name);
-  who.append(title);
-  const where = [state.role !== "pm" && (p.workspace ? L(p.repos.length === 1 ? "todos.one_repo" : "todos.n_repos", { n: p.repos.length }) : p.branch),
-    p.lastCommit ? L("todos.last_commit_t", { t: ago(p.lastCommit * 1000) }) : L("todos.no_commits")].filter(Boolean).join(" · ");
-  who.append(el("span", "ln-where", where));
-  head.append(pjIcon(name), who);
+  const name = p.name, jira = cmLinked().includes(name), d = cm.data.get(name), cs = tdTasks(name), alerts = lnAlerts(name);
+  const card = pjButton("ln:" + name, "ln-card" + (cs.some((c) => c.status === "waiting") ? " needs" : ""), [], () => lnOpen(name));
+  card.style.setProperty("--td-hue", projectHue(name)); card.title = lnWhere(p);
+  const head = el("span", "ln-head"); head.append(pjIcon(name), el("span", "ln-name", name));
+  if (alerts) head.append(alerts);
   if (jira) head.append(el("span", "ln-key", state.jiraLinks[name]));
-  const pills = el("span", "ln-pills"), pill = (cls, icon, text) => { const x = el("span", "ln-pill " + cls); x.append(oct(icon, cls === "working" ? "spin" : ""), el("span", null, text)); pills.append(x); };
-  if (waiting) pill("attention", "alert-fill", cmCount("landing.one_waits", "landing.n_wait", waiting));
-  if (working) pill("working", "sync", cmCount("landing.one_works", "landing.n_work", working));
-  pill("quiet", "comment-discussion", cs.length ? L(cs.length === 1 ? "proyecto.one_task" : "proyecto.n_tasks", { n: cs.length }) : L("landing.no_tasks"));
   // Its tasks, the ones that need you first.
-  const tasks = el("span", "ln-tasks");
+  const tasks = el("span", "ln-tasks"), said = [];
   for (const c of cs.slice(0, LN_TASKS)) {
-    const t = el("span", "ln-task" + (c.status === "waiting" ? " needs" : ""));
-    t.append(statusIcon(c), el("span", null, (jiraKeyOf(c) && (c.title || "").replace(JIRA_IN_TITLE, "")) || c.title || L("left_panel.untitled")));
-    tasks.append(t);
+    const t = el("span", "ln-task" + (c.status === "waiting" ? " needs" : "")), title = (jiraKeyOf(c) && (c.title || "").replace(JIRA_IN_TITLE, "")) || c.title || L("left_panel.untitled");
+    t.append(statusIcon(c), el("span", null, title)); tasks.append(t); said.push(`${title} (${statusText(c)})`);
   }
-  if (cs.length > LN_TASKS) tasks.append(el("span", "ln-task more", L("landing.n_more_tasks", { n: cs.length - LN_TASKS })));
-  // Jira and GitHub, below.
-  const rows = el("span", "ln-rows"), row = (icon, text, cls = "") => { const r = el("span", "ln-row " + cls); r.append(oct(icon), el("span", null, text)); rows.append(r); };
+  if (cs.length > LN_TASKS) { const t = L("landing.n_more_tasks", { n: cs.length - LN_TASKS }); tasks.append(el("span", "ln-task more", t)); said.push(t); }
+  // Jira, below, and the PRs ready to merge.
+  const rows = el("span", "ln-rows"), row = (icon, text, cls = "") => { const r = el("span", "ln-row " + cls); r.append(oct(icon), el("span", null, text)); rows.append(r); said.push(text); };
   if (jira && !d) row("sync", L(cm.errors.get(name) ? "landing.jira_error" : "common.loading"), "quiet");
   else if (jira) {
     if (d.sprint) row("clock", [d.sprint.name, esDaysLeft(d.sprint)].filter(Boolean).join(" · "));
     const t = lnTickets(name);
-    row("issue-opened", t.n ? cmCount(t.key[0], t.key[1], t.n) : L("landing.nothing_mine"), t.n ? "strong" : "quiet");
+    if (t.n) row("issue-opened", cmCount(t.key[0], t.key[1], t.n), "strong");
   }
-  const sig = signalItems(name);
-  if (sig.length) { const r = el("span", "ln-signals"); r.append(...sig.map((x) => { const s = el("span", "ln-signal " + x.kind); s.append(oct(x.icon), el("span", null, x.text)); return s; })); rows.append(r); }
-  card.append(head, pills, ...(tasks.childNodes.length ? [tasks] : []), ...(rows.childNodes.length ? [rows] : []));
-  card.setAttribute("aria-label", [name, where, ...[pills, tasks, rows].flatMap((b) => [...b.children].map((r) => r.textContent))].join(". "));
+  for (const x of signalItems(name)) if (x.kind === "ok") row(x.icon, x.text);
+  card.append(head, ...(tasks.childNodes.length ? [tasks] : []), ...(rows.childNodes.length ? [rows] : []));
+  card.setAttribute("aria-label", [name, alerts?.dataset.say, ...said].filter(Boolean).join(". "));
   return card;
+}
+// A project with nothing going on: its name, and GitHub's icon when something is wrong.
+function lnMini(p) {
+  const alerts = lnAlerts(p.name), b = pjButton("ln:" + p.name, "ln-mini", [pjIcon(p.name), el("span", "ln-name", p.name), ...(alerts ? [alerts] : [])], () => lnOpen(p.name));
+  b.title = lnWhere(p); b.setAttribute("aria-label", [p.name, alerts?.dataset.say].filter(Boolean).join(". ")); return b;
 }
 // What waits for you, in every project: straight to it.
 function lnWaiting() {
@@ -76,7 +79,7 @@ function lnDraw() {
   const list = all.filter((p) => !q || ghFold(p.name).includes(q));
   const waiting = state.chats.filter((c) => c.status === "waiting"), where = new Set(waiting.map((c) => c.project)).size;
   const sub = !all.length ? "" : waiting.length ? L(waiting.length === 1 ? "landing.one_waits_in" : where === 1 ? "landing.n_wait_one" : "landing.n_wait_in", { n: waiting.length, p: where }) : L("landing.n_projects", { n: all.length });
-  const cards = list.map(lnCard), wait = lnWaiting(), sig = JSON.stringify([cards.map((c) => [c.dataset.k, c.className, c.getAttribute("aria-label")]), wait?.textContent, sub, lnQ, all.length > LN_FIND, state.archivedCount, LANG]);
+  const cards = list.filter(lnActive).map(lnCard), minis = list.filter((p) => !lnActive(p)).map(lnMini), wait = lnWaiting(), sig = JSON.stringify([[...cards, ...minis].map((c) => [c.dataset.k, c.className, c.title, c.getAttribute("aria-label")]), wait?.textContent, sub, lnQ, all.length > LN_FIND, state.archivedCount, LANG]);
   if (box.dataset.sig === sig) return;
   box.dataset.sig = sig;
   const typing = document.activeElement?.id === "lnQ", focus = box.contains(document.activeElement) && document.activeElement.dataset.k;
@@ -86,13 +89,17 @@ function lnDraw() {
   if (all.length > LN_FIND) {
     const find = el("input", "input"); find.type = "search"; find.id = "lnQ"; find.value = lnQ; find.placeholder = L("landing.find"); find.setAttribute("aria-label", L("landing.find"));
     find.oninput = () => { lnQ = find.value; lnDraw(); };
-    find.onkeydown = (e) => { if (e.key === "Enter") box.querySelector(".ln-card")?.click(); };
+    find.onkeydown = (e) => { if (e.key === "Enter") box.querySelector(".ln-card, .ln-mini")?.click(); };
     acts.append(find);
   }
-  if (state.archivedCount) { const b = tdButton("btn", L("left_panel.archived_n", { n: state.archivedCount })); b.prepend(oct("archive")); b.dataset.k = "arch"; b.onclick = () => openArchived(); acts.append(b); }
-  const imp = tdButton("btn", L("todos.import")); imp.prepend(oct("terminal")); imp.dataset.k = "import"; imp.onclick = () => { openNew(); $("#dtImport").click(); };
   const add = tdButton("btn", L("landing.add")); add.prepend(oct("plus")); add.dataset.k = "add"; add.onclick = () => openSetup();
-  acts.append(imp, add);
+  // The rest, in a menu; open, it stays so when the page is drawn again.
+  const more = el("details", "menu"), sum = el("summary", "btn"), pop = el("div", "pop"), item = (k, icon, text, fn) => { const b = tdButton("", text); b.prepend(oct(icon)); b.dataset.k = k; b.onclick = fn; pop.append(b); };
+  sum.append(oct("kebab-horizontal")); sum.title = L("main.more_actions"); sum.setAttribute("aria-label", sum.title); sum.dataset.k = "more";
+  if (state.archivedCount) item("arch", "archive", L("left_panel.archived_n", { n: state.archivedCount }), () => openArchived());
+  item("import", "terminal", L("todos.import"), () => { openNew(); $("#dtImport").click(); });
+  more.append(sum, pop); more.open = !!box.querySelector(".ln-acts .menu")?.open; autoMenu(more);
+  acts.append(add, more);
   top.append(say, acts);
   const grid = el("div", "ln-grid");
   if (!all.length) {
@@ -100,7 +107,9 @@ function lnDraw() {
     e.append(el("h2", null, L("todos.empty")), el("p", null, L("todos.empty_help")), go); grid.append(e);
   } else if (!list.length) grid.append(el("p", "cm-none", L("landing.none_found", { q: lnQ })));
   else grid.append(...cards);
-  box.replaceChildren(...[top, wait, grid].filter(Boolean));
+  let rest = null;
+  if (minis.length) { rest = el("section", "ln-more"); const l = el("div", "ln-list"); l.append(...minis); if (cards.length) rest.append(el("h2", null, L("landing.others"))); rest.append(l); }
+  box.replaceChildren(...[top, wait, grid.childNodes.length && grid, rest].filter(Boolean));
   if (typing) { const f = $("#lnQ"); f.focus(); f.setSelectionRange(f.value.length, f.value.length); }
   else if (focus) box.querySelector(`[data-k="${CSS.escape(focus)}"]`)?.focus({ preventScroll: true });
 }

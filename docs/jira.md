@@ -39,8 +39,7 @@ proyectos* or one of them) and these tabs:
 
 | Tab | What it has |
 | --- | --- |
-| **Mi tramo** | The tickets of your stretch of the path, grouped by step, and the tasks with no ticket. Click one to open it: its steps, its **description**, what the team asks in each step, its PRs on GitHub and its comments. |
-| **Todo el camino** | Every ticket, as a board with one column per step of the team's workflow. |
+| **Tickets** | *Mi tramo* or *Todo el camino*, with a button to go from one to the other, and the steps in a line with how many tickets each has (click one to see only its tickets). *Mi tramo* has the tickets of your stretch of the path, grouped by step, and the tasks with no ticket. Click one to open it: its steps, its **description**, what the team asks in each step, its PRs on GitHub and its comments. *Todo el camino* has every ticket, as a board with one column per step of the team's workflow. |
 | **Proyecto** | How the project is going, in your role's order (see below). **Nuevo ticket** opens its form. |
 | **GitHub** | The project's repo: see [GitHub](github.md). Not for PM. |
 | **Contexto y normas** | What Claude knows in the project and the team's norms for each step. |
@@ -55,6 +54,8 @@ it, move it on), and next to it:
   search box. A PR that can't be merged says why there. The `···` of a PR opens the same list with only that PR's actions.
 - **Comentarios**: a side panel with the Jira comments and, in a tab each, those of its PRs. Read, answer or let Claude
   propose an answer. What you were writing is kept when you close it.
+
+Reading Jira again, opening the project in Jira and its document are in the `···` next to **Nuevo ticket**.
 
 The ticket and its task are two whole pages, never one beside the other:
 
@@ -72,7 +73,7 @@ tickets are on the path, and the repo in its GitHub tab.
 
 ## The Proyecto tab
 
-The ticket's path has a **Proyecto** tab, next to Mi tramo, Todo el camino and GitHub, on the project picked in the strip
+The ticket's path has a **Proyecto** tab, next to Tickets and GitHub, on the project picked in the strip
 (or chosen in the tab, with *Todos los proyectos*).
 What it shows, and in which order, comes from the role select in the top bar's ⋯ menu:
 
@@ -339,7 +340,7 @@ It applies to the linked Jira projects that have at least 60 % of those statuses
 working as before.
 
 **Where you see it** (every role): the steps of the path (point at one for what it means and who moves it), its
-*Todo el camino* tab, the norms of each step in a ticket; *Ver el flujo de Jira* in Detalles →
+*Tickets* → *Todo el camino*, the norms of each step in a ticket; *Ver el flujo de Jira* in Detalles →
 Contexto; *Flujo de Jira* in the project's context viewer; and Preferences → Equipo. A ticket's status says what it means
 when you point at it.
 

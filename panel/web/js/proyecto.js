@@ -197,7 +197,6 @@ $("#renameBtn").onclick = () => { $("#moreMenu").open = false; renameTask(); };
 // classic page the name stays on one line.
 function fitTitle() {
   const m = $("#main"), room = m.clientWidth - parseFloat(getComputedStyle(m).paddingRight);
-  m.classList.toggle("narrow", room <= 760); m.classList.toggle("mid", room <= 1240);
-  m.style.setProperty("--acts-w", m.querySelector(".pagehead .actions").offsetWidth + "px"); // the tabs end where the buttons start
+  m.classList.toggle("narrow", room <= 760);
 }
-{ const fit = new ResizeObserver(() => fitTitle()); fit.observe($("#main")); fit.observe($("#main .pagehead .actions")); }
+new ResizeObserver(() => fitTitle()).observe($("#main"));

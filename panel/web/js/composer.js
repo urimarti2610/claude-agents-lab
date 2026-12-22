@@ -21,7 +21,7 @@ $("#mode").addEventListener("change", async (e) => {
 $("#title").addEventListener("change", () => api(`/api/chats/${current.id}/rename`, { title: $("#title").value }).catch((e) => toast(e.message, "error")));
 $("#title").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); e.target.blur(); } });
 $("#title").addEventListener("input", (e) => { if (/\n/.test(e.target.value)) e.target.value = e.target.value.replace(/\s*\n\s*/g, " "); fitTitle(); }); // pasted lines: a name is one
-$("#stopBtn").onclick = () => api(`/api/chats/${current.id}/stop`, {}).catch((e) => toast(e.message, "error"));
+$("#stopBtn").onclick = $("#stopItem").onclick = () => api(`/api/chats/${current.id}/stop`, {}).catch((e) => toast(e.message, "error"));
 $("#termBtn").onclick = () => api(`/api/chats/${current.id}/terminal`, {}).then(() => toast(L("chat.opening_terminal"), "info")).catch((e) => toast(e.message, 5000, "error"));
 async function archiveChat(id) {
   const c = state.chats.find((x) => x.id === id) || (current?.id === id ? current : null), x = (c?.title || "").replace(JIRA_IN_TITLE, "") || c?.title || L("left_panel.untitled");

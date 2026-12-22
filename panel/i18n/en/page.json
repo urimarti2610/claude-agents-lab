@@ -1,6 +1,5 @@
 {
   "agents": {
-    "1_subagent_working": "1 subagent working",
     "background": "in the background",
     "done": "Done",
     "failed": "Failed",
@@ -739,6 +738,7 @@
     "untitled": "(untitled)"
   },
   "main": {
+    "back_conversation": "Back to the conversation",
     "archived_task_deactivated": "Archived task: deactivated.",
     "attach_files_images_can_also_title": "Attach files or images (you can also paste them with Ctrl+V or drop them here)",
     "attach_files_label": "Attach files",
@@ -1419,7 +1419,7 @@
     "see_change_shortcuts": "See and change the shortcuts",
     "send_new_line": "Send · new line",
     "show_hide_details_panel": "Show or hide the details panel",
-    "ticket_acts": "Actions of the open ticket"
+    "ticket_acts": "Actions of the ticket or the task"
   },
   "spend": {
     "10_most_expensive_questions_add": "Your 10 % most expensive questions add up to {p} of the total. See which ones below: usually “go on” or “do it” in already huge conversations, or tasks that launch many agents.",
@@ -1970,6 +1970,8 @@
     "gh_branches": "Branches"
   },
   "camino": {
+    "which_tickets": "Which tickets to see",
+    "tickets": "Tickets",
     "open_chat": "Open the conversation",
     "title": "The ticket's path",
     "project": "Project",
@@ -2064,7 +2066,7 @@
     "no_path": "There is no path to show yet.",
     "github_of": "GitHub of",
     "pick_ticket": "Pick a ticket",
-    "pick_ticket_help": "Open one from the list to see its path, its description, its PRs and its conversation with Claude.",
+    "pick_ticket_help": "Open one from the list to see its path, its description, its PRs and its comments.",
     "see_project": "See how the project is going",
     "tasks": "Tasks",
     "project_document": "Project document",
@@ -2209,7 +2211,7 @@
     "acts_title": "Actions for {k}",
     "acts_find": "Find an action",
     "acts_none": "No action has that name.",
-    "acts_no_ticket": "Open a ticket to see its actions.",
+    "acts_no_ticket": "Open a ticket or a task to see its actions.",
     "g_pr": "PR #{n}",
     "ask_open": "Ask Claude…",
     "say_pr": "PR #{n}: {v}",
@@ -2289,6 +2291,7 @@
     "jira_off": "Connect Jira to also see the comments on your tickets."
   },
   "landing": {
+    "others": "Other projects",
     "title": "Choose a project",
     "empty_sub": "Add your projects folder to start.",
     "n_projects": "{n} projects",
@@ -2299,16 +2302,12 @@
     "add": "Add project",
     "none_found": "No project matches “{q}”",
     "jira_error": "Jira couldn't be read",
-    "nothing_mine": "Nothing in your stretch",
     "one_mine": "1 ticket needs something from you",
     "n_mine": "{n} tickets need something from you",
     "one_stuck": "1 ticket blocked or still",
     "n_stuck": "{n} tickets blocked or still",
-    "no_tasks": "No tasks",
     "one_waits": "1 waiting for you",
     "n_wait": "{n} waiting for you",
-    "one_works": "1 working",
-    "n_work": "{n} working",
     "n_more_tasks": "and {n} more",
     "waiting_title": "Waiting for you"
   },

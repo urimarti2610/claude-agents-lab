@@ -11,14 +11,14 @@
     body[data-role="pm"] #pageCamino { --cm: #f283bf; --cm-bg: #301827; }
   }
   .cm-page { min-height: 100%; --cm-x: 32px; }
-  .cm-head { background: var(--cm-bg); padding: 28px var(--cm-x) 0; --cm-soft: color-mix(in srgb, var(--fg) 76%, var(--cm-bg)); }
+  .cm-head { padding: 20px var(--cm-x) 0; --cm-soft: var(--fg-muted); }
   .cm-top { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 16px 24px; }
   .cm-say { min-width: min(100%, 300px); flex: 1; }
-  .cm-say h1 { margin: 0; font-size: 26px; line-height: 1.25; font-weight: 600; letter-spacing: -.012em; text-wrap: balance; }
-  .cm-say p { margin: 4px 0 0; color: var(--cm-soft); font-variant-numeric: tabular-nums; }
+  .cm-say h1 { margin: 0; font-size: 20px; line-height: 1.35; font-weight: 600; text-wrap: balance; }
+  .cm-say p { margin: 2px 0 0; font-size: 13px; color: var(--cm-soft); font-variant-numeric: tabular-nums; }
   .cm-say p:empty { display: none; }
   .cm-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-  .cm-tools p { margin: 0 8px 0 0; color: var(--cm-soft); }
+  .cm-tools p { font-size: 13px; margin: 0 8px 0 0; color: var(--cm-soft); }
   .cm-tools p:empty { display: none; }
   /* one tab per project, at the very top, when there is more than one; it stays in sight while the page scrolls, like the top bar.
      What else sticks inside the page goes below it (--cm-stick), and so do the anchors jumped to. */
@@ -36,33 +36,34 @@
   .cm-strip .pj-one:focus-visible { outline-color: var(--cm); }
   .cm-of { margin: 16px 0 -14px; font-weight: 600; font-size: 13px; overflow-wrap: anywhere; }
 
-  /* the path: one piece per status, as many as the document says */
-  .cm-path { display: grid; grid-template-columns: repeat(var(--n), minmax(112px, 1fr)); gap: 4px; margin-top: 22px; }
-  .cm-step { font: inherit; text-align: left; color: var(--cm-soft); background: color-mix(in srgb, var(--fg) 6%, var(--cm-bg)); border: 0; padding: 10px 12px; min-width: 0; min-height: 66px; cursor: pointer;
-    display: flex; flex-direction: column; justify-content: space-between; gap: 4px; transition: background-color .15s ease-out; }
-  .cm-step:first-child { border-radius: 8px 0 0 8px; } .cm-step:last-child { border-radius: 0 8px 8px 0; } .cm-step:only-child { border-radius: 8px; }
-  .cm-step > span { font-size: 13px; line-height: 1.35; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  .cm-step > b { font-size: 16px; font-weight: 600; color: var(--fg); display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-  .cm-step:hover { background: color-mix(in srgb, var(--fg) 11%, var(--cm-bg)); }
-  .cm-step.mine, .cm-step.mine > b { background: var(--cm); color: var(--canvas); }
-  .cm-step.mine:hover, .cm-step.mine:hover > b { background: color-mix(in srgb, var(--cm) 88%, var(--fg)); }
-  .cm-step[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--fg); }
-  .cm-step.mine[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--cm), inset 0 0 0 4px var(--canvas); }
-  .cm-step:focus-visible { outline: 2px solid var(--fg); outline-offset: -4px; }
-  .cm-step.mine:focus-visible { outline-color: var(--canvas); }
+  /* its tickets: yours or all of them, and the path in one line: each step with how many it has, which filters by it */
+  .cm-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding: 12px 0 0; } .cm-bar[hidden] { display: none; }
+  .cm-seg { display: inline-flex; flex: none; padding: 2px; border-radius: 8px; background: var(--canvas-subtle); border: 1px solid var(--border-muted); }
+  .cm-seg button { font: inherit; font-size: 13px; font-weight: 500; min-height: 26px; padding: 2px 12px; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--cm-soft); cursor: pointer; white-space: nowrap; }
+  .cm-seg button:hover { color: var(--fg); }
+  .cm-seg button[aria-pressed="true"] { background: var(--canvas); border-color: var(--border); color: var(--fg); font-weight: 600; }
+  .cm-seg button:focus-visible { outline: 2px solid var(--cm); outline-offset: 1px; }
+  #cmPaths { flex: 1 1 320px; min-width: 0; display: grid; gap: 4px; }
+  .cm-route { display: flex; align-items: center; gap: 10px; min-width: 0; } .cm-head .cm-of { flex: none; margin: 0; }
+  .cm-path { display: flex; min-width: 0; }
+  .cm-step { font: inherit; font-size: 13px; flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 2px 9px; border: 0; border-radius: 6px; background: none; color: var(--cm-soft); white-space: nowrap; cursor: pointer; transition: background-color .15s ease-out; }
+  .cm-step > b { font-weight: 600; color: var(--fg); display: inline-flex; align-items: center; gap: 6px; }
+  .cm-step:hover { background: var(--row-hover); color: var(--fg); }
+  .cm-step.mine > span, .cm-step.mine > b { color: var(--cm); }
+  .cm-step[aria-pressed="true"] { background: var(--cm-bg); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cm) 45%, var(--border)); color: var(--fg); }
+  .cm-step:focus-visible { outline: 2px solid var(--cm); outline-offset: -2px; }
   /* With a ticket open the head keeps everything in little room; of several paths, only the ticket's. */
   .cm-page.tight .cm-head { padding-top: 10px; }
   .tight .cm-top { align-items: center; flex-wrap: nowrap; gap: 6px 16px; } .tight .cm-say { min-width: 0; } .cm-page.tight .cm-say h1 { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .tight #cmSub, .tight .cm-of, .tight .cm-route.other { display: none; }
   .tight .cm-tools .btn, .tight .cm-tools .input { min-height: 28px; padding-block: 2px; font-size: 13px; }
+  #cmLinks { display: contents; } .cm-tools .menu[hidden] { display: none; }
   .cm-page.tight .cm-tools { width: auto; flex-wrap: nowrap; flex: none; } .tight #cmNew { white-space: nowrap; }
   @container cm (max-width: 1000px) { .tight #cmSprint { display: none; } }
-  .tight .cm-path { margin-top: 8px; }
-  .tight .cm-step { flex-direction: row; align-items: center; min-height: 38px; padding: 3px 8px; gap: 6px; }
-  .tight .cm-step > span { font-size: 12px; line-height: 1.25; -webkit-line-clamp: 2; } .tight .cm-step > b { font-size: 14px; flex: none; }
+  .cm-page.tight .cm-bar { padding-top: 6px; }
   .tight .cm-tabs { margin-top: 2px; } .tight .cm-tabs [role="tab"] { padding: 7px 0 8px; font-size: 13px; }
   .cm-bad { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: var(--danger); }
 
-  .cm-tabs { display: flex; gap: 28px; margin-top: 18px; overflow-x: auto; scrollbar-width: none; }
+  .cm-tabs { display: flex; gap: 28px; margin-top: 8px; border-bottom: 1px solid var(--border-muted); overflow-x: auto; scrollbar-width: none; }
   .cm-tabs::-webkit-scrollbar { display: none; }
   .cm-tabs [role="tab"] { font: inherit; font-weight: 500; flex: none; white-space: nowrap; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--cm-soft); padding: 10px 0 11px; cursor: pointer; }
   .cm-tabs [role="tab"]:hover { color: var(--fg); border-bottom-color: color-mix(in srgb, var(--cm) 40%, transparent); }
@@ -191,18 +192,15 @@
   /* By the page's own width: the open task's conversation can take half of the window. */
   .cm-path.before { --l: 28px; } .cm-path.after { --r: 28px; } /* it goes on that way */
   .cm-path:is(.before, .after) { mask-image: linear-gradient(to right, transparent, #000 var(--l, 0px), #000 calc(100% - var(--r, 0px)), transparent); }
-  @container cm (max-width: 1000px) and (min-width: 681px) {
-    .cm-path { grid-template-columns: repeat(var(--n), minmax(74px, 1fr)); }
-    .cm-step { padding-inline: 7px 5px; } .cm-step > span { font-size: 12px; letter-spacing: -.01em; -webkit-line-clamp: 3; }
-  }
   @container cm (max-width: 1000px) { .cm-mio { grid-template-columns: 300px minmax(0, 1fr); } .cm-detail { padding-left: 20px; } .cm-page { --cm-x: 24px; } .cm-side { padding-left: 12px; } }
   @container cm (max-width: 760px) {
     .cm-page { --cm-x: 16px; }
-    .cm-head { padding-top: 20px; } .cm-say h1 { font-size: 22px; }
+    .cm-head { padding-top: 14px; } .cm-say h1 { font-size: 18px; }
     .tight #cmNew { font-size: 0; gap: 0; } /* its icon */
-    .cm-tools { width: 100%; } .cm-tools p { width: 100%; }
+    .cm-tools { width: 100%; } .cm-tools p { margin-right: auto; }
+    #cmPaths { flex-basis: 100%; }
     .cm-strip .pj-name { max-width: 150px; }
-    .cm-path { margin-inline: calc(-1 * var(--cm-x)); padding-inline: var(--cm-x); scroll-padding-inline: var(--cm-x); } .cm-step { min-height: 62px; }
+    .cm-path { margin-inline: calc(-1 * var(--cm-x)); padding-inline: var(--cm-x); scroll-padding-inline: var(--cm-x); } .cm-step { min-height: 36px; }
     .cm-tabs { gap: 22px; margin-inline: calc(-1 * var(--cm-x)); padding-inline: var(--cm-x); }
     .cm-mio { grid-template-columns: minmax(0, 1fr); }
     .cm-side { padding: 16px 8px 0; } .cm-find { padding-inline: 8px; } .cm-find .input { font-size: 16px; }

@@ -50,17 +50,22 @@
   .tabnav button { font: inherit; background: none; border: 0; padding: 8px 8px 10px; color: var(--fg); cursor: pointer; display: inline-flex; gap: 8px; align-items: center; border-bottom: 2px solid transparent; margin-bottom: -1px; }
   .tabnav button .oct { color: var(--fg-muted); }
   .tabnav button:hover { border-bottom-color: var(--border); }
-  .foldmenu { margin-left: auto; align-self: center; position: relative; font-size: 12px; }
-  .foldmenu summary { cursor: pointer; list-style: none; display: inline-flex; gap: 4px; align-items: center; color: var(--fg-muted); padding: 4px 6px; border-radius: var(--radius); }
-  .foldmenu summary::-webkit-details-marker { display: none; }
-  .foldmenu summary:hover { color: var(--fg); background: var(--canvas-subtle); }
-  .foldmenu .pop { position: absolute; right: 0; top: calc(100% + 4px); z-index: 5; background: var(--canvas); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-overlay); padding: 8px 12px; display: grid; gap: 6px; min-width: 220px; }
-  .foldmenu .pop b { font-size: 12px; color: var(--fg-muted); font-weight: 600; }
-  .foldmenu label { display: flex; gap: 8px; align-items: center; white-space: nowrap; cursor: pointer; }
   .tabnav button[aria-selected="true"] { font-weight: 600; border-bottom-color: #fd8c73; }
+  /* what is folded in the conversation, inside the ⋯ menu */
+  .foldmenu > summary { font-size: 13px; cursor: pointer; list-style: none; display: flex; gap: 8px; align-items: center; padding: 6px 10px; border-radius: var(--radius); }
+  .foldmenu > summary::-webkit-details-marker { display: none; }
+  .foldmenu > summary:hover { background: var(--row-hover); }
+  .foldmenu > summary .oct { color: var(--fg-muted); } .foldmenu > summary .oct:last-child { margin-left: auto; transition: rotate .15s ease-out; } .foldmenu[open] > summary .oct:last-child { rotate: 180deg; }
+  #foldOpts { display: grid; gap: 6px; padding: 4px 10px 8px 34px; font-size: 13px; }
+  .foldmenu label { display: flex; gap: 8px; align-items: center; white-space: nowrap; cursor: pointer; }
+  .menu .pop > [aria-checked="true"]::after { content: "✓"; margin-left: auto; color: var(--accent); font-weight: 600; }
+  .menu .pop button.danger { color: var(--danger); } .menu .pop button.danger .oct { color: inherit; }
+  .menu .pop > [hidden] { display: none; }
+  #moreMenu .pop { max-height: calc(100dvh - 160px); overflow: auto; }
+  #tabConv { display: inline-flex; align-items: center; gap: 6px; margin-top: 20px; } #tabConv[hidden] { display: none; }
   /* Open folder without a task: only its name and the right panel (GitHub, Jira). */
-  #main.projmode .pagehead .actions > :not(#panelBtn), #main.projmode .submeta > :not(#repoBar), #main.projmode .tabnav,
-  #main.projmode #log, #main.projmode #askTab, #main.projmode #title, #main.projmode .crumbs .sep { display: none !important; }
+  #main.projmode .pagehead .actions > :not(#panelBtn), #main.projmode .submeta > :not(#repoBar),
+  #main.projmode #log, #main.projmode #askTab, #main.projmode #tabConv, #main.projmode #title, #main.projmode .crumbs .sep { display: none !important; }
   #main.projmode .pagehead { padding-bottom: 12px; border-bottom: 1px solid var(--border-muted); }
   .content { display: grid; grid-template-columns: minmax(0, 1fr) var(--right-w); gap: 24px; padding: 0 24px; min-height: 0; overflow: auto; }
   .brand, .meter b, .meter .reset { white-space: nowrap; }

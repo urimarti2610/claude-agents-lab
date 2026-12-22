@@ -61,7 +61,7 @@
   .menu > summary { list-style: none; }
   .menu > summary::-webkit-details-marker { display: none; }
   .menu .pop { position: absolute; right: 0; top: calc(100% + 4px); z-index: 6; min-width: 220px; padding: 4px; display: grid; background: var(--canvas); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow-overlay); }
-  .menu .pop button { font: inherit; font-size: 13px; display: flex; align-items: center; gap: 8px; padding: 6px 10px; border: 0; border-radius: var(--radius); background: none; color: var(--fg); cursor: pointer; text-align: left; white-space: nowrap; }
-  .menu .pop button .oct { color: var(--fg-muted); }
-  .menu .pop button:hover { background: var(--row-hover); }
+  .menu .pop :is(button, a) { font: inherit; font-size: 13px; display: flex; align-items: center; gap: 8px; padding: 6px 10px; border: 0; border-radius: var(--radius); background: none; color: var(--fg); cursor: pointer; text-align: left; white-space: nowrap; text-decoration: none; }
+  .menu .pop :is(button, a) .oct { color: var(--fg-muted); }
+  .menu .pop :is(button, a):hover { background: var(--row-hover); }
   .menu .pop hr { border: 0; border-top: 1px solid var(--border-muted); margin: 4px 0; }

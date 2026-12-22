@@ -55,7 +55,7 @@ function termAttach() {
 function setConsole(open) {
   if (open && !current) return toast(L("terminal.open_task_first"), "warning");
   termUI.open = open; localStorage.setItem("panelConsole", open ? "1" : "0");
-  $("#consoleBtn").setAttribute("aria-pressed", String(open));
+  $("#consoleBtn").setAttribute("aria-checked", String(open));
   $("#termPane").hidden = !open; $("#mainWrap").classList.toggle("withTerm", open);
   if (!open) return;
   termEnsure(); termAttach(); termUI.term.focus();
