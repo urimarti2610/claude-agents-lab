@@ -3,6 +3,8 @@
 //   "permission": asks to run a command and reports the answer    "question": asks the person
 //   "slow": works until it is interrupted                          "crash": dies
 // FAKE_CLAUDE_ACTS (the demo): a JSON file with what to do for other messages, { "<message>": { act, say, questions } }.
+// `claude update` (the panel runs it before opening Claude): nothing new.
+if (process.argv[2] === "update") { process.stdout.write("Claude Code is up to date\n"); process.exit(0); }
 const acts = process.env.FAKE_CLAUDE_ACTS ? JSON.parse(require("node:fs").readFileSync(process.env.FAKE_CLAUDE_ACTS, "utf8")) : {};
 const out = (m) => process.stdout.write(JSON.stringify(m) + "\n");
 const uuid = () => require("node:crypto").randomUUID();

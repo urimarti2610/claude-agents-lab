@@ -34,6 +34,11 @@ es.onmessage = (ev) => {
     if (msg.signedIn) toast(L("alerts.switched_claude_accounts_limits_models"), 5000, "info");
     return;
   }
+  if (msg.type === "claudeUpdated") {
+    // A new Claude Code may offer other models: the selectors show what it offers now.
+    loadModels(); toast(L("alerts.claude_code_updated_v", { v: msg.version }), 5000, "info");
+    return;
+  }
   if (msg.type === "qualityPublished") {
     // Saved from a folder with no task: the PR's outcome has no conversation to land in.
     if (msg.entry) toast(msg.entry.text, msg.entry.t === "error" ? "error" : "success");

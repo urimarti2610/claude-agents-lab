@@ -9,6 +9,6 @@ export const DEV = path.join(HOME, "dev");
 export const PORT = 47770;
 fs.mkdirSync(DEV);
 for (const k of Object.keys(process.env)) if (/^(CLAUDE|ANTHROPIC|GH_|GITHUB_|GIT_|INVOCATION_ID)/.test(k)) delete process.env[k];
-Object.assign(process.env, { HOME, CLAUDE_PANEL_DEV: DEV, CLAUDE_PANEL_PORT: String(PORT), GIT_CONFIG_GLOBAL: "/dev/null",
+Object.assign(process.env, { HOME, CLAUDE_PANEL_DEV: DEV, CLAUDE_PANEL_NO_CLAUDE_UPDATE: "1", CLAUDE_PANEL_PORT: String(PORT), GIT_CONFIG_GLOBAL: "/dev/null",
   GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" });
 process.on("exit", () => fs.rmSync(HOME, { recursive: true, force: true, maxRetries: 3 }));

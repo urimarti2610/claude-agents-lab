@@ -19,6 +19,7 @@
     "p_n_new_vulnerabilities": "{p}: {n} vulnerabilidades nuevas",
     "p_n_new_vulnerability": "{p}: {n} vulnerabilidad nueva",
     "p_needs": "{p} te necesita",
+    "claude_code_updated_v": "Claude Code se ha actualizado a la versión {v}: modelos al día",
     "switched_claude_accounts_limits_models": "Has cambiado de cuenta de Claude: límites y modelos actualizados"
   },
   "chat": {
