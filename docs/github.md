@@ -39,7 +39,8 @@ component, `GithubPr` (`panel/web/js/gh-pr.js`). Each card has:
 - **Tiles with icons**: approvals (and who), changes requested (and who), comments (click: its conversation), open review
   threads, checks (passed/total with a green/red/amber bar, the failing ones named), conflicts, *behind the base branch*
   and *auto-merge on*.
-- **Its buttons in sight**: merge, update branch and update + auto-merge, plus the one that moves it on (fix, answer
+- Under a Jira ticket, each PR is one line that unfolds, and its buttons are in **Acciones** (Ctrl+K / ⌘K) or its `···`.
+- **Its buttons in sight** (elsewhere): merge, update branch and update + auto-merge, plus the one that moves it on (fix, answer
   comments, ready for review); the rest in `···`.
 
 The PR is linked to the panel task that works on its branch.

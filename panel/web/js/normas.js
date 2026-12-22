@@ -175,6 +175,6 @@ function tkContextCol(project, info) {
   const q = nmCard("checks", "shield-check", L("ctx.before_done"), L("norms.checks_sub"), [nmBtn("quality", "pencil", L("ctx.manage"), () => openQuality(undefined, project))], checks.length ? checks : [none(L("ctx.no_checks"))]);
   tkHere(q, "quality"); out.push(q);
   out.push(nmCard("propose", "comment", L("ticket.propose"), L("ticket.propose_help"), [],
-    [tkForm("norms:" + project, L("ticket.propose"), L("ticket.propose_place"), L("ticket.propose_send"), (text) => { closeTicket(false); return startIn(project, L("ticket.propose_prompt", { t: text }), { title: L("ticket.propose_task") }); })]));
+    [tkForm("norms:" + project, L("ticket.propose"), L("ticket.propose_place"), L("ticket.propose_send"), (text) => { closeTicket(); return startIn(project, L("ticket.propose_prompt", { t: text }), { title: L("ticket.propose_task") }); })]));
   return out;
 }

@@ -19,11 +19,11 @@ function bulkButton(label, icon, fn, { danger, confirm } = {}) {
   b.onclick = () => {
     // Hard to undo (merge, close): first click arms, second runs.
     if (confirm && !armed) {
-      armed = true; b.lastChild.textContent = confirm; clearTimeout(t);
-      t = setTimeout(() => { armed = false; b.lastChild.textContent = label; }, 5000);
+      armed = true; b.dataset.armed = "1"; b.lastChild.textContent = confirm; clearTimeout(t);
+      t = setTimeout(() => { armed = false; delete b.dataset.armed; b.lastChild.textContent = label; }, 5000);
       return;
     }
-    clearTimeout(t); armed = false; b.lastChild.textContent = label; fn(b);
+    clearTimeout(t); armed = false; delete b.dataset.armed; b.lastChild.textContent = label; return fn(b);
   };
   return b;
 }

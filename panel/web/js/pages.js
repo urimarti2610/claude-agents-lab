@@ -27,7 +27,7 @@ const PAGES = {
 };
 function setPage(name, project = null) {
   if (pageNow.name !== name || pageNow.project !== project) pageNow = { name, project, tab: sbTab };
-  if (name !== "camino") closeTicket(false);
+  if (name !== "camino") closeTicket();
   document.body.dataset.page = name;
   if (project) document.body.style.setProperty("--pj-hue", projectHue(project)); else document.body.style.removeProperty("--pj-hue");
   $("#pageCamino").hidden = name !== "camino";
@@ -55,7 +55,6 @@ function leaveTask() {
 }
 // openChat() and openProject() call this once they know what they opened.
 function pageOpened(project) {
-  if (ticketStays()) return; // the open ticket's own task: its conversation shows beside it, on the path
   setPage("proyecto", project);
 }
 // From an address: true when it was a page's.

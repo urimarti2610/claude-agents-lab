@@ -98,8 +98,8 @@ function armedButton(label, confirmLabel, fn, cls = "btn sm") {
   const b = el("button", cls, label); b.type = "button";
   let armed = false, t;
   b.onclick = async () => {
-    if (!armed) { armed = true; b.textContent = confirmLabel; clearTimeout(t); t = setTimeout(() => { armed = false; b.textContent = label; }, 5000); return; }
-    clearTimeout(t); b.disabled = true;
+    if (!armed) { armed = true; b.dataset.armed = "1"; b.textContent = confirmLabel; clearTimeout(t); t = setTimeout(() => { armed = false; delete b.dataset.armed; b.textContent = label; }, 5000); return; }
+    clearTimeout(t); delete b.dataset.armed; b.disabled = true;
     if ((await fn()) === false) { b.disabled = false; armed = false; b.textContent = label; }
   };
   return b;

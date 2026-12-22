@@ -63,6 +63,7 @@ function cmtPaint(list = true) {
   const label = n ? L(n === 1 ? "comments.btn_1" : "comments.btn_n", { n }) : L("comments.btn_none");
   b.title = label; paintNotices();
   document.querySelectorAll("[data-cmt]").forEach(cmtBadgeFill);
+  tkcPaint();
   cmtReorder();
   if ($("#cmtDlg").open) { const writing = $("#cmtList").contains(document.activeElement) && document.activeElement.matches("textarea"); if (list && !writing) cmtRenderList(); else cmtCounts(); }
 }

@@ -57,7 +57,6 @@ function tallyOf(items, running) {
     : { cls: t.running ? "" : "pass", icon: t.running ? "circle" : "check-circle-fill", short: `${t.pass}/${t.total}`, text: `${t.pass}/${t.total}` };
 }
 async function showQuality() {
-  if (ticketHolds()) await tkWhole();
   const box = document.querySelector('details.sb[data-k="qual"]'); if (!box) return;
   if (document.body.classList.contains("noside") || $("#panelBtn").getAttribute("aria-pressed") === "false") $("#panelBtn").click();
   $("#sbtDet").click(); box.open = true; box.scrollIntoView({ block: "start", behavior: "smooth" });
@@ -108,7 +107,7 @@ function renderRepoBar() {
     if (x.changes) g.append(el("small", "chg", "●" + x.changes));
     if (x.github) {
       const p = repoPr(x);
-      part(card, "rpr " + p.cls, "pr", p.title, () => { if (d.workspace && x.name !== seen) selectRepo(x.name); if (ticketHolds()) closeTicket(false); tdGithub(c.project, d.workspace ? x.name : ""); },
+      part(card, "rpr " + p.cls, "pr", p.title, () => { if (d.workspace && x.name !== seen) selectRepo(x.name); tdGithub(c.project, d.workspace ? x.name : ""); },
         ...[oct(p.icon), document.createTextNode(p.text + (p.say ? " " + p.say : "")), p.mark && oct(p.mark)].filter(Boolean));
     }
     const t = !c.pseudo && tallyOf(repoItems(c, d.workspace ? x.name : ""), c.quality?.running);

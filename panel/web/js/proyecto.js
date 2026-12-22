@@ -151,7 +151,11 @@ function pjTaskRow(box, project, on, open = null) {
   });
 }
 // A task on its own page, also when it is the one beside the open ticket. The ticket stays the board's: going back finds it.
-function openWhole(id) { closeTicket(false); return goPage("proyecto", { chat: id }); }
+function openWhole(id) {
+  closeTicket();
+  if ($("#main").classList.contains("nochat")) setCol("panelChat", true); // its conversation is what one goes for
+  return goPage("proyecto", { chat: id });
+}
 // The empty task: what to do, the last thing done when there is nothing going on, and the tasks that are not in the row.
 function pjDrawEmpty(project) {
   const none = !state.chats.some((c) => c.project === project), last = none ? tdLast.get(project) : null;

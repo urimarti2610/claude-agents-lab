@@ -25,11 +25,13 @@
   .tk-head { display: grid; gap: 12px; }
   .tk-where { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: 28px; color: var(--fg-muted); }
   .tk-where a { color: var(--fg-muted); text-decoration: none; } .tk-where a:hover { color: var(--accent); text-decoration: underline; }
-  .tk-where .btn { flex: none; } .tk-where .btn:first-of-type { margin-left: auto; }
-  :is(.tk-show, #chatBtn).asks { color: var(--attention); border-color: color-mix(in srgb, var(--attention) 50%, var(--border)); background: var(--attention-subtle); }
+  #chatBtn.asks { color: var(--attention); border-color: color-mix(in srgb, var(--attention) 50%, var(--border)); background: var(--attention-subtle); }
   .tk-project { overflow-wrap: anywhere; }
   .tk-head h2 { font-size: 24px; line-height: 1.3; font-weight: 600; letter-spacing: -.01em; text-wrap: balance; }
-  .tk-trail { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 4px; font-size: 13px; }
+  .tk-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; min-width: 0; }
+  .tk-trail { font: inherit; font-size: 13px; display: inline-flex; align-items: center; gap: 10px; padding: 2px 0; border: 0; background: none; color: var(--fg); text-align: left; }
+  button.tk-trail { cursor: pointer; } button.tk-trail:hover .tk-count { text-decoration: underline; text-underline-offset: 3px; }
+  button.tk-trail > .oct { color: var(--fg-muted); transition: transform .15s; } button.tk-trail[aria-expanded="true"] > .oct { transform: rotate(180deg); }
   .tk-trail b { color: var(--tk); font-weight: 600; }
   .tk-bars { display: flex; gap: 6px; }
   .tk-bars:empty { display: none; }
@@ -37,20 +39,19 @@
   .tk-bars .was { background: color-mix(in srgb, var(--tk) 45%, var(--canvas)); }
   .tk-bars .on { width: 40px; background: var(--tk); }
   .tk-count { color: var(--fg-muted); font-size: 13px; }
-  /* What the ticket is, on one line in a box like the repo bar: the long ones (person, epic) shorten, the rest stay whole. */
-  .tk-facts { display: flex; justify-self: start; max-width: 100%; min-width: 0; border: 1px solid var(--border); border-radius: var(--radius); background: var(--canvas); overflow: hidden; }
-  .tk-facts:empty { display: none; }
-  .tk-facts > span { display: inline-flex; align-items: center; gap: 4px; flex: 0 1 auto; min-width: 0; padding: 4px 8px; font: 12px/18px var(--sans); color: var(--fg-muted); white-space: nowrap; }
-  .tk-facts > span + span { border-left: 1px solid var(--border-muted); }
-  .tk-facts > :is(.type, .prio, .points, .days) { flex-shrink: 0; } @container (max-width: 480px) { .tk-facts > .prio { flex-shrink: 1; } } .tk-facts > .who { flex-shrink: 5; } .tk-facts > .epic { flex-shrink: 20; }
-  .tk-facts > span > span { overflow: hidden; text-overflow: ellipsis; }
+  .tk-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; min-width: 0; font-size: 13px; color: var(--fg-muted); }
+  .tk-facts > span { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
   .tk-facts .oct { width: 14px; height: 14px; flex: none; }
+  .tk-facts .tk-link { color: var(--fg-muted); }
   .tk-pager { display: flex; align-items: center; gap: 8px; white-space: nowrap; margin-bottom: 24px; color: var(--fg-muted); }
   .tk-pager .num { margin-right: auto; }
   .tk-pager .btn { flex: none; } .tk-pager [data-k="next"] { margin-right: 8px; }
-  @container (max-width: 620px) { .tk-pager .tk-show:not(.asks) > span { display: none; } }
-  @container (max-width: 480px) { .tk-pager [data-k="focus"] > span { display: none; } }
-  /* The ticket's description, as Jira has it: folded only when you fold it */
+  /* The ticket's description, as Jira has it: its first lines, with nothing around them. As tall while it comes, so nothing jumps. */
+  .tk-about { margin-top: 16px; min-width: 0; }
+  .tk-about-body { max-width: 75ch; min-height: calc(14px * 1.55 * 2); font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; }
+  .tk-about-body > .md > :first-child { margin-top: 0; } .tk-about-body > .md > :last-child { margin-bottom: 0; }
+  .tk-about-body.clamped { max-height: calc(14px * 1.55 * 3); overflow: hidden; mask-image: linear-gradient(to bottom, #000 45%, transparent); }
+  /* What unfolds: the norms, the departments' review, the Definition of Done. */
   .tk-desc { margin-top: 16px; border: 1px solid var(--border); border-radius: 8px; background: var(--canvas); min-width: 0; }
   .tk-desc > summary { display: flex; align-items: center; gap: 8px; padding: 8px 12px; cursor: pointer; list-style: none; font-size: 13px; font-weight: 600; border-radius: 8px; }
   .tk-desc > summary::-webkit-details-marker { display: none; }
@@ -59,32 +60,15 @@
   .tk-desc[open] .tk-talk-chev { transform: rotate(90deg); }
   .tk-desc-body { padding: 0 16px 12px; max-height: 360px; overflow: auto; font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; }
   .tk-desc-body > :first-child { margin-top: 0; } .tk-desc-body > :last-child { margin-bottom: 0; }
-  /* A long description: its first lines, fading out, and "Read more" under them. */
-  .tk-desc-body.clamped { max-height: calc(14px * 1.55 * 6); overflow: hidden; mask-image: linear-gradient(to bottom, #000 60%, transparent); }
-  /* Open, always as tall as a long one cut with "Read more" (and its skeleton): a short one does not pull the page up when it comes. */
-  .tk-desc[open] { min-height: 197px; }
-  .tk-desc-more { margin: -4px 16px 10px; font-size: 13px; } .tk-desc-more[aria-expanded="true"] > .oct { transform: rotate(180deg); }
+  .tk-desc-more { margin-top: 2px; color: var(--fg-muted); } .tk-desc-more[aria-expanded="true"] > .oct { transform: rotate(180deg); }
   /* Something still on its way (tkSkel): grey lines as tall as the text that comes. */
   .tk-skel > div { line-height: 1.55; }
   .tk-skel-bar { display: inline-block; height: .7em; max-width: 100%; vertical-align: middle; border-radius: 4px; background: var(--border-muted); color: transparent; animation: tkskel 1.2s ease-in-out infinite; }
-  /* As tall as what comes: a long description cut with "Read more", the row's links, a PR card with its tiles and comments. */
-  .tk-skel-desc { padding-bottom: 17px; }
-  .tk-knows .tk-skel { flex: 1; font-size: 14px; } .tk-knows .tk-skel > div { padding: 2px 0; }
   .tk-prs-head { min-height: 28px; }
   .tk-skel-card { border-color: var(--border-muted); }
-  .tk-skel-card .tk-skel { display: grid; gap: 8px; } .tk-skel-card .tk-skel > div { display: flex; align-items: center; height: 23px; }
-  .tk-skel-card .tk-skel > div:first-child .tk-skel-bar { height: .9em; }
-  .tk-knows .tk-skel > div + div { display: none; }
-  /* Narrow, the row's links and the card's title, branch and comments take two lines each. */
-  @container cm (max-width: 560px) {
-    .tk-knows .tk-skel > div + div { display: block; margin-top: 4px; }
-    .tk-skel-card .tk-skel > div:not(:nth-child(3)) { height: 46px; align-items: flex-start; padding-top: 6px; }
-  }
   @keyframes tkskel { 50% { opacity: .45; } }
   @media (prefers-reduced-motion: reduce) { .tk-skel-bar { animation: none; } }
-  .tk-knows { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; margin-top: 20px; padding: 12px 16px; border-radius: 6px; background: var(--canvas-subtle); }
-  .tk-knows > span { color: color-mix(in srgb, var(--fg) 74%, var(--canvas-subtle)); }
-  .tk-knows .tk-link { font-size: 14px; }
+  .tk-knows { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; color: var(--fg-muted); font-size: 13px; }
 
   /* ---- the steps: one per status, joined by a thin line ---- */
   .tk-steps { list-style: none; margin: 28px 0 0; padding: 0; }
@@ -96,7 +80,6 @@
   .tk-step h3 { font-size: 15px; line-height: 22px; font-weight: 600; }
   .tk-step.next h3 { color: var(--fg-muted); }
   .tk-step h3 small { margin-left: 8px; font-weight: 400; color: var(--fg-muted); }
-  .tk-past { font-size: 14px; color: var(--fg-muted); justify-self: start; } .tk-past[aria-expanded="true"] .oct { transform: rotate(180deg); }
   .tk-checks { list-style: none; margin: 4px 0 0; padding: 0; }
   .tk-checks li { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 0 10px; padding: 4px 0; align-items: start; }
   .tk-checks li > .oct { margin-top: 2.5px; color: var(--fg-muted); }
@@ -108,38 +91,35 @@
   .tk-step.next .tk-checks div > span { color: var(--fg-muted); }
   .tk-norm { white-space: nowrap; color: var(--fg-muted); padding-block: 1px; }
   .tk-norm:hover { color: var(--fg); }
-  .tk-foot { color: var(--fg-muted); font-size: 13px; padding-left: 36px; }
+  .tk-foot { color: var(--fg-muted); font-size: 13px; }
 
-  /* the one it is in */
-  .tk-now { display: grid; gap: 14px; justify-items: start; margin-top: 10px; padding: 20px; border: 1px solid color-mix(in srgb, var(--tk) 55%, var(--border)); border-radius: 10px; }
-  .tk-now > * { max-width: 100%; }
-  .tk-mean { font-size: 16px; line-height: 1.5; max-width: 65ch; text-wrap: pretty; }
-  .tk-now .tk-checks, .tk-now .tk-form, .tk-move { width: 100%; margin: 0; }
-  .tk-now .tk-checks li + li { margin-top: 4px; }
+  /* what is read and what comes next */
+  .tk-bar { display: grid; gap: 12px; margin-top: 20px; }
+  .tk-mean { max-width: 65ch; text-wrap: pretty; }
+  .tk-norms-body { display: grid; gap: 12px; padding: 4px 16px 16px; }
+  .tk-norms-body .tk-desc { margin-top: 0; }
+  .tk-norms-body .tk-checks { margin: 0; }
+  .tk-norms-body .tk-checks li + li { margin-top: 4px; }
+  .tk-desc > summary .counter, .tk-desc > summary .pvtag { font-weight: 500; }
+  .tk-note { margin-top: 20px !important; }
   .tk-say { display: flex; gap: 10px; align-items: flex-start; }
-  .tk-say > .oct { margin-top: 2.5px; } .tk-say > .oct:not([class*="st-"]) { color: var(--fg-muted); }
+  .tk-say > .oct { margin-top: 2.5px; flex: none; } .tk-say .tk-whole { flex: none; margin-left: 4px; color: var(--accent); }
+  .tk-say > .v-todo { color: var(--attention) !important; } .tk-say > .v-approved { color: var(--success) !important; } .tk-say > .v-merged { color: var(--done) !important; }
+  .tk-say > .oct:not([class*="st-"]) { color: var(--fg-muted); }
   .tk-acts { display: flex; flex-wrap: wrap; gap: 8px; }
   .tk-acts select.input { max-width: 100%; }
-  .tk-prs { display: grid; gap: 10px; width: 100%; padding-top: 14px; border-top: 1px solid var(--border-muted); }
-  .tk-prs-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .tk-prs { display: grid; gap: 6px; margin-top: 24px; }
+  .tk-prs-head { display: flex; align-items: center; gap: 4px; }
   .tk-prs-head h3 { font-size: 14px; margin: 0; }
-  .tk-prs-none { margin: 0; padding: 12px; border: 1px dashed var(--border); border-radius: 8px; color: var(--fg-muted); font-size: 13px; text-align: center; }
-  /* its comments (and the ticket's on Jira), folded under it */
-  .tk-talk { width: 100%; min-width: 0; border: 1px solid var(--border); border-radius: 8px; background: var(--canvas); }
-  .tk-talk.has-new { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); }
-  .tk-talk > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 4px 10px; cursor: pointer; list-style: none; font-size: 12px; font-weight: 600; border-radius: 8px; }
-  .tk-talk > summary::-webkit-details-marker { display: none; }
-  .tk-talk > summary:hover { background: var(--row-hover); }
-  .tk-talk > summary > .oct { color: var(--fg-muted); }
-  .tk-talk-chev { transition: transform .15s; } .tk-talk[open] .tk-talk-chev { transform: rotate(90deg); }
+  .tk-prs-none { margin: 0; color: var(--fg-muted); font-size: 13px; }
+  .tk-talk-chev { transition: transform .15s; }
   .tk-talk-chip { display: inline-flex; align-items: center; gap: 4px; padding: 0 8px; border-radius: 2em; font-size: 11px; font-weight: 600; line-height: 18px; }
   .tk-talk-chip .oct { width: 12px; height: 12px; }
   .tk-talk-chip.new { background: var(--accent); color: #fff; }
   .tk-talk-chip.open { background: var(--attention-subtle); color: var(--attention); border: 1px solid color-mix(in srgb, var(--attention) 40%, transparent); }
-  .tk-talk-chip.done { background: var(--success-subtle); color: var(--success); }
   @media (prefers-color-scheme: dark) { .tk-talk-chip.new { color: var(--canvas); } }
-  .tk-talk-body.cmt-body { padding: 4px 12px 12px; }
-  .tk-move { display: grid; gap: 10px; padding-top: 14px; border-top: 1px solid var(--border-muted); }
+  :is(.tk-move, .tk-ask) { display: grid; gap: 10px; margin-top: 16px; padding: 14px 16px; border-radius: 8px; background: var(--canvas-subtle); }
+  .tk-cancel { justify-self: start; color: var(--fg-muted); }
   .tk-left { color: var(--attention); }
   .tk-move .jtrans { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   .tk-move .jstat { font-size: 12px; line-height: 22px; padding: 0 10px; border-radius: 2em; border: 1px solid transparent; overflow-wrap: anywhere; }
@@ -148,15 +128,12 @@
   .tk-move select.input { max-width: 100%; }
   .tk-move :is(.jwhat, .jskip) { flex-basis: 100%; color: var(--fg-muted); overflow-wrap: anywhere; }
   .tk-move .jskip { color: var(--attention); font-size: 14px; }
-  .tk-others { display: grid; gap: 2px; justify-items: start; } .tk-others > span { color: var(--fg-muted); }
-  .tk-others .tk-link[aria-current] { font-weight: 600; }
   .tk-form { display: flex; gap: 8px; align-items: flex-end; }
   .tk-form textarea { flex: 1; min-width: 0; resize: vertical; min-height: 56px; padding: 8px 12px; }
   .tk-form textarea:focus { outline-color: var(--tk); border-color: var(--tk); }
   @container (max-width: 520px) {
     .tk-head h2 { font-size: 20px; }
-    .tk-step { gap: 10px; } .tk-foot { padding-left: 30px; }
-    .tk-now { padding: 14px; }
+    .tk-step { gap: 10px; }
     .tk-checks .tk-norm > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
     .tk-norm { padding: 4px; margin: -3px -4px 0 0; }
     .tk-bars { gap: 4px; } .tk-bars i { width: 14px; } .tk-bars .on { width: 26px; }
@@ -197,54 +174,10 @@
   @container (max-width: 900px) { .tk-cols { grid-template-columns: minmax(0, 1fr); } }
   @container (max-width: 560px) { .tk-norms > li { grid-template-columns: minmax(0, 1fr); } }
 
-  /* ---- its conversation (#main) beside it, or alone where there is no room for both ---- */
-  body[data-page="camino"][data-ticket="chat"] { grid-template-columns: minmax(0, 1fr) minmax(480px, 44%); }
-  body[data-page="camino"][data-ticket="chat"] > .topbar { grid-column: 1 / -1; }
-  body[data-page="camino"][data-ticket="chat"] > .layout { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); grid-area: 2 / 2; border-left: 1px solid var(--border-muted); min-width: 0; }
-  body[data-page="camino"][data-ticket="chat"] > #pageCamino { grid-area: 2 / 1; min-width: 0; }
-  body[data-page="camino"][data-focus][data-ticket="chat"] { grid-template-columns: minmax(0, 1fr) minmax(480px, 50%); }
+  /* ---- the focus view: the ticket alone ---- */
   body[data-page="camino"][data-focus] .cm-mio { grid-template-columns: minmax(0, 1fr); } body[data-page="camino"][data-focus] .cm-detail { padding-inline: var(--cm-x); }
   body[data-page="camino"][data-focus] [data-nofocus] { display: none; }
-  #tkBack, #talkHide { display: none; }
-  @media (min-width: 1181px) { body[data-ticket="chat"] #talkHide { display: inline-flex; } }
-  /* Its task still opening (tkGoing): the column is already there, with grey lines where the conversation comes. */
-  body[data-tk-wait] > .layout > * { visibility: hidden; }
-  body[data-tk-wait] > .layout::before { content: ""; grid-area: 1 / 1; z-index: 1; margin: 24px; height: 120px; border-radius: 10px; background:
-    linear-gradient(var(--border-muted) 0 0) 0 0 / 40% 12px no-repeat, linear-gradient(var(--border-muted) 0 0) 0 32px / 85% 10px no-repeat,
-    linear-gradient(var(--border-muted) 0 0) 0 56px / 70% 10px no-repeat, linear-gradient(var(--border-muted) 0 0) 0 80px / 78% 10px no-repeat; animation: tkskel 1.2s ease-in-out infinite; }
-  @media (prefers-reduced-motion: reduce) { body[data-tk-wait] > .layout::before { animation: none; } }
-  body[data-ticket="chat"] :is(#welcome, .crumbs, .tabnav, #panelBtn, #chatBtn, #heroJira, .content > .sidebar, #rightGrip) { display: none; }
   body[data-role="pm"] :is(#repoBar, #delivery, #gitInit) { display: none !important; } /* nothing of GitHub for product */
-  body[data-ticket="chat"] #renameBtn { display: none; } /* its name is the ticket's; in the whole task it can be changed */
-  body[data-ticket="chat"] #mainWrap:not(.withTerm) { grid-template-columns: minmax(0, 1fr); }
-  body[data-ticket="chat"] :is(#main, #main.nochat) { grid-template-rows: auto minmax(0, 1fr) auto; }
-  /* Two low rows: what it does with the buttons, and its repos. */
-  body[data-ticket="chat"] .pagehead { grid-template-columns: minmax(0, 1fr); padding: 8px 24px; border-bottom: 1px solid var(--border-muted); }
-  body[data-ticket="chat"] .submeta { grid-area: 1 / 1; font-size: 13px; gap: 6px 10px; }
-  body[data-ticket="chat"] .submeta .state { flex: none; padding: 2px 9px; }
-  body[data-ticket="chat"] #activity { display: block; flex: 1 1 0; line-height: 28px; margin-right: calc(var(--acts-w, 200px) + 12px); } body[data-ticket="chat"] #activity > svg { vertical-align: -3px; margin-right: 6px; }
-  body[data-ticket="chat"] #repoBar { flex: 0 0 100%; flex-wrap: nowrap; }
-  body[data-ticket="chat"] .pagehead .actions { grid-area: 1 / 1; z-index: 1; place-self: start end; flex-wrap: nowrap; gap: 6px; height: 28px; align-items: center; }
-  body[data-ticket="chat"] .pagehead .actions .btn { padding: 4px 8px; } body[data-ticket="chat"] .pagehead .actions .lbl { display: none; }
-  body[data-ticket="chat"] :is(#main, #main.nochat) :is(.content, .content.noside) { grid-template-columns: minmax(0, 1fr); }
-  body[data-ticket="chat"] #main.nochat .content > :first-child { display: block; }
-  body[data-ticket="chat"] #main.nochat #composer { display: block; }
-  body[data-ticket="chat"] .content > :first-child, body[data-ticket="chat"] .composer-inner { width: 100%; max-width: 760px; margin-inline: auto; }
-  body[data-ticket="chat"] #composer { border-top: 0; min-width: 0; }
-  body[data-ticket="chat"] .prompt { border: 0; border-radius: 10px; padding: 14px 18px; }
-  body[data-ticket="chat"] .editor { border-radius: 12px; }
-  body[data-ticket="chat"] #pending { max-height: 46vh; overflow: auto; border-radius: 12px; }
-  body[data-ticket="chat"] #pending .merge { grid-template-columns: minmax(0, 1fr); } body[data-ticket="chat"] #pending .merge > .icon { display: none; }
-  body[data-ticket="chat"] #pending .box { border-radius: 12px; }
-  @media (max-width: 1180px) {
-    body[data-page="camino"][data-ticket="chat"], body[data-page="camino"][data-focus][data-ticket="chat"] { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); }
-    body[data-page="camino"][data-ticket="chat"] > #pageCamino { display: none; }
-    body[data-page="camino"][data-ticket="chat"] > .layout { grid-area: 3 / 1; border-left: 0; }
-    body[data-page="camino"][data-ticket="chat"] > #tkBack { grid-area: 2 / 1; display: flex; align-items: center; gap: 12px; min-width: 0; padding: 10px 16px; border-bottom: 1px solid var(--border-muted); }
-    #tkBack > .btn { flex: none; }
-    #tkBack > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
-    body[data-ticket="chat"] .pagehead { padding: 8px 16px; } body[data-ticket="chat"] .content { padding: 0 16px; } body[data-ticket="chat"] #composer { padding: 6px 12px 12px; }
-  }
   @media (prefers-reduced-motion: reduce) { .tk-norms summary .oct { transition: none; } }
   /* The Change Quality Record inside the Definition of Done: the text to paste, wrapped, never wider than the ticket */
   .tk-record { margin-top: 8px; border-top: 1px solid var(--border-muted); padding-top: 4px; }

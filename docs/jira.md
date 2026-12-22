@@ -39,7 +39,7 @@ proyectos* or one of them) and these tabs:
 
 | Tab | What it has |
 | --- | --- |
-| **Mi tramo** | The tickets of your stretch of the path, grouped by step, and the tasks with no ticket. Click one to open it: its steps, its **description**, what the team asks in each step, its PRs on GitHub, its Jira comments and its conversation with Claude beside it. |
+| **Mi tramo** | The tickets of your stretch of the path, grouped by step, and the tasks with no ticket. Click one to open it: its steps, its **description**, what the team asks in each step, its PRs on GitHub and its comments. |
 | **Todo el camino** | Every ticket, as a board with one column per step of the team's workflow. |
 | **Proyecto** | How the project is going, in your role's order (see below). **Nuevo ticket** opens its form. |
 | **GitHub** | The project's repo: see [GitHub](github.md). Not for PM. |
@@ -48,9 +48,18 @@ proyectos* or one of them) and these tabs:
 Under the projects there is always the open project's row, on the path and in a task alike: **Tablero** (**Proyecto** when
 it has no Jira) goes to the path as you left it, then each task has its tab, and **Nueva tarea** is last.
 
-- **From a ticket to its task**: **Abrir tarea**, at the top of the ticket, opens the whole task, archived too. With several,
-  the one whose conversation is beside it.
-- **From a task to its ticket**: **Ver ticket**, in the task's head and on top of its right column, in every task with a
+An open ticket has one green button, the most pressing thing to do (give it to Claude, answer it, fix or merge its PR, test
+it, move it on), and next to it:
+
+- **Acciones** (Ctrl+K / ⌘K): everything else that can be done with the ticket, its PRs and Claude, in one list with a
+  search box. A PR that can't be merged says why there. The `···` of a PR opens the same list with only that PR's actions.
+- **Comentarios**: a side panel with the Jira comments and, in a tab each, those of its PRs. Read, answer or let Claude
+  propose an answer. What you were writing is kept when you close it.
+
+The ticket and its task are two whole pages, never one beside the other:
+
+- **From a ticket to its task**: **Ir a la tarea** opens it, archived too. With several, the rest are in **Acciones**.
+- **From a task to its ticket**: **Volver a Jira**, in the task's head and on top of its right column, in every task with a
   ticket. The icon next to it opens Jira. If the ticket is not on the path, only Jira is offered.
 
 Inside a task, the right column (folded until you open it with **Detalles**) has only **Contexto** and **Tarea**: the
