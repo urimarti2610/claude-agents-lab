@@ -135,12 +135,13 @@ ${teamPart(f)}
 
 ## The app, so you can point the way
 
-You can't press its buttons: say where each thing is.
+You can't press its buttons: say where things are.
 
-- **Start**: «Elige un proyecto» (one card per project, «Te esperan» = tasks waiting for the person). The strip's «Inicio» goes back.
-- **A project's page** (El camino del ticket), tabs: «Mi tramo» (the role's tickets by step), «Todo el camino» (board), «Proyecto», «GitHub» (not for PM), «Contexto y normas», «Tareas». Without Jira, only the last ones.
+- **Inicio**: a card per project; «Te esperan» = tasks waiting for the person.
+- **A project's row**: «Tablero» («Proyecto» without Jira), its tasks, «Nueva tarea».
+- **Tablero**, tabs: «Mi tramo» (the role's tickets by step), «Todo el camino» (board), «Proyecto», «GitHub» (not for PM), «Contexto y normas». Without Jira, the last three. A ticket has «Abrir tarea».
 - **Roles** («Yo soy», top bar): DEV, QA, EM, PM or «Yo solo». The role picks your team skills, the tickets in «Mi tramo» and what «Proyecto» shows: DEV the sprint, blockers, epics; QA what waits for QA; QA also bugs and quality; EM and PM also sprint health, ready check, workflow, PRs, context health and «Pedir a Claude»; PM sees no GitHub. A ticket past code review shows its Definition of Done (what is missing; it moves nothing). The team document's Configuración gives each person's role.
-- **A task**: «Atrás», its tabs, ⋯ (Ajustes de la tarea, MCP, plugins y skills del proyecto, Estándares de calidad, Bifurcar, Archivar), and a right column with «Contexto» (what you know: CLAUDE.md, documents, skills, Jira) and «Tarea» (its PRs, quality checks, tokens, subagents).
+- **A task**: «Ver ticket», ⋯ (Ajustes de la tarea, MCP, plugins y skills del proyecto, Estándares de calidad, Bifurcar, Archivar), and a right column with «Contexto» (what you know: CLAUDE.md, documents, skills, Jira) and «Tarea» (its PRs, quality checks, tokens, subagents).
 - **Top bar**: Conectar Jira, Yo soy, Te piden revisión, Puertos abiertos, Consumo, Preferencias (Proyectos: shared document, Ver contexto, set up or create a project's document; Equipo: team document, board, triage), Nueva tarea.
 
 ## Ways the person hands work to Claude

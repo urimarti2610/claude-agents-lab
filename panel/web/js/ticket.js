@@ -211,6 +211,9 @@ function tkView(v) {
   head.append(where, el("h2", null, ticket.summary), tkTrail(data.states, at, ticket.status), facts);
   const show = tkWide.matches && !tkBeside() && tkShow(v), bar = tkFocus ? tkPager(v) : where;
   if (show) bar.append(show);
+  // Its task on its own page: the one beside it, else the last one used, archived too.
+  const task = (v.tasks.find((t) => t.on) || v.tasks[0])?.id || v.archived || v.id;
+  if (task) { const b = tkButton("whole", "btn primary tk-whole", "comment-discussion", L("ticket.open_task"), () => openWhole(task)); b.title = L("ticket.open_task_help"); bar.append(b); }
   bar.append(focus);
   return [tkFocus && bar, head, tkDesc(v), tkKnows(v), tkSteps(v, at)].filter(Boolean);
 }
@@ -367,8 +370,7 @@ function tkNowBox(v, s) {
   if (v.tasks.length > 1) box.append(tkOthers(v));
   // What people said on the ticket in Jira: read and answered here.
   box.append(tkCmtBox("jira:" + ticket.key, "jira", ticket.key, L("ticket.jira_talk")));
-  if (task) box.append(tkButton("whole", "tk-link tk-more", "", L("ticket.open_task"), () => { closeTicket(false); goPage("proyecto", { project, chat: task.id }); }));
-  else box.append(tkForm("ask:" + ticket.key, L("ticket.ask_label", { k: ticket.key }), L("ticket.ask_place"), L("ticket.ask_send"), (text) =>
+  if (!task) box.append(tkForm("ask:" + ticket.key, L("ticket.ask_label", { k: ticket.key }), L("ticket.ask_place"), L("ticket.ask_send"), (text) =>
     startIn(project, `${text}\n\n${L("ticket.ask_about", { k: ticket.key, s: ticket.summary })} ${issue.url}`.trim(), { title: `${ticket.key} · ${ticket.summary}`.slice(0, 80) })));
   return box;
 }

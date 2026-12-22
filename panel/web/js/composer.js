@@ -32,8 +32,9 @@ async function archiveChat(id) {
     await refreshState();
     const kept = r.kept?.length, undo = { label: L("common.undo"), fn: () => unarchiveChat(id, !!was) };
     showToast(kept ? L("chat.task_archived_separate_copy_stays", { x, r: r.kept[0].reason }) : L("chat.task_archived", { x }), kept ? 8000 : 4000, kept ? "info" : "success", undo);
-    // Archiving the open task: its folder stays open.
-    if (was && current?.id === id) openProject(was);
+    // Archiving the open task: its folder stays open. Beside its ticket, the ticket does.
+    if (was && ticketHolds()) { leaveTask(); renderSide(); jiraChanged(false); }
+    else if (was && current?.id === id) openProject(was);
     else jiraChanged(false); // its ticket keeps the link, now as archived
   } catch (e) { toast(e.message, 5000, "error"); }
 }

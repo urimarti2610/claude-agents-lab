@@ -1,6 +1,7 @@
 <main id="pageCamino" class="page" hidden aria-labelledby="cmTitle">
   <div class="cm-page">
     <nav id="cmStrip" class="cm-strip" aria-label="{{pages.projects}}" hidden></nav>
+    <div id="cmTasks" hidden></div>
     <section id="cmLanding" class="ln-page" aria-labelledby="lnTitle" hidden></section>
     <header class="cm-head" id="cmHead" data-nofocus>
       <div class="cm-top">
@@ -18,7 +19,6 @@
         <button type="button" role="tab" id="cmTab-proyecto" aria-controls="cmProyecto" data-tab="proyecto">{{common.project}}</button>
         <button type="button" role="tab" id="cmTab-github" aria-controls="cmGithub" data-tab="github">GitHub <span class="counter num" id="cntGh" hidden></span></button>
         <button type="button" role="tab" id="cmTab-normas" aria-controls="cmNormas" data-tab="normas">{{camino.norms}}</button>
-        <button type="button" role="tab" id="cmTab-tareas" aria-controls="cmTareas" data-tab="tareas">{{camino.tasks}} <span class="counter num" id="cmTaskN"></span></button>
       </div>
     </header>
     <div id="cmNotes" data-nofocus></div>
@@ -44,8 +44,5 @@
     </section>
     <section id="cmTodo" role="tabpanel" aria-labelledby="cmTab-todo" class="cm-all"></section>
     <section id="cmNormas" role="tabpanel" aria-labelledby="cmTab-normas" class="cm-norms"><div id="cmNormasFor"></div><div id="cmNormasBox"></div></section>
-    <section id="cmTareas" role="tabpanel" aria-labelledby="cmTab-tareas" class="cm-tasks">
-      <div id="cmGrid"></div>
-    </section>
   </div>
 </main>

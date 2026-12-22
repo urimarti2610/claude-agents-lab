@@ -3,8 +3,6 @@ function renderHeader() {
   const c = current;
   identicon($("#heroAvatar"), c.project);
   $("#heroProject").textContent = c.repo ? `${c.project} / ${c.repo}` : c.project;
-  const hj = $("#heroJira"), hk = jiraKeyOf(c); hj.hidden = !hk;
-  if (hk) { hj.replaceChildren(oct("issue-opened"), document.createTextNode(hk)); hj.title = L("details.task_works_k", { k: hk }); if (state.jiraSite) hj.href = `https://${state.jiraSite}/browse/${hk}`; else hj.removeAttribute("href"); }
   const gi = $("#gitInit"); gi.hidden = c.isRepo !== false || !c.canInit;
   if (document.activeElement !== $("#title")) $("#title").value = c.title || "";
   fitTitle();
