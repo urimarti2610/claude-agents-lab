@@ -156,7 +156,7 @@ refreshState().then(() => {
 (() => {
   const pop = el("div", "selpop"); pop.setAttribute("role", "listbox"); pop.tabIndex = -1;
   const top = "popover" in HTMLElement.prototype; if (top) pop.popover = "manual";
-  let sel = null, items = [], act = -1, find = null, empty = null; // find: the search box long lists get
+  let sel = null, at = null, items = [], act = -1, find = null, empty = null; // at: where the select was when it opened; find: the search box long lists get
   const close = (refocus) => {
     if (!sel) return;
     const s = sel; sel = null; find = null; s.classList.remove("selopen");
@@ -170,8 +170,11 @@ refreshState().then(() => {
   const pick = (i) => {
     const it = items[i]; if (!it || it.opt.disabled) return;
     const s = sel; close(true);
-    if (s.selectedIndex !== it.opt.index) {
-      s.selectedIndex = it.opt.index;
+    // The page may have filled the select again while the list was open: the same option, among the ones it has now.
+    const opt = it.opt.isConnected ? it.opt : [...s.options].find((o) => o.value === it.opt.value);
+    if (!opt || opt.disabled) return;
+    if (s.selectedIndex !== opt.index) {
+      s.selectedIndex = opt.index;
       s.dispatchEvent(new Event("input", { bubbles: true })); s.dispatchEvent(new Event("change", { bubbles: true }));
     }
   };
@@ -212,7 +215,7 @@ refreshState().then(() => {
     }
     // Inside a modal dialog the list must live in the dialog, or the dialog makes it unclickable.
     (s.closest("dialog") || document.body).append(pop);
-    const r = s.getBoundingClientRect(), vh = innerHeight, below = vh - r.bottom - 8, above = r.top - 8;
+    const r = at = s.getBoundingClientRect(), vh = innerHeight, below = vh - r.bottom - 8, above = r.top - 8;
     const up = below < 200 && above > below;
     Object.assign(pop.style, { minWidth: `${Math.max(160, r.width)}px`, maxHeight: `${Math.max(120, Math.min(360, up ? above : below))}px`,
       left: "0px", top: "0px", bottom: "auto", height: "" });
@@ -258,7 +261,12 @@ refreshState().then(() => {
       e.preventDefault(); e.stopImmediatePropagation(); open(e.target);
     }
   }, true);
-  addEventListener("scroll", (e) => { if (sel && !pop.contains(e.target)) close(false); }, true);
+  // Only a scroll that moves the select: the conversation goes down by itself while Claude writes.
+  addEventListener("scroll", (e) => {
+    if (!sel || pop.contains(e.target)) return;
+    const r = sel.getBoundingClientRect();
+    if (Math.abs(r.top - at.top) > 1 || Math.abs(r.left - at.left) > 1) close(false);
+  }, true);
   addEventListener("resize", () => close(false));
   addEventListener("blur", () => close(false));
   document.addEventListener("focusout", (e) => { if (e.target instanceof HTMLSelectElement && e.target !== sel) e.target.classList.remove("bymouse"); });
