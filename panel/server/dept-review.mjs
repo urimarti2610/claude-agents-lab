@@ -23,7 +23,8 @@ import { CLAUDE } from "./system.mjs";
 import { publishLang, teamFor, teamRules } from "./teams.mjs";
 import { short } from "./util.mjs";
 
-const MODEL = process.env.CLAUDE_PANEL_REVIEW_MODEL || "sonnet";
+// No model written here: CLAUDE_PANEL_REVIEW_MODEL, or Claude Code's default.
+const MODEL = process.env.CLAUDE_PANEL_REVIEW_MODEL || undefined;
 const READ_ONLY = ["Read", "Grep", "Glob"];
 const ticketTask = (chat) => !!chat.jiraKey && !chat.qa && !chat.triage && !chat.estado;
 const running = new Set();

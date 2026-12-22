@@ -4,14 +4,13 @@ import os from "node:os";
 import { query } from "@anthropic-ai/claude-agent-sdk";
 import { modelsCache } from "./caches.mjs";
 import { chats, touch } from "./chats.mjs";
-import { listModels } from "./claude-info.mjs";
+import { listModels, quickModel } from "./claude-info.mjs";
 import { L } from "./i18n.mjs";
 import { addSpend } from "./spend.mjs";
 import { CLAUDE } from "./system.mjs";
-import { TITLE_MODEL } from "./titles.mjs";
 import { short } from "./util.mjs";
 
-// Preferences → "Modelo automático": a task's first message goes through a small one-shot call (Haiku, no tools,
+// Preferences → "Modelo automático": a task's first message goes through a small one-shot call (Claude Code's quickest model, no tools,
 // nothing saved) that says whether it is routine work; if so, the task runs on the cheaper model chosen there.
 // Decided once, before the session starts (switching models mid-task would drop the prompt cache). Picking a model
 // in the task's selector before that turns it off for the task. On any failure the task keeps its model.
@@ -33,7 +32,7 @@ export async function pickModel(chat, text, files) {
     const q = query({
       prompt,
       options: {
-        cwd: os.tmpdir(), model: TITLE_MODEL, tools: [], maxTurns: 1, settingSources: [], persistSession: false,
+        cwd: os.tmpdir(), model: await quickModel(), tools: [], maxTurns: 1, settingSources: [], persistSession: false,
         systemPrompt: "Clasificas tareas de programación. Respondes solo RUTINA o COMPLEJA.",
         pathToClaudeCodeExecutable: CLAUDE, abortController: ac,
       },

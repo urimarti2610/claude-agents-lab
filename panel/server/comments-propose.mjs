@@ -15,7 +15,7 @@ import { addSpend } from "./spend.mjs";
 import { CLAUDE } from "./system.mjs";
 import { short } from "./util.mjs";
 
-const MODEL = "sonnet";
+const MODEL = process.env.CLAUDE_PANEL_PROPOSE_MODEL || undefined; // or Claude Code's default
 const GH_PR_URL_RE = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/pull\/(\d+)/;
 
 const line = (e) => `- ${e.author}${e.review ? ` (${e.review})` : ""} · ${e.at.slice(0, 10)}: ${short(e.body, 1200)}`;

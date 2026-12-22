@@ -32,3 +32,13 @@ export async function listModels() {
     .finally(() => { c.inflight = null; });
   return c.inflight;
 }
+
+// The model for the panel's own small calls that run often (titles, the automatic model's check). None is written here:
+// Claude Code lists its current families by alias (value "haiku" → resolvedModel "claude-haiku-…"), most capable first,
+// and then older pinned versions by full id. The last alias is its quickest. Unknown list = Claude Code's default.
+// The panel's other calls (reviews, proposals, comment drafts) name no model: Claude Code's default.
+export const quickest = (all) => all.filter((m) => m.value !== "default" && m.resolvedModel && m.value !== m.resolvedModel).at(-1)?.value;
+export async function quickModel() {
+  if (process.env.CLAUDE_PANEL_TITLE_MODEL) return process.env.CLAUDE_PANEL_TITLE_MODEL;
+  return quickest(await listModels().catch(() => modelsCache.data || []));
+}
