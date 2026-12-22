@@ -1,19 +1,25 @@
 <header class="topbar">
-  <div class="brand"><img class="mark" src="/icon.svg?v=2" alt="" width="28" height="28"><span class="name">Claude · Panel</span></div>
+  <button id="homeBtn" class="brand" type="button" title="{{topbar.home_title}}" aria-label="{{topbar.home_title}}"><img class="mark" src="/icon.svg?v=2" alt="" width="28" height="28"><span class="name">Claude · Panel</span></button>
   <div class="usage" id="usage" aria-label="{{topbar.plan_usage_label}}"></div>
   <div class="topTools">
-    <button id="jiraBtn" class="btn sm tbx" type="button" title="{{topbar.jira_connection_title}}"><span class="jdot" id="jiraDot"></span><span id="jiraBtnLabel">{{common.connect_jira}}</span></button>
-    <select id="roleSel" class="input" aria-label="{{common.i_am}}">
-      <option value="dev">DEV</option><option value="qa">{{common.qa}}</option><option value="em">EM</option><option value="pm">PM</option><option value="solo">{{pages.just_me}}</option></select>
-    <button id="cmtBtn" class="iconbtn" type="button" aria-label="{{comments.title}}" title="{{comments.btn_none}}"><span data-oct="comment-discussion"></span><span class="counter num alert" id="cntCmt" hidden></span></button>
-    <button id="revBtn" class="iconbtn" type="button" aria-label="{{common.review_requested}}" title="{{common.prs_where_review_requested_any}}"><span data-oct="eye"></span><span class="counter num alert" id="cntRev" hidden></span></button>
-    <button id="portsBtn" class="iconbtn tbx" type="button" aria-label="{{common.open_ports}}" title="{{topbar.what_listens_computer_can_close_title}}"><span data-oct="server"></span><span class="counter num" id="cntPorts" hidden></span></button>
-    <button id="spendBtn" class="iconbtn tbx" type="button" aria-label="{{topbar.usage_label}}" title="{{common.where_credits_go}}"><span data-oct="graph"></span></button>
-    <button id="prefsBtn" class="iconbtn tbx" type="button" aria-label="{{common.preferences}}" title="{{common.preferences}}"><span data-oct="gear"></span></button>
-    <button id="notifBtn" class="btn sm tbx" type="button" aria-label="{{topbar.turn_notifications}}" title="{{topbar.system_notifications_when_window_not_title}}"><span data-oct="bell"></span><span class="lbl">{{topbar.turn_notifications}}</span></button>
-    <!-- Narrow windows: the buttons marked tbx (and the plan meters, narrower still) move into this menu. -->
+    <!-- What people want of you: new comments and reviews asked for, with one count (topbar.js). -->
+    <details class="menu" id="noticeMenu"><summary class="iconbtn" aria-label="{{topbar.notices}}" title="{{topbar.notices}}"><span data-oct="bell"></span><span class="counter num alert" id="cntNotices" hidden></span></summary>
+      <div class="pop">
+        <button id="cmtBtn" type="button" title="{{comments.btn_none}}"><span data-oct="comment-discussion"></span><span>{{comments.title}}</span><span class="counter num alert" id="cntCmt" hidden></span></button>
+        <button id="revBtn" type="button" title="{{common.prs_where_review_requested_any}}"><span data-oct="eye"></span><span>{{common.review_requested}}</span><span class="counter num alert" id="cntRev" hidden></span></button>
+      </div></details>
+    <!-- The rest. In a narrow window the plan meters go in here too; Jira's button comes out of it while Jira doesn't answer. -->
     <details class="menu" id="topMore"><summary class="iconbtn" aria-label="{{topbar.more_options}}" title="{{topbar.more_options}}"><span data-oct="kebab-horizontal"></span></summary>
-      <div class="pop" role="menu"></div></details>
+      <div class="pop">
+        <label class="top-role"><span data-oct="person"></span><span>{{common.i_am}}</span><select id="roleSel" class="input">
+          <option value="dev">DEV</option><option value="qa">{{common.qa}}</option><option value="em">EM</option><option value="pm">PM</option><option value="solo">{{pages.just_me}}</option></select></label>
+        <hr>
+        <button id="prefsBtn" type="button"><span data-oct="gear"></span><span>{{common.preferences}}</span></button>
+        <button id="spendBtn" type="button" title="{{common.where_credits_go}}"><span data-oct="graph"></span><span>{{topbar.usage_label}}</span></button>
+        <button id="portsBtn" type="button" title="{{topbar.what_listens_computer_can_close_title}}"><span data-oct="server"></span><span>{{common.open_ports}}</span><span class="counter num" id="cntPorts" hidden></span></button>
+        <button id="jiraBtn" type="button" title="{{topbar.jira_connection_title}}"><span class="jdot" id="jiraDot"></span><span id="jiraBtnLabel">{{common.connect_jira}}</span></button>
+        <button id="notifBtn" type="button" title="{{topbar.system_notifications_when_window_not_title}}"><span data-oct="bell"></span><span>{{topbar.turn_notifications}}</span></button>
+      </div></details>
     <span class="sep" aria-hidden="true"></span>
     <button id="newBtn" class="btn primary sm" type="button" aria-label="{{common.new_task_2}}" title="{{common.new_task_2}}"><span data-oct="plus"></span><span class="lbl">{{common.new_task_2}}</span></button>
   </div>

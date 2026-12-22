@@ -11,6 +11,7 @@ async function loadReviews() {
   try { r = await api("/api/reviews"); } catch (e) { r = { reviews: [], error: e.message }; }
   const all = r.reviews, list = all.filter((x) => !x.hidden), hidden = all.filter((x) => x.hidden);
   const cnt = $("#cntRev"); cnt.textContent = list.length; cnt.hidden = !list.length;
+  paintNotices();
   $("#revBtn").title = list.length ? L(list.length > 1 ? "common.n_prs_need_review" : "common.pr_needs_review", { n: list.length }) : L("common.prs_where_review_requested_any");
   if (!hidden.length) revShowHidden = false;
   const tail = [];

@@ -1,7 +1,4 @@
   /* Open ports and review requests: topbar buttons with a count, each opening its own dialog. */
-  #revBtn, #portsBtn { position: relative; }
-  #revBtn > .counter, #portsBtn > .counter { position: absolute; top: -3px; right: -5px; min-width: 16px; padding: 0 4px; font-size: 10px; line-height: 16px; }
-  #revBtn > .counter.alert { background: var(--danger-fg, #d1242f); color: #fff; }
   #revDlg, #portsDlg { width: min(640px, 96vw); }
   #portsDlg .dlg > header { display: flex; align-items: center; gap: 12px; }
   #portsDlg .dlg > header h2 { margin-right: auto; }

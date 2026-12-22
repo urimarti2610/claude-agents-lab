@@ -137,7 +137,7 @@ export const post = {
     saveConfig({ deptReview: body.mode });
     return sendJSON(res, 200, { ok: true, mode: body.mode });
   },
-  // Who uses this panel (the select in the top bar): dev, qa, em or pm. It changes what the page puts first.
+  // Who uses this panel (the select in the top bar's ⋯ menu): dev, qa, em or pm. It changes what the page puts first.
   async "/api/role"({ res, body }) {
     const role = String(body.role || "");
     // Empty: whatever the team's document says.

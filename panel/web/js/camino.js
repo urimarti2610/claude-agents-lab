@@ -35,6 +35,7 @@ async function refreshCamino(fresh) {
       cm.errors.set(p, d.error);
     } catch (e) { cm.errors.set(p, e.message); }
     if (seq === cm.seq) renderPages();
+    paintJiraBtn();
   };
   if (fresh) { cm.howData.clear(); cm.howFresh = true; await read(list.shift()); }
   await Promise.all(list.map(read));
@@ -221,24 +222,19 @@ function renderCamino() {
   if (cm.tab !== "mio") closeTicket();
   ({ mio: cmDrawMine, todo: cmDrawAll, proyecto: cmDrawHow, github: cmDrawGh, normas: cmDrawNorms })[cm.tab]();
 }
-// With more than one project, a tab each, and how its tasks are: what finished or waits elsewhere is in sight from here.
+// The projects with tasks, a tab each, and how those are: what finished or waits elsewhere is in sight from here. The way to
+// all of them is the logo (topbar.js).
 function cmDrawStrip() {
   const box = $("#cmStrip"), list = tabProjects(cm.project);
-  box.hidden = state.projects.length < 2;
+  box.hidden = state.projects.length < 2 || !list.length;
   if (box.hidden) return;
   pjDraw(box, JSON.stringify([list, cm.project]), () => {
     const row = el("div", "pj-scroll");
-    row.append(pjButton("all", "pj-one", [oct("home"), el("span", null, L("camino.home"))], () => cmPickTab(""), !cm.project));
     for (const p of list) row.append(pjProject(p, () => cmPickTab(p.name)));
     return [row];
   });
 }
-function cmPickTab(project) {
-  if (project === cm.project) return;
-  if (project) return goProject(project); // where it was left
-  cmPick(project);
-  if (cm.open && cm.project && cm.open.project !== cm.project) cmClose(); else renderCamino();
-}
+function cmPickTab(project) { if (project !== cm.project) goProject(project); } // where it was left
 function cmDrawPaths() {
   $("#pageCamino .cm-page").classList.toggle("tight", !!cm.open); // a ticket open: the room is for it
   // The steps filter the tickets: only in sight where there are tickets, in "Mi tramo" and "Todo el camino".

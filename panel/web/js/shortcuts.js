@@ -171,39 +171,6 @@ function setSbTab(t, remember = true) {
 $("#sbtCtx").onclick = () => setSbTab("ctx");
 $("#sbtDet").onclick = () => setSbTab("det");
 
-// Top bar on narrow windows: ⋯ lists the buttons CSS hid (marked tbx) and, narrower still, holds the plan meters.
-const usageMq = matchMedia("(max-width: 640px)");
-function placeUsage() {
-  const u = $("#usage"), pop = $("#topMore .pop");
-  if (usageMq.matches) pop.prepend(u); else $(".topTools").before(u);
-  $(".topbar").classList.toggle("nousage", usageMq.matches);
-  usageFlag();
-}
-// The ⋯ button shows a dot when a meter hidden inside it is close to the limit.
-function usageFlag() {
-  const s = $("#topMore > summary"), inMenu = usageMq.matches;
-  s.classList.toggle("crit", inMenu && !!$("#usage .bar.crit"));
-  s.classList.toggle("warn", inMenu && !$("#usage .bar.crit") && !!$("#usage .bar.warn"));
-}
-usageMq.addEventListener("change", placeUsage);
-placeUsage();
-$("#topMore").addEventListener("toggle", () => {
-  const pop = $("#topMore .pop");
-  if (!$("#topMore").open) return;
-  pop.querySelectorAll(":scope > button").forEach((b) => b.remove());
-  for (const src of document.querySelectorAll(".topTools .tbx")) {
-    if (src.hidden || getComputedStyle(src).display !== "none") continue;
-    const b = el("button"); b.type = "button"; b.setAttribute("role", "menuitem"); b.title = src.title;
-    if (src.id === "jiraBtn") b.append($("#jiraDot").cloneNode(), el("span", null, $("#jiraBtnLabel").textContent));
-    else b.append(src.querySelector("svg").cloneNode(true), el("span", null, src.getAttribute("aria-label")));
-    const cnt = src.querySelector(".counter"); if (cnt && !cnt.hidden) b.append(el("span", "counter num", cnt.textContent));
-    b.querySelectorAll("[id]").forEach((n) => n.removeAttribute("id"));
-    b.onclick = () => { $("#topMore").open = false; src.click(); };
-    pop.append(b);
-  }
-});
-document.addEventListener("click", (ev) => { const m = $("#topMore"); if (m.open && !m.contains(ev.target)) m.open = false; });
-
 // More-actions menu: close after a pick or a click elsewhere.
 $("#moreMenu .pop").addEventListener("click", () => { $("#moreMenu").open = false; });
 document.addEventListener("click", (ev) => { const m = $("#moreMenu"); if (m.open && !m.contains(ev.target)) m.open = false; });

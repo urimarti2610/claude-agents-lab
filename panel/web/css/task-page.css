@@ -72,5 +72,5 @@
     .content.drawer > .sidebar { transform: none; opacity: 1; visibility: visible; pointer-events: auto; overflow: auto; animation: drawerIn .22s cubic-bezier(.2, .8, .2, 1); }
     @keyframes drawerIn { from { transform: translateX(100%); } }
   }
-  @media (max-width: 1360px) { .brand .name { display: none; } }
+  @media (max-width: 960px) { .brand .name { display: none; } }
 

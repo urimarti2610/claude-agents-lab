@@ -1,27 +1,40 @@
   /* ---- top bar ---- */
   .topbar { display: flex; align-items: center; gap: 16px; padding: 12px 16px; background: var(--canvas-subtle); border-bottom: 1px solid var(--border); }
-  .brand { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+  .brand { font: inherit; font-weight: 600; display: flex; align-items: center; gap: 8px; flex: none; margin: -4px; padding: 4px; border: 0; border-radius: 10px; background: none; color: var(--fg); cursor: pointer; }
+  .brand:hover { background: var(--btn-hover); }
   .brand .mark { width: 28px; height: 28px; border-radius: 7px; flex: none; }
+  .brand .name { padding-right: 4px; }
   .usage { margin: 0 auto; display: flex; gap: 24px; align-items: center; }
+  /* Two thin bars: when they start again and the plan's name are in their title, and in sight once one is close to its limit. */
+  .topbar > .usage .meter { grid-template-columns: auto 72px auto auto; }
+  .topbar > .usage .meter b { font-weight: 400; color: var(--fg-muted); }
+  .topbar > .usage .bar { height: 4px; }
+  .topbar > .usage .reset, .topbar > .usage .plan { display: none; }
+  .topbar > .usage .bar:is(.warn, .crit) ~ .reset { display: block; grid-column: auto; }
   .topTools { display: flex; align-items: center; gap: 8px; }
-  /* As wide as the role chosen, so a long one in the list doesn't move the bar for the others. */
-  #roleSel { width: auto; field-sizing: content; min-width: 63px; flex: none; height: 28px; font-size: 12px; line-height: 20px; padding: 2px 28px 2px 10px; }
   .topTools .sep { width: 1px; height: 20px; background: var(--border); margin: 0 4px; }
   .topbar.nousage .topTools { margin-left: auto; }
-  /* Narrow windows: labels go first, then the less used buttons move into ⋯ (#topMore), then the plan meters. */
-  #topMore { display: none; }
-  #topMore > summary { position: relative; }
+  .topTools .menu > summary { position: relative; }
+  .topTools .menu .pop { min-width: 240px; }
+  .topTools .menu .pop button { min-height: 32px; }
+  .topTools .menu .pop .counter { margin-left: auto; }
+  .topTools .menu .pop .jdot { margin: 0 4px; flex: none; }
+  .topTools .counter.alert { background: var(--danger); color: #fff; }
+  #cntNotices { position: absolute; top: -3px; right: -5px; min-width: 16px; padding: 0 4px; font-size: 10px; line-height: 16px; }
+  .top-role { display: flex; align-items: center; gap: 8px; padding: 4px 10px; font-size: 13px; }
+  .top-role .oct { color: var(--fg-muted); }
+  #roleSel { width: auto; margin-left: auto; height: 28px; font-size: 12px; line-height: 20px; padding: 2px 28px 2px 10px; }
+  #jiraBtn.down { color: var(--danger); }
+  #jiraBtn.down .jdot { background: var(--danger); opacity: 1; }
   #topMore > summary.warn::after, #topMore > summary.crit::after { content: ""; position: absolute; top: 4px; right: 4px; width: 8px; height: 8px; border-radius: 50%; background: var(--attention); box-shadow: 0 0 0 2px var(--canvas-subtle); }
   #topMore > summary.crit::after { background: var(--danger); }
-  #topMore .pop { min-width: 240px; }
-  #topMore .pop .counter { margin-left: auto; }
-  #topMore .pop .jdot { margin: 0 4px; flex: none; }
   #topMore .usage { margin: 0; padding: 8px 10px 10px; flex-direction: column; align-items: stretch; gap: 10px; border-bottom: 1px solid var(--border-muted); margin-bottom: 4px; }
   #topMore .usage .meter { grid-template-columns: auto minmax(80px, 1fr) auto; }
   #topMore .usage .meter .reset { display: block; }
   #topMore .usage .plan { display: inline-block; align-self: flex-start; }
-  @media (max-width: 1240px) { .topTools .lbl { display: none; } #notifBtn, #newBtn { padding-left: 8px; padding-right: 8px; } }
-  @media (max-width: 860px) { .topTools .tbx { display: none; } #topMore { display: block; } }
+  @media (prefers-color-scheme: dark) { .topTools .counter.alert { color: var(--canvas); } }
+  @media (max-width: 1240px) { .topbar > .usage .bar ~ .reset { display: none !important; } }
+  @media (max-width: 960px) { .topTools .lbl { display: none; } #newBtn { padding-left: 8px; padding-right: 8px; } }
   @media (max-width: 640px) { .topbar { gap: 8px; padding-left: 12px; padding-right: 12px; } .topTools { gap: 6px; } }
   .iconbtn { font: inherit; display: inline-grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 1px solid transparent; border-radius: var(--radius); background: none; color: var(--fg-muted); cursor: pointer; }
   .iconbtn:hover { background: var(--btn-hover); color: var(--fg); }

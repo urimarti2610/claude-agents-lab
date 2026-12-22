@@ -65,7 +65,7 @@ Each task shows one of three states in the sidebar:
 
 - **Working**: Claude is doing something; the current activity (tool, file, command) is shown live.
 - **Needs you**: a permission request or a question is waiting. The browser tab title shows how many, and the page
-  sends a desktop notification (enable it once with the bell button).
+  sends a desktop notification (enable it once in ⋯ → *Activar avisos*).
 - **Ready**: it finished its turn and is waiting for your next message.
 
 The sidebar filters *All · Waiting · In progress · Ready*, so coming back after hours means opening *Waiting*.
