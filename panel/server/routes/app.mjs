@@ -10,6 +10,7 @@ import { L, LANGS } from "../i18n.mjs";
 import { jiraConfig, jiraLinks } from "../jira-core.mjs";
 import { ticketOf } from "../new-chat.mjs";
 import { closePort, localPorts } from "../ports.mjs";
+import { deleteProject, projectLoss } from "../project-delete.mjs";
 import { invalidateGit, projectsCache, projectsNow, refreshProjects } from "../projects.mjs";
 import { folderFrom, listDirs, setRoot, setupState } from "../setup.mjs";
 import { history, spend } from "../spend.mjs";
@@ -169,5 +170,19 @@ export const post = {
     if (body.auto) delete map[project]; else map[project] = false;
     saveConfig({ qualityAutoPr: map });
     return sendJSON(res, 200, { ok: true });
+  },
+  // Reads the projects folder again now (Preferences → Proyectos).
+  async "/api/projects/refresh"({ res }) {
+    invalidateGit();
+    return sendJSON(res, 200, { ok: true, projects: (await refreshProjects()).length });
+  },
+  // Deletes a project's folder. Without `seen` it only says what would be lost, for the page to ask first.
+  async "/api/projects/delete"({ res, body }) {
+    const project = String(body.project || "");
+    try {
+      if (typeof body.seen !== "string") return sendJSON(res, 200, await projectLoss(project));
+      await deleteProject(project, body.seen);
+      return sendJSON(res, 200, { ok: true });
+    } catch (e) { return sendJSON(res, e.status || 409, { error: short(e.message, 300) }); }
   },
 };

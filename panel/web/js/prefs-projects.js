@@ -30,7 +30,7 @@ const projDocEdit = new Set();
 function renderPrefProjects() {
   const box = $("#pProjects"), docs = state.sharedDocs || {}, langs = state.publishLang || {};
   if (!state.projects.length) { box.replaceChildren(el("div", "pproj", L("preferences.there_no_projects_folder_yet"))); return; }
-  box.replaceChildren(...state.projects.map((p) => {
+  box.replaceChildren(...[...state.projects].sort((a, b) => a.name.localeCompare(b.name, LANG, { numeric: true, sensitivity: "base" })).map((p) => {
     const d = docs[p.name], row = el("div", "pproj"), head = el("div", "pjhead");
     const sel = el("select", "input"); sel.dataset.lang = p.name;
     sel.setAttribute("aria-label", L("preferences.language_prs_comments_p", { p: p.name }));
@@ -41,7 +41,12 @@ function renderPrefProjects() {
     rep.setAttribute("aria-label", L("preferences.quality_report_p", { p: p.name }));
     rep.append(new Option(L("preferences.quality_report_by_itself"), "auto"), new Option(L("preferences.quality_report_by_hand"), "hand"));
     rep.value = state.qualityAutoPr?.[p.name] === false ? "hand" : "auto";
-    head.append(el("b", null, p.name), sel, rep);
+    const del = el("button", "iconbtn pjdel"); del.type = "button"; del.append(oct("trash"));
+    del.title = L("preferences.delete_project_p", { p: p.name }); del.setAttribute("aria-label", del.title);
+    del.onclick = () => askDeleteProject(p.name, del);
+    const name = el("b", null, p.name);
+    if (p.worktreeOf) name.append(el("small", null, L("preferences.copy_of_p_b", { p: p.worktreeOf, b: p.branch || "—" })));
+    head.append(name, del, sel, rep);
     const line = el("div", "pdocline");
     if (projDocEdit.has(p.name)) {
       line.append(docEditor(p.name, d, (ok) => { projDocEdit.delete(p.name); renderPrefProjects(); if (ok && !d) openContextView(p.name); }));

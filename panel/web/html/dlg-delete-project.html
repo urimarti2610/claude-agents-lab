@@ -1,0 +1,16 @@
+<dialog id="delProjDlg" aria-labelledby="delProjTitle">
+  <form class="dlg" method="dialog">
+    <header><h2 id="delProjTitle"></h2></header>
+    <div class="main">
+      <p id="delProjWhat"></p>
+      <p id="delProjCopy" hidden></p>
+      <div id="delProjLoss" hidden><b>{{preferences.would_be_lost}}</b><ul></ul></div>
+      <label id="delProjType" hidden><span></span><input class="input" id="delProjName" autocomplete="off" spellcheck="false"></label>
+      <p id="delProjErr" class="err" role="alert" hidden></p>
+    </div>
+    <footer>
+      <button class="btn" value="cancel" formnovalidate>{{common.cancel}}</button>
+      <button class="btn danger" id="delProjGo" type="button"><span data-oct="trash"></span><span></span></button>
+    </footer>
+  </form>
+</dialog>

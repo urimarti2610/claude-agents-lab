@@ -109,12 +109,14 @@ const BEFORE = `
 /api/open
 /api/ports
 /api/ports/close
+/api/projects/delete
 /api/projects/git
 /api/projects/lang
 /api/projects/quality
 /api/projects/quality-pr
 /api/projects/quality/*
 /api/projects/quality/trust
+/api/projects/refresh
 /api/purge-worktrees
 /api/repos
 /api/restart

@@ -252,7 +252,11 @@
     "project_no_running_containers_any": "Ese proyecto ya no tiene contenedores abiertos"
   },
   "projects": {
-    "r_not_repo_p": "{r} no es un repo de {p}"
+    "r_not_repo_p": "{r} no es un repo de {p}",
+    "already_deleting": "Ya se está eliminando.",
+    "changed_meanwhile": "Ha cambiado algo en la carpeta mientras tanto. Vuelve a abrir «Eliminar» para ver qué se perdería.",
+    "open_tasks": "Tiene tareas abiertas ({n}). Archívalas antes de eliminarlo.",
+    "panel_runs_from_here": "El panel se está ejecutando desde esta carpeta: no se puede eliminar desde aquí."
   },
   "qa": {
     "index_md_also_how_team": "INDEX.md trae también cómo prueba el equipo: eso manda sobre estos pasos.",
