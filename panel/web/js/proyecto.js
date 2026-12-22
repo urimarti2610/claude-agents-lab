@@ -6,25 +6,9 @@ const byName = (a, b) => a.localeCompare(b, LANG, { sensitivity: "base", numeric
 const taskOrder = (a, b) => byName(a.title || "", b.title || "") || a.created - b.created;
 const tasksOf = (project) => state.chats.filter((c) => c.project === project).sort(taskOrder);
 const stripProjects = () => state.projects.map((p) => p.name).sort(byName);
-// The tabs closed in this browser: only for projects with no tasks. Opening the project, or a task in it, brings its tab back.
-const closedTabs = new Set(JSON.parse(localStorage.getItem("panelClosedTabs") || "[]"));
-const saveClosedTabs = () => localStorage.setItem("panelClosedTabs", JSON.stringify([...closedTabs]));
-// The projects with a tab, as pjProject() wants them. `open` is the one on screen.
+// The projects with a tab: the ones with tasks, and `open`, the one on screen. The rest are one click away, on the start page.
 function tabProjects(open) {
-  const list = stripProjects().map((name) => ({ name, on: open === name, ...projectStatus(name) })), was = closedTabs.size;
-  for (const p of list) if (p.on || !p.empty) closedTabs.delete(p.name);
-  if (closedTabs.size !== was) saveClosedTabs();
-  return list.filter((p) => !closedTabs.has(p.name));
-}
-function closeTab(name) {
-  if (!projectStatus(name).empty) return; // a task started meanwhile
-  pjForget(name);
-  const here = pageNow.name === "proyecto" && pageNow.project === name, strip = pageNow.name === "camino" ? "#cmStrip" : "#strip";
-  closedTabs.add(name); saveClosedTabs();
-  if (cm.project === name) { if (pageNow.name === "camino") cmPickTab(""); else cmPick(""); }
-  if (here) return void goPage("camino");
-  renderPages();
-  $(strip).querySelector("button")?.focus({ preventScroll: true }); // the button that had it is gone
+  return stripProjects().map((name) => ({ name, on: open === name, ...projectStatus(name) })).filter((p) => p.on || !p.empty);
 }
 // What the number keys reach: the open project's tabs, or every task from the other pages.
 const pageTasks = () => (pageNow.name === "proyecto" ? tasksOf(pageNow.project) : stripProjects().flatMap(tasksOf));
@@ -84,18 +68,14 @@ function renderStrip(box) {
 // From a task to the page of its project, as it was left (its tab, its ticket). The task is closed: opening the project
 // again no longer brings it back.
 function goBoard(project) { pjRemember(project, { chat: "" }); goProject(project, true); }
-// A project's tab: its icon, its name, how its tasks are and how many; with none, a button to close it instead.
+// A project's tab: its icon, its name, how its tasks are and how many.
 // `p` is projectStatus(name) with { name, on }.
 function pjProject(p, fn) {
   const b = pjButton("p:" + p.name, "pj-one" + (p.fresh ? " fresh" : ""), [pjIcon(p.name), el("span", "pj-name", p.name)], fn, p.on);
   if (p.st !== "none") b.append(oct(STATUS_ICON[p.st], "st-" + p.st + (p.st === "working" ? " spin" : "")));
   if (p.n) b.append(el("span", "counter num", String(p.n)));
   b.title = p.text; b.setAttribute("aria-label", p.text);
-  if (!p.empty) return b;
-  const tab = el("span", "pj-closable"), x = pjButton("x:" + p.name, "iconbtn sm pj-x", [oct("x")], () => closeTab(p.name));
-  x.title = L("proyecto.close_tab_help"); x.setAttribute("aria-label", L("proyecto.close_tab", { p: p.name }));
-  tab.append(b, x);
-  return tab;
+  return b;
 }
 // Each project keeps its own page while this window is open: its tab on the path (and the ticket open there) or the task open
 // in it. Going to another project and back brings it again; closing it (going to the board, the ticket's "Volver", the project's tab) forgets it.

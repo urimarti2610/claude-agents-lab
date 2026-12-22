@@ -24,7 +24,7 @@ posts it alone. *Revisar otra vez* runs it again; a new PR does too. **Preferenc
 ## Setup
 
 1. Create an API token at **id.atlassian.com → Security → API tokens**.
-2. In the panel, top bar → **Conectar Jira**: your site (`your-site.atlassian.net`), your Atlassian email and the token.
+2. In the panel, top bar → ⋯ → **Conectar Jira**: your site (`your-site.atlassian.net`), your Atlassian email and the token.
    The panel checks it against Jira before saving it to `~/.config/claude-panel/jira.json` with permissions `600`.
    The token stays on your computer and never goes through Claude. **Disconnect** deletes the file.
 3. Link each folder to its Jira project once: the tab lists the projects you can see, pick one (**Change** later if
@@ -65,7 +65,7 @@ tickets are on the path, and the repo in its GitHub tab.
 
 The ticket's path has a **Proyecto** tab, next to Mi tramo, Todo el camino and GitHub, on the project picked in the strip
 (or chosen in the tab, with *Todos los proyectos*).
-What it shows, and in which order, comes from the role select in the top bar:
+What it shows, and in which order, comes from the role select in the top bar's ⋯ menu:
 
 | Role | Sections, in order |
 | --- | --- |

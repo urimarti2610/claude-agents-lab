@@ -1,4 +1,4 @@
-// Top bar → the role select (Yo soy), saved in the panel's config: who uses this panel. The Proyecto tab shows each one what they look at
+// Top bar → ⋯ → the role select (Yo soy), saved in the panel's config: who uses this panel. The Proyecto tab shows each one what they look at
 // first; a DEV gets its short version (sprint, new ticket, blockers and epics), without the triage.
 const ROLE_HELP = {
   dev: "roles.tasks_branches_prs_quality_project",
@@ -23,7 +23,7 @@ function renderRoleDoc() {
   b.onclick = async () => { b.disabled = true; await saveRole(""); renderRoleDoc(); renderTeam(); };
   from.append(" ", b);
 }
-$("#roleSel").onchange = () => saveRole($("#roleSel").value);
+$("#roleSel").onchange = () => { $("#topMore").open = false; saveRole($("#roleSel").value); };
 async function saveArchiveDays() {
   const days = Number($("#pArchiveDays").value);
   if (days === state.archiveDays) return;
@@ -56,6 +56,7 @@ function applyRole() {
   // Product sees nothing of GitHub: neither the reviews asked of you nor how a PR is merged (role.css hides the rest).
   const product = state.role === "pm", was = $("#revBtn").hidden;
   $("#revBtn").hidden = $("#pMergeRow").hidden = product;
+  paintNotices();
   if (was && !product) { loadReviews(); if (sideChat()) refreshRepos(); }
   if (roleShown !== state.role) { roleShown = state.role; cxInfo.clear(); cxTexts.clear(); } // what a project says changes with it
 }

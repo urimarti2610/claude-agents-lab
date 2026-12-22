@@ -61,7 +61,7 @@ function cmtPaint(list = true) {
   c.hidden = !n; c.textContent = n > 99 ? "99+" : String(n);
   b.classList.toggle("on", !!n);
   const label = n ? L(n === 1 ? "comments.btn_1" : "comments.btn_n", { n }) : L("comments.btn_none");
-  b.title = label; b.setAttribute("aria-label", label);
+  b.title = label; paintNotices();
   document.querySelectorAll("[data-cmt]").forEach(cmtBadgeFill);
   cmtReorder();
   if ($("#cmtDlg").open) { const writing = $("#cmtList").contains(document.activeElement) && document.activeElement.matches("textarea"); if (list && !writing) cmtRenderList(); else cmtCounts(); }

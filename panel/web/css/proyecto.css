@@ -19,9 +19,6 @@
   .pj-one { min-height: 32px; padding: 2px 12px; border: 1px solid transparent; border-radius: 8px; color: var(--fg-muted); }
   .pj-one:hover { background: var(--btn-hover); color: var(--fg); }
   .pj-one[aria-current] { color: var(--fg); font-weight: 600; background: var(--pj-bg); border-color: var(--pj-line); }
-  .pj-closable { display: inline-flex; align-items: center; flex: none; }
-  .pj-closable .pj-one { padding-right: 34px; }
-  .pj-closable .pj-x { flex: none; margin-left: -31px; margin-right: 5px; }
   .pj-name { overflow: hidden; text-overflow: ellipsis; max-width: 240px; }
   .pj-next { flex: none; min-height: 30px; padding-block: 2px; }
   .btn.pj-next .oct { color: var(--attention); }

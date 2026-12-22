@@ -1,9 +1,4 @@
   /* Comments on your tickets and PRs: the topbar button, its dialog, the "needs you" strip and the badges in the lists. */
-  #cmtBtn { position: relative; }
-  #cmtBtn > .counter { position: absolute; top: -3px; right: -5px; min-width: 16px; padding: 0 4px; font-size: 10px; line-height: 16px; }
-  #cmtBtn > .counter.alert { background: var(--danger); color: #fff; }
-  #cmtBtn.on { color: var(--danger); }
-  @media (prefers-color-scheme: dark) { #cmtBtn > .counter.alert { color: var(--canvas); } }
 
   #cmtDlg { width: min(720px, 96vw); }
   #cmtDlg .dlg > header p { margin: 4px 0 0; color: var(--fg-muted); font-size: 13px; }
