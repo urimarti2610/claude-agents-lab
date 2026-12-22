@@ -10,8 +10,14 @@
   }
   :root:has(body[data-page="proyecto"]) { --right-w: min(clamp(340px, 26vw, 420px), 42%); } /* until you drag it (layout.js) */
 
+  /* Where both rows of tabs start, the same on the path and on a task: going from one to the other they stay still. It goes
+     by the window, not by the room left (the scrollbar, the right panel), which is not the same on both. */
+  body { --tabs-x: 32px; }
+  @media (max-width: 1000px) { body { --tabs-x: 24px; } }
+  @media (max-width: 760px) { body { --tabs-x: 16px; } }
+
   /* the strip: every project, always there */
-  #strip { display: flex; align-items: center; gap: 12px; height: 41px; padding: 0 20px; border-bottom: 1px solid var(--border-muted); background: var(--canvas); }
+  #strip { display: flex; align-items: center; gap: 12px; height: 41px; padding: 0 var(--tabs-x); border-bottom: 1px solid var(--border-muted); background: var(--canvas); }
   .pj-scroll { display: flex; gap: 4px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
   .pj-scroll::-webkit-scrollbar { display: none; }
   #strip .pj-scroll { flex: 1; }
@@ -25,13 +31,16 @@
   .pj-one.fresh .pj-name, .pj-tab.fresh .pj-name { color: var(--fg); font-weight: 600; }
 
   /* its head, tinted: where you are */
-  body[data-page="proyecto"] #projHead { grid-area: 1 / 1 / 2 / -1; background: var(--pj-bg); padding: 0 32px; height: 44px; display: grid; grid-template-columns: minmax(0, 1fr); align-items: end; }
+  body[data-page="proyecto"] #projHead { grid-area: 1 / 1 / 2 / -1; background: var(--pj-bg); padding: 0 var(--tabs-x); height: 44px; display: grid; grid-template-columns: minmax(0, 1fr); align-items: end; }
   #projHead h1 { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
   /* the board first and "New task" last stay put; the tasks between them scroll */
   .pj-bar { display: flex; align-items: end; gap: 20px; min-width: 0; }
   .pj-bar > .pj-tabs { flex: 0 1 auto; }
   .pj-tabs:empty { display: none; }
   .pj-board { position: relative; }
+  /* as wide as when it is the one open (in bold), so the tasks beside it don't move */
+  .pj-board .lbl { display: inline-grid; justify-items: start; }
+  .pj-board .lbl::after { content: attr(data-text); height: 0; overflow: hidden; visibility: hidden; font-weight: 600; }
   .pj-board::after { content: ""; position: absolute; right: -11px; top: 13px; bottom: 11px; border-right: 1px solid var(--pj-line); }
   .pj-tabs { gap: 20px; }
   .pj-tabs .pj-rename { flex: none; align-self: center; height: 30px; max-width: 70vw; padding: 2px 8px; font-weight: 600; }
@@ -61,7 +70,7 @@
   body[data-page="proyecto"] .pagehead { display: contents; }
   body[data-page="proyecto"] .pagehead .actions { grid-area: 2 / 2; align-items: center; height: 41px; padding: 0 24px 0 0; border-bottom: 1px solid var(--border-muted); gap: 6px; flex-wrap: nowrap; }
   body[data-page="proyecto"] .crumbs { display: none; } /* its name is on its tab */
-  body[data-page="proyecto"] .submeta { grid-area: 2 / 1; height: 41px; padding: 0 12px 0 32px; border-bottom: 1px solid var(--border-muted); font-size: 13px; gap: 8px 12px; flex-wrap: nowrap; }
+  body[data-page="proyecto"] .submeta { grid-area: 2 / 1; height: 41px; padding: 0 12px 0 var(--tabs-x); border-bottom: 1px solid var(--border-muted); font-size: 13px; gap: 8px 12px; flex-wrap: nowrap; }
   body[data-page="proyecto"] .submeta .state { padding: 2px 9px; }
   /* The text of what it does now takes what is left, so the repos beside it never move. */
   body[data-page="proyecto"] #activity { flex: 1; display: block; } body[data-page="proyecto"] #activity > svg { vertical-align: -3px; margin-right: 6px; }
@@ -136,23 +145,20 @@
     body[data-page="proyecto"] .content.drawer > .sidebar { width: min(420px, 92vw); align-self: stretch; padding: 0 20px 20px; }
   }
   /* Little room for the conversation (a phone, or the console beside it): fitTitle() in proyecto.js sets .narrow. */
-  body[data-page="proyecto"] .narrow .submeta { overflow-x: auto; scrollbar-width: none; padding: 0 8px 0 24px; gap: 8px; }
+  body[data-page="proyecto"] .narrow .submeta { overflow-x: auto; scrollbar-width: none; padding: 0 8px 0 var(--tabs-x); gap: 8px; }
   body[data-page="proyecto"] .narrow .submeta::-webkit-scrollbar { display: none; }
   .narrow .repowarn { padding: 5px 7px; } .narrow .repowarn span { display: none; } /* its icon, and what it is in its name */
   body[data-page="proyecto"] .narrow #activity { display: none; } /* it is in the conversation */
   body[data-page="proyecto"] .narrow .submeta .repobar { flex: none; max-width: none; }
-  body[data-page="proyecto"] .narrow #projHead { padding: 0 24px; }
   body[data-page="proyecto"] .narrow #sendBtn { margin-left: auto; }
   body[data-page="proyecto"] .narrow .pagehead .actions { gap: 4px; padding-right: 12px; }
   body[data-page="proyecto"] .narrow .pagehead .actions .lbl { display: none; }
   body[data-page="proyecto"] .narrow .pagehead .actions .btn { padding: 5px 8px; }
   @media (max-width: 760px) {
-    #strip { padding: 0 12px; gap: 8px; }
+    #strip { gap: 8px; }
     .pj-next .lbl, .pj-new .lbl { display: none; }
     #strip .pj-name { max-width: 150px; }
     .pj-tabs { gap: 14px; --pj-tab-w: 150px; } .pj-bar { gap: 18px; }
-    body[data-page="proyecto"] .narrow #projHead { padding-left: 16px; }
-    body[data-page="proyecto"] .narrow .submeta { padding-left: 16px; }
     body[data-page="proyecto"] #stateLabel { display: none; } /* its icon is on the tab */
     body[data-page="proyecto"] .narrow .content { padding: 0 16px; }
     body[data-page="proyecto"] #log { padding-top: 18px; }

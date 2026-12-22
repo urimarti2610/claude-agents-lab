@@ -132,7 +132,7 @@ function pjTaskRow(box, project, on, open = null) {
     const h = on === "board" ? null : el("h1", null, project); // only for who can't see the strip: it is marked there
     const nav = el("nav", "pj-bar"), row = el("div", "pj-scroll pj-tabs"); nav.setAttribute("aria-label", L("proyecto.tasks_of", { p: project }));
     const name = L(jira ? "proyecto.board" : "common.project"), board = pjButton("board", "pj-tab pj-board", [oct("project"), el("span", "lbl", name)], () => { if (on !== "board") goBoard(project); }, on === "board");
-    board.title = L(jira ? "proyecto.board_help" : "proyecto.board_help_no_jira", { p: project }); board.setAttribute("aria-label", name);
+    board.querySelector(".lbl").dataset.text = name; board.title = L(jira ? "proyecto.board_help" : "proyecto.board_help_no_jira", { p: project }); board.setAttribute("aria-label", name);
     for (const t of tabs) {
       const b = pjButton("t:" + t.id, "pj-tab pj-task" + (t.fresh ? " fresh" : ""), [t.icon, el("span", "pj-name", t.title)], () => { if (!t.on) openWhole(t.id); }, t.on);
       b.title = [t.full || t.title, t.text, t.fail && L(t.fail === 1 ? "left_panel.quality_1_failing" : "left_panel.quality_n_failing", { n: t.fail })].filter(Boolean).join(" · ") + (t.on && !open?.archived ? "\n" + L("proyecto.rename_hint") : "");
