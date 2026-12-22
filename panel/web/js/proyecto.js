@@ -71,26 +71,19 @@ function renderStrip(box) {
   const list = tabProjects(pageNow.project);
   const others = state.chats.filter((c) => c.status === "waiting" && c.id !== current?.id).length;
   const hint = (keys.nextWaiting || []).map(showCombo).join(" · ");
-  const where = L("proyecto.back_to", { p: pageNow.project || "" });
-  pjDraw(box, JSON.stringify([list, others, hint, state.role, where]), () => {
-    // Back to the view the task was opened from, always in sight: the projects scroll beside it.
-    const row = el("div", "pj-scroll"), back = pjButton("back", "btn pj-back", [oct("arrow-left"), el("span", "lbl", L("proyecto.back"))], goBack);
-    back.title = where; back.setAttribute("aria-label", where);
+  pjDraw(box, JSON.stringify([list, others, hint, state.role]), () => {
+    const row = el("div", "pj-scroll");
     for (const p of list) row.append(pjProject(p, () => { if (!p.on) openFromStrip(p.name); }));
-    if (!others) return [back, row];
+    if (!others) return [row];
     const next = pjButton("next", "btn pj-next", [oct("alert-fill", "st-waiting"), el("span", "lbl", L("proyecto.next_waiting")), el("span", "counter num", String(others))], openNextWaiting);
     next.title = L("proyecto.next_waiting_help") + (hint ? ` (${hint})` : "");
     next.setAttribute("aria-label", `${L("proyecto.next_waiting")}: ${others}`);
-    return [back, row, next];
+    return [row, next];
   });
 }
-// Back from a task to the page of its project, on the tab it had (the ticket, its list, its tasks…). The task is closed:
-// opening the project again no longer brings it back.
-function goBack() {
-  const p = pageNow.project;
-  if (!p) return goPage("camino");
-  pjRemember(p, { chat: "" }); goProject(p);
-}
+// From a task to the page of its project, as it was left (its tab, its ticket). The task is closed: opening the project
+// again no longer brings it back.
+function goBoard(project) { pjRemember(project, { chat: "" }); goProject(project, true); }
 // A project's tab: its icon, its name, how its tasks are and how many; with none, a button to close it instead.
 // `p` is projectStatus(name) with { name, on }.
 function pjProject(p, fn) {
@@ -105,7 +98,7 @@ function pjProject(p, fn) {
   return tab;
 }
 // Each project keeps its own page while this window is open: its tab on the path (and the ticket open there) or the task open
-// in it. Going to another project and back brings it again; closing it (the task's "Volver", the ticket's, the project's tab) forgets it.
+// in it. Going to another project and back brings it again; closing it (going to the board, the ticket's "Volver", the project's tab) forgets it.
 const pjViews = JSON.parse(sessionStorage.getItem("panelPjViews") || "{}"); // project -> { tab, ticket, chat ("new": its empty task) }
 const pjSaveViews = () => sessionStorage.setItem("panelPjViews", JSON.stringify(pjViews));
 function pjRemember(project, v) {
@@ -115,16 +108,18 @@ function pjRemember(project, v) {
   pjViews[project] = now; pjSaveViews();
 }
 function pjForget(project) { if (project in pjViews) { delete pjViews[project]; pjSaveViews(); } }
-// Opens a project where it was left: its task, else its tab on the path (with its ticket), else the tab each project starts on.
-function goProject(project) {
-  const v = pjViews[project] || {};
+// Opens a project where it was left: its task, else its tab on the path (with its ticket), else where each project starts:
+// its tickets, or with no Jira a new task. `board`: its page on the path, never a task.
+function goProject(project, board = false) {
+  const v = pjViews[project] || {}, linked = cmLinked().includes(project);
   if (v.chat === "new") return goPage("proyecto", { project });
   if (v.chat && state.chats.some((c) => c.id === v.chat)) return goPage("proyecto", { chat: v.chat });
   if (v.chat) pjRemember(project, { chat: "" }); // archived or gone meanwhile
+  if (!board && !v.tab && !linked) return goPage("proyecto", { project });
   const open = v.ticket ? { project, key: v.ticket } : null;
   if (ticketNow && !cmHas(ticketNow, open)) closeTicket();
   cmPick(project);
-  cm.tab = v.tab || (cmLinked().includes(project) ? "mio" : "tareas");
+  cm.tab = v.tab || (linked ? "mio" : "proyecto");
   cm.open = open; cmKeep();
   if (pageNow.name !== "camino") goPage("camino"); else renderCamino();
 }
@@ -140,21 +135,27 @@ function renderProjectHead(box) {
   const project = pageNow.project, open = current && !current.pseudo ? current : null;
   if (open && !open.archived && lastOpen[project] !== open.id) { lastOpen[project] = open.id; sessionStorage.setItem("panelLastOpen", JSON.stringify(lastOpen)); }
   if (project) pjRemember(project, { chat: open ? open.id : "new" });
+  if (!open) pjDrawEmpty(project);
+  pjTaskRow(box, project, open ? open.id : "new", open);
+}
+// A project's row, the same on its page of the path and on a task: its board first and "New task" last, always in sight, and
+// its tasks between them, which scroll. `on`: "board", "new" or the id of the task on screen (`open`, the task itself).
+function pjTaskRow(box, project, on, open = null) {
   // An archived task open keeps its place among the others: at the end it jumped there for a moment when you archived it.
   const list = open?.archived ? [...tasksOf(project).filter((c) => c.id !== open.id), open].sort(taskOrder) : tasksOf(project);
   const tabs = list.map((c) => c.archived
     ? { id: c.id, key: jiraKeyOf(c), title: (c.title || "").replace(JIRA_IN_TITLE, "") || L("left_panel.untitled"), icon: oct("archive"), text: L("common.archived"), on: true }
-    : { id: c.id, key: jiraKeyOf(c), full: c.title || "", title: (c.title || "").replace(JIRA_IN_TITLE, "") || c.title || L("left_panel.untitled"), icon: statusIcon(c), text: statusText(c), on: open?.id === c.id, fresh: attention.has(c.id), arch: c.status === "idle" });
-  const coming = [...pendingTasks.values()].filter((t) => t.project === project);
-  const sig = JSON.stringify([project, tabs.map(({ icon, ...t }) => [t, icon.getAttribute("class"), icon.innerHTML.length]), coming, !open]);
-  if (!open) $("#pjEmpty").replaceChildren(el("h2", null, L("proyecto.new_in", { p: project })), el("p", null, L("proyecto.new_help")));
+    : { id: c.id, key: jiraKeyOf(c), full: c.title || "", title: (c.title || "").replace(JIRA_IN_TITLE, "") || c.title || L("left_panel.untitled"), icon: statusIcon(c), text: statusText(c), on: on === c.id, fresh: attention.has(c.id), arch: c.status === "idle", fail: qualityTally(c.quality).fail });
+  const coming = [...pendingTasks.values()].filter((t) => t.project === project), jira = cmLinked().includes(project);
   if (box.querySelector(".pj-rename")) return; // a name being written: drawn again when it is done
-  pjDraw(box, sig, () => {
-    const h = el("h1", null, project); // only for who can't see the strip: it is marked there
-    const row = el("nav", "pj-scroll pj-tabs"); row.setAttribute("aria-label", L("proyecto.tasks_of", { p: project }));
+  pjDraw(box, JSON.stringify([project, on, jira, tabs.map(({ icon, ...t }) => [t, icon.getAttribute("class"), icon.innerHTML.length]), coming]), () => {
+    const h = on === "board" ? null : el("h1", null, project); // only for who can't see the strip: it is marked there
+    const nav = el("nav", "pj-bar"), row = el("div", "pj-scroll pj-tabs"); nav.setAttribute("aria-label", L("proyecto.tasks_of", { p: project }));
+    const name = L(jira ? "proyecto.board" : "common.project"), board = pjButton("board", "pj-tab pj-board", [oct("project"), el("span", "lbl", name)], () => { if (on !== "board") goBoard(project); }, on === "board");
+    board.title = L(jira ? "proyecto.board_help" : "proyecto.board_help_no_jira", { p: project }); board.setAttribute("aria-label", name);
     for (const t of tabs) {
-      const b = pjButton("t:" + t.id, "pj-tab pj-task" + (t.fresh ? " fresh" : ""), [t.icon, el("span", "pj-name", t.title)], () => { if (!t.on) openChat(t.id); }, t.on);
-      b.title = [t.full || t.title, t.text].filter(Boolean).join(" · ") + (t.on && !open?.archived ? "\n" + L("proyecto.rename_hint") : "");
+      const b = pjButton("t:" + t.id, "pj-tab pj-task" + (t.fresh ? " fresh" : ""), [t.icon, el("span", "pj-name", t.title)], () => { if (!t.on) openWhole(t.id); }, t.on);
+      b.title = [t.full || t.title, t.text, t.fail && L(t.fail === 1 ? "left_panel.quality_1_failing" : "left_panel.quality_n_failing", { n: t.fail })].filter(Boolean).join(" · ") + (t.on && !open?.archived ? "\n" + L("proyecto.rename_hint") : "");
       if (t.on && !open?.archived) { b.ondblclick = renameTask; b.onkeydown = (e) => { if (e.key === "F2") { e.preventDefault(); renameTask(); } }; }
       if (!t.arch) { row.append(b); continue; }
       // Archived from its own tab, as a browser's is closed. One Claude works in, or waits for you in, can't be.
@@ -162,9 +163,25 @@ function renderProjectHead(box) {
       a.title = L("common.archive"); a.setAttribute("aria-label", L("left_panel.archive_x", { x: t.title }));
       wrap.append(b, a); row.append(wrap);
     }
-    for (const t of coming) { const s = el("span", "pj-tab pj-task coming"); s.setAttribute("role", "status"); s.append(oct("sync", "spin"), el("span", "pj-name", t.title)); row.append(s); }
-    row.append(pjButton("new", "pj-tab", [oct("plus"), el("span", null, L("common.new_task_2"))], () => { if (open) openProject(project); else $("#text").focus(); }, !open));
-    return [h, row];
+    for (const t of coming) { const s = el("span", "pj-tab pj-task coming"); s.setAttribute("role", "status"); s.title = `${t.title} · ${t.pct == null ? L("left_panel.creating") : L("left_panel.preparing_workspace_n", { n: t.pct })}`; s.append(oct("sync", "spin"), el("span", "pj-name", t.title)); row.append(s); }
+    const fresh = pjButton("new", "pj-tab pj-new", [oct("plus"), el("span", "lbl", L("common.new_task_2"))], () => { if (on === "new") $("#text").focus(); else openProject(project); }, on === "new");
+    fresh.title = L("proyecto.new_in", { p: project }); fresh.setAttribute("aria-label", L("common.new_task_2"));
+    nav.append(board, row, fresh);
+    return h ? [h, nav] : [nav];
+  });
+}
+// A task on its own page, also when it is the one beside the open ticket. The ticket stays the board's: going back finds it.
+function openWhole(id) { closeTicket(false); return goPage("proyecto", { chat: id }); }
+// The empty task: what to do, the last thing done when there is nothing going on, and the tasks that are not in the row.
+function pjDrawEmpty(project) {
+  const none = !state.chats.some((c) => c.project === project), last = none ? tdLast.get(project) : null;
+  if (none && tdLastFor !== state.archivedCount) void tdLoadLast();
+  pjDraw($("#pjEmpty"), JSON.stringify([project, last?.id, last && ago(last.updated), state.archivedCount, LANG]), () => {
+    const out = [el("h2", null, L("proyecto.new_in", { p: project })), el("p", null, L("proyecto.new_help"))], acts = el("div", "pj-empty-acts");
+    if (last) { const p = el("p", "pj-last"); p.append(L("todos.last_thing"), " ", pjButton("last", "linkbtn", [(last.title || "").replace(JIRA_IN_TITLE, "") || L("left_panel.untitled")], () => goPage("proyecto", { chat: last.id })), ", " + ago(last.updated)); out.push(p); }
+    if (state.archivedCount) acts.append(pjButton("arch", "btn sm", [oct("archive"), L("left_panel.archived_n", { n: state.archivedCount })], () => openArchived()));
+    acts.append(pjButton("import", "btn sm", [oct("terminal"), L("todos.import")], () => { openNew(); $("#dtImport").click(); }));
+    return [...out, acts];
   });
 }
 

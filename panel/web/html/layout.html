@@ -45,7 +45,7 @@
         </div>
         <div class="submeta">
           <span id="stateLabel" class="state idle"></span>
-          <a class="jtag" id="heroJira" hidden target="_blank" rel="noopener noreferrer"></a>
+          <span class="jticket" id="heroJira" hidden></span>
           <button class="btn sm" type="button" id="gitInit" hidden title="{{main.folder_not_git_creates_repository_title}}"><span data-oct="git-branch"></span>{{main.create_git_repository}}</button>
           <span id="activity"></span>
           <div id="repoBar" class="repobar" role="group" aria-label="{{main.repos_being_worked_label}}" hidden></div>
@@ -65,6 +65,7 @@
           <ol class="asklist" id="askTab" hidden></ol>
         </div>
         <aside class="sidebar" id="memory" aria-label="{{main.details}}">
+          <div id="sbTicket" hidden></div>
           <div class="sbtabs tabbar" role="tablist">
             <button type="button" role="tab" id="sbtCtx" aria-selected="true">{{common.context}}</button>
             <button type="button" role="tab" id="sbtDet" aria-selected="false">{{pages.task_tab}}</button>

@@ -1,5 +1,5 @@
 // ---------- pages: the ticket's path (with its tabs per project) and a project open with its tasks ----------
-// Every role starts on the path, solo too: a project with no Jira has its tasks in the path's "Tareas" tab.
+// Every role starts on the path, solo too: a project's tasks are in the row under the projects, on both pages (proyecto.js).
 let pageNow = { name: "", project: null, tab: null }; // no page until the role is known
 document.body.dataset.page = pageNow.name;
 // Each project's colour: one no other project has while there are free ones, kept in this browser so it never changes.
@@ -23,7 +23,7 @@ const PAGE_HASH = /^#(todos|camino|p\/(.+))$/; // #todos: the page that was, now
 // only one and never moves: pages.css shows it or hides it.
 const PAGES = {
   camino: () => renderCamino($("#pageCamino")),
-  proyecto: () => { renderStrip($("#strip")); renderProjectHead($("#projHead")); if (sbTab === "ctx") renderCtxTab($("#ctxPane"), pageNow.project); },
+  proyecto: () => { renderStrip($("#strip")); renderProjectHead($("#projHead")); renderTaskTicket(); if (sbTab === "ctx") renderCtxTab($("#ctxPane"), pageNow.project); },
 };
 function setPage(name, project = null) {
   if (pageNow.name !== name || pageNow.project !== project) pageNow = { name, project, tab: sbTab };

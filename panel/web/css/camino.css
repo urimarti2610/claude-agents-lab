@@ -24,7 +24,13 @@
      What else sticks inside the page goes below it (--cm-stick), and so do the anchors jumped to. */
   .cm-strip { display: flex; align-items: center; height: 41px; padding: 0 var(--cm-x); border-bottom: 1px solid var(--border-muted); background: var(--canvas);
     position: sticky; top: 0; z-index: 5; }
+  /* under it, the project's tasks: the same row a task has (proyecto.css), and as fixed as the strip */
+  #cmTasks { position: sticky; top: 0; z-index: 5; height: 44px; padding: 0 var(--cm-x); background: linear-gradient(var(--pj-bg), var(--pj-bg)) var(--canvas); border-bottom: 1px solid var(--border-muted); }
+  #cmTasks[hidden] { display: none; }
+  .cm-strip:not([hidden]) + #cmTasks { top: 41px; }
+  #pageCamino:has(#cmTasks:not([hidden])) { --cm-stick: 44px; scroll-padding-top: var(--cm-stick); }
   #pageCamino:has(> .cm-page > .cm-strip:not([hidden])) { --cm-stick: 41px; scroll-padding-top: var(--cm-stick); }
+  #pageCamino:has(> .cm-page > .cm-strip:not([hidden]) + #cmTasks:not([hidden])) { --cm-stick: 85px; }
   .cm-strip .pj-scroll { flex: 1; }
   .cm-strip .pj-one[aria-current] { background: var(--cm-bg); border-color: color-mix(in srgb, var(--cm) 45%, var(--border)); }
   .cm-strip .pj-one:focus-visible { outline-color: var(--cm); }
@@ -126,15 +132,14 @@
   .cm-tile.accent > b { color: var(--cm); } .cm-tile.attention > b { color: var(--attention); } .cm-tile.danger > b { color: var(--danger); }
   .cm-how { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 360px); gap: 20px; align-items: start; }
   .cm-how-main, .cm-how-side, .cm-how-more { display: grid; gap: 14px; min-width: 0; }
-  /* the third column, the project's tasks and GitHub, only where there is room for it (the Tareas and GitHub tabs have it all) */
-  .cm-how-more { display: none; }
+  .cm-how { grid-template-rows: auto 1fr; } .cm-how-main { grid-row: 1 / span 2; } /* its tasks and GitHub over the links; a column of their own when wide */
   .cm-mini { list-style: none; margin: 0 -8px 8px; padding: 0; display: grid; gap: 2px; }
   .cm-mini .cm-item { padding: 7px 8px; }
   .cm-how-more .cm-linklist li > svg { color: inherit; } .cm-how-more .ln-signal { font-size: 14px; }
   .cm-how-more .ln-signal.ok > svg { color: var(--success); } .cm-how-more .ln-signal.bad > svg { color: var(--danger); } .cm-how-more .ln-signal.warn > svg { color: var(--attention); }
   @container cm (min-width: 1680px) {
     .cm-how { grid-template-columns: minmax(0, 1fr) minmax(300px, 380px) minmax(300px, 380px); }
-    .cm-how-more { display: grid; }
+    .cm-how-main { grid-row: auto; }
   }
   /* very wide: the sections themselves two abreast, each one whole */
   @container cm (min-width: 2200px) {
@@ -149,11 +154,13 @@
   .cm-linklist a { font-weight: 500; overflow-wrap: anywhere; }
   .cm-linklist small { display: block; color: var(--fg-muted); font-size: 12px; }
   .cm-quiet { color: var(--fg-muted); display: block !important; }
-  @container cm (max-width: 900px) { .cm-how { grid-template-columns: minmax(0, 1fr); } }
+  @container cm (max-width: 900px) { .cm-how { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; } .cm-how-main { grid-row: auto; } }
   .cm-how .pvbox > summary { padding: 10px 14px; font-size: 14px; } .cm-how .pvbody { padding-inline: 14px; }
   .cm-how .esacts { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
   .cm-for { display: flex; align-items: center; gap: 8px; font-weight: 500; } .cm-for .input { min-width: 0; max-width: 100%; }
   .cm-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .cm-how.nojira { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; }
+  @container cm (max-width: 900px) { .cm-how.nojira { grid-template-columns: minmax(0, 1fr); } }
   .cm-start { max-width: 62ch; } .cm-start h2 { margin: 0; font-size: 18px; overflow-wrap: anywhere; } .cm-start > p { margin: 4px 0 0; color: var(--fg-muted); }
   .cm-start ol { margin: 20px 0 0; padding-left: 20px; display: grid; gap: 22px; } .cm-start h3 { margin: 0; font-size: 14px; } .cm-start li p { margin: 2px 0 10px; color: var(--fg-muted); }
   .cm-start .cm-for { margin-bottom: 8px; }
@@ -173,7 +180,6 @@
   .cm-warn { font-size: 13px; color: var(--attention); display: flex; gap: 6px; align-items: center; }
   .cm-all .cm-none { padding: 24px var(--cm-x); }
   .cm-norms { padding: 24px var(--cm-x) 80px; } #cmNormasFor:not(:empty) { margin-bottom: 20px; }
-  .cm-tasks { padding: 24px var(--cm-x) 80px; }
   /* Proyecto and GitHub: the project's status and its repo, at the path's level (a task's side panel has only Contexto and Tarea) */
   .cm-proyecto, .cm-github { padding: 24px var(--cm-x) 80px; }
   #cmGhFor:not(:empty) { margin-bottom: 16px; }

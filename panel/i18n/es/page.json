@@ -1822,27 +1822,12 @@
     "n_repos": "{n} repos",
     "last_commit_t": "Último commit: {t}",
     "no_commits": "Sin commits todavía",
-    "ask_p": "Pide algo para {p}",
-    "send_p": "Enviar a {p}",
-    "show_less": "Ver menos",
     "n_more": "Ver {n} más",
-    "nothing_on": "Nada en marcha",
     "last_thing": "Lo último:",
-    "nothing_yet": "Aún no has pedido nada aquí.",
-    "see_github_p": "Ver en el GitHub de {p}",
-    "not_started": "Sin empezar",
-    "finished_t": "Terminada {t}",
-    "unseen": "aún no la has visto",
     "empty_help": "Elige la carpeta donde guardas tus proyectos. Cada carpeta con un repo de git sale aquí.",
     "choose_folder": "Elegir carpeta",
     "import": "Importar sesión",
-    "empty": "Aún no hay proyectos en tu carpeta.",
-    "g_waiting": "Te esperan",
-    "g_working": "Trabajando",
-    "g_new": "Sin empezar",
-    "g_done": "Terminadas",
-    "ask_hint": "Intro para enviar · Mayús+Intro, nueva línea",
-    "side_title": "El proyecto"
+    "empty": "Aún no hay proyectos en tu carpeta."
   },
   "proyecto": {
     "rename_hint": "Doble clic o F2 para cambiar el nombre",
@@ -1861,8 +1846,9 @@
     "close_tab": "Cerrar la pestaña de {p}",
     "close_tab_help": "Cerrar la pestaña. Vuelve a salir al abrir el proyecto",
     "nobody_waiting": "Nada te espera",
-    "back": "Atrás",
-    "back_to": "Volver a {p}"
+    "board": "Tablero",
+    "board_help": "El Jira de {p}: tickets, GitHub y normas, donde lo dejaste",
+    "board_help_no_jira": "{p}: sus tareas, GitHub y normas, donde lo dejaste"
   },
   "ctx": {
     "title": "Lo que sabe Claude",
@@ -2189,7 +2175,7 @@
     "where_works": "Dónde trabaja Claude",
     "whole_project": "Todo el proyecto",
     "its_tasks": "Sus tareas",
-    "open_task": "Abrir la tarea en su proyecto",
+    "open_task": "Abrir tarea",
     "ask_label": "Preguntar a Claude sobre {k}",
     "ask_place": "Pregunta a Claude sobre este ticket",
     "ask_send": "Preguntar",
@@ -2223,7 +2209,10 @@
     "no_description": "El ticket no tiene descripción.",
     "desc_error": "No se pudo leer la descripción en Jira.",
     "desc_more": "Leer más",
-    "desc_less": "Leer menos"
+    "desc_less": "Leer menos",
+    "open_task_help": "La tarea completa: conversación, checks, contexto y consola",
+    "see_ticket": "Ver ticket",
+    "open_in_jira": "Abrir {k} en Jira"
   },
   "comments": {
     "title": "Comentarios",
