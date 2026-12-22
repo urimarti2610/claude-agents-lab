@@ -1798,27 +1798,12 @@
     "n_repos": "{n} repos",
     "last_commit_t": "Last commit: {t}",
     "no_commits": "No commits yet",
-    "ask_p": "Ask for something in {p}",
-    "send_p": "Send to {p}",
-    "show_less": "Show less",
     "n_more": "Show {n} more",
-    "nothing_on": "Nothing going on",
     "last_thing": "Last thing:",
-    "nothing_yet": "You haven't asked for anything here yet.",
-    "see_github_p": "See it in {p}'s GitHub",
-    "not_started": "Not started",
-    "finished_t": "Finished {t}",
-    "unseen": "you haven't seen it yet",
     "empty_help": "Choose the folder where you keep your projects. Every folder with a git repo shows here.",
     "choose_folder": "Choose folder",
     "import": "Import session",
-    "empty": "There are no projects in your folder yet.",
-    "g_waiting": "Waiting for you",
-    "g_working": "Working",
-    "g_new": "Not started",
-    "g_done": "Finished",
-    "ask_hint": "Enter to send · Shift+Enter, new line",
-    "side_title": "The project"
+    "empty": "There are no projects in your folder yet."
   },
   "proyecto": {
     "rename_hint": "Double-click or F2 to rename",
@@ -1837,8 +1822,9 @@
     "close_tab": "Close the {p} tab",
     "close_tab_help": "Close the tab. It comes back when you open the project",
     "nobody_waiting": "Nothing needs you",
-    "back": "Back",
-    "back_to": "Back to {p}"
+    "board": "Board",
+    "board_help": "{p}'s Jira: tickets, GitHub and rules, where you left it",
+    "board_help_no_jira": "{p}: its tasks, GitHub and rules, where you left it"
   },
   "ctx": {
     "title": "What Claude knows",
@@ -2165,7 +2151,7 @@
     "where_works": "Where Claude works",
     "whole_project": "Whole project",
     "its_tasks": "Its tasks",
-    "open_task": "Open the task in its project",
+    "open_task": "Open task",
     "ask_label": "Ask Claude about {k}",
     "ask_place": "Ask Claude about this ticket",
     "ask_send": "Ask",
@@ -2199,7 +2185,10 @@
     "no_description": "This ticket has no description.",
     "desc_error": "Couldn't read the description from Jira.",
     "desc_more": "Read more",
-    "desc_less": "Read less"
+    "desc_less": "Read less",
+    "open_task_help": "The whole task: conversation, checks, context and console",
+    "see_ticket": "See ticket",
+    "open_in_jira": "Open {k} in Jira"
   },
   "comments": {
     "title": "Comments",

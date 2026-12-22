@@ -40,7 +40,7 @@ function cmHowTiles(project, d) {
   }
   const blocked = s?.blockers ?? d?.overview?.blocked?.issues?.length;
   if (blocked != null) out.push(cmTile("blocked", blocked, L("camino.blocked_n"), blocked ? L("camino.tile_blocked_sub") : L("camino.tile_none_blocked"), { tone: blocked ? "danger" : "", go: blocked ? () => $('#cmHow [data-sec="blocked"]')?.scrollIntoView({ block: "start", behavior: "smooth" }) : null }));
-  out.push(cmTile("tasks", cs.length, L("camino.tasks"), wait ? cmCount("landing.one_waits", "landing.n_wait", wait) : L("camino.tile_tasks_sub"), { tone: wait ? "attention" : "", go: () => goCamino({ tab: "tareas" }) }));
+  out.push(cmTile("tasks", cs.length, L("camino.tasks"), wait ? cmCount("landing.one_waits", "landing.n_wait", wait) : L("camino.tile_tasks_sub"), { tone: wait ? "attention" : "", go: cs.length ? () => $("#cmHow [data-sec=\"tasks\"]")?.scrollIntoView({ block: "start", behavior: "smooth" }) : () => openProject(project) }));
   const g = state.role !== "pm" && signalsOf(project);
   if (g?.prs) out.push(cmTile("prs", g.prs.open || 0, L("camino.tile_prs"), [g.prs.ready && L(g.prs.ready === 1 ? "signals.pr_ready" : "signals.prs_ready", { n: g.prs.ready }), g.prs.failing && L(g.prs.failing === 1 ? "signals.pr_failing" : "signals.prs_failing", { n: g.prs.failing })].filter(Boolean).join(" · ") || L("camino.tile_prs_sub"),
     { go: () => goCamino({ tab: "github" }) }));
@@ -64,17 +64,17 @@ function cmHowLinks(project, d) {
   acts.append(ctx); box.append(acts);
   return box;
 }
-// On a wide screen, a third column: the project's tasks (the ones that wait for you first) and how GitHub is. Each goes
+// Beside the rest (a third column on a wide screen): the project's tasks (the ones that wait for you first) and how GitHub is. Each goes
 // to its tab, where the rest of it is.
 const CM_HOW_TASKS = 8;
 function cmHowMore(project) {
   const more = el("aside", "cm-how-more"), cs = state.chats.filter((c) => c.project === project)
-    .toSorted((a, b) => (b.status === "waiting") - (a.status === "waiting") || (b.status === "working") - (a.status === "working") || b.updated - a.updated);
-  const tasks = el("section", "cm-side-box"); tasks.append(el("h3", null, L("camino.tasks")));
+    .toSorted((a, b) => (b.status === "waiting") - (a.status === "waiting") || (b.status === "working") - (a.status === "working") || b.updated - a.updated), all = cm.more.has("how:" + project) || cs.length <= CM_HOW_TASKS;
+  const tasks = el("section", "cm-side-box"); tasks.dataset.sec = "tasks"; tasks.append(el("h3", null, L("camino.tasks")));
   if (!cs.length) tasks.append(el("p", "cm-quiet", L("camino.no_tasks_yet")));
   else {
     const ul = el("ul", "cm-mini");
-    for (const c of cs.slice(0, CM_HOW_TASKS)) {
+    for (const c of all ? cs : cs.slice(0, CM_HOW_TASKS)) {
       const li = el("li"), b = tdButton("cm-item" + (c.status === "waiting" ? " needs" : "")), txt = el("span", "cm-text");
       txt.append(el("span", "cm-name", cmTitle(c)), el("span", "cm-why", c.status === "waiting" ? cmAsks(c) : [statusText(c), ago(c.updated)].filter(Boolean).join(" · ")));
       b.dataset.k = "more:" + c.id; b.append(el("span", "cm-icon"), txt); b.firstChild.append(statusIcon(c)); b.onclick = () => goPage("proyecto", { chat: c.id });
@@ -82,7 +82,7 @@ function cmHowMore(project) {
     }
     tasks.append(ul);
   }
-  if (cs.length > CM_HOW_TASKS) { const all = tdButton("btn sm", L("camino.see_all_n", { n: cs.length })); all.prepend(oct("comment-discussion")); all.dataset.k = "more-tasks"; all.onclick = () => goCamino({ tab: "tareas" }); tasks.append(all); }
+  if (!all) { const b = tdButton("btn sm", L("camino.see_all_n", { n: cs.length })); b.prepend(oct("comment-discussion")); b.dataset.k = "more-tasks"; b.onclick = () => { cm.more.add("how:" + project); renderCamino(); }; tasks.append(b); }
   more.append(tasks);
   if (state.role !== "pm") {
     const gh = el("section", "cm-side-box"), sig = signalItems(project); gh.append(el("h3", null, "GitHub"));
@@ -98,18 +98,22 @@ function cmDrawHow() {
   const box = $("#cmHow"), names = cmLinked(), project = cmHowProject(names), linked = names.includes(project);
   if (!project && cm.busy) { if (cm.howKey !== "wait") { cm.howKey = "wait"; box.replaceChildren(loading(L("common.loading"))); } return; }
   if (!linked) {
-    const k = `none:${project}:${!!jiraStatus.configured}:${LANG}`;
-    if (cm.howKey !== k) { cm.howKey = k; box.replaceChildren(cmNoJira(project)); }
+    // No Jira: its tasks and its GitHub, and beside them how to have the rest.
+    const k = JSON.stringify(["none", project, !!jiraStatus.configured, LANG, state.role, cm.more.has("how:" + project), project && signalItems(project), state.chats.filter((c) => c.project === project).map((c) => [c.id, c.title, c.status, ago(c.updated)])]);
+    if (cm.howKey === k || box.querySelector(".cm-start form")?.contains(document.activeElement)) return;
+    cm.howKey = k;
+    const cols = el("div", "cm-how nojira"); cols.append(...(project ? [cmHowMore(project)] : []), cmNoJira(project));
+    pjDraw(box, k, () => [cols]);
     return;
   }
   void cmReadHow(project);
   const h = cm.howData.get(project), d = h?.data, sig = signalsOf(project), key = JSON.stringify([project, state.role, d?.at, h?.error, cm.project, !!state.sharedDocs?.[project], cm.data.get(project)?.tickets.length, lnTickets(project).n,
-    state.chats.filter((c) => c.project === project).map((c) => c.status), sig?.at]);
+    state.chats.filter((c) => c.project === project).map((c) => c.status), sig?.at, cm.more.has("how:" + project)]);
   // These sections act on proProject (project-tab.js), and a task opened meanwhile may leave its own there: also when
   // they stay as they are.
   proOn(project);
   if (cm.howKey === key) return;
-  cm.howKey = key;
+  cm.howKey = key; delete box.dataset.sig;
   const f = box.contains(document.activeElement) ? document.activeElement : null, typing = f?.dataset.f, was = f?.dataset.k, caret = typing && f.selectionStart, head = el("div", "cm-howhead"), title = el("h2", null, L("camino.how_p", { p: project })); title.tabIndex = -1;
   head.append(title);
   if (esManager()) { const b = tdButton("btn", L("common.triage")); b.prepend(oct("checklist")); b.dataset.k = "tri"; b.onclick = () => openTriage(project); head.append(b); }

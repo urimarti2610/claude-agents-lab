@@ -44,13 +44,20 @@ proyectos* or one of them) and these tabs:
 | **Proyecto** | How the project is going, in your role's order (see below). **Nuevo ticket** opens its form. |
 | **GitHub** | The project's repo: see [GitHub](github.md). Not for PM. |
 | **Contexto y normas** | What Claude knows in the project and the team's norms for each step. |
-| **Proyectos y tareas** | Each project with its tasks, and a box to start a new one. Without Jira this is where the work is. |
+
+Under the projects there is always the open project's row, on the path and in a task alike: **Tablero** (**Proyecto** when
+it has no Jira) goes to the path as you left it, then each task has its tab, and **Nueva tarea** is last.
+
+- **From a ticket to its task**: **Abrir tarea**, at the top of the ticket, opens the whole task, archived too. With several,
+  the one whose conversation is beside it.
+- **From a task to its ticket**: **Ver ticket**, in the task's head and on top of its right column, in every task with a
+  ticket. The icon next to it opens Jira. If the ticket is not on the path, only Jira is offered.
 
 Inside a task, the right column (folded until you open it with **Detalles**) has only **Contexto** and **Tarea**: the
 tickets are on the path, and the repo in its GitHub tab.
 
 - **Which agent works on what**: a ticket that a panel task works on shows that task's status; the task, in turn, shows
-  *This task works on ABC-12*.
+  its ticket's key, name and status.
 - **Comments for you**: a ticket you created or have, with comments someone wrote since you last read them in the panel,
   shows a small red badge and goes first in its group.
 

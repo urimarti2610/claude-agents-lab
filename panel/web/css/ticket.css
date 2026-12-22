@@ -150,7 +150,6 @@
   .tk-move .jskip { color: var(--attention); font-size: 14px; }
   .tk-others { display: grid; gap: 2px; justify-items: start; } .tk-others > span { color: var(--fg-muted); }
   .tk-others .tk-link[aria-current] { font-weight: 600; }
-  .tk-more { color: var(--accent); }
   .tk-form { display: flex; gap: 8px; align-items: flex-end; }
   .tk-form textarea { flex: 1; min-width: 0; resize: vertical; min-height: 56px; padding: 8px 12px; }
   .tk-form textarea:focus { outline-color: var(--tk); border-color: var(--tk); }
