@@ -51,6 +51,6 @@
   @media (max-width: 1080px) { .meter { grid-template-columns: auto 64px auto; } .meter .reset, .plan { display: none; } }
   @media (max-width: 820px) {
     .layout { grid-template-rows: minmax(0, 1fr); }
-    .pagehead, .tabnav, .content, #composer { padding-left: 16px; padding-right: 16px; }
+    .pagehead, .content, #composer { padding-left: 16px; padding-right: 16px; }
     .actions .lbl, .brand .name { display: none; }
   }

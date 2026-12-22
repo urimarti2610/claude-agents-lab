@@ -108,12 +108,27 @@ function tkActGroups(v, pr) {
   return out.map(([t, rows]) => [t, rows.filter(Boolean)]);
 }
 let tkAsking = "", tkGoTo = ""; // the ticket with its "ask Claude" box open, and what gets the focus once drawn
+// The open task's: what its head and its ⋯ have, each pressing that same button once the menu has closed.
+function taskActGroups() {
+  sayChrome();
+  const from = [[...$("#heroJira").querySelectorAll("button"), $("#stopBtn"), $("#chatBtn"), $("#panelBtn"), ...$("#repoWarn").children]];
+  for (const b of $("#moreMenu .pop").children) if (b.matches("hr")) from.push([]); else from.at(-1).push(b);
+  return from.map((list) => ["", list.filter((b) => !b.hidden && getComputedStyle(b).display !== "none").map((b) => {
+    const fold = b.matches("details"), src = fold ? b.querySelector("summary") : b, icon = src.querySelector(".oct")?.cloneNode(true), count = src.querySelector(".counter")?.textContent;
+    const x = tkButton("p:" + (b.id || b.dataset.k), b.classList.contains("danger") ? "danger" : "", "", [...src.childNodes].filter((n) => !n.classList?.contains("counter")).map((n) => n.textContent.trim()).filter(Boolean).join(" ") + (count ? ` (${count})` : ""), () => {
+      $("#actsDlg").close();
+      setTimeout(() => { if (fold) $("#moreMenu").open = b.open = true; else b.click(); });
+    });
+    if (icon) x.prepend(icon); return x;
+  })]).filter(([, rows]) => rows.length);
+}
 function openActs(pr) {
-  if (!ticketNow || !actsView || pageNow.name !== "camino") return toast(L("ticket.acts_no_ticket"), 3000, "info");
+  const task = pageNow.name === "proyecto" && current && !current.pseudo;
+  if (!task && (!ticketNow || !actsView || pageNow.name !== "camino")) return toast(L("ticket.acts_no_ticket"), 3000, "info");
   const box = $("#actsList"), q = $("#actsQ");
-  $("#actsTitle").textContent = L("ticket.acts_title", { k: ticketNow.key });
-  box.replaceChildren(...tkActGroups(actsView, pr).map(([title, rows]) => {
-    const g = el("section", "acts-g"), h = el("h3", null, title); h.title = title;
+  $("#actsTitle").textContent = L("ticket.acts_title", { k: task ? cmTitle(current) : ticketNow.key });
+  box.replaceChildren(...(task ? taskActGroups() : tkActGroups(actsView, pr)).map(([title, rows]) => {
+    const g = el("section", "acts-g"), h = el("h3", null, title); h.title = title; h.hidden = !title;
     for (const b of rows) if (b.matches("button, a")) {
       b.className = b.classList.contains("danger") ? "danger" : "";
       const run = b.onclick;

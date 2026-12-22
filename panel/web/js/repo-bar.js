@@ -77,10 +77,24 @@ function repoPr(x) {
   t.push(say); if (p.review === "APPROVED") t.push(L("common.approved")); if (p.review === "CHANGES_REQUESTED") t.push(L("common.changes_requested"));
   return { cls, icon: p.state === "MERGED" ? "git-merge" : "git-pull-request", text: `#${p.number}`, mark, say: p.state === "OPEN" && !p.draft ? "" : say, title: t.join("\n") };
 }
+// What fails in its repos (the PR's checks or conflicts, a quality standard), in the task's head: a click goes to it.
+function renderRepoWarn(c, d, list) {
+  const out = [];
+  for (const x of c && !c.pseudo ? list : []) {
+    const name = d.workspace ? x.name : "", pick = () => { if (name && name !== repoInView(c)) selectRepo(name); }, p = x.github && x.pr && repoPr(x), t = tallyOf(repoItems(c, name), c.quality?.running);
+    if (p?.cls === "fail") out.push({ k: "pr:" + x.name, icon: "git-pull-request", text: `${name} ${p.text}`.trim(), title: [name, p.title].filter(Boolean).join("\n"), go: () => { pick(); tdGithub(c.project, name); } });
+    if (t?.cls === "fail") out.push({ k: "q:" + x.name, icon: t.icon, text: `${L("common.quality")}: ${t.text}`, title: [name, `${L("common.quality_standards")}: ${t.text}`].filter(Boolean).join("\n"), go: () => { pick(); showQuality(); } });
+  }
+  const box = $("#repoWarn"); box.hidden = !out.length;
+  pjDraw(box, JSON.stringify([c?.id, out]), () => out.map((o) => { const b = pjButton(o.k, "repowarn", [oct(o.icon), el("span", null, o.text)], o.go); b.title = o.title; b.setAttribute("aria-label", o.title.replaceAll("\n", ", ")); return b; }));
+}
 function renderRepoBar() {
   const box = $("#repoBar"), c = sideChat(), d = c && repoDataFor === c.id ? repoData : null;
   renderTrust(c, d);
   const list = (d?.repos || []).filter((x) => x.isRepo);
+  // On a task it is in Detalles, and its head only says what fails; before there is one, it is where you pick the repo.
+  const place = c?.pseudo ? $(".submeta") : $("#sbRepo"); if (box.parentNode !== place) place.append(box);
+  renderRepoWarn(c, d, list);
   box.hidden = !list.length;
   if (!list.length) { box.replaceChildren(); return; }
   // Redrawn while a menu hangs from a button of the bar or it has the focus: give it back to the same button.

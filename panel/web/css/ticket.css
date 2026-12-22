@@ -177,7 +177,7 @@
   /* ---- the focus view: the ticket alone ---- */
   body[data-page="camino"][data-focus] .cm-mio { grid-template-columns: minmax(0, 1fr); } body[data-page="camino"][data-focus] .cm-detail { padding-inline: var(--cm-x); }
   body[data-page="camino"][data-focus] [data-nofocus] { display: none; }
-  body[data-role="pm"] :is(#repoBar, #delivery, #gitInit) { display: none !important; } /* nothing of GitHub for product */
+  body[data-role="pm"] :is(#repoBar, #repoWarn, #delivery, #gitInit) { display: none !important; } /* nothing of GitHub for product */
   @media (prefers-reduced-motion: reduce) { .tk-norms summary .oct { transition: none; } }
   /* The Change Quality Record inside the Definition of Done: the text to paste, wrapped, never wider than the ticket */
   .tk-record { margin-top: 8px; border-top: 1px solid var(--border-muted); padding-top: 4px; }

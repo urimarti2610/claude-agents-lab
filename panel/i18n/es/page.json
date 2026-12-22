@@ -1,6 +1,5 @@
 {
   "agents": {
-    "1_subagent_working": "1 subagente trabajando",
     "background": "en segundo plano",
     "done": "Terminado",
     "failed": "Falló",
@@ -739,6 +738,7 @@
     "untitled": "(sin nombre)"
   },
   "main": {
+    "back_conversation": "Volver a la conversación",
     "archived_task_deactivated": "Tarea archivada: desactivada.",
     "attach_files_images_can_also_title": "Adjuntar archivos o imágenes (también puedes pegarlos con Ctrl+V o arrastrarlos aquí)",
     "attach_files_label": "Adjuntar archivos",
@@ -1419,7 +1419,7 @@
     "see_change_shortcuts": "Ver y cambiar los atajos",
     "send_new_line": "Enviar · nueva línea",
     "show_hide_details_panel": "Mostrar u ocultar el panel de detalles",
-    "ticket_acts": "Acciones del ticket abierto"
+    "ticket_acts": "Acciones del ticket o de la tarea"
   },
   "spend": {
     "10_most_expensive_questions_add": "El 10 % de tus preguntas más caras suma el {p} del total. Mira abajo cuáles son: suelen ser «sigue» o «hazlo» en conversaciones ya enormes, o tareas que lanzan muchos agentes.",
@@ -1970,6 +1970,8 @@
     "gh_branches": "Ramas"
   },
   "camino": {
+    "which_tickets": "Qué tickets se ven",
+    "tickets": "Tickets",
     "open_chat": "Abrir la conversación",
     "title": "El camino del ticket",
     "project": "Proyecto",
@@ -2064,7 +2066,7 @@
     "no_path": "Aún no hay ningún camino que enseñar.",
     "github_of": "GitHub de",
     "pick_ticket": "Elige un ticket",
-    "pick_ticket_help": "Ábrelo en la lista para ver su camino, su descripción, sus PRs y su conversación con Claude.",
+    "pick_ticket_help": "Ábrelo en la lista para ver su camino, su descripción, sus PRs y sus comentarios.",
     "see_project": "Ver cómo va el proyecto",
     "tasks": "Tareas",
     "project_document": "Documento del proyecto",
@@ -2209,7 +2211,7 @@
     "acts_title": "Acciones de {k}",
     "acts_find": "Buscar una acción",
     "acts_none": "Ninguna acción se llama así.",
-    "acts_no_ticket": "Abre un ticket para ver sus acciones.",
+    "acts_no_ticket": "Abre un ticket o una tarea para ver sus acciones.",
     "g_pr": "PR #{n}",
     "ask_open": "Preguntar a Claude…",
     "say_pr": "PR #{n}: {v}",
@@ -2289,6 +2291,7 @@
     "jira_off": "Conecta Jira para ver también los comentarios de tus tickets."
   },
   "landing": {
+    "others": "Otros proyectos",
     "title": "Elige un proyecto",
     "empty_sub": "Añade la carpeta de tus proyectos para empezar.",
     "n_projects": "{n} proyectos",
@@ -2299,16 +2302,12 @@
     "add": "Añadir proyecto",
     "none_found": "Ningún proyecto coincide con «{q}»",
     "jira_error": "No se ha podido leer Jira",
-    "nothing_mine": "Nada en tu tramo",
     "one_mine": "1 ticket necesita algo de ti",
     "n_mine": "{n} tickets necesitan algo de ti",
     "one_stuck": "1 ticket bloqueado o parado",
     "n_stuck": "{n} tickets bloqueados o parados",
-    "no_tasks": "Sin tareas",
     "one_waits": "1 te espera",
     "n_wait": "{n} te esperan",
-    "one_works": "1 trabajando",
-    "n_work": "{n} trabajando",
     "n_more_tasks": "y {n} más",
     "waiting_title": "Te esperan"
   },

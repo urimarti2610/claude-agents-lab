@@ -25,11 +25,17 @@
         </div>
         <div class="actions">
           <button id="stopBtn" class="btn sm danger" type="button" title="{{main.stop}}" hidden><span data-oct="stop"></span><span class="lbl">{{main.stop}}</span></button>
-          <button id="consoleBtn" class="btn sm" type="button" aria-pressed="false" title="{{common.console_project_folder_alongside_what}}"><span data-oct="terminal"></span><span class="lbl">{{common.console_2}}</span></button>
           <button id="chatBtn" class="btn sm" type="button" title="{{main.show_session_title}}"><span data-oct="comment-discussion"></span><span class="lbl">{{main.session}}</span></button>
           <button id="panelBtn" class="btn sm" type="button" aria-pressed="true" title="{{common.show_hide_details_jira_panel}}"><span data-oct="panel-right"></span><span class="lbl">{{main.details}}</span></button>
           <details class="menu" id="moreMenu"><summary class="btn sm" aria-label="{{main.more_actions}}" title="{{main.more_actions}}"><span data-oct="kebab-horizontal"></span></summary>
             <div class="pop" role="menu">
+              <button id="tabAsks" type="button" role="menuitemcheckbox" aria-checked="false"><span data-oct="tasklist"></span>{{main.what_asked}} <span class="counter num" id="cntAsks">0</span></button>
+              <button id="consoleBtn" type="button" role="menuitemcheckbox" aria-checked="false"><span data-oct="terminal"></span>{{common.console_2}}</button>
+              <details class="foldmenu" id="foldMenu"><summary title="{{main.which_tools_show_folded_conversation_title}}"><span data-oct="eye"></span>{{main.folding}}<span data-oct="chevron-down"></span></summary>
+                <div id="foldOpts" role="group" aria-label="{{main.folded_default}}"></div></details>
+              <button id="chatMax" class="colmax" type="button" role="menuitem" data-col="chat"></button>
+              <button id="chatHide" type="button" role="menuitem"><span data-oct="x"></span>{{main.hide_session}}</button>
+              <hr>
               <button id="renameBtn" type="button" role="menuitem"><span data-oct="pencil"></span>{{main.rename}}</button>
               <button id="sumBtn" type="button" role="menuitem"><span data-oct="history"></span>{{main.where_we}}</button>
               <button id="termBtn" type="button" role="menuitem"><span data-oct="link-external"></span>{{main.open_session_terminal}}</button>
@@ -38,33 +44,30 @@
               <button id="forkBtn" type="button" role="menuitem"><span data-oct="git-branch"></span>{{main.fork_task}}</button>
               <button id="toolsBtn" type="button" role="menuitem"><span data-oct="plug"></span>{{main.project_mcp_plugins_skills}}</button>
               <button id="qualBtn" type="button" role="menuitem"><span data-oct="checklist"></span>{{common.quality_standards}}</button>
+              <button id="gitInit" type="button" role="menuitem" hidden title="{{main.folder_not_git_creates_repository_title}}"><span data-oct="git-branch"></span>{{main.create_git_repository}}</button>
               <hr>
+              <button id="stopItem" class="danger" type="button" role="menuitem" hidden><span data-oct="stop"></span>{{main.stop}}</button>
               <button id="archBtn" type="button" role="menuitem"><span data-oct="archive"></span>{{common.archive}}</button>
             </div></details>
         </div>
         <div class="submeta">
           <span id="stateLabel" class="state idle"></span>
           <span class="jticket" id="heroJira" hidden></span>
-          <button class="btn sm" type="button" id="gitInit" hidden title="{{main.folder_not_git_creates_repository_title}}"><span data-oct="git-branch"></span>{{main.create_git_repository}}</button>
           <span id="activity"></span>
+          <span id="repoWarn" hidden></span>
           <div id="repoBar" class="repobar" role="group" aria-label="{{main.repos_being_worked_label}}" hidden></div>
         </div>
       </div>
-      <nav class="tabnav" role="tablist">
-        <button type="button" role="tab" id="tabConv" aria-selected="true" title="{{main.session}}"><span data-oct="comment-discussion"></span><span class="lbl">{{main.session}}</span> <span class="counter num" id="cntConv">0</span></button>
-        <button type="button" role="tab" id="tabAsks" aria-selected="false" title="{{main.what_asked}}"><span data-oct="tasklist"></span><span class="lbl">{{main.what_asked}}</span> <span class="counter num" id="cntAsks">0</span></button>
-        <details class="foldmenu" id="foldMenu"><summary title="{{main.which_tools_show_folded_conversation_title}}"><span data-oct="eye"></span><span class="lbl">{{main.folding}}</span></summary>
-          <div class="pop"><b>{{main.folded_default}}</b><div id="foldOpts"></div></div></details>
-        <span class="colbtns"><button type="button" class="iconbtn sm colmax" id="chatMax" data-col="chat" aria-pressed="false" title="{{main.full_screen}}" aria-label="{{main.full_screen}}"><span data-oct="screen-full"></span></button><button type="button" class="iconbtn sm" id="chatHide" aria-label="{{main.hide_session}}" title="{{main.hide_session}}"><span data-oct="x"></span></button></span>
-      </nav>
       <div class="content" id="scroller">
         <div>
           <div id="pjEmpty" class="pj-empty"></div>
+          <button type="button" class="linkbtn" id="tabConv" hidden><span data-oct="arrow-left"></span>{{main.back_conversation}}</button>
           <div id="log"></div>
           <ol class="asklist" id="askTab" hidden></ol>
         </div>
         <aside class="sidebar" id="memory" aria-label="{{main.details}}">
           <div id="sbTicket" hidden></div>
+          <div id="sbRepo"></div>
           <div class="sbtabs tabbar" role="tablist">
             <button type="button" role="tab" id="sbtCtx" aria-selected="true">{{common.context}}</button>
             <button type="button" role="tab" id="sbtDet" aria-selected="false">{{pages.task_tab}}</button>

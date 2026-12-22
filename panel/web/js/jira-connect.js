@@ -37,5 +37,4 @@ $("#jDisconnect").onclick = async () => {
 };
 $("#jiraDlg").addEventListener("close", () => { $("#jToken").value = ""; });
 loadJiraStatus();
-document.addEventListener("click", (ev) => { const d = $("#foldMenu"); if (d.open && !d.contains(ev.target)) d.open = false; });
 

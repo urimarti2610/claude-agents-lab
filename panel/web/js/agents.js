@@ -16,12 +16,17 @@ function agentLine(a, extra) {
   return b;
 }
 // Running subagents of the open task, stuck to the top of the message box: click one to see its steps, or stop it.
+let dockOpen = false;
 function renderAgentDock() {
   const dock = $("#agentDock"), list = Object.values(current?.agents || {}).filter((a) => a.status === "running");
   dock.hidden = !list.length;
   if (!list.length) return dock.replaceChildren();
-  const head = el("div", "adhead"); head.append(oct("cpu"), el("span", null, list.length === 1 ? L("agents.1_subagent_working") : L("agents.n_subagents_working", { n: list.length })));
-  dock.replaceChildren(head, ...list.map((a) => {
+  // Several are one line that unfolds; one alone is its own line.
+  const many = list.length > 1, head = el("button", "adhead"), focus = dock.contains(document.activeElement) && document.activeElement === dock.querySelector(".adhead"); head.type = "button";
+  if (!many) dockOpen = false;
+  head.append(oct("cpu"), el("span", null, L("agents.n_subagents_working", { n: list.length })), oct("chevron-down")); head.setAttribute("aria-expanded", String(dockOpen));
+  head.onclick = () => { dockOpen = !dockOpen; renderAgentDock(); };
+  dock.replaceChildren(...(many ? [head] : []), ...(many && !dockOpen ? [] : list).map((a) => {
     const row = el("div", "adrow"), b = agentLine(a);
     b.onclick = () => showAgent(current.id, a.id);
     row.append(b);
@@ -33,13 +38,14 @@ function renderAgentDock() {
     }
     return row;
   }));
+  if (focus && many) head.focus({ preventScroll: true });
 }
 // Running subagents' clocks tick without repainting anything else.
 setInterval(() => { for (const t of document.querySelectorAll("time[data-start]")) t.textContent = dur(Date.now() - Number(t.dataset.start)); }, 1000);
 // Opens the task (if needed), unfolds the Agent row and brings it into view.
 async function showAgent(chatId, agentId) {
   if (current?.id !== chatId) { await openChat(chatId); location.hash = chatId; }
-  if ($("#tabConv").getAttribute("aria-selected") !== "true") $("#tabConv").click();
+  if ($("#log").hidden) $("#tabConv").click();
   expanded.add(agentId); renderLog(false);
   const row = document.querySelector(`#log [data-tid="${CSS.escape(agentId)}"]`);
   if (row) { follow = false; row.scrollIntoView({ block: "center", behavior: "smooth" }); row.classList.add("flash"); setTimeout(() => row.classList.remove("flash"), 1500); }

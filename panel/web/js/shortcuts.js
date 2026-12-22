@@ -171,8 +171,3 @@ function setSbTab(t, remember = true) {
 }
 $("#sbtCtx").onclick = () => setSbTab("ctx");
 $("#sbtDet").onclick = () => setSbTab("det");
-
-// More-actions menu: close after a pick or a click elsewhere.
-$("#moreMenu .pop").addEventListener("click", () => { $("#moreMenu").open = false; });
-document.addEventListener("click", (ev) => { const m = $("#moreMenu"); if (m.open && !m.contains(ev.target)) m.open = false; });
-

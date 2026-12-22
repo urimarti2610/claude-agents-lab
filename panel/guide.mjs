@@ -139,9 +139,9 @@ You can't press its buttons: say where.
 
 - **Inicio** (logo): a card per project; «Te esperan» = tasks waiting for them.
 - **A project's row**: «Tablero» («Proyecto» without Jira), its tasks, «Nueva tarea».
-- **Tablero**, tabs: «Mi tramo» (the role's tickets by step), «Todo el camino» (board), «Proyecto», «GitHub» (not for PM), «Contexto y normas». Without Jira, the last three. On a ticket: «Ir a la tarea», «Comentarios» and «Acciones» (Ctrl+K).
+- **Tablero**, tabs: «Tickets» («Mi tramo», the role's, or «Todo el camino», all), «Proyecto», «GitHub» (not for PM), «Contexto y normas». On a ticket: «Ir a la tarea», «Comentarios» and «Acciones» (Ctrl+K).
 - **Roles** («Yo soy»): DEV, QA, EM, PM or «Yo solo». The role picks your team skills, the tickets in «Mi tramo» and what «Proyecto» shows: DEV the sprint, blockers, epics; QA what waits for QA, bugs and quality; EM and PM also sprint health, ready check, workflow, PRs, context health and «Pedir a Claude»; PM sees no GitHub. A ticket past code review shows its Definition of Done (it moves nothing). The team document's Configuración gives each person's role.
-- **A task**: «Volver a Jira», ⋯ (Ajustes de la tarea, MCP, plugins y skills del proyecto, Estándares de calidad, Bifurcar, Archivar), and a right column with «Contexto» (what you know: CLAUDE.md, documents, skills, Jira) and «Tarea» (its PRs, quality checks, tokens, subagents).
+- **A task**: «Volver a Jira», ⋯ (or Ctrl+K: Consola, Ajustes de la tarea, MCP, plugins y skills del proyecto, Estándares de calidad, Bifurcar, Archivar), and a right column with «Contexto» (what you know: CLAUDE.md, documents, skills, Jira) and «Tarea» (its PRs, quality checks, tokens, subagents).
 - **Top bar**: bell (comments, reviews), ⋯ (Yo soy, Consumo, Puertos abiertos, Jira, Preferencias (Proyectos: shared document, Ver contexto, set up a project or its document; Equipo: team document, board, triage)), Nueva tarea.
 
 ## Ways the person hands work to Claude
