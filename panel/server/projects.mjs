@@ -17,7 +17,7 @@ async function repoInfo(name, p) {
   // Real paths on both sides: a repo linked into a workspace (a symbolic link) is that repo, not a worktree of it.
   const real = (x) => { try { return fs.realpathSync(x); } catch { return x; } };
   const main = common.ok ? real(path.dirname(common.out)) : real(p);
-  return { name, path: p, branch: branch.out, lastCommit: Number(last.out) || 0, worktreeOf: main !== real(p) ? path.basename(main) : null };
+  return { name, path: p, branch: branch.out, lastCommit: Number(last.out) || 0, ...(main !== real(p) ? { worktreeOf: path.basename(main), main } : { worktreeOf: null }) };
 }
 // The project list is served from memory and refreshed in the background once it is 10 s old,
 // so no request waits on the git scan of every repo in ~/dev.
@@ -58,7 +58,7 @@ async function scanProjects() {
     if (!st.isDirectory() || name.startsWith(".")) continue;
     if (fs.existsSync(path.join(p, ".git"))) {
       const r = await repoInfo(name, p);
-      out.push({ name, path: p, branch: r.branch, lastCommit: r.lastCommit });
+      out.push({ name, path: p, branch: r.branch, lastCommit: r.lastCommit, ...(r.worktreeOf && { worktreeOf: r.worktreeOf, main: r.main }) });
       continue;
     }
     let subs = [];

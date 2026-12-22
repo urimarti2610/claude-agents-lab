@@ -39,6 +39,12 @@ es.onmessage = (ev) => {
     loadModels(); toast(L("alerts.claude_code_updated_v", { v: msg.version }), 5000, "info");
     return;
   }
+  if (msg.type === "copiesRemoved") {
+    // Merged copies the panel deleted by itself: said, so no folder goes away without a word.
+    toast(L("alerts.merged_copies_deleted_l", { l: msg.names.join(", ") }), 8000, "info");
+    refreshState().catch(() => {});
+    return;
+  }
   if (msg.type === "qualityPublished") {
     // Saved from a folder with no task: the PR's outcome has no conversation to land in.
     if (msg.entry) toast(msg.entry.text, msg.entry.t === "error" ? "error" : "success");

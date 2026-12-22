@@ -50,7 +50,15 @@
   .pproj { display: grid; gap: 6px; padding: 12px 16px; min-width: 0; }
   .pproj + .pproj { border-top: 1px solid var(--border-muted); }
   .pproj .pjhead { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
-  .pproj .pjhead > b { flex: 1 1 100%; font-size: 14px; min-width: 0; overflow-wrap: anywhere; }
+  .pproj .pjhead > b { flex: 1 1 calc(100% - 48px); font-size: 14px; min-width: 0; overflow-wrap: anywhere; }
+  .pproj .pjhead > b small { display: block; font-size: 12px; font-weight: 400; color: var(--fg-muted); }
+  .pproj .pjdel { flex: none; align-self: start; }
+  .pproj .pjdel:hover { color: var(--danger); }
+  #delProjDlg p { margin: 0; overflow-wrap: anywhere; }
+  #delProjDlg .err { color: var(--danger); }
+  #delProjLoss { padding: 10px 12px; border: 1px solid var(--danger); border-radius: 6px; font-size: 13px; overflow-wrap: anywhere; }
+  #delProjLoss ul { margin: 6px 0 0; padding-left: 18px; }
+  #delProjType { display: grid; gap: 6px; font-size: 13px; }
   .pproj .pjhead select { width: auto; max-width: 100%; font-size: 12px; }
   .pproj .pdocline { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; font-size: 12px; color: var(--fg-muted); min-width: 0; }
   .pproj .pdocline > span { overflow-wrap: anywhere; min-width: 0; }

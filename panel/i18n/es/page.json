@@ -20,7 +20,8 @@
     "p_n_new_vulnerability": "{p}: {n} vulnerabilidad nueva",
     "p_needs": "{p} te necesita",
     "claude_code_updated_v": "Claude Code se ha actualizado a la versión {v}: modelos al día",
-    "switched_claude_accounts_limits_models": "Has cambiado de cuenta de Claude: límites y modelos actualizados"
+    "switched_claude_accounts_limits_models": "Has cambiado de cuenta de Claude: límites y modelos actualizados",
+    "merged_copies_deleted_l": "Copias con el PR ya fusionado, eliminadas: {l}"
   },
   "chat": {
     "allow": "Permitir",
@@ -1021,7 +1022,30 @@
     "dept_review_hint": "Al terminar una tarea de Jira: ¿estarían de acuerdo los departamentos? Cuáles y qué mira cada uno lo dice la sección «Revisión por departamentos» del documento de cada proyecto; sin ella no se revisa. Cada revisión es una llamada más a Claude.",
     "dept_review_auto": "Automática al ver el PR",
     "dept_review_manual": "Solo cuando la pida",
-    "dept_review_off": "Apagada"
+    "dept_review_off": "Apagada",
+    "refresh_projects": "Actualizar lista",
+    "refresh_projects_hint": "Vuelve a leer la carpeta de proyectos.",
+    "projects_refreshed_n": "Lista actualizada: {n} proyectos",
+    "copy_of_p_b": "Copia (worktree) de {p} · rama {b}",
+    "delete_project_p": "Eliminar el proyecto {p}",
+    "delete_project_q": "¿Eliminar {p}?",
+    "delete_folder_p": "Se borra del disco la carpeta {p} con todos sus archivos. No va a la papelera y no se puede deshacer. En GitHub y Jira no se toca nada.",
+    "delete_link_p": "{p} es un enlace a otra carpeta: solo se quita el enlace, sus archivos se quedan donde están.",
+    "delete_copy_p_b": "Es una copia (worktree) de {p}: ese repo y la rama {b} se quedan.",
+    "delete_copy_p": "Es una copia (worktree) de {p}: ese repo se queda.",
+    "would_be_lost": "Esto no está en ningún otro sitio y se perdería:",
+    "lost_changes_n": "archivos con cambios sin commit: {n}",
+    "lost_commits_n": "commits sin subir: {n}",
+    "lost_commits_branch_n": "commits que no están en ninguna rama: {n}",
+    "lost_stashes_n": "stashes: {n}",
+    "lost_no_remote": "el repo no tiene remoto: esta es la única copia",
+    "lost_unknown": "no se ha podido comprobar todo con git",
+    "lost_outside_l": "dejarán de funcionar sus copias en {l}",
+    "type_name_p": "Escribe {p} para confirmar",
+    "delete_folder": "Eliminar carpeta",
+    "remove_link": "Quitar enlace",
+    "p_deleted": "{p} eliminado",
+    "lost_env_l": "archivos con claves que git ignora: {l}"
   },
   "project_tab": {
     "blocked": "Bloqueada por",

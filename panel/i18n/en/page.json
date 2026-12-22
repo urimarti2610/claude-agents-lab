@@ -20,7 +20,8 @@
     "p_n_new_vulnerability": "{p}: {n} new vulnerability",
     "p_needs": "{p} needs you",
     "claude_code_updated_v": "Claude Code updated to version {v}: models are up to date",
-    "switched_claude_accounts_limits_models": "You switched Claude accounts: limits and models updated"
+    "switched_claude_accounts_limits_models": "You switched Claude accounts: limits and models updated",
+    "merged_copies_deleted_l": "Copies whose PR was merged, deleted: {l}"
   },
   "chat": {
     "allow": "Allow",
@@ -1021,7 +1022,30 @@
     "dept_review_hint": "When a Jira task finishes: would the departments agree? Which ones and what each looks at come from the “Department review” section of each project's document; without it there is no review. Each review is one more Claude call.",
     "dept_review_auto": "On its own once the PR is open",
     "dept_review_manual": "Only when I ask",
-    "dept_review_off": "Off"
+    "dept_review_off": "Off",
+    "refresh_projects": "Refresh list",
+    "refresh_projects_hint": "Reads the projects folder again.",
+    "projects_refreshed_n": "List refreshed: {n} projects",
+    "copy_of_p_b": "Copy (worktree) of {p} · branch {b}",
+    "delete_project_p": "Delete the project {p}",
+    "delete_project_q": "Delete {p}?",
+    "delete_folder_p": "The folder {p} and all its files are deleted from disk. It doesn't go to the trash and can't be undone. Nothing changes on GitHub or Jira.",
+    "delete_link_p": "{p} is a link to another folder: only the link goes, its files stay where they are.",
+    "delete_copy_p_b": "It is a copy (worktree) of {p}: that repo and the branch {b} stay.",
+    "delete_copy_p": "It is a copy (worktree) of {p}: that repo stays.",
+    "would_be_lost": "This is nowhere else and would be lost:",
+    "lost_changes_n": "files with uncommitted changes: {n}",
+    "lost_commits_n": "commits not pushed: {n}",
+    "lost_commits_branch_n": "commits in no branch: {n}",
+    "lost_stashes_n": "stashes: {n}",
+    "lost_no_remote": "the repo has no remote: this is the only copy",
+    "lost_unknown": "git couldn't check everything",
+    "lost_outside_l": "its copies in {l} will stop working",
+    "type_name_p": "Type {p} to confirm",
+    "delete_folder": "Delete folder",
+    "remove_link": "Remove link",
+    "p_deleted": "{p} deleted",
+    "lost_env_l": "files with keys that git ignores: {l}"
   },
   "project_tab": {
     "blocked": "Blocked by",
