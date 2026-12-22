@@ -31,7 +31,7 @@ async function archiveChat(id) {
     // Its copy (worktree) is deleted with it, unless it has changes not committed: then it stays, and says why.
     await refreshState();
     const kept = r.kept?.length, undo = { label: L("common.undo"), fn: () => unarchiveChat(id, !!was) };
-    showToast(kept ? L("chat.task_archived_separate_copy_stays", { x, r: r.kept[0].reason }) : L("chat.task_archived", { x }), 8000, kept ? "info" : "success", undo);
+    showToast(kept ? L("chat.task_archived_separate_copy_stays", { x, r: r.kept[0].reason }) : L("chat.task_archived", { x }), kept ? 8000 : 4000, kept ? "info" : "success", undo);
     // Archiving the open task: its folder stays open.
     if (was && current?.id === id) openProject(was);
     else jiraChanged(false); // its ticket keeps the link, now as archived
