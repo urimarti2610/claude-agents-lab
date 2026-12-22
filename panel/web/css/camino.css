@@ -22,10 +22,10 @@
   .cm-tools p:empty { display: none; }
   /* one tab per project, at the very top, when there is more than one; it stays in sight while the page scrolls, like the top bar.
      What else sticks inside the page goes below it (--cm-stick), and so do the anchors jumped to. */
-  .cm-strip { display: flex; align-items: center; height: 41px; padding: 0 var(--cm-x); border-bottom: 1px solid var(--border-muted); background: var(--canvas);
+  .cm-strip { display: flex; align-items: center; height: 41px; padding: 0 var(--tabs-x); border-bottom: 1px solid var(--border-muted); background: var(--canvas);
     position: sticky; top: 0; z-index: 5; }
   /* under it, the project's tasks: the same row a task has (proyecto.css), and as fixed as the strip */
-  #cmTasks { position: sticky; top: 0; z-index: 5; height: 44px; padding: 0 var(--cm-x); background: linear-gradient(var(--pj-bg), var(--pj-bg)) var(--canvas); border-bottom: 1px solid var(--border-muted); }
+  #cmTasks { position: sticky; top: 0; z-index: 5; height: 44px; padding: 0 var(--tabs-x); background: linear-gradient(var(--pj-bg), var(--pj-bg)) var(--canvas); border-bottom: 1px solid var(--border-muted); }
   #cmTasks[hidden] { display: none; }
   .cm-strip:not([hidden]) + #cmTasks { top: 41px; }
   #pageCamino:has(#cmTasks:not([hidden])) { --cm-stick: 44px; scroll-padding-top: var(--cm-stick); }
