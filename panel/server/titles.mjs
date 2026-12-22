@@ -2,6 +2,7 @@
 import os from "node:os";
 import { query } from "@anthropic-ai/claude-agent-sdk";
 import { touch } from "./chats.mjs";
+import { quickModel } from "./claude-info.mjs";
 import { addSpend } from "./spend.mjs";
 import { CLAUDE } from "./system.mjs";
 import { short } from "./util.mjs";
@@ -9,7 +10,6 @@ import { short } from "./util.mjs";
 // After each turn a small one-shot call (no tools, nothing saved to disk) checks whether the
 // title still says what the conversation is about now, and replaces it if not.
 // A title typed by the person (rename) is never touched again.
-export const TITLE_MODEL = process.env.CLAUDE_PANEL_TITLE_MODEL || "haiku";
 const retitling = new Set();
 export async function retitle(chat) {
   if (chat.titleManual || retitling.has(chat.id) || !chat.asks?.length) return;
@@ -31,7 +31,7 @@ export async function retitle(chat) {
     const q = query({
       prompt,
       options: {
-        cwd: os.tmpdir(), model: TITLE_MODEL, tools: [], maxTurns: 1, settingSources: [], persistSession: false,
+        cwd: os.tmpdir(), model: await quickModel(), tools: [], maxTurns: 1, settingSources: [], persistSession: false,
         systemPrompt: "Pones títulos cortos a conversaciones. Respondes solo con el título o con IGUAL.",
         pathToClaudeCodeExecutable: CLAUDE, abortController: ac,
       },

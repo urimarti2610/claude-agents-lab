@@ -128,7 +128,8 @@ function pruneEvidence(chat) {
   try { names = fs.readdirSync(path.join(EVIDENCE, chat.id)); } catch { return; }
   for (const n of names) if (!keep.has(n)) { try { fs.rmSync(path.join(EVIDENCE, chat.id, n), { recursive: true, force: true }); } catch {} }
 }
-const REVIEW_MODEL = process.env.CLAUDE_PANEL_REVIEW_MODEL || "sonnet";
+// No model written here: CLAUDE_PANEL_REVIEW_MODEL, or Claude Code's default.
+const REVIEW_MODEL = process.env.CLAUDE_PANEL_REVIEW_MODEL || undefined;
 
 // An AI reviewer that only looks: the design and the page, side by side, and lists what a person would notice.
 async function designReview(refPath, shotPath, frame) {

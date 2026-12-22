@@ -113,4 +113,4 @@ Escribe en el idioma de la persona (${langName(uiLang)}). Responde SOLO con JSON
   if (!ok.length) throw new Error(L("quality.claude_returned_no_valid_proposals"));
   return ok;
 }
-const PROPOSE_MODEL = process.env.CLAUDE_PANEL_PROPOSE_MODEL || "sonnet";
+const PROPOSE_MODEL = process.env.CLAUDE_PANEL_PROPOSE_MODEL || undefined; // or Claude Code's default
