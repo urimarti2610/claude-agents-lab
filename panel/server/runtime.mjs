@@ -6,6 +6,7 @@ import { isAgentEvent } from "../background.mjs";
 import { deliveryBriefing } from "../delivery.mjs";
 import { GUIDE_SKILL, guideBriefing } from "../guide.mjs";
 import { cutTurn, readUuids } from "../queue.mjs";
+import { freshClaude } from "./claude-update.mjs";
 import { agentEnd, agentOf, agentStep, runningNow, settleChat } from "./agents.mjs";
 import { toolPrefs, usageCache } from "./caches.mjs";
 import { chats, chromeOn, runtime, save, setEntry, summary, touch } from "./chats.mjs";
@@ -95,6 +96,9 @@ function retireStale(chat) {
   return true;
 }
 
+// A session's controls (interrupt, setModel…) before its Claude Code exists: each call waits for it.
+const later = (ready) => new Proxy({}, { get: (_, k) => (...a) => ready.then((q) => q[k](...a)) });
+
 export function startRuntime(chat) {
   const input = makeInput();
   account.check();
@@ -133,52 +137,51 @@ export function startRuntime(chat) {
 
   const shared = sharedDoc(chat.project) ? projectContext.briefing(chat.project, briefSkip(chat.project)) : "";
   const brief = [repoBriefing(chat), qualityBriefing(chat), langBriefing(chat), deliveryBriefing(chat.delivery), guideOn(chat.project) && guideBriefing(), shared].filter(Boolean).join("\n\n");
-  const q = query({
-    prompt: input.iter(),
-    options: {
-      cwd: chat.cwd,
-      resume: chat.sdkSessionId || undefined,
-      canUseTool,
-      settingSources: ["user", "project", "local"],
-      systemPrompt: { type: "preset", preset: "claude_code", ...(brief && { append: brief }) },
-      // Quality standards: when Claude ends a turn that changed files, the panel checks them and may send it back to work.
-      hooks: { Stop: [{ timeout: 3600, hooks: [(input, _id, { signal }) => qualityStop(chat, input, signal)] }] },
-      pathToClaudeCodeExecutable: CLAUDE,
-      permissionMode: MODES.has(chat.mode) ? chat.mode : undefined,
-      // Subagents: their text too (not only their tool calls), and a one-line summary of what each is doing every ~30 s.
-      forwardSubagentText: true,
-      // Backups of the files Claude changes, so a message's changes can be undone (rewindFiles).
-      enableFileCheckpointing: true,
-      // Pasted files live in the panel's own folder: Claude may read them without asking.
-      // The project's shared context too: Claude reads those files instead of asking Confluence or Jira.
-      // A QA task's material (issue, comments, PRs), where Claude also leaves its evidence.
-      additionalDirectories: [UPLOADS, EVIDENCE, ...(shared ? [projectContext.folder(chat.project)] : []), ...(chat.qaDir && fs.existsSync(chat.qaDir) ? [chat.qaDir] : []), ...(chat.estadoDir && fs.existsSync(chat.estadoDir) ? [chat.estadoDir] : [])],
-      // After each turn, a guess of what you'll ask next (rides on the prompt cache, so nearly free).
-      promptSuggestions: true,
-      // Claude Code stops them near the plan's limit (from 75 % of the week) unless this is set (Preferences → Modelo).
-      ...(panelConfig.suggestNearLimit === true && { env: { ...process.env, CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION: "true" } }),
-      agentProgressSummaries: true,
-      model: chat.modelPref || undefined,
-      // Task settings (… → Ajustes de la tarea): spend cap and backup model only take effect when a session starts.
-      fallbackModel: chat.fallbackModel || undefined,
-      maxBudgetUsd: chat.budgetUsd > 0 ? chat.budgetUsd : undefined,
-      settings: typeof chat.fast === "boolean" || chat.outputStyle ? { ...(typeof chat.fast === "boolean" && { fastMode: chat.fast }), ...(chat.outputStyle && { outputStyle: chat.outputStyle }) } : undefined,
-      effort: EFFORTS.has(chat.effort) ? chat.effort : undefined,
-      // --replay-user-messages: Claude Code says when it reads each message, also halfway through a turn (see queue.mjs).
-      // Claude in Chrome: SDK sessions only get it with the CLI's --chrome flag.
-      extraArgs: { "replay-user-messages": null, ...(chromeOn(chat) && { chrome: null }) },
-      // Skills switched off for this project in the panel (panel chats only; the terminal has no per-project switch).
-      skills: toolPrefs[chat.project]?.skillsOff?.length && toolPrefs[chat.project].skillsOn ? [...toolPrefs[chat.project].skillsOn, ...teamSkillNames(chat.project), ...(guideOn(chat.project) ? [GUIDE_SKILL] : [])] : undefined,
-      // The panel's own guide, and the team's skills (Preferences → Equipo), for everyone and for this person's role.
-      plugins: sessionPlugins(chat.project),
-    },
-  });
-  rt.q = q;
-  applyMcpOff(chat, q);
+  const options = {
+    cwd: chat.cwd,
+    resume: chat.sdkSessionId || undefined,
+    canUseTool,
+    settingSources: ["user", "project", "local"],
+    systemPrompt: { type: "preset", preset: "claude_code", ...(brief && { append: brief }) },
+    // Quality standards: when Claude ends a turn that changed files, the panel checks them and may send it back to work.
+    hooks: { Stop: [{ timeout: 3600, hooks: [(input, _id, { signal }) => qualityStop(chat, input, signal)] }] },
+    pathToClaudeCodeExecutable: CLAUDE,
+    permissionMode: MODES.has(chat.mode) ? chat.mode : undefined,
+    // Subagents: their text too (not only their tool calls), and a one-line summary of what each is doing every ~30 s.
+    forwardSubagentText: true,
+    // Backups of the files Claude changes, so a message's changes can be undone (rewindFiles).
+    enableFileCheckpointing: true,
+    // Pasted files live in the panel's own folder: Claude may read them without asking.
+    // The project's shared context too: Claude reads those files instead of asking Confluence or Jira.
+    // A QA task's material (issue, comments, PRs), where Claude also leaves its evidence.
+    additionalDirectories: [UPLOADS, EVIDENCE, ...(shared ? [projectContext.folder(chat.project)] : []), ...(chat.qaDir && fs.existsSync(chat.qaDir) ? [chat.qaDir] : []), ...(chat.estadoDir && fs.existsSync(chat.estadoDir) ? [chat.estadoDir] : [])],
+    // After each turn, a guess of what you'll ask next (rides on the prompt cache, so nearly free).
+    promptSuggestions: true,
+    // Claude Code stops them near the plan's limit (from 75 % of the week) unless this is set (Preferences → Modelo).
+    ...(panelConfig.suggestNearLimit === true && { env: { ...process.env, CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION: "true" } }),
+    agentProgressSummaries: true,
+    model: chat.modelPref || undefined,
+    // Task settings (… → Ajustes de la tarea): spend cap and backup model only take effect when a session starts.
+    fallbackModel: chat.fallbackModel || undefined,
+    maxBudgetUsd: chat.budgetUsd > 0 ? chat.budgetUsd : undefined,
+    settings: typeof chat.fast === "boolean" || chat.outputStyle ? { ...(typeof chat.fast === "boolean" && { fastMode: chat.fast }), ...(chat.outputStyle && { outputStyle: chat.outputStyle }) } : undefined,
+    effort: EFFORTS.has(chat.effort) ? chat.effort : undefined,
+    // --replay-user-messages: Claude Code says when it reads each message, also halfway through a turn (see queue.mjs).
+    // Claude in Chrome: SDK sessions only get it with the CLI's --chrome flag.
+    extraArgs: { "replay-user-messages": null, ...(chromeOn(chat) && { chrome: null }) },
+    // Skills switched off for this project in the panel (panel chats only; the terminal has no per-project switch).
+    skills: toolPrefs[chat.project]?.skillsOff?.length && toolPrefs[chat.project].skillsOn ? [...toolPrefs[chat.project].skillsOn, ...teamSkillNames(chat.project), ...(guideOn(chat.project) ? [GUIDE_SKILL] : [])] : undefined,
+    // The panel's own guide, and the team's skills (Preferences → Equipo), for everyone and for this person's role.
+    plugins: sessionPlugins(chat.project),
+  };
+  // Claude Code opens once it is up to date (see claude-update.mjs). Until then rt.q holds what is asked of it.
+  const ready = freshClaude().then(() => query({ prompt: input.iter(), options }));
+  rt.q = later(ready);
+  applyMcpOff(chat, rt.q);
 
   (async () => {
     try {
-      for await (const msg of q) handleMessage(chat, msg);
+      for await (const msg of await ready) handleMessage(chat, msg);
     } catch (e) {
       touch(chat, { t: "error", text: L("task.claude_error") + short(e.message, 500) });
     } finally {

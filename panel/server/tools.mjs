@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { query } from "@anthropic-ai/claude-agent-sdk";
+import { freshClaude } from "./claude-update.mjs";
 import { TOOLS_FILE, catalogCache, toolPrefs } from "./caches.mjs";
 import { chats, runtime } from "./chats.mjs";
 import { L } from "./i18n.mjs";
@@ -16,6 +17,7 @@ const projectPaths = (proj) => (proj.workspace ? [proj.path, ...proj.repos.filte
 
 // An idle Claude Code in a folder, just to ask it things; no model call is made.
 export async function withProbe(cwd, fn) {
+  await freshClaude();
   const ac = new AbortController();
   let wake;
   const never = { async *[Symbol.asyncIterator]() { await new Promise((r) => (wake = r)); } };
