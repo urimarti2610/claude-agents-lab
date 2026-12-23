@@ -24,6 +24,8 @@ function qr(text) {
 }
 
 export const get = {
+  // Asked by the page that wants a code (only a paired phone gets this far).
+  async "/api/paired"({ res, from }) { if (from === "phone") sendJSON(res, 200, { ok: true }); },
   async "/api/phone"({ res }) { return sendJSON(res, 200, await status()); },
 };
 export const post = {

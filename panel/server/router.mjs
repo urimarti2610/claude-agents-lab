@@ -7,7 +7,7 @@
 import { LANGS, L, setUiLang } from "./i18n.mjs";
 import { chats } from "./chats.mjs";
 import { readBody, sendJSON } from "./http.mjs";
-import { callerOf, deviceOf, onlyHere, originOk, track } from "./phone.mjs";
+import { callerOf, deviceOf, onlyHere, originOk, renewed, track } from "./phone.mjs";
 import { pairPage } from "./phone-page.mjs";
 import * as app from "./routes/app.mjs";
 import * as camino from "./routes/camino.mjs";
@@ -64,6 +64,8 @@ function phoneMay({ req, res, url, parts }) {
     files.sendPage(res, pairPage(req.headers["accept-language"]));
     return false;
   }
+  // Opening the panel, or the page that asks for a code finding out that it needn't.
+  if (["/", "/index.html", "/pair", "/api/paired"].includes(url.pathname)) res.setHeader("Set-Cookie", renewed(req));
   if (url.pathname === "/pair") { res.writeHead(302, { Location: "/" }).end(); return false; }
   if (onlyHere(req.method, parts)) return sendJSON(res, 403, { error: L("phone.only_on_computer") }), false;
   track(device, res);

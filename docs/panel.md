@@ -102,7 +102,7 @@ How it is kept private:
 - The server still listens only on 127.0.0.1. `tailscale serve` runs on the computer and passes the requests on, on port
   443 (8443 or 10000 if something else uses it). The panel never uses Funnel, the public one, and refuses what comes from it.
 - A request gets in only from a device of your own Tailscale account and with the cookie of a paired phone. The computer
-  keeps only the cookie's hash, in `~/.config/claude-panel/config.json`. A phone not used for 90 days has to pair again.
+  keeps only the cookie's hash, in `~/.config/claude-panel/config.json`. A phone stays paired until you remove it.
 - *Remove* cuts a phone at once, also what it has open. *Turn off* cuts them all and stops serving the panel.
 - On the phone there is no console, no opening things on the computer (VS Code, terminal, links), and no stopping or
   updating the panel, changing its folder, deleting projects, plugins and MCP servers, tokens, or editing or trusting
