@@ -3,27 +3,34 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { chats } from "../chats.mjs";
-import { ALLOWED_HOSTS, EVIDENCE, HERE, IMAGE_TYPES, UPLOADS, UPLOAD_MAX } from "../config.mjs";
+import { EVIDENCE, HERE, IMAGE_TYPES, UPLOADS, UPLOAD_MAX } from "../config.mjs";
 import { clients } from "../events.mjs";
 import { attachmentsOf, uploadPath } from "../files.mjs";
 import { sendJSON } from "../http.mjs";
 import { L } from "../i18n.mjs";
 import { pageHtml } from "../page.mjs";
+import { originOk } from "../phone.mjs";
 import { BOOT_HTML, update } from "../update.mjs";
 
 const APP_FILES = { "manifest.webmanifest": "application/manifest+json", "icon.svg": "image/svg+xml", "icon-192.png": "image/png", "icon-512.png": "image/png" };
 
+// The page's icons and manifest: the only files a phone gets before it is paired.
+export const isAppFile = (parts) => parts.length === 1 && Object.hasOwn(APP_FILES, parts[0]);
+export function sendPage(res, html) {
+  res.writeHead(200, {
+    "Content-Type": "text/html; charset=utf-8",
+    "Cache-Control": "no-store",
+    "Content-Security-Policy": "default-src 'self'; img-src 'self' blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; frame-ancestors 'none'",
+  });
+  res.end(html);
+}
+
 export const get = {
   async "/"({ res }) {
-    res.writeHead(200, {
-      "Content-Type": "text/html; charset=utf-8",
-      "Cache-Control": "no-store",
-      "Content-Security-Policy": "default-src 'self'; img-src 'self' blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; frame-ancestors 'none'",
-    });
-    return res.end(update.pending ? BOOT_HTML : pageHtml());
+    return sendPage(res, update.pending ? BOOT_HTML : pageHtml());
   },
   async "/:file"({ res, parts }) {
-    if (!Object.hasOwn(APP_FILES, parts[0])) return;
+    if (!isAppFile(parts)) return;
     res.writeHead(200, { "Content-Type": APP_FILES[parts[0]], "Cache-Control": "max-age=3600" });
     return res.end(fs.readFileSync(path.join(HERE, parts[0])));
   },
@@ -77,8 +84,8 @@ export const get = {
 
 export const post = {
   // Pasted or dropped file: raw bytes, name in X-Filename (a custom header, so other sites can't post here).
-  async "/api/upload"({ req, res, origin }) {
-    if ((origin && !ALLOWED_HOSTS.has(origin.replace(/^https?:\/\//, ""))) || !req.headers["x-filename"]) return sendJSON(res, 403, { error: "forbidden" });
+  async "/api/upload"({ req, res, origin, from }) {
+    if (!originOk(from, origin) || !req.headers["x-filename"]) return sendJSON(res, 403, { error: "forbidden" });
     let name = "";
     try { name = decodeURIComponent(String(req.headers["x-filename"])); } catch {}
     name = path.basename(name).replace(/[^\p{L}\p{N}._ -]+/gu, "_").replace(/^[.\s]+/, "").slice(-120) || "archivo";

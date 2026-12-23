@@ -53,6 +53,7 @@ function termAttach() {
   setTimeout(() => { termUI.fit.fit(); const { rows, cols } = termUI.term; api(`/api/chats/${current.id}/term/resize`, { rows, cols }).catch(() => {}); }, 50);
 }
 function setConsole(open) {
+  if (open && ON_PHONE) return toast(L("phone.only_on_computer"), "warning");
   if (open && !current) return toast(L("terminal.open_task_first"), "warning");
   termUI.open = open; localStorage.setItem("panelConsole", open ? "1" : "0");
   $("#consoleBtn").setAttribute("aria-checked", String(open));

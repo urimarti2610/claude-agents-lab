@@ -8,7 +8,8 @@
 //
 // Listens only on 127.0.0.1. Every request must carry a matching Host header
 // (blocks DNS rebinding); POSTs also need a same-origin Origin (if sent) and a
-// JSON body (blocks cross-site form posts). See server/router.mjs.
+// JSON body (blocks cross-site form posts). See server/router.mjs. The person's phone comes in through
+// `tailscale serve` on this computer, only once they turn it on and pair it: see server/phone.mjs.
 //
 // This file only starts it. The code is in server/, and the page in index.html and web/.
 

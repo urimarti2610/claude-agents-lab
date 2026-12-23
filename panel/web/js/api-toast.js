@@ -1,5 +1,6 @@
 async function api(url, body) {
   const r = await fetch(url, body === undefined ? { cache: "no-store", headers: { "X-Panel-Lang": LANG } } : { method: "POST", headers: { "Content-Type": "application/json", "X-Panel-Lang": LANG }, body: JSON.stringify(body) });
+  if (r.status === 401 && ON_PHONE) location.reload(); // no longer paired: the page that asks for a code
   const j = await r.json().catch(() => ({}));
   // A leftover copy in the way of a new task: its error in the bell gets a "Borrar copia" button
   // (the caller's toast of the same text then just bumps this entry).

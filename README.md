@@ -55,7 +55,8 @@ flowchart LR
 ## Private by design
 
 Everything runs on your computer (`127.0.0.1` only). It uses your own `claude`, your `gh` session and your Jira token,
-which never goes through Claude. Nothing is sent anywhere else. See [PRODUCT.md](PRODUCT.md) for who it is for and its
+which never goes through Claude. Nothing is sent anywhere else. You can
+also open it [from your phone](docs/panel.md#from-your-phone), over your own Tailscale network. See [PRODUCT.md](PRODUCT.md) for who it is for and its
 constraints.
 
 ## Get started

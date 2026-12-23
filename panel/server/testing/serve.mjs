@@ -9,11 +9,12 @@ import { fileURLToPath } from "node:url";
 
 const bin = path.join(HOME, "bin"), here = path.dirname(fileURLToPath(import.meta.url));
 fs.mkdirSync(bin);
-for (const name of ["claude", "gh"]) {
+for (const name of ["claude", "gh", "tailscale"]) {
   fs.copyFileSync(path.join(here, `fake-${name}.cjs`), path.join(bin, name));
   fs.chmodSync(path.join(bin, name), 0o755);
 }
 process.env.PATH = bin + path.delimiter + process.env.PATH;
+export const TAILSCALE = (process.env.FAKE_TAILSCALE = path.join(HOME, "tailscale.json"));
 export const CALLS = path.join(HOME, "gh-calls.jsonl");
 process.env.FAKE_GH_CALLS = CALLS;
 export const ghCalls = () => (fs.existsSync(CALLS) ? fs.readFileSync(CALLS, "utf8").trim().split("\n").filter(Boolean).map((l) => JSON.parse(l)) : []);
@@ -22,6 +23,7 @@ const { handle } = await import("../router.mjs");
 const { runtime, flushSaves } = await import("../chats.mjs");
 const server = http.createServer(handle);
 await new Promise((r) => server.listen(0, "127.0.0.1", r));
+export const port = server.address().port; // for a request call() is not enough for
 after(async () => {
   for (const rt of runtime.values()) rt.input.close();
   await until(() => !runtime.size).catch(() => {});

@@ -149,6 +149,7 @@ document.addEventListener("click", (e) => {
   const a = e.target.closest?.("a[href]");
   if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   if (!/^https?:/i.test(a.href) || new URL(a.href).origin === location.origin) return;
+  if (ON_PHONE) { a.target = "_blank"; a.rel = "noopener noreferrer"; return; } // here, not on the computer
   e.preventDefault();
   e.stopPropagation();
   api("/api/open", { url: a.href }).catch(() => window.open(a.href, "_blank", "noopener"));

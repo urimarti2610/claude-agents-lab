@@ -103,6 +103,7 @@ $("#pUpd").onclick = async (e) => {
 };
 // `say`: set when asked from Preferences, to answer there even when there is nothing to do.
 async function selfUpdate(say) {
+  if (ON_PHONE) return; // the computer's own page does it
   let c;
   try {
     const res = await fetch("/api/update", { method: "POST", headers: { "Content-Type": "application/json", "X-Panel-Lang": LANG }, body: '{"apply":false}' });

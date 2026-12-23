@@ -28,7 +28,9 @@ Read `PRODUCT.md` (who it is for, constraints) and `CONTRIBUTING.md` (where thin
 ## Rules
 
 - Local only: the server listens on 127.0.0.1 and checks `Host`, `Origin` and the JSON body of every POST. Don't widen
-  any of that.
+  any of that. The one exception is the person's own phone over Tailscale (`server/phone.mjs`): off by default, paired
+  with a code, never Funnel. A new endpoint that opens something on the computer, runs programs or takes a token goes in
+  its `onlyHere` list.
 - The page makes no external requests and loads no external assets (strict CSP). Icons are inline Octicons.
 - No shell strings: use `execFile`/`spawn` with an argument array, and validate arguments (the `*_RE` patterns in
   `server/`).
