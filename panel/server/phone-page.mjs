@@ -30,6 +30,8 @@ export function pairPage(accept) {
   // The code comes after the "#", which the browser never sends or logs; then it leaves the address too.
   const fill = () => { const h = location.hash.slice(1); if (/^[A-Z0-9]{8}$/.test(h)) { c.value = h.slice(0, 4) + "-" + h.slice(4); b.focus(); } if (h) history.replaceState(null, "", "/"); };
   fill(); addEventListener("hashchange", fill);
+  // Paired already, but the browser left the cookie behind on the way here: asked from this page, it does send it.
+  fetch("/api/paired", { cache: "no-store" }).then((r) => { if (r.ok) location.replace("/"); }, () => {});
   document.getElementById("f").onsubmit = async (e) => {
     e.preventDefault(); b.disabled = true; err.textContent = "";
     try {

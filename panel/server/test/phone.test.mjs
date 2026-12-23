@@ -7,7 +7,7 @@ import http from "node:http";
 import path from "node:path";
 
 const { createChat } = await import("../new-chat.mjs");
-const { panelConfig } = await import("../config.mjs");
+const config = await import("../config.mjs"); // whole: panelConfig is replaced on each save
 const { portUse } = await import("../tailscale.mjs");
 const HOST = "pc.net.ts.net", ME = "me@example.com";
 const net = (more) => fs.writeFileSync(TAILSCALE, JSON.stringify({ status: { BackendState: "Running", Self: { DNSName: HOST + ".", UserID: 7 }, User: { 7: { LoginName: ME } }, CertDomains: [HOST] }, ...more }));
@@ -64,7 +64,7 @@ test("a code works once, and a few wrong ones spend it", async () => {
   assert.equal((await post("/api/pair", { code })).status, 404, "this computer has nothing to pair");
   assert.equal((await post("/api/pair", { code }, via({ origin: "https://evil.com" }))).status, 403);
   const ok = await post("/api/pair", { code: code.toLowerCase() }, via());
-  assert.match(ok.headers["set-cookie"][0], /^__Host-panel=[\w-]{43}; Path=\/; Secure; HttpOnly; SameSite=Strict; Max-Age=\d+$/);
+  assert.match(ok.headers["set-cookie"][0], /^__Host-panel=[\w-]{43}; Path=\/; Secure; HttpOnly; SameSite=Lax; Max-Age=\d+$/);
   assert.equal((await post("/api/pair", { code }, via())).status, 403, "spent");
   const next = (await newCode()).code;
   for (let i = 0; i < 5; i++) assert.equal((await post("/api/pair", { code: "AAAA-AAAA" }, via())).status, 403);
@@ -73,7 +73,8 @@ test("a code works once, and a few wrong ones spend it", async () => {
 
 test("the cookie is not kept, only its hash", async () => {
   const token = (await paired()).cookie.split("=")[1];
-  assert.ok(!JSON.stringify(panelConfig).includes(token));
+  assert.ok(config.panelConfig.phone.devices.at(-1).hash);
+  assert.ok(!JSON.stringify(config.panelConfig).includes(token));
   assert.ok(!(await get("/api/phone")).text.includes("hash"));
 });
 
@@ -124,4 +125,16 @@ test("someone else's served port is left alone, and a public one is never ours",
   assert.equal(portUse(ours, HOST, 443), "ours");
   assert.equal(portUse({ ...ours, AllowFunnel: { [HOST + ":443"]: true } }, HOST, 443), "taken");
   assert.equal(portUse({ Foreground: { a: other } }, HOST, 443), "taken");
+});
+
+test("a phone stays paired: however long it was away, and its cookie is renewed on each visit", async () => {
+  const phone = await paired(), d = config.panelConfig.phone.devices.at(-1);
+  d.seen = d.created = Date.now() - 1000 * 86_400_000;
+  assert.equal((await get("/api/paired", phone)).status, 200);
+  const r = await get("/", phone);
+  assert.match(r.text, /I18N/);
+  assert.ok(r.headers["set-cookie"][0].startsWith(phone.cookie + "; ") && /SameSite=Lax; Max-Age=34560000/.test(r.headers["set-cookie"][0]));
+  assert.ok((await get("/api/phone")).json().devices.some((x) => x.id === d.id && Date.now() - x.seen < 60_000));
+  assert.equal((await get("/api/paired", via())).status, 401);
+  assert.equal((await get("/api/paired")).status, 404);
 });

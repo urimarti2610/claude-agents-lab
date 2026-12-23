@@ -9,8 +9,14 @@
 import crypto from "node:crypto";
 import { ALLOWED_HOSTS, panelConfig, saveConfig } from "./config.mjs";
 
-const CODE_MS = 5 * 60_000, CODE_TRIES = 5, UNUSED_MS = 90 * 86_400_000, SEEN_EVERY = 3_600_000;
+const CODE_MS = 5 * 60_000, CODE_TRIES = 5, SEEN_EVERY = 3_600_000;
 const COOKIE = "__Host-panel";
+// Lax and not Strict: opened from its icon or a link, the browser may count the visit as coming from another site, and a Strict
+// cookie stays behind (the phone was asked for a code each time). Other sites still can't use it: a POST needs our Origin.
+// 400 days is the most a browser keeps one, so each visit renews it: a phone stays paired until it is removed.
+const cookieFor = (token) => `${COOKIE}=${token}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=${400 * 86_400}`;
+const tokenOf = (req) => String(req.headers.cookie || "").split(/;\s*/).find((c) => c.startsWith(COOKIE + "="))?.slice(COOKIE.length + 1) || "";
+export const renewed = (req) => cookieFor(tokenOf(req));
 const conf = () => ({ on: false, host: "", owner: "", devices: [], ...panelConfig.phone });
 const store = (patch) => saveConfig({ phone: { ...conf(), ...patch } });
 const sha = (s) => crypto.createHash("sha256").update(s).digest("hex");
@@ -42,13 +48,13 @@ export function pair(typed, ua = "") {
   const token = crypto.randomBytes(32).toString("base64url"), now = Date.now();
   const device = { id: crypto.randomBytes(6).toString("hex"), name: nameOf(String(ua)), hash: sha(token), created: now, seen: now };
   store({ devices: [...conf().devices, device] });
-  return { device, cookie: `${COOKIE}=${token}; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=${400 * 86_400}` };
+  return { device, cookie: cookieFor(token) };
 }
 export function deviceOf(req) {
-  const token = String(req.headers.cookie || "").split(/;\s*/).find((c) => c.startsWith(COOKIE + "="))?.slice(COOKIE.length + 1);
+  const token = tokenOf(req);
   if (!token) return null;
   const hash = sha(token), now = Date.now(), all = conf().devices, d = all.find((x) => x.hash === hash);
-  if (!d || now - d.seen > UNUSED_MS) return null;
+  if (!d) return null;
   if (now - d.seen > SEEN_EVERY) store({ devices: all.map((x) => (x === d ? { ...x, seen: now } : x)) });
   return d;
 }
@@ -72,7 +78,7 @@ export function forget(id) {
 }
 export const phoneNow = () => {
   const { on, host, owner, devices } = conf();
-  return { on, host, owner, devices: devices.filter((d) => Date.now() - d.seen <= UNUSED_MS).map(({ id, name, created, seen }) => ({ id, name, created, seen })) };
+  return { on, host, owner, devices: devices.map(({ id, name, created, seen }) => ({ id, name, created, seen })) };
 };
 
 // ---------- what stays on the computer ----------
