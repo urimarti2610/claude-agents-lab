@@ -4,6 +4,7 @@
 const cm = {
   data: new Map(), errors: new Map(), busy: false, at: 0, seq: 0, // project -> /api/camino's answer; when they were read
   tab: pjViews[sessionStorage.getItem("cmProject")]?.tab || "mio", project: sessionStorage.getItem("cmProject") || "", stage: "", q: "", more: new Set(),
+  filters: new Map(), // project -> { q, stage }: what each one had when you left it
   open: JSON.parse(sessionStorage.getItem("cmOpen") || "null"), // { project, key } of the ticket on screen
   role: "", how: "", howData: new Map(), howKey: "", howFresh: false, // the project whose status the Proyecto tab shows
   gh: sessionStorage.getItem("cmGh") || "", ghKey: "", was: "", // the project the GitHub tab shows, and the tab shown last
@@ -59,14 +60,25 @@ function goCamino({ tab, project, ticket } = {}) {
   const page = $("#pageCamino"), at = $("#cmMio").getBoundingClientRect().top - page.getBoundingClientRect().top - (parseFloat(getComputedStyle(page).getPropertyValue("--cm-stick")) || 0); // below what stays fixed
   if (at < 0 || page.clientWidth <= 760) page.scrollTop += at;
 }
-function cmPick(project) { cm.project = state.projects.some((p) => p.name === project) ? project : ""; cm.stage = ""; if (cm.project) cm.how = cm.project; sessionStorage.setItem("cmProject", cm.project); }
+function cmPick(project) {
+  const next = state.projects.some((p) => p.name === project) ? project : "";
+  // Each project has its own search and step: the ones of the project you leave wait for it.
+  if (next !== cm.project) {
+    cm.filters.set(cm.project, { q: cm.q, stage: cm.stage });
+    ({ q: cm.q, stage: cm.stage } = cm.filters.get(next) || { q: "", stage: "" });
+    $("#cmQ").value = cm.q;
+  }
+  cm.project = next; if (cm.project) cm.how = cm.project; sessionStorage.setItem("cmProject", cm.project);
+}
 function cmKeep() { if (cm.open) sessionStorage.setItem("cmOpen", JSON.stringify(cm.open)); else sessionStorage.removeItem("cmOpen"); }
 function cmClose() { cm.open = null; cmKeep(); closeTicket(); renderCamino(); }
 
 // ---- what there is ----
 // With a sprint running, only its tickets; product sees the whole backlog until it says otherwise.
-const cmOnly = () => localStorage.getItem("panelCmOnly") ?? (state.role === "pm" ? "0" : "1");
-const cmIn = (t) => cmOnly() === "0" || !cm.data.get(t.project)?.sprint || t.sprint;
+const cmOnlyBy = JSON.parse(localStorage.getItem("panelCmOnlyBy") || "{}"); // project -> "1" or "0", once you choose
+const cmOnly = (project = cm.project) => cmOnlyBy[project] ?? (state.role === "pm" ? "0" : "1");
+function cmSetOnly(v) { cmOnlyBy[cm.project] = v; localStorage.setItem("panelCmOnlyBy", JSON.stringify(cmOnlyBy)); renderCamino(); }
+const cmIn = (t) => cmOnly(t.project) === "0" || !cm.data.get(t.project)?.sprint || t.sprint;
 // Projects that share a Jira project bring the same ticket once each: with a task in one of them, that is the one that counts.
 const cmTaken = (t) => !cmChat(t) && state.chats.some((c) => c.project !== t.project && jiraKeyOf(c) === t.key && cmShown().includes(c.project) && cm.data.get(c.project)?.tickets.some((x) => x.key === t.key));
 const cmTickets = (p) => (cm.data.get(p)?.tickets || []).filter((t) => !cmTaken(t));
@@ -188,7 +200,7 @@ function cmDrawWho() {
 // ---- drawing it ----
 function renderCamino() {
   // Each role has its own stretch, and product gets less: nothing of another role's answer stays.
-  if (cm.role !== state.role) { if (cm.role) { cm.seq++; cm.busy = false; cm.data.clear(); cm.errors.clear(); cm.howData.clear(); cm.howKey = ""; cm.stage = ""; } cm.role = state.role; }
+  if (cm.role !== state.role) { if (cm.role) { cm.seq++; cm.busy = false; cm.data.clear(); cm.errors.clear(); cm.howData.clear(); cm.howKey = ""; cm.stage = ""; for (const f of cm.filters.values()) f.stage = ""; } cm.role = state.role; }
   const linked = cmLinked(), known = cmShown().some((p) => cm.data.has(p));
   if (Date.now() - cm.at > CM_FRESH || (!cm.busy && linked.some((p) => !cm.data.has(p) && !cm.errors.get(p)))) void refreshCamino();
   if (cm.project && !state.projects.some((p) => p.name === cm.project)) cmPick("");
@@ -325,7 +337,7 @@ function cmDrawMine() {
     });
     if (cm.stage) out.unshift(pjButton("stage", "linkbtn cm-clear", [oct("x"), L("camino.clear_stage", { s: cm.stage })], () => { cm.stage = ""; renderCamino(); }));
     if (!groups.some((g) => g.id !== "loose" && g.rows.length) && known) out.unshift(el("p", "cm-none", cm.q ? L("camino.nothing_found", { q: cm.q }) : cm.stage ? L("camino.stage_empty") : L("camino.stretch_empty")));
-    if (cm.q && cmOnly() !== "0" && cmAll().some((t) => cmFound(t) && !cmIn(t))) out.push(pjButton("out", "linkbtn cm-more", [L("camino.search_outside")], () => { localStorage.setItem("panelCmOnly", "0"); renderCamino(); }));
+    if (cm.q && cmOnly() !== "0" && cmAll().some((t) => cmFound(t) && !cmIn(t))) out.push(pjButton("out", "linkbtn cm-more", [L("camino.search_outside")], () => cmSetOnly("0")));
     return out;
   });
   $("#cmOnly").hidden = !cmShown().some((p) => cm.data.get(p)?.sprint); $("#cmOnly").setAttribute("aria-pressed", String(cmOnly() !== "0"));
@@ -434,7 +446,7 @@ $("#cmTabs").onkeydown = (e) => {
 $("#cmRefresh").onclick = () => { refreshCamino(true); if (ghOnScreen()) refreshGh(true); };
 $("#cmBack").onclick = () => { const k = cm.open && `t:${cm.open.project}:${cm.open.key}`; cmClose(); $("#cmList").querySelector(`[data-k="${CSS.escape(k)}"]`)?.focus(); };
 $("#cmQ").oninput = (e) => { cm.q = e.target.value; renderCamino(); };
-$("#cmOnly").onclick = () => { localStorage.setItem("panelCmOnly", cmOnly() === "0" ? "1" : "0"); renderCamino(); };
+$("#cmOnly").onclick = () => cmSetOnly(cmOnly() === "0" ? "1" : "0");
 // The form is the Proyecto tab's: in sight, with its title ready to write.
 $("#cmNew").onclick = async () => {
   cm.tab = "proyecto"; cm.stage = ""; if (cm.open) cmClose(); else renderCamino();
