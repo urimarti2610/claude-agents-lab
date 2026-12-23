@@ -76,6 +76,7 @@
     "remove_f": "Quitar {f}",
     "researches_proposes_plan_touches_nothing": "Investiga y te propone un plan; no toca nada hasta que lo apruebes",
     "send_now": "Enviar ya",
+    "sending_now": "Enviando…",
     "should_m_do_cheaper_usually": "¿Lo hace {m}? Es más barato y suele bastar. Si no eliges, sigue con {f}.",
     "show_n_earlier_entries": "Ver {n} entradas anteriores",
     "stay_m": "Seguir con {m}",

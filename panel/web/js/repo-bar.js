@@ -108,7 +108,7 @@ function renderRepoBar() {
     const card = el("div", "repocard" + (on ? " active" : d.workspace ? " other" : "")); card.dataset.repo = x.name; card.setAttribute("role", "group"); card.setAttribute("aria-label", x.label);
     if (d.workspace) {
       const live = !c.pseudo && c.status === "working" && c.workRepo === x.name;
-      const b = part(card, "rname", "name", live ? L("repo_bar.claude_working_here_now") : x.working && !c.pseudo ? L("common.task_works_repo") : L("repo_bar.selected_repo"), () => { if (!on) selectRepo(x.name); }, oct("repo"), document.createTextNode(x.name));
+      const b = part(card, "rname", "name", live ? L("repo_bar.claude_working_here_now") : x.working && !c.pseudo ? L("common.task_works_repo") : L("repo_bar.selected_repo"), () => { if (!on) selectRepo(x.name); }, oct("repo"), el("span", "cut", x.name));
       if (live) b.append(el("span", "live"));
       b.setAttribute("aria-pressed", String(on));
     }
@@ -122,7 +122,7 @@ function renderRepoBar() {
     if (x.github) {
       const p = repoPr(x);
       part(card, "rpr " + p.cls, "pr", p.title, () => { if (d.workspace && x.name !== seen) selectRepo(x.name); tdGithub(c.project, d.workspace ? x.name : ""); },
-        ...[oct(p.icon), document.createTextNode(p.text + (p.say ? " " + p.say : "")), p.mark && oct(p.mark)].filter(Boolean));
+        ...[oct(p.icon), el("span", "cut", p.text + (p.say ? " " + p.say : "")), p.mark && oct(p.mark)].filter(Boolean));
     }
     const t = !c.pseudo && tallyOf(repoItems(c, d.workspace ? x.name : ""), c.quality?.running);
     const ask = x.untrusted && !t?.spin && t?.cls !== "fail"; // its commands wait for your yes: nothing is checked until then

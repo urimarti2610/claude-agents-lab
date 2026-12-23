@@ -76,6 +76,7 @@
     "remove_f": "Remove {f}",
     "researches_proposes_plan_touches_nothing": "Researches and proposes a plan; touches nothing until you approve it",
     "send_now": "Send now",
+    "sending_now": "Sending…",
     "should_m_do_cheaper_usually": "Should {m} do it? It is cheaper and usually enough. If you don't choose, it stays on {f}.",
     "show_n_earlier_entries": "Show {n} earlier entries",
     "stay_m": "Stay on {m}",

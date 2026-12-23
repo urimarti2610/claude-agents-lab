@@ -74,7 +74,7 @@ function addLogEntry(box, e) {
   }
   c.tools = null;
   if (e.t === "user") {
-    if (!e.queued) c.msgs++; // a queued message counts once it shows up here (Claude read it, or it was taken back)
+    if (!waits(e)) c.msgs++; // a queued message counts once it shows up here (Claude read it, or it was taken back)
     const w = userRow(e);
     if (e.id) c.rows.set(e.id, w);
     box.append(w);
@@ -83,15 +83,20 @@ function addLogEntry(box, e) {
     const w = el("div"); const who = el("div", "who-line"); who.append(oct("cpu"), el("b", null, "Claude"), timeEl(e.ts)); w.append(who, renderMarkdown(e.text)); box.append(w);
   } else box.append(eventRow(e));
 }
+// Messages you sent with "Enviar ya": on screen they are sent from the click on, though the server still says "queued" until
+// Claude reads them (it has to be interrupted first).
+const sendingNow = new Set(); // uuids
+const waits = (e) => !!e.queued && !sendingNow.has(e.uuid);
 function msgBtn(icon, label, title, onclick) {
   const b = el("button", "linkbtn"); b.type = "button"; b.append(oct(icon), document.createTextNode(label)); b.title = title; b.onclick = onclick;
   return b;
 }
 function userRow(e) {
-  const w = el("div", "mine" + (e.queued ? " queued" : e.cancelled ? " unsent" : "")); const who = el("div", "who-line"); who.append(el("b", null, L("chat.you")), timeEl(e.ts)); w.append(who);
+  const w = el("div", "mine" + (waits(e) ? " queued" : e.cancelled ? " unsent" : "")); const who = el("div", "who-line"); who.append(el("b", null, L("chat.you")), timeEl(e.ts)); w.append(who);
   // Still waiting: shown pinned above the message box (renderQueue), and here once Claude reads it.
-  w.hidden = !!e.queued;
-  if (e.queued) {
+  w.hidden = waits(e);
+  if (e.queued && !waits(e)) who.append(el("span", "msgstate", L("chat.sending_now")));
+  else if (e.queued) {
     // Sent while Claude works: it waits until Claude reads it, and until then it can be taken back.
     who.append(el("span", "msgstate", L("chat.queued")));
     const acts = el("span", "msgacts on");
@@ -110,7 +115,7 @@ function userRow(e) {
       msgBtn("git-branch", L("chat.fork_here"), L("chat.new_task_conversation_up_just"), () => forkFrom(e)));
     who.append(acts);
   }
-  if (e.text || !e.files?.length) { const p = el("div", "prompt"); p.append(oct(e.queued ? "clock" : e.cancelled ? "skip" : "chevron-right"), el("span", null, e.text)); w.append(p); }
+  if (e.text || !e.files?.length) { const p = el("div", "prompt"); p.append(oct(waits(e) ? "clock" : e.cancelled ? "skip" : "chevron-right"), el("span", null, e.text)); w.append(p); }
   if (e.files?.length) w.append(attList(e.files));
   return w;
 }
@@ -129,17 +134,23 @@ function queuedActs(e) {
     msgBtn("pencil", L("common.edit"), L("chat.claude_wont_read_text_goes"), (ev) => unsendMsg(e, ev.currentTarget)),
     msgBtn("x", L("common.cancel"), L("chat.claude_not_read_if_change"), (ev) => unsendMsg(e, ev.currentTarget, false))];
 }
-async function sendQueueNow(btn) {
-  btn.disabled = true;
-  try { await api(`/api/chats/${current.id}/sendnow`, {}); } catch (err) { btn.disabled = false; toast(err.message, 6000, "error"); }
+// Shown as sent at once; if the panel can't, they go back to the queue.
+async function sendQueueNow() {
+  const chat = current, ids = chat.log.filter((e) => e.t === "user" && waits(e)).map((e) => e.uuid);
+  const mark = (on) => {
+    for (const id of ids) { on ? sendingNow.add(id) : sendingNow.delete(id); if (current?.id === chat.id) changedRows.add(id); }
+    if (current?.id === chat.id) queueChatPaint();
+  };
+  follow = true; mark(true);
+  try { await api(`/api/chats/${chat.id}/sendnow`, {}); } catch (err) { mark(false); toast(err.message, 6000, "error"); }
 }
 // The messages waiting for Claude, stacked above the message box in the order they will be read.
 function renderQueue() {
-  const box = $("#queue"), q = (current?.log || []).filter((e) => e.t === "user" && e.queued);
+  const box = $("#queue"), q = (current?.log || []).filter((e) => e.t === "user" && waits(e));
   box.hidden = !q.length;
   if (!q.length) return box.replaceChildren();
   const head = el("div", "qhead"); head.append(oct("clock"), el("span", null, L("chat.n_queued_claude_read_when", { n: q.length })),
-    msgBtn("zap", L("chat.send_now"), L("chat.interrupts_what_claude_doing_gives"), (ev) => sendQueueNow(ev.currentTarget)));
+    msgBtn("zap", L("chat.send_now"), L("chat.interrupts_what_claude_doing_gives"), sendQueueNow));
   box.replaceChildren(head, ...q.map((e) => {
     const r = el("div", "qmsg"), t = el("div", "qtxt", e.text);
     if (e.files?.length) t.append(el("small", null, L("chat.n_attachment_s", { n: e.files.length })));
@@ -193,7 +204,7 @@ function renderLog(scroll, changed) {
     for (const e of current.log) addLogEntry(box, e);
     // Messages in the part of the log not loaded yet still count in the tab.
     // The server's count includes the queued ones, which only count once they leave the queue.
-    logCtx.hiddenMsgs = Math.max(0, (current.msgCount || 0) - logCtx.msgs - current.log.filter((e) => e.t === "user" && e.queued).length);
+    logCtx.hiddenMsgs = Math.max(0, (current.msgCount || 0) - logCtx.msgs - current.log.filter((e) => e.t === "user" && waits(e)).length);
     if (!current.log.length) { const b = el("div", "blank"); b.append(el("p", null, L("chat.write_below_what_want_claude"))); box.append(b); }
     measureLog();
   }
@@ -236,9 +247,9 @@ function renderAsks() {
   asks.forEach((a, i) => {
     const e = a.uuid && byUuid.get(a.uuid);
     if (e?.cancelled) return; // taken back: the server drops it from this list too
-    const li = el("li", e?.queued ? "queued" : null); li.append(el("span", "n num", "#" + (i + 1)));
+    const li = el("li", e && waits(e) ? "queued" : null); li.append(el("span", "n num", "#" + (i + 1)));
     const d = el("div"); d.append(timeEl(a.ts, `${ago(a.ts)} · ${hhmm(a.ts)}`), el("div", "txt", a.text));
-    if (e?.queued) {
+    if (e && waits(e)) {
       const st = el("div", "askstate"); st.append(el("span", "msgstate", L("chat.queued_not_sent_yet")), ...queuedActs(e)); d.append(st);
     }
     li.append(d); list.append(li);

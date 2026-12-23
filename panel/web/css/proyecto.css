@@ -76,7 +76,11 @@
   body[data-page="proyecto"] #activity { flex: 1; display: block; } body[data-page="proyecto"] #activity > svg { vertical-align: -3px; margin-right: 6px; }
   body[data-page="proyecto"] .submeta > :is(#stateLabel, #heroJira, #repoWarn) { flex: none; }
   body[data-page="proyecto"] .submeta .repobar { flex: 0 1 auto; flex-wrap: nowrap; }
-  #sbRepo:has(> .repobar:not([hidden])) { margin-top: 12px; } #sbRepo .repocard { flex-wrap: wrap; } #sbRepo .repocard .rbranch > .b { max-width: 180px; }
+  #sbRepo:has(> .repobar:not([hidden])) { margin-top: 12px; }
+  /* In a task's details: always one line. What is long is cut with "…" (its tooltip says it whole), the branch first. */
+  #sbRepo .repobar { flex-wrap: nowrap; } #sbRepo .repocard { flex: 0 1 auto; position: relative; } #sbRepo .repocard .qword { display: inline; position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #sbRepo .repocard .oct, #sbRepo .repocard small { flex: none; } #sbRepo .repocard .rbranch > .b { max-width: none; }
+  #sbRepo .repocard > .rname, #sbRepo .repocard > .rpr { flex: 0 1 auto; min-width: 44px; } #sbRepo .repocard > .rbranch { flex: 0 4 auto; min-width: 52px; }
   #repoWarn:not([hidden]) { display: inline-flex; gap: 6px; }
   .repowarn { font: 500 12px/18px var(--sans); display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border: 1px solid color-mix(in srgb, var(--danger) 40%, var(--border)); border-radius: 2em; background: var(--danger-subtle); color: var(--danger); white-space: nowrap; cursor: pointer; }
   .repowarn .oct { width: 14px; height: 14px; } .repowarn:hover { border-color: var(--danger); }
