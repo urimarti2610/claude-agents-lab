@@ -34,6 +34,7 @@ es.onmessage = (ev) => {
     if (msg.signedIn) toast(L("alerts.switched_claude_accounts_limits_models"), 5000, "info");
     return;
   }
+  if (msg.type === "phonePaired") return phonePaired(msg.name);
   if (msg.type === "claudeUpdated") {
     // A new Claude Code may offer other models: the selectors show what it offers now.
     loadModels(); toast(L("alerts.claude_code_updated_v", { v: msg.version }), 5000, "info");
@@ -112,7 +113,19 @@ es.onmessage = (ev) => {
   // Not put off with each change: with a task writing all the time, the others would never be drawn again.
   es._t ||= setTimeout(() => { es._t = 0; renderSide(); }, 150);
 };
-es.onerror = () => toast(L("alerts.lost_connection_panel_retrying"), 4000, "warning");
+// A phone cuts it every time the screen goes off: on coming back, what happened meanwhile is read again.
+let esDropped = false;
+es.onerror = () => { esDropped = true; if (!document.hidden) toast(L("alerts.lost_connection_panel_retrying"), 4000, "warning"); };
+es.onopen = async () => {
+  if (!esDropped) return;
+  esDropped = false;
+  try {
+    await refreshState();
+    const id = current?.id; if (!id) return;
+    const since = performance.now(), chat = await api(`/api/chats/${id}?tail=${LOG_TAIL}`);
+    if (current?.id === id && !(liveAt.get(id) > since)) { current = chat; renderChat(); }
+  } catch {}
+};
 
 $("#notifBtn").onclick = async () => { await Notification.requestPermission(); updNotif(); };
 function updNotif() { $("#notifBtn").hidden = !("Notification" in window) || Notification.permission === "granted"; }

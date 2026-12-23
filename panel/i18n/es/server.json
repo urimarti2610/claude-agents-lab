@@ -623,5 +623,20 @@
     "log_asked": "Pregunta a {d} publicada en {k} (menciona a {who}).",
     "turned_off": "La revisión por departamentos está apagada en Preferencias → Tareas.",
     "not_defined": "El documento del proyecto no tiene una sección «Revisión por departamentos»: añádela con un departamento por línea («Producto (PM): qué mira») y el panel la hará."
+  },
+  "phone": {
+    "pair_title": "Conectar con Claude Panel",
+    "pair_where": "En tu ordenador, abre Preferencias → Móvil → Emparejar un móvil.",
+    "pair_code": "Código",
+    "pair_connect": "Conectar",
+    "pair_offline": "No llego al ordenador. Comprueba que está encendido y que Tailscale está conectado.",
+    "wrong_code": "El código no es correcto o ha caducado. Pide otro en el ordenador.",
+    "not_paired": "Este dispositivo no está emparejado.",
+    "only_on_computer": "Eso solo se puede hacer en el ordenador.",
+    "not_ready": "Tailscale no está listo en este ordenador.",
+    "needs_operator": "Tailscale no deja al panel hacer cambios. Ejecuta en una terminal: sudo tailscale set --operator=$USER",
+    "no_port": "Los puertos 443, 8443 y 10000 de Tailscale ya se usan para otra cosa.",
+    "tailscale_said": "Tailscale ha respondido: {e}",
+    "unknown_device": "Ese dispositivo ya no está."
   }
 }

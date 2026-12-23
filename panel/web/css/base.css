@@ -28,7 +28,7 @@
   [hidden] { display: none !important; }
   html, body { height: 100%; margin: 0; }
   body { --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
-    background: var(--canvas); color: var(--fg); display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100vh;
+    background: var(--canvas); color: var(--fg); display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100vh; height: 100dvh;
     scrollbar-color: var(--border) transparent; }
   ::selection { background: var(--accent-subtle); color: var(--fg); }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }

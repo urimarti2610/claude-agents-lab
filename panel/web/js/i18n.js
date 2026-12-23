@@ -3,6 +3,9 @@ const pickLang = (want) => want.find((l) => l && Object.hasOwn(I18N, l));
 const LANG = pickLang([localStorage.getItem("panelLang"), navigator.language, (navigator.language || "").split("-")[0]]) || "en";
 const langLabel = (code) => I18N[code]?.name || code;
 document.documentElement.lang = LANG;
+// Opened from the person's phone (server/phone.mjs), not on the computer the panel runs on.
+const ON_PHONE = !["127.0.0.1", "localhost"].includes(location.hostname);
+document.documentElement.classList.toggle("onphone", ON_PHONE);
 // Keys are written the Linux way (Ctrl, Alt); on a Mac they are shown with its symbols, and Ctrl in a text means ⌘ there.
 const IS_MAC = /^Mac/i.test(navigator.userAgentData?.platform || navigator.platform || "");
 const macKeys = (s) => s.replace(/\b(?:(?:Ctrl|Shift|Alt)\+)+/g, (m) => (/Alt/.test(m) ? "⌥" : "") + (/Shift/.test(m) ? "⇧" : "") + (/Ctrl/.test(m) ? "⌘" : ""));

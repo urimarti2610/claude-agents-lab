@@ -10,6 +10,7 @@
         <button type="button" role="tab" id="ptTeam" aria-controls="ppTeam" aria-selected="false" tabindex="-1"><span data-oct="person"></span><span>{{common.team}}</span></button>
         <button type="button" role="tab" id="ptLook" aria-controls="ppLook" aria-selected="false" tabindex="-1"><span data-oct="eye"></span><span>{{preferences.appearance}}</span></button>
         <button type="button" role="tab" id="ptKeys" aria-controls="ppKeys" aria-selected="false" tabindex="-1"><span data-oct="zap"></span><span>{{preferences.shortcuts}}</span></button>
+        <button type="button" role="tab" id="ptPhone" aria-controls="ppPhone" aria-selected="false" tabindex="-1"><span data-oct="phone"></span><span>{{phone.tab}}</span></button>
       </nav>
       <div class="prefspanes">
         <section role="tabpanel" id="ppGeneral" aria-labelledby="ptGeneral">
@@ -146,6 +147,10 @@
               <dl class="keys" id="pKeys"></dl></div>
           </div>
           <button class="linkbtn" type="button" id="pKeysReset" style="justify-self:start">{{preferences.back_default_shortcuts}}</button>
+        </section>
+        <section role="tabpanel" id="ppPhone" aria-labelledby="ptPhone" hidden>
+          <div class="psec"><h3>{{phone.tab}}</h3><p>{{phone.intro}}</p></div>
+          <div id="pPhone"></div>
         </section>
       </div>
     </div>

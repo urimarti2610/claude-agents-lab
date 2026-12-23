@@ -45,7 +45,9 @@ cd panel && pnpm install && node server.mjs
 ## Rules the code keeps
 
 - **Local only.** The server listens on 127.0.0.1 and checks the `Host` header, and the `Origin` and JSON body of
-  every POST. Don't widen any of that.
+  every POST. Don't widen any of that. The one exception is the person's own phone over Tailscale
+  (`server/phone.mjs`): off by default, paired with a code, never Funnel. A new endpoint that opens something on the
+  computer, runs programs or takes a token goes in its `onlyHere` list.
 - **No external requests from the page and no external assets.** One self-contained page under a strict CSP.
   Icons are inlined (Octicons, MIT).
 - **No shell strings.** Run programs with `execFile`/`spawn` and an argument array; validate anything that ends up in

@@ -1,0 +1,15 @@
+  /* Preferences → Phone, and what a phone doesn't show: it belongs to the computer (server/phone.mjs refuses it anyway). */
+  .onphone :is(#consoleBtn, #termBtn, #ptPhone, #pRootBtn, #pSetup, #pUpd) { display: none !important; }
+  #pPhone { display: grid; gap: 16px; }
+  .phbox { padding: 14px 16px; display: grid; gap: 10px; }
+  .phbox p, .phbox ol { margin: 0; font-size: 13px; } .phbox ol { padding-left: 20px; display: grid; gap: 6px; }
+  .phbox code { font-size: 12px; overflow-wrap: anywhere; }
+  .phbox .phrow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .phbox .pherr { color: var(--danger); white-space: pre-line; overflow-wrap: anywhere; } .phbox .pherr:empty { display: none; }
+  .phhead { display: flex; align-items: center; gap: 8px; font-weight: 600; } .phhead .oct { flex: none; } .phhead.on .oct { color: var(--success); }
+  .phaddr { font-size: 12px; color: var(--fg-muted); overflow-wrap: anywhere; }
+  .phpair { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; }
+  .phpair svg { width: 196px; height: 196px; background: #fff; border-radius: 8px; flex: none; }
+  .phpair > div { flex: 1 1 200px; display: grid; gap: 8px; font-size: 13px; } .phpair .mono { font-size: 20px; font-weight: 600; letter-spacing: .06em; }
+  .phdev { display: flex; align-items: center; gap: 12px; padding: 10px 16px; } .phdev + .phdev { border-top: 1px solid var(--border-muted); }
+  .phdev > div { flex: 1; min-width: 0; display: grid; } .phdev small { color: var(--fg-muted); font-size: 12px; }

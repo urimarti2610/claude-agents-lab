@@ -24,13 +24,13 @@ for (const k of Object.keys(process.env)) if (/^(CLAUDE|ANTHROPIC|GH_|GITHUB_|GI
 const bin = path.join(HOME, "bin");
 Object.assign(process.env, {
   HOME, PATH: bin + path.delimiter + process.env.PATH, CLAUDE_PANEL_DEV: DEV, CLAUDE_PANEL_PORT: String(PORT), CLAUDE_PANEL_NO_UPDATE: "1",
-  DEMO_GH: path.join(HOME, "gh.json"), FAKE_CLAUDE_ACTS: path.join(HOME, "acts.json"),
+  DEMO_GH: path.join(HOME, "gh.json"), FAKE_TAILSCALE: path.join(HOME, "tailscale.json"), FAKE_CLAUDE_ACTS: path.join(HOME, "acts.json"),
   GIT_CONFIG_GLOBAL: "/dev/null", GIT_AUTHOR_NAME: "demo", GIT_AUTHOR_EMAIL: "demo@example.com", GIT_COMMITTER_NAME: "demo", GIT_COMMITTER_EMAIL: "demo@example.com",
 });
 globalThis.fetch = demoFetch;
 
 const write = (file, data) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, typeof data === "string" ? data : JSON.stringify(data)); };
-for (const [name, from] of [["claude", "fake-claude.cjs"], ["gh", "demo-gh.cjs"]]) { write(path.join(bin, name), fs.readFileSync(path.join(here, from), "utf8")); fs.chmodSync(path.join(bin, name), 0o755); }
+for (const [name, from] of [["claude", "fake-claude.cjs"], ["gh", "demo-gh.cjs"], ["tailscale", "fake-tailscale.cjs"]]) { write(path.join(bin, name), fs.readFileSync(path.join(here, from), "utf8")); fs.chmodSync(path.join(bin, name), 0o755); }
 
 // The projects: real git repos, so branches and changes are read as always.
 const repos = {};
@@ -52,6 +52,7 @@ for (const p of [...PROJECTS, ...(process.env.DEMO_FULL ? [FULL] : [])]) for (co
   for (let i = 0; i < (r.changes || 0); i++) write(path.join(dir, `pagina-${i + 1}.md`), "Sin guardar\n");
   repos[full] = { prs: (r.prs || []).map((x) => ({ ...x, url: `https://github.com/${full}/pull/${x.number}` })), runs: r.runs || [], alerts: r.alerts || [], issues: r.issues === null ? null : r.issues || [], code: r.code || [], secrets: r.secrets || [], branches: r.branches || [], release: r.release || null, off: r.off || {}, files: r.pnpm ? ["package.json", "pnpm-lock.yaml"] : [] };
 }
+write(process.env.FAKE_TAILSCALE, { status: { BackendState: "Running", Self: { DNSName: "pc.demo-net.ts.net.", UserID: 1 }, User: { 1: { LoginName: "marta@example.com" } }, CertDomains: ["pc.demo-net.ts.net"] } });
 write(process.env.DEMO_GH, { repos, docs: DOCS, at: new Date().toISOString() });
 
 write(path.join(HOME, ".config/claude-panel/config.json"), { onboarded: true, role: ROLE, sharedDoc: { cafe: "https://github.com/acme/docs/blob/main/cafe.md", academia: "https://github.com/acme/docs/blob/main/academia.md" } });

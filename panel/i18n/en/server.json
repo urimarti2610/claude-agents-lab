@@ -623,5 +623,20 @@
     "log_asked": "Question to {d} posted on {k} (mentions {who}).",
     "turned_off": "The department review is off in Preferences → Tasks.",
     "not_defined": "The project's document has no “Department review” section: add one with a department per line (“Product (PM): what it looks at”) and the panel will run it."
+  },
+  "phone": {
+    "pair_title": "Connect to Claude Panel",
+    "pair_where": "On your computer, open Preferences → Phone → Pair a phone.",
+    "pair_code": "Code",
+    "pair_connect": "Connect",
+    "pair_offline": "Can't reach the computer. Check that it is on and Tailscale is connected.",
+    "wrong_code": "The code is wrong or has expired. Get another one on the computer.",
+    "not_paired": "This device isn't paired.",
+    "only_on_computer": "That can only be done on the computer.",
+    "not_ready": "Tailscale isn't ready on this computer.",
+    "needs_operator": "Tailscale doesn't let the panel make changes. Run in a terminal: sudo tailscale set --operator=$USER",
+    "no_port": "Tailscale's ports 443, 8443 and 10000 are already used for something else.",
+    "tailscale_said": "Tailscale said: {e}",
+    "unknown_device": "That device is no longer there."
   }
 }

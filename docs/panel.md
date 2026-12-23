@@ -82,3 +82,29 @@ panel/start.sh   # installs deps if missing, starts the server if not running, o
   </plist>
   ```
   </details>
+
+## From your phone
+
+Preferences → Móvil / Phone opens the panel on your phone, over [Tailscale](https://tailscale.com) (a private network
+between your devices). It is off until you turn it on, and the computer has to be on and awake.
+
+1. Install Tailscale on the computer and on the phone, with the same account. On Linux, let the panel use it without
+   sudo: `sudo tailscale set --operator=$USER`.
+2. In [Tailscale's DNS settings](https://login.tailscale.com/admin/dns) turn on MagicDNS and HTTPS Certificates. The
+   computer's name ends up in a public certificate log (the name, not access to it).
+3. Preferences → Phone → *Turn on*, then *Pair a phone*: scan the QR code with the phone, or type the code. It works once
+   and lasts 5 minutes. In the phone's browser, "Add to home screen" installs it as an app.
+
+<img src="screenshots/phone-pair.png" alt="Preferences → Phone, with the QR code" height="360"> <img src="screenshots/phone-task.png" alt="A task's question, on a phone" height="360">
+
+How it is kept private:
+
+- The server still listens only on 127.0.0.1. `tailscale serve` runs on the computer and passes the requests on, on port
+  443 (8443 or 10000 if something else uses it). The panel never uses Funnel, the public one, and refuses what comes from it.
+- A request gets in only from a device of your own Tailscale account and with the cookie of a paired phone. The computer
+  keeps only the cookie's hash, in `~/.config/claude-panel/config.json`. A phone not used for 90 days has to pair again.
+- *Remove* cuts a phone at once, also what it has open. *Turn off* cuts them all and stops serving the panel.
+- On the phone there is no console, no opening things on the computer (VS Code, terminal, links), and no stopping or
+  updating the panel, changing its folder, deleting projects, plugins and MCP servers, tokens, or editing or trusting
+  quality commands. That avoids accidents, but it is not a wall around Claude: whoever holds the unlocked phone can write to
+  Claude and answer its permission requests, so remove a phone you lose.
