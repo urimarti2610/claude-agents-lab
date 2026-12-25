@@ -8,7 +8,7 @@ export const MODE_LABEL = { default: "common.ask", acceptEdits: "common.accept_e
 // keys like "gh:owner/repo#12". The panel finds the task again from that row, archived or not.
 const SOURCE_RE = /^[\w.\/#:@-]{1,200}$/;
 export const sourcesOf = (body) => {
-  const list = [...new Set((Array.isArray(body.sources) ? body.sources : []).map(String).filter((x) => SOURCE_RE.test(x)))].slice(0, 50);
+  const list = [...new Set((Array.isArray(body.sources) ? body.sources : []).map(String).filter((x) => SOURCE_RE.test(x)))].slice(0, 300); // every open alert of a repo: up to 100 of each of the three kinds
   return list.length ? { sources: list } : {};
 };
 // Model and effort chosen for a task: kept on the chat, used when its session starts, changed live while it runs.

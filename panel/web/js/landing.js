@@ -79,7 +79,7 @@ function lnDraw() {
   const list = all.filter((p) => !q || ghFold(p.name).includes(q));
   const waiting = state.chats.filter((c) => c.status === "waiting"), where = new Set(waiting.map((c) => c.project)).size;
   const sub = !all.length ? "" : waiting.length ? L(waiting.length === 1 ? "landing.one_waits_in" : where === 1 ? "landing.n_wait_one" : "landing.n_wait_in", { n: waiting.length, p: where }) : L("landing.n_projects", { n: all.length });
-  const cards = list.filter(lnActive).map(lnCard), minis = list.filter((p) => !lnActive(p)).map(lnMini), wait = lnWaiting(), sig = JSON.stringify([[...cards, ...minis].map((c) => [c.dataset.k, c.className, c.title, c.getAttribute("aria-label")]), wait?.textContent, sub, lnQ, all.length > LN_FIND, state.archivedCount, LANG]);
+  const cards = list.filter(lnActive).map(lnCard), minis = list.filter((p) => !lnActive(p)).map(lnMini), wait = lnWaiting(), sec = lnSecurity(), sig = JSON.stringify([[...cards, ...minis].map((c) => [c.dataset.k, c.className, c.title, c.getAttribute("aria-label")]), wait?.textContent, sec?.dataset.sig, sub, lnQ, all.length > LN_FIND, state.archivedCount, LANG]);
   if (box.dataset.sig === sig) return;
   box.dataset.sig = sig;
   const typing = document.activeElement?.id === "lnQ", focus = box.contains(document.activeElement) && document.activeElement.dataset.k;
@@ -109,7 +109,7 @@ function lnDraw() {
   else grid.append(...cards);
   let rest = null;
   if (minis.length) { rest = el("section", "ln-more"); const l = el("div", "ln-list"); l.append(...minis); if (cards.length) rest.append(el("h2", null, L("landing.others"))); rest.append(l); }
-  box.replaceChildren(...[top, wait, grid.childNodes.length && grid, rest].filter(Boolean));
+  box.replaceChildren(...[top, wait, sec, grid.childNodes.length && grid, rest].filter(Boolean));
   if (typing) { const f = $("#lnQ"); f.focus(); f.setSelectionRange(f.value.length, f.value.length); }
   else if (focus) box.querySelector(`[data-k="${CSS.escape(focus)}"]`)?.focus({ preventScroll: true });
 }
