@@ -29,13 +29,26 @@ async function secFixNewTask(project, repo, title, text, sources) {
   const ws = state.projects.find((x) => x.name === project)?.workspace;
   return api("/api/chats", { project, repo: ws ? repo : "", title: title.slice(0, 80), text, sources, mode: prefs.mode, ...newModel(), worktree: true });
 }
+// The open task working on any alert of a group, or null.
+function secFixTask(project, grp) {
+  const t = linkedTask(project, (c) => grp.alerts.some((a) => (c.sources || []).includes(a.source)));
+  return t && !t.archived ? t : null;
+}
+// One task (one PR) for several groups of a repo: its title, its first message and the alerts it takes.
+function secFixAll(g, sel) {
+  const br = `fix/security-${new Date().toISOString().slice(0, 10)}`;
+  return {
+    title: sel.length === 1 ? L("secfix.title_one", { name: secFixName(sel[0]), sev: sel[0].severity }) : L("secfix.title_all", { n: sel.length }),
+    text: L("secfix.task_all", { repo: g.repo, lines: sel.map((grp) => secFixLine(g, grp)).join("\n"), br, base: g.defaultBranch }),
+    sources: sel.flatMap((grp) => grp.alerts.map((a) => a.source)),
+  };
+}
 // The card on top of the Security tab, when there are two alerts or more. null otherwise.
 function ghSecFix({ g, project, repo }) {
   const groups = g.security?.groups || [];
   if (groups.reduce((n, grp) => n + grp.alerts.length, 0) < 2) return null;
   // A group with an open task working on any of its alerts is shown with that task and can't be picked again.
-  const taskOf = (grp) => { const t = linkedTask(project, (c) => grp.alerts.some((a) => (c.sources || []).includes(a.source))); return t && !t.archived ? t : null; };
-  const rows = groups.map((grp) => ({ grp, task: taskOf(grp) }));
+  const rows = groups.map((grp) => ({ grp, task: secFixTask(project, grp) }));
   const box = el("div", "gh-secfix"), head = el("div", "gh-secfix-head"), h = el("h4", null, L("secfix.head"));
   head.append(oct("sparkle-fill"), h);
   const total = groups.reduce((n, grp) => n + grp.alerts.length, 0);
@@ -63,10 +76,8 @@ function ghSecFix({ g, project, repo }) {
 
   const one = el("button", "btn sm primary"); one.type = "button"; one.title = L("secfix.one_task_why");
   one.onclick = () => {
-    const sel = picked(), br = `fix/security-${new Date().toISOString().slice(0, 10)}`;
-    const text = L("secfix.task_all", { repo: g.repo, lines: sel.map((grp) => secFixLine(g, grp)).join("\n"), br, base: g.defaultBranch });
-    const title = sel.length === 1 ? L("secfix.title_one", { name: secFixName(sel[0]), sev: sel[0].severity }) : L("secfix.title_all", { n: sel.length });
-    return ghFixTask(project, repo, one, title, text, sel.flatMap((grp) => grp.alerts.map((a) => a.source)));
+    const { title, text, sources } = secFixAll(g, picked());
+    return ghFixTask(project, repo, one, title, text, sources);
   };
   // Several tasks at once: the first click asks, the second opens them.
   const each = el("button", "btn sm"); each.type = "button";

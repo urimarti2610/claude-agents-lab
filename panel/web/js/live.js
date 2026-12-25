@@ -59,6 +59,7 @@ es.onmessage = (ev) => {
     const s = msg.security;
     alertUser(L(s.count > 1 ? "alerts.p_n_new_vulnerabilities" : "alerts.p_n_new_vulnerability", { p: s.project, n: s.count }), `${s.top.severity} · ${s.top.package}: ${s.top.summary || ""}`);
     if (ghShows(s.project)) refreshGh(true);
+    lnSec.at = 0; lnSecDraw();
     return;
   }
   if (msg.autoMerged) {

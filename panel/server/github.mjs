@@ -114,7 +114,7 @@ async function prThreads(repo, number) {
 
 // Code scanning (CodeQL and other tools).
 const CS_SEVERITY = { error: "high", warning: "medium", note: "low" };
-async function codeScanning(repo) {
+export async function codeScanning(repo) {
   try {
     const list = await ghJSON(["api", `repos/${repo}/code-scanning/alerts?state=open&per_page=100`]);
     return {
@@ -134,7 +134,7 @@ async function codeScanning(repo) {
   }
 }
 // Secret scanning. The secret itself never leaves the server: only its type and where to see it on GitHub.
-async function secretScanning(repo) {
+export async function secretScanning(repo) {
   try {
     const list = await ghJSON(["api", `repos/${repo}/secret-scanning/alerts?state=open&per_page=100`]);
     return {
