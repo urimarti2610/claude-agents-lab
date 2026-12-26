@@ -23,6 +23,7 @@ import { sharedDocs } from "../workspaces.mjs";
 import { REVIEW_MODES, reviewMode } from "../../review.mjs";
 import { deptReviews } from "../dept-review.mjs";
 
+let looking = null; // the check for a new version under way
 export const get = {
   async "/api/state"({ res }) {
     const projs = await projectsNow();
@@ -85,10 +86,16 @@ export const post = {
   },
   // Self-update when the app opens. {apply:false}: only look; {apply:true}: pull, then restart.
   async "/api/update"({ res, body }) {
+    // Several windows opened at once look at the same time: they share one look, and an update waits for it.
+    if (!update.busy && !body.apply) {
+      looking ||= updateCheck().then(withVersions).finally(() => { looking = null; });
+      try { return sendJSON(res, 200, { ...(await looking), version }); }
+      catch (e) { return sendJSON(res, 500, { error: L("panel.could_not_update") + short(e.message, 300) }); }
+    }
     if (update.busy) return sendJSON(res, 409, { error: L("panel.already_updating") });
     update.busy = true;
     try {
-      if (!body.apply) return sendJSON(res, 200, { ...(await withVersions(await updateCheck())), version });
+      await looking?.catch(() => {});
       return sendJSON(res, 200, await runUpdate());
     } catch (e) {
       return sendJSON(res, 500, { error: L("panel.could_not_update") + short(e.message, 300) });
