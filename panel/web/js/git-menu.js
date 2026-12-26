@@ -75,7 +75,7 @@ async function openGitMenu(anchor, repo = "") {
     filter.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); list.querySelector("button:not([disabled])")?.click(); } };
     fill();
     pop.replaceChildren(st, acts, filter, choice, list);
-    filter.focus();
+    readyToType(filter);
   };
   const load = async () => {
     try { const g = await git({ op: "status" }); render(g); sync(g); }

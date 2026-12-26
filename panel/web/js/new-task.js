@@ -12,7 +12,7 @@ function renderProjects() {
     else br.append(oct("git-branch"), document.createTextNode(p.branch));
     b.append(ic, el("b", null, p.name), br);
     if (selectedProject === p.name) b.append(oct("check", "sel"));
-    b.onclick = () => { selectedProject = p.name; renderRepos(); updWorktree(); renderProjects(); $("#newText").focus(); };
+    b.onclick = () => { selectedProject = p.name; renderRepos(); updWorktree(); renderProjects(); readyToType($("#newText")); };
     box.append(b);
   }
 }
@@ -183,8 +183,8 @@ function openNew(preset) {
   updWorktree(true);
   $("#newChrome").checked = !!state.chromeDefault;
   renderProjects(); setDlgTab("new"); $("#dlg").showModal();
-  if (selectedProject) $("#newText").focus();
-  else $("#projFilter").focus();
+  if (selectedProject) readyToType($("#newText"));
+  else readyToType($("#projFilter"));
 }
 // Copy-aside is on by default when the project already has an agent.
 function updWorktree(reset) {
@@ -202,7 +202,7 @@ function updBranchHint() {
   $("#newBranch").placeholder = !p && selectedProject ? L("new_task.no_git_root") : $("#newWorktree").checked ? L("new_task.automatic_agent") : p ? L("new_task.current_branch_2") + p.branch : L("new_task.current_branch");
 }
 $("#newWorktree").addEventListener("change", updBranchHint);
-$("#newRootBtn").onclick = () => pickRoot(() => { selectedProject = null; renderRepos(); updWorktree(true); renderProjects(); $("#projFilter").focus(); });
+$("#newRootBtn").onclick = () => pickRoot(() => { selectedProject = null; renderRepos(); updWorktree(true); renderProjects(); readyToType($("#projFilter")); });
 $("#newBtn").onclick = openNew; $("#welcomeNew").onclick = openNew;
 $("#projFilter").addEventListener("input", renderProjects);
 $("#projFilter").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("#projList .proj")?.click(); } });

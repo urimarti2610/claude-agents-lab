@@ -1,6 +1,8 @@
 // Tasks that sent a notice and have not been opened since: they pulse in the left list.
 const attention = new Set();
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text instanceof Node) e.append(text); else if (text != null) e.textContent = text; return e; };
+// Ready to write without a click, where there is a real keyboard. On a touch screen nothing opens it but your finger.
+const readyToType = (field) => (TOUCH ? field.blur() : field.focus());
 const hue = (s) => { let h = 0; for (const ch of s || "") h = (h * 31 + ch.charCodeAt(0)) % 360; return h; };
 const initial = (s) => (s || "?").replace(/^www\./, "")[0].toUpperCase();
 const noEmoji = (s) => String(s || "").replace(/^[\p{Extended_Pictographic}️‍]+\s*/u, "");

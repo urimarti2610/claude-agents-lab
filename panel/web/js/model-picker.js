@@ -65,6 +65,6 @@ function cycleSelect(sel) {
   const i = opts.findIndex((o) => o.value === sel.value);
   sel.value = opts[(i + 1) % opts.length].value;
   sel.dispatchEvent(new Event("change"));
-  $("#text").focus();
+  readyToType($("#text"));
 }
 

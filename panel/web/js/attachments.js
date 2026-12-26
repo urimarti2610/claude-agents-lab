@@ -18,7 +18,7 @@ function attChip(a, onRemove) {
 function attList(files) { const d = el("div", "atts"); for (const f of files) d.append(attChip(f)); return d; }
 function renderAttach() {
   const box = $("#attach");
-  box.replaceChildren(...attachments.map((a) => attChip(a, () => { attachments = attachments.filter((x) => x !== a); renderAttach(); $("#text").focus(); })));
+  box.replaceChildren(...attachments.map((a) => attChip(a, () => { attachments = attachments.filter((x) => x !== a); renderAttach(); readyToType($("#text")); })));
   box.hidden = !attachments.length;
 }
 function takeAttachments() { const a = attachments; attachments = []; renderAttach(); return a; }
@@ -38,7 +38,7 @@ function addFiles(list) {
   }
 }
 $("#attachBtn").onclick = () => $("#attachInput").click();
-$("#attachInput").onchange = (e) => { addFiles([...e.target.files]); e.target.value = ""; $("#text").focus(); };
+$("#attachInput").onchange = (e) => { addFiles([...e.target.files]); e.target.value = ""; readyToType($("#text")); };
 $("#text").addEventListener("paste", (e) => {
   const files = [...(e.clipboardData?.files || [])];
   // Text wins when there is any (copying from an office app also carries a picture of it).
@@ -51,5 +51,5 @@ $("#text").addEventListener("paste", (e) => {
   ed.addEventListener("dragenter", (e) => { if (!isFiles(e)) return; e.preventDefault(); depth++; ed.classList.add("drop"); });
   ed.addEventListener("dragover", (e) => { if (isFiles(e)) e.preventDefault(); });
   ed.addEventListener("dragleave", () => { if (--depth <= 0) { depth = 0; ed.classList.remove("drop"); } });
-  ed.addEventListener("drop", (e) => { if (!isFiles(e)) return; e.preventDefault(); depth = 0; ed.classList.remove("drop"); addFiles([...e.dataTransfer.files]); $("#text").focus(); });
+  ed.addEventListener("drop", (e) => { if (!isFiles(e)) return; e.preventDefault(); depth = 0; ed.classList.remove("drop"); addFiles([...e.dataTransfer.files]); readyToType($("#text")); });
 }

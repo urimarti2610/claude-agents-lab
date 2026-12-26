@@ -65,5 +65,5 @@ function openRepoMenu(anchor, repos, inPlay, pick, now, branches = {}) {
   document.body.append(pop); repoPop = pop;
   anchor.setAttribute("aria-expanded", "true");
   document.addEventListener("click", repoOutside, true);
-  filter.focus();
+  readyToType(filter);
 }

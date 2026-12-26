@@ -3,7 +3,7 @@ const PR_STATE = { open: "common.open", draft: "common.draft", merged: "common.m
 // Under the chat it can fold to its first line, and each PR can be taken off it (only here: the PR stays as it is on
 // GitHub and in the task's details). Kept in this browser, per task.
 const dvLoad = (k) => { try { return JSON.parse(localStorage.getItem(k) || "{}"); } catch { return {}; } };
-const dvFolded = dvLoad("panelDvFold"), dvHidden = dvLoad("panelDvHidden"); // task -> true; task -> [PR urls]
+const dvFolded = dvLoad("panelDvFold"), dvHidden = dvLoad("panelDvHidden"); // task -> folded or not (on a phone it starts folded); task -> [PR urls]
 const dvSave = () => { localStorage.setItem("panelDvFold", JSON.stringify(dvFolded)); localStorage.setItem("panelDvHidden", JSON.stringify(dvHidden)); };
 const mover = (plan) => (plan.by === "panel" ? L("delivery.panel_moves") : plan.by === "person" ? L("delivery.q_moves", { q: plan.who }) : L("delivery.jira_moves"));
 function renderDelivery() {
@@ -34,10 +34,10 @@ function renderDelivery() {
   }
   // The first line folds the rest away (a chevron before its title), so a task with many PRs gives the chat its room back.
   const fold = (head) => {
-    const folded = !!dvFolded[id], b = el("button", "dvfold"); b.type = "button";
+    const folded = dvFolded[id] ?? (TOUCH && !qa), b = el("button", "dvfold"); b.type = "button";
     b.setAttribute("aria-expanded", String(!folded)); b.title = L(folded ? "delivery.unfold" : "delivery.fold");
     b.append(oct("chevron-down", "dvchev"), ...head.childNodes.length && head.firstChild.nodeType === 3 ? [head.firstChild] : []);
-    b.onclick = () => { if (dvFolded[id]) delete dvFolded[id]; else dvFolded[id] = true; dvSave(); renderDelivery(); };
+    b.onclick = () => { dvFolded[id] = !folded; dvSave(); renderDelivery(); };
     head.prepend(b); head.classList.add("dvtop");
     box.classList.toggle("folded", folded);
     return head;

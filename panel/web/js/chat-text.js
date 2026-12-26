@@ -3,7 +3,8 @@
 const DENSITY = { compact: { lh: 1.4, gap: 8, par: 0.4 }, comfy: { lh: 1.6, gap: 14, par: 0.6 }, wide: { lh: 1.85, gap: 22, par: 0.9 } };
 // Side panels (tasks on the left, Jira/GitHub/details on the right): a factor on the space around each row.
 const PANE_SP = { compact: 0.7, comfy: 1, wide: 1.4 };
-const CHAT_TEXT_DEFAULT = { density: "comfy", font: "sans", name: "", size: 14, lh: 1.6, monoMine: true, pane: "comfy" };
+// On a phone, what is comfortable at arm's length: bigger, and your messages in the same font (monospace leaves few words a line).
+const CHAT_TEXT_DEFAULT = { density: "comfy", font: "sans", name: "", size: TOUCH ? 16 : 14, lh: 1.6, monoMine: !TOUCH, pane: "comfy" };
 let chatText = { ...CHAT_TEXT_DEFAULT, ...JSON.parse(localStorage.getItem("panelChatText") || "{}") };
 // null: the panel's own font.
 function fontStack(t) {
@@ -20,7 +21,7 @@ function applyChatText(t) {
   const d = DENSITY[t.density] || DENSITY.comfy;
   st.setProperty("--chat-gap", d.gap + "px"); st.setProperty("--chat-par", d.par + "em");
   st.setProperty("--pane-sp", String(PANE_SP[t.pane] || 1));
-  st.setProperty("--mine-font", t.monoMine ? "var(--mono)" : "var(--chat-font, inherit)");
+  document.body.style.setProperty("--mine-font", t.monoMine ? "var(--mono)" : "var(--chat-font, var(--sans))");
 }
 applyChatText(chatText);
 for (let n = 12; n <= 20; n++) { const o = el("option", null, n + " px"); o.value = n; $("#pSize").append(o); }

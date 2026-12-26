@@ -86,7 +86,7 @@ function openProject(p) {
   fillModels($("#model"), prefs.model); fillEfforts($("#effort"), prefs.model, prefs.effort); folderModelPicked = false;
   $("#sbAgentsBox").hidden = true; renderDetails({ project: p }); renderProjectQuality(p);
   if (!narrow.matches && $("#scroller").classList.contains("noside")) setRight(true);
-  renderSide(); refreshRepos(); $("#text").focus();
+  renderSide(); refreshRepos(); readyToType($("#text"));
 }
 async function openChat(id) {
   if (attention.delete(id)) renderSide();
@@ -104,7 +104,7 @@ async function openChat(id) {
   location.hash = id;
   projView = null; $("#main").classList.remove("projmode"); pageOpened(current.project);
   $("#welcome").hidden = true; $("#main").hidden = false;
-  setTab("conv"); renderChat(true); renderSide(); refreshRepos(); loadDraft(); updToBottom(); $("#text").focus();
+  setTab("conv"); renderChat(true); renderSide(); refreshRepos(); loadDraft(); updToBottom(); readyToType($("#text"));
   if (termUI.open) { $("#termPane").hidden = false; $("#mainWrap").classList.add("withTerm"); $("#consoleBtn").setAttribute("aria-checked", "true"); termEnsure(); termAttach(); }
 }
 function setTab(t) {
@@ -112,6 +112,6 @@ function setTab(t) {
   $("#tabAsks").setAttribute("aria-checked", String(t === "asks"));
   $("#log").hidden = t !== "conv"; $("#askTab").hidden = t !== "asks";
 }
-$("#tabConv").onclick = () => { setTab("conv"); renderLog(true); $("#text").focus(); };
+$("#tabConv").onclick = () => { setTab("conv"); renderLog(true); readyToType($("#text")); };
 $("#tabAsks").onclick = () => ($("#log").hidden ? $("#tabConv").click() : setTab("asks"));
 

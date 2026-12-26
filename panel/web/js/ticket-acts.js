@@ -143,7 +143,7 @@ function openActs(pr) {
   }));
   q.value = ""; actsFilter();
   if (!$("#actsDlg").open) $("#actsDlg").showModal();
-  q.focus();
+  readyToType(q);
 }
 const actsRows = () => [...$("#actsList").querySelectorAll("button:not([disabled]), a")].filter((b) => !b.hidden);
 // By what each one says and its group: "merg 41" finds that PR's.
