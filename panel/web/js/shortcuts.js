@@ -71,7 +71,7 @@ function cycleMode() {
   const sel = $("#mode"), i = MODES.findIndex((m) => m[0] === sel.value);
   sel.value = MODES[(i + 1) % MODES.length][0];
   sel.dispatchEvent(new Event("change"));
-  $("#text").focus();
+  readyToType($("#text"));
 }
 function openKeys() {
   if (!$("#prefsDlg").open) $("#prefsBtn").click();

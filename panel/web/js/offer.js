@@ -112,6 +112,7 @@ async function sendText() {
   const id = current.id;
   const att = takeAttachments();
   t.value = ""; autosize(); histMark(); localStorage.removeItem(draftKey(id));
+  if (TOUCH) t.blur(); // the keyboard goes, to read the answer
   try { await api(`/api/chats/${id}/send`, { text, files: att.map((a) => a.path) }); }
   catch (e) { toast(e.message, "error"); localStorage.setItem(draftKey(id), text); if (current?.id === id) { t.value = text; autosize(); histMark(); putBackAttachments(att); } }
 }

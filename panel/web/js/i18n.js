@@ -6,6 +6,8 @@ document.documentElement.lang = LANG;
 // Opened from the person's phone (server/phone.mjs), not on the computer the panel runs on.
 const ON_PHONE = !["127.0.0.1", "localhost"].includes(location.hostname);
 document.documentElement.classList.toggle("onphone", ON_PHONE);
+// A screen touched with a finger, where focusing a field opens the keyboard over what you were reading.
+const TOUCH = matchMedia("(hover: none) and (pointer: coarse)").matches;
 // Keys are written the Linux way (Ctrl, Alt); on a Mac they are shown with its symbols, and Ctrl in a text means ⌘ there.
 const IS_MAC = /^Mac/i.test(navigator.userAgentData?.platform || navigator.platform || "");
 const macKeys = (s) => s.replace(/\b(?:(?:Ctrl|Shift|Alt)\+)+/g, (m) => (/Alt/.test(m) ? "⌥" : "") + (/Shift/.test(m) ? "⇧" : "") + (/Ctrl/.test(m) ? "⌘" : ""));

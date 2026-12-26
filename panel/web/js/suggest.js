@@ -22,7 +22,7 @@ function renderSuggest() {
 }
 // Click: sent as is. Tab: into the box, to change it before sending.
 function sendSuggestion() { if (!current?.suggestion || $("#text").value) return; $("#text").value = current.suggestion; current.suggestion = null; $("#suggest").hidden = true; sendText(); }
-function useSuggestion() { $("#text").value = current.suggestion; autosize(); histMark(); $("#text").focus(); renderSuggest(); }
+function useSuggestion() { $("#text").value = current.suggestion; autosize(); histMark(); readyToType($("#text")); renderSuggest(); }
 
 let cmdCache = { key: "", list: null }, cmdSel = 0, cmdItems = [];
 async function commandsFor() {

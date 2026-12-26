@@ -40,7 +40,7 @@ $("#panelBtn").onclick = () => setRight(narrow.matches ? !$("#scroller").classLi
 narrow.addEventListener("change", () => { $("#scroller").classList.remove("drawer"); colMax = null; if (narrow.matches) setRight(false); applyCols(); });
 $("#sbClose").onclick = () => setRight(false);
 $("#chatHide").onclick = () => { setCol("panelChat", false); $("#chatBtn").focus(); };
-$("#chatBtn").onclick = () => { setCol("panelChat", true); $("#text").focus(); };
+$("#chatBtn").onclick = () => { setCol("panelChat", true); readyToType($("#text")); };
 for (const b of document.querySelectorAll(".colmax")) b.onclick = () => { colMax = colMax === b.dataset.col ? null : b.dataset.col; applyCols(); };
 
 // Widths: the grip sits on the column's inner edge. Arrows move it, double click goes back to the default width.

@@ -1,3 +1,4 @@
+if (TOUCH) $("#text").rows = 1; // it grows as you write; until then the room is for the conversation
 function autosize() { const t = $("#text"); t.style.height = "auto"; t.style.height = Math.min(260, t.scrollHeight + 2) + "px"; }
 $("#text").addEventListener("input", (e) => { autosize(); saveDraft(); histMark(/^delete/.test(e.inputType) ? "del" : /^insert(Text|CompositionText)?$/.test(e.inputType) ? "type" : ""); });
 $("#text").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendText(); } });

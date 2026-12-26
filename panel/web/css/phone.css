@@ -13,3 +13,32 @@
   .phpair > div { flex: 1 1 200px; display: grid; gap: 8px; font-size: 13px; } .phpair .mono { font-size: 20px; font-weight: 600; letter-spacing: .06em; }
   .phdev { display: flex; align-items: center; gap: 12px; padding: 10px 16px; } .phdev + .phdev { border-top: 1px solid var(--border-muted); }
   .phdev > div { flex: 1; min-width: 0; display: grid; } .phdev small { color: var(--fg-muted); font-size: 12px; }
+
+  /* The conversation on a touch screen: the room is for reading, and the box to write is one line until you use it. */
+  @media (hover: none) and (pointer: coarse) {
+    #text, #newText { font-size: 16px; } /* with less, iOS zooms the page in when you touch it */
+    #text { font-family: inherit; min-height: 0; }
+    #hint { display: none; } /* keys it doesn't have */
+    .editor footer #sendBtn { margin-left: auto; }
+  }
+  @media (hover: none) and (pointer: coarse) and (max-width: 760px) {
+    body[data-page="proyecto"] #text { padding: 10px 14px 4px; }
+    body[data-page="proyecto"] .editor footer { flex-wrap: nowrap; padding: 2px 8px 8px; }
+    .editor footer .chip:not(.clip) { flex: 0 1 auto; }
+    .editor footer .chip:not(.clip) > svg:last-child { display: none; }
+    .editor footer .chip select { width: 100%; min-width: 0; padding-right: 8px; }
+    .editor footer #sendBtn { flex: none; }
+    body[data-page="proyecto"] .composer-inner { gap: 8px; }
+    body[data-page="proyecto"] #log { padding: 12px 0 20px; }
+    body[data-page="proyecto"] .prompt { padding: 10px 12px; }
+    /* In a task the bar on top is only its buttons, without the mascots' walk. */
+    body[data-page="proyecto"] .topbar { padding-top: 6px; padding-bottom: 6px; }
+    body[data-page="proyecto"] #mascots { display: none; }
+    .md pre, .md .codeblk pre { font-size: 13px; }
+    /* Notifications: up in the bar, not floating over the last message. */
+    body[data-page="proyecto"] #inboxBtn { top: 4px; bottom: auto; left: 52px; right: auto; width: 36px; height: 36px; border-color: transparent; background: none; box-shadow: none; }
+  }
+  /* Writing with the keyboard open: what is left of the screen is for the conversation and the box. */
+  @media (hover: none) and (pointer: coarse) and (max-height: 520px) {
+    body[data-page="proyecto"]:has(#text:focus) :is(.topbar, #strip, #inboxBtn) { display: none; }
+  }
