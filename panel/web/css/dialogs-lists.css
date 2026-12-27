@@ -42,6 +42,23 @@
   .ptact:disabled { opacity: .6; cursor: progress; }
   .ptact .oct { width: 14px; height: 14px; }
   .ptempty { display: flex; align-items: center; gap: 8px; color: var(--fg-muted); font-size: 12px; padding: 10px; border: 1px dashed var(--border-muted); border-radius: var(--radius); }
+  /* Scheduled jobs: the same list, with room for what each one does. */
+  #schedDlg { width: min(760px, 96vw); }
+  #schedDlg .dlg > header { display: flex; align-items: center; gap: 12px; }
+  #schedDlg .dlg > header > div { margin-right: auto; min-width: 0; }
+  #schedDlg .main { max-height: min(70vh, 720px); overflow: auto; }
+  #schedRefresh.busy .oct { animation: spin .8s linear infinite; }
+  .scrow { display: grid; -webkit-line-clamp: unset; overflow: visible; grid-template-columns: minmax(0, 1fr); gap: 3px; padding: 10px; border-top: 1px solid var(--border-muted); }
+  .scrow:first-child { border-top: 0; }
+  .scrow .ptsub { grid-column: 1; }
+  .scrow .ptsub > span:not(.mono) { white-space: normal; overflow-wrap: anywhere; }
+  .schead { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .schead .ptname { flex: 1 1 200px; }
+  .schead .btn { flex: none; }
+  .scdesc { font-size: 12px; color: var(--fg); overflow-wrap: anywhere; }
+  .scwhat { margin-top: 4px; padding: 8px 10px; font-size: 12px; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; background: var(--canvas-subtle); border-radius: var(--radius); }
+  .scsys > summary { cursor: pointer; font-size: 12px; font-weight: 600; color: var(--fg-muted); }
+  .scsys > p { margin: 6px 0; font-size: 12px; color: var(--fg-muted); }
   .sb .ext li { display: grid; grid-template-columns: auto 1fr auto; gap: 0 6px; align-items: center; }
   .sb .ext .ename { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .sb .ext .bar { grid-column: 2 / 4; margin: 4px 0 2px; height: 6px; }

@@ -638,5 +638,19 @@
     "no_port": "Los puertos 443, 8443 y 10000 de Tailscale ya se usan para otra cosa.",
     "tailscale_said": "Tailscale ha respondido: {e}",
     "unknown_device": "Ese dispositivo ya no está."
+  },
+  "schedules": {
+    "after_boot": "{t} después de arrancar",
+    "at_boot": "al arrancar",
+    "daily": "cada día",
+    "every": "cada {t}",
+    "every_day_at": "cada día a las {t}",
+    "gone": "Ya no está programado",
+    "hourly": "cada hora",
+    "monthly": "cada mes",
+    "not_explained": "Claude no ha podido explicarlo. Prueba otra vez.",
+    "not_yours": "Es del sistema: no se puede quitar desde aquí",
+    "once": "una sola vez",
+    "weekly": "cada semana"
   }
 }

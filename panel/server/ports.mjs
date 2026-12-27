@@ -76,7 +76,7 @@ async function containers() {
   return [];
 }
 // The project (and task, if the panel has one there) a folder belongs to.
-function ownerOf(dir) {
+export function ownerOf(dir) {
   if (!dir) return { project: "", repo: "", worktree: "" };
   const rel = path.relative(DEV, dir);
   const inDev = rel && !rel.startsWith("..") && !path.isAbsolute(rel);

@@ -14,6 +14,7 @@ import { deleteProject, projectLoss } from "../project-delete.mjs";
 import { invalidateGit, projectsCache, projectsNow, refreshProjects } from "../projects.mjs";
 import { folderFrom, listDirs, setRoot, setupState } from "../setup.mjs";
 import { history, spend } from "../spend.mjs";
+import { explainSchedule, removeSchedule, schedules } from "../schedules.mjs";
 import { signalsSweep } from "../signals.mjs";
 import { ROLES, buildTeams, docRole, myRole, projectTeamsInfo, teamBoard, teamStatus } from "../teams.mjs";
 import { BOOT, restartSelf, runUpdate, stopSelf, update, updateCheck, version, withVersions } from "../update.mjs";
@@ -47,6 +48,10 @@ export const get = {
   async "/api/ports"({ res }) {
     try { return sendJSON(res, 200, await localPorts()); }
     catch (e) { return sendJSON(res, 500, { error: L("panel.cant_read_ports") + short(e.message, 200) }); }
+  },
+  async "/api/schedules"({ res }) {
+    try { return sendJSON(res, 200, await schedules()); }
+    catch (e) { return sendJSON(res, 500, { error: short(e.message, 200) }); }
   },
   async "/api/setup"({ res }) {  return sendJSON(res, 200, await setupState());
   },
@@ -113,6 +118,14 @@ export const post = {
   async "/api/ports/close"({ res, body }) {
     try { return sendJSON(res, 200, await closePort(body)); }
     catch (e) { return sendJSON(res, 409, { error: e.message }); }
+  },
+  async "/api/schedules/explain"({ res, body }) {
+    try { return sendJSON(res, 200, await explainSchedule(body)); }
+    catch (e) { return sendJSON(res, 409, { error: short(e.message, 300) }); }
+  },
+  async "/api/schedules/remove"({ res, body }) {
+    try { return sendJSON(res, 200, await removeSchedule(body)); }
+    catch (e) { return sendJSON(res, 409, { error: short(e.message, 300) }); }
   },
   async "/api/open"({ res, body }) {
     let target;
