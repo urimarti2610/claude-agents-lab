@@ -638,5 +638,19 @@
     "no_port": "Tailscale's ports 443, 8443 and 10000 are already used for something else.",
     "tailscale_said": "Tailscale said: {e}",
     "unknown_device": "That device is no longer there."
+  },
+  "schedules": {
+    "after_boot": "{t} after startup",
+    "at_boot": "at startup",
+    "daily": "every day",
+    "every": "every {t}",
+    "every_day_at": "every day at {t}",
+    "gone": "It is not scheduled any more",
+    "hourly": "every hour",
+    "monthly": "every month",
+    "not_explained": "Claude could not explain it. Try again.",
+    "not_yours": "It belongs to the system: it can't be removed from here",
+    "once": "once",
+    "weekly": "every week"
   }
 }

@@ -24,5 +24,5 @@ test("the logo leaves the project, from a task and from the project's own page",
 
 test("everything that was in the top bar is still there", () => {
   const html = read("html/topbar.html");
-  for (const id of ["homeBtn", "usage", "cmtBtn", "revBtn", "roleSel", "prefsBtn", "spendBtn", "portsBtn", "jiraBtn", "notifBtn", "newBtn"]) assert.equal(html.split(`id="${id}"`).length, 2, id);
+  for (const id of ["homeBtn", "usage", "cmtBtn", "revBtn", "roleSel", "prefsBtn", "spendBtn", "portsBtn", "schedBtn", "jiraBtn", "notifBtn", "newBtn"]) assert.equal(html.split(`id="${id}"`).length, 2, id);
 });
