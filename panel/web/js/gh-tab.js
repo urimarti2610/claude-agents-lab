@@ -54,6 +54,7 @@ function ghState([kind, icon, text]) { return gst(kind, icon, text); }
 // Title, a quiet line and the state, then the actions. `lead`: the checkbox that selects the PR.
 function ghFill(row, key, { lead, title, url, sub, states, own, acts, rest = [] }) {
   row.className = "gh-row" + (row.classList.contains("pick") ? " pick" : ""); row.dataset.key = key;
+  if (url) ghBox(acts, url);
   const head = el("div", "gh-title"), st = el("div", "gh-states"); st.append(...states.map(ghState));
   head.append(...(lead ? [lead] : []), url ? extLink(url, title) : el("b", null, title));
   const line = el("div", "gh-sub"); line.append(...sub.filter(Boolean).map((x) => (typeof x === "string" ? el("span", null, x) : x)));
@@ -87,6 +88,7 @@ function ghPrRow(row, { p, g, project, repo, pick, acts, more, bypass, own, cop,
   const box = ghActs(first, [inMenu(more), inMenu(acts.merge, true), method && [method, true], inMenu(acts.update, true), inMenu(acts.ready, true),
     inMenu(acts.fix), inMenu(acts.answer), [review], copilot && [copilot, true], ghLink(p.url), [close, true]], name);
   for (const b of inline) b.className = "btn" + (b.classList.contains("primary") ? " primary" : "");
+  box.dataset.lock = `gh:${g.repo}${name}`;
   const lead = box.querySelector(".gh-main");
   if (lead) lead.after(...inline); else box.prepend(...inline);
   GithubPr(p, {
@@ -178,7 +180,7 @@ function ghSections(box, { g, project, prBox, issueBox, runBox, secBox, repoBox,
   const at = box.contains(document.activeElement) && document.activeElement.closest("[data-key]")?.dataset.key;
 
   const reviewAll = g.prs.length > 1 && ghButton(L("signals.gh_review_all"), (b) => ghLock(b, L("github.creating_task"), () => bulkClaude("review", bulkCtx.g.prs)));
-  if (reviewAll) reviewAll.className = "linkbtn";
+  if (reviewAll) ghBox(reviewAll, "review-all").className = "linkbtn";
   ghPrBar.hidden = g.prs.length < 4 && !ghPrQ && !ghPrBy;
   out.push(ghSection("prs", "Pull requests", { count: g.prs.length, action: reviewAll, rows: g.prs.length ? prBox : [...prBox.filter((x) => !x.classList.contains("gempty")), ghQuiet(L("github.no_open_prs"))], urgent: g.prs.some((p) => ghPrNeed(p).rank < 4) }));
 

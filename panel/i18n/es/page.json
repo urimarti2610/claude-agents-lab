@@ -606,6 +606,7 @@
     "select_n": "Seleccionar #{n}",
     "sends_unresolved_review_comments_task": "Le pasa los comentarios de revisión sin resolver a la tarea de esa rama (o a una nueva) para que los arregle y haga push",
     "show_changes": "Ver cambios",
+    "still_working": "Aún hay una acción en marcha aquí: espera a que acabe",
     "sure_there_red_checks": "¿Seguro? Hay checks en rojo",
     "sure_unmerged_work": "¿Seguro? Tiene trabajo sin mergear",
     "task": "esta tarea",

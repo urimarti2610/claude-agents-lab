@@ -108,5 +108,5 @@ function ghSecFix({ g, project, repo }) {
   update();
   if (!boxes.length) { picks.hidden = true; acts.hidden = true; }
   box.append(head, sum, picks, list, acts);
-  return box;
+  return ghBox(box, "secfix");
 }

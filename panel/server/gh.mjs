@@ -23,7 +23,9 @@ export const openPrs = (repo) => ghCached("prs:" + repo, 20_000, () => ghJSON(["
   "number,title,headRefName,baseRefName,author,isDraft,url,reviewDecision,mergeStateStatus,autoMergeRequest,statusCheckRollup,additions,deletions,changedFiles,updatedAt"]));
 
 export const REPO_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
-export const ghCache = new Map(); // key -> { t, data }
+// key -> { t, data }. Every change clears it, and what was being read at that moment is not kept: it may be from before.
+let cleared = 0;
+export const ghCache = new (class extends Map { clear() { cleared++; super.clear(); } })();
 
 export function gh(args, { cwd = DEV, timeout = 25_000 } = {}) {
   return new Promise((resolve, reject) => {
@@ -40,8 +42,8 @@ export const ghJSON = async (args, opts) => JSON.parse((await gh(args, opts)) ||
 export async function ghCached(key, ttl, fn) {
   const hit = ghCache.get(key);
   if (hit && Date.now() - hit.t < ttl) return hit.data;
-  const data = await fn();
-  ghCache.set(key, { t: Date.now(), data });
+  const at = cleared, data = await fn();
+  if (at === cleared) ghCache.set(key, { t: Date.now(), data });
   return data;
 }
 

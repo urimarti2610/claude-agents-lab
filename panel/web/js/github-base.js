@@ -56,22 +56,51 @@ function ownerButton(t, fallback, what) {
   own.onclick = () => openLinked(t);
   return own;
 }
-// One GitHub action at a time: while it runs the whole GitHub pane is locked (inert) and the button that
-// started it shows a spinner, so a second click can't start a task or setting change on top of it.
-let ghBusy = false;
-async function ghLock(btn, busyLabel, fn) {
-  if (ghBusy) return;
-  ghBusy = true;
-  const pane = $("#ghPane"), was = [...btn.childNodes];
-  pane.inert = true; pane.classList.add("busy"); pane.setAttribute("aria-busy", "true");
+// GitHub actions run side by side: each one locks only the buttons of what it works on (the PR, the alert, the setting…), the
+// box with that `data-lock`, and the button that started it shows a spinner. A second click can't go on top of it, not even
+// from another place that shows the same PR (their buttons say whose they are in `data-pr`).
+const ghBusy = new Map(); // lock -> { done }: done, it only waits for its list to be drawn again
+const ghLockOf = (btn) => btn.dataset.pr || btn.closest("[data-lock]")?.dataset.lock || "";
+// A box of the GitHub tab that is locked as a whole; the project and repo in sight tell it from the same one of another.
+function ghBox(node, name) { node.dataset.lock = `${ghFor}|${name}`; return node; }
+function ghMark() {
+  for (const box of document.querySelectorAll("[data-lock]")) {
+    const on = ghBusy.has(box.dataset.lock);
+    box.inert = on; if (on) box.setAttribute("aria-busy", "true"); else box.removeAttribute("aria-busy");
+  }
+}
+// `also`: more locks it takes (several PRs at once).
+async function ghLock(btn, busyLabel, fn, also = []) {
+  const locks = [...new Set([ghLockOf(btn), ...also])].filter(Boolean), run = { done: false };
+  if (btn.classList.contains("working")) return;
+  if (locks.some((k) => ghBusy.has(k))) return toast(L("github.still_working"), 4000, "info");
+  const was = [...btn.childNodes];
+  for (const k of locks) ghBusy.set(k, run);
   btn.disabled = true; btn.classList.add("working"); btn.replaceChildren(oct("sync", "spin"), document.createTextNode(busyLabel));
+  ghMark();
   let ok = false;
-  try { ok = (await fn()) !== false; }
+  try { ok = (await fn(run)) !== false; }
   catch (e) { toast(e.message, 8000, "error"); }
   finally {
-    ghBusy = false; pane.inert = false; pane.classList.remove("busy"); pane.removeAttribute("aria-busy");
+    for (const k of locks) ghBusy.delete(k);
     btn.classList.remove("working"); btn.replaceChildren(...was); btn.disabled = ok; // done: stays off until the panel redraws
+    if (ok) btn.closest(".gh-menu")?.removeAttribute("open"); // an open menu is not drawn again
+    ghMark();
   }
+}
+// A list drawn again because one action ended leaves the others as they were: ghBoxes before drawing, ghKeep after. What stays
+// is the box of an action still running, and the one you are in (its menu open, or asking "sure?").
+const ghBoxes = (root) => new Map([...root.querySelectorAll("[data-lock]")].map((b) => [b.dataset.lock, b]));
+function ghStays(box) {
+  const run = ghBusy.get(box.dataset.lock);
+  return run ? !run.done : !!box.querySelector(".gh-menu[open], [data-armed]");
+}
+function ghKeep(root, before) {
+  for (const box of root.querySelectorAll("[data-lock]")) {
+    const old = before.get(box.dataset.lock);
+    if (old && old !== box && ghStays(old)) box.replaceWith(old);
+  }
+  ghMark();
 }
 // "Que lo arregle Claude" from GitHub: like a Jira issue, always its own new task in its own git worktree.
 // `sources`: the keys of the rows it comes from, so they link to it.
@@ -83,15 +112,12 @@ function ghFixTask(project, repo, btn, title, text, sources = []) {
   });
 }
 // A GitHub change (merge, turn on alerts…): same lock, kept until the list is redrawn with the result.
-// Meanwhile ghHold keeps background refreshes from redrawing that list.
-let ghHold = null;
-function ghAction(btn, busyLabel, fn) {
-  return ghLock(btn, busyLabel, async () => {
-    let release;
-    ghHold = { view: ghFor, done: new Promise((r) => { release = r; }) };
-    try { await fn(); } finally { ghHold = null; release(); }
+function ghAction(btn, busyLabel, fn, also) {
+  return ghLock(btn, busyLabel, async (run) => {
+    await fn();
+    run.done = true;
     await refreshGh(true);
-  });
+  }, also);
 }
 // Hard to undo: first click arms (label changes for 5 s), second runs fn. fn returns false to re-arm after a failure.
 function armedButton(label, confirmLabel, fn, cls = "btn sm") {

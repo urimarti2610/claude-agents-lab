@@ -8,6 +8,7 @@ function ghTabState(st) { if (st !== "ready") $("#cntGh").hidden = true; }
 function ghPickRepo(name) { const c = ghChat(); if (!c) return; localStorage.setItem("panelGhRepo:" + c.project, name); refreshGh(); }
 // Resolves once the list on screen is up to date, also when a newer refresh overtakes this one.
 let ghLast = null;
+let ghNew = null; // the "New issue" button and its form, on screen
 async function refreshGh(fresh) {
   let run = ghLast = loadGh(fresh);
   for (await run; run !== ghLast; await run) run = ghLast;
@@ -25,8 +26,6 @@ async function loadGh(fresh) {
   let g;
   try { g = await api(`/api/gh?project=${encodeURIComponent(project)}&repo=${encodeURIComponent(want)}${fresh ? "&fresh=1" : ""}`); }
   catch (e) { g = { error: e.message }; }
-  // An action is running on this list: don't redraw it halfway, the action ends with its own refresh.
-  if (ghHold?.view === key) await ghHold.done;
   if (seq !== ghSeq) return;
   setBusy(ghRefresh, box, false);
   if (!fresh && ghShown === key && ghInUse()) return; // a menu or a half-written issue: the next refresh will do (gh-tab.js)
@@ -48,7 +47,7 @@ async function loadGh(fresh) {
   // Pull requests
   if (prSelFor !== ghFor) { prSel.clear(); prSelFor = ghFor; prPicking = false; }
   for (const n of [...prSel]) if (!g.prs.some((p) => p.number === n)) prSel.delete(n);
-  bulkCtx = { g, project, repo };
+  bulkCtx = { g, project, repo }; ghBox(bulkBox, "bulk");
   const prBox = [];
   if (!g.prs.length) prBox.push(gempty("git-pull-request", L("github.no_open_prs")));
   const multi = g.prs.length > 1; // selecting only makes sense with two or more
@@ -100,12 +99,12 @@ async function loadGh(fresh) {
       merge.onclick = async () => {
         // Two clicks: merging is hard to undo.
         if (!armed) {
-          armed = true; merge.lastChild.textContent = bypass ? L("github.confirm_bypassing_rules") : c.fail ? L("github.sure_there_red_checks") : L("github.confirm_m", { m: MERGE_LABEL[sel.value].toLowerCase() });
+          armed = true; merge.dataset.armed = "1"; merge.lastChild.textContent = bypass ? L("github.confirm_bypassing_rules") : c.fail ? L("github.sure_there_red_checks") : L("github.confirm_m", { m: MERGE_LABEL[sel.value].toLowerCase() });
           merge.classList.replace("primary", "danger"); clearTimeout(armT);
-          armT = setTimeout(() => { armed = false; merge.lastChild.textContent = label; merge.classList.replace("danger", "primary"); }, 5000);
+          armT = setTimeout(() => { armed = false; delete merge.dataset.armed; merge.lastChild.textContent = label; merge.classList.replace("danger", "primary"); }, 5000);
           return;
         }
-        clearTimeout(armT); armed = false; merge.lastChild.textContent = label; merge.classList.replace("danger", "primary");
+        clearTimeout(armT); armed = false; delete merge.dataset.armed; merge.lastChild.textContent = label; merge.classList.replace("danger", "primary");
         return ghAction(merge, L("github.merging"), async () => {
           const r = await api("/api/gh/merge", { project, repo, number: p.number, method: sel.value, deleteBranch: true, admin: bypass, jiraKey: p.jiraKey || "" });
           toast(...mergeSaid(p.number, r));
@@ -211,7 +210,7 @@ async function loadGh(fresh) {
       const lines = deps.map((p) => `- #${p.number} ${p.title} (${p.branch})`).join("\n");
       ghFixTask(project, repo, comb, L("github.combine_n_dependabot_prs", { n: deps.length }), L("github.combine_into_one_pr_n", { n: deps.length, repo: g.repo, lines, br, base }), [ghKey(g, ":dependabot-prs")]);
     };
-    const wrap = el("div", "gbtns"); wrap.style.margin = "6px 0";
+    const wrap = el("div", "gbtns"); wrap.style.margin = "6px 0"; ghBox(wrap, "dependabot-prs");
     const depTask = linkedTask(project, bySource(ghKey(g, ":dependabot-prs")));
     if (!depTask || depTask.archived) wrap.append(comb);
     const depOwn = depTask && ownerButton(depTask, "Dependabot", "Dependabot");
@@ -227,6 +226,8 @@ async function loadGh(fresh) {
   const issueBox = [];
   if (g.issues === null) issueBox.push(gempty("issue-opened", L("github.repo_issues_turned_off")));
   else {
+    // One being written stays through a redraw.
+    const writing = ghShown === key && ghNew && !ghNew.form.hidden && !ghNew.mk.disabled && (ghNew.ti.value.trim() || ghNew.de.value.trim()) && ghNew;
     const add = el("button", "linkbtn", L("github.new_issue")); add.type = "button";
     const form = el("div", "gnew"); form.hidden = true;
     const ti = el("input", "input"); ti.placeholder = L("common.title"); ti.setAttribute("aria-label", L("github.issue_title"));
@@ -247,7 +248,8 @@ async function loadGh(fresh) {
     const fb = el("div", "gbtns"); fb.append(mk, mkGive);
     form.append(ti, de, fb);
     add.onclick = () => { form.hidden = !form.hidden; add.hidden = !form.hidden; if (!form.hidden) ti.focus(); };
-    issueBox.push(add, form);
+    if (!writing) ghNew = { add, form, ti, de, mk };
+    issueBox.push(ghNew.add, ghNew.form);
     if (!g.issues.length) issueBox.push(gempty("issue-opened", L("github.no_open_issues")));
     for (const i of g.issues) {
       const row = el("div", "gpr");
@@ -315,7 +317,7 @@ async function loadGh(fresh) {
   const turnOn = (label, title, busy, fn) => {
     const b = el("button", "btn sm"); b.type = "button"; b.append(oct("shield-check"), document.createTextNode(label)); b.title = title;
     b.onclick = () => ghAction(b, busy, fn);
-    return b;
+    return ghBox(b, "on:" + label);
   };
   // An alert: severity, link and source on top, what it is, then where (left) and the Claude button (right).
   // linked: the task Claude opened for this alert (open or archived): the row links to it; an open one hides the fix button.
@@ -338,7 +340,7 @@ async function loadGh(fresh) {
   secBox.push(secHead("Dependabot", alerts.length));
   const card = el("div", "gcard"); // setup and settings together, alerts below
   if (db.mine) {
-    const box = el("div", "dbsetup");
+    const box = ghBox(el("div", "dbsetup"), "dependabot");
     if (db.installed) box.append(oct("check-circle-fill", "ok"), el("span", null, L("github.dependabot_set_up_platform_template")));
     else if (db.prUrl) { const t = el("span"); t.append(document.createTextNode(L("github.dependabot_setup_pr_open")), extLink(db.prUrl, "#" + db.prUrl.split("/").pop())); box.append(oct("git-pull-request"), t); }
     else if (!db.pnpm) box.append(oct("info"), el("span", "muted", L("github.dependabot_auto_merge_platform_template")));
@@ -448,7 +450,7 @@ async function loadGh(fresh) {
     const relOwn = linkedTask(project, bySource(ghKey(g, ":release")));
     if (relOwn) repoBox.push(ownerButton(relOwn, "Release", "Release"));
     if ((!rel.latest || rel.ahead) && !(relOwn && !relOwn.archived)) {
-      const b = el("div", "gbtns"); b.style.margin = "6px 0";
+      const b = ghBox(el("div", "gbtns"), "release"); b.style.margin = "6px 0";
       const mk = el("button", "btn sm"); mk.type = "button"; mk.append(oct("sparkle-fill"), document.createTextNode(L(rel.latest ? "github.let_claude_prepare_release" : "github.let_claude_prepare_first_release")));
       mk.title = L("github.opens_new_task_proposes_version");
       mk.onclick = () => relTask(mk);
@@ -488,10 +490,12 @@ async function loadGh(fresh) {
     row.append(top, meta, btns);
     repoBox.push(row);
   }
-  const typing = ghPrBar.contains(document.activeElement) && document.activeElement; // a refresh must not take the cursor out of the search
+  // A refresh must not take the cursor out of the search, a half-written issue or a menu.
+  const at = box.contains(document.activeElement) && document.activeElement, before = ghBoxes(box);
   ghSections(box, { g, project, prBox, issueBox, runBox, secBox, repoBox, stale, secFix: ghSecFix({ g, project, repo }) });
   ghShown = key;
-  if (typing) typing.focus();
+  ghKeep(box, before);
+  if (at && at.isConnected) at.focus({ preventScroll: true });
 }
 // PRs: a search (number, title, branch, Jira key) and whose they are. Kept while the page is open; filtering only hides rows,
 // GitHub isn't read again. Selecting several (pr-bulk.js) works on the ones in sight.
