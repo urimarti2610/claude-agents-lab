@@ -6,6 +6,7 @@ import { isAgentEvent } from "../background.mjs";
 import { deliveryBriefing } from "../delivery.mjs";
 import { GUIDE_SKILL, guideBriefing } from "../guide.mjs";
 import { cutTurn, readUuids } from "../queue.mjs";
+import { quickBriefing } from "../quick.mjs";
 import { freshClaude } from "./claude-update.mjs";
 import { agentEnd, agentOf, agentStep, runningNow, settleChat } from "./agents.mjs";
 import { toolPrefs, usageCache } from "./caches.mjs";
@@ -136,7 +137,7 @@ export function startRuntime(chat) {
     });
 
   const shared = sharedDoc(chat.project) ? projectContext.briefing(chat.project, briefSkip(chat.project)) : "";
-  const brief = [repoBriefing(chat), qualityBriefing(chat), langBriefing(chat), deliveryBriefing(chat.delivery), guideOn(chat.project) && guideBriefing(), shared].filter(Boolean).join("\n\n");
+  const brief = [repoBriefing(chat), qualityBriefing(chat), langBriefing(chat), deliveryBriefing(chat.delivery), quickBriefing(chat), guideOn(chat.project) && guideBriefing(), shared].filter(Boolean).join("\n\n");
   const options = {
     cwd: chat.cwd,
     resume: chat.sdkSessionId || undefined,

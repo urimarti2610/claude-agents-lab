@@ -214,6 +214,7 @@ function renderCamino() {
   const landing = !cm.project, tasks = $("#cmTasks");
   tasks.hidden = landing;
   if (!landing) { tasks.style.setProperty("--pj-hue", projectHue(cm.project)); pjTaskRow(tasks, cm.project, "board"); }
+  $("#quick").hidden = !landing || !state.projects.length;
   $("#cmLanding").hidden = !landing; $("#cmHead").hidden = $("#cmNotes").hidden = landing;
   if (landing) { closeTicket(); for (const t of CM_TABS) cmPanel(t).hidden = true; return lnDraw(); }
   const jira = linked.includes(cm.project);
