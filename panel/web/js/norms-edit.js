@@ -1,6 +1,6 @@
 // ---------- each repo's CLAUDE.md in «Contexto y normas»: read it, and change it right there ----------
 // The text comes from GET /api/project-info/instructions (ctx-tab.js keeps it in cxTexts) and goes back with
-// POST /api/project-info/save. VS Code stays one click away, and Claude can write the first one.
+// POST /api/project-info/save. Its default program and the code editor stay one click away, and Claude can write the first one.
 const nmEdits = new Map(); // "project\nrepo" -> its editor, kept through every redraw (what is written, the cursor)
 const nmShown = new Set(); // the same keys: shown whole
 const nmReading = new Set(); // the same keys: being read
@@ -27,11 +27,11 @@ function nmFile(project, f, many) {
       acts.lastChild.setAttribute("aria-expanded", String(shown));
     }
     if (!bad || bad === "unreadable") acts.append(nmBtn("edit:" + k, "pencil", L(f.exists ? "norms.edit" : "norms.write"), () => nmStart(project, f.repo || "", f.exists), f.exists ? "btn sm" : "btn sm primary"));
-    if (f.exists && bad !== "outside") acts.append(nmBtn("code:" + k, "link-external", L("ctx.open_editor"), async (b) => {
-      b.disabled = true;
-      try { await api("/api/project-info/open", { project, repo: f.repo || "" }); toast(L("common.opening_vs_code"), 2500, "info"); } catch (e) { toast(e.message, 6000, "error"); }
-      b.disabled = false;
-    }));
+    if (f.exists && bad !== "outside") {
+      const open = (inEditor) => async (b) => { b.disabled = true; await openFileSaying("/api/project-info/open", { project, repo: f.repo || "" }, inEditor); b.disabled = false; };
+      const ed = editorButton("btn sm", 0, open(true)); ed.dataset.f = "editor:" + k;
+      acts.append(nmBtn("code:" + k, "link-external", L("common.open"), open(false)), ed);
+    }
     if (!f.exists) acts.append(nmBtn("claude:" + k, "sparkle-fill", L("norms.claude_writes"), async (b) => {
       b.disabled = true;
       if (!(await startIn(project, L("ctx.create_prompt"), { repo: f.repo || "", title: L("ctx.create_title", { p: f.repo || project }) }))) b.disabled = false;

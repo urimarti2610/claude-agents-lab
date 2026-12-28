@@ -450,7 +450,6 @@
     "asks_permission_x": "Pide permiso: {x}",
     "attached_files": "Archivos adjuntos:",
     "cant_find_f": "No encuentro {f}",
-    "cant_find_vs_code_code": "No encuentro VS Code (el comando `code`). Instálalo o pon su ruta en CLAUDE_PANEL_EDITOR.",
     "choosing_model": "Eligiendo modelo",
     "claude_already_getting_queued_messages": "Claude ya está recibiendo los mensajes en cola.",
     "claude_already_read_if_dont": "Claude ya lo ha leído. Si no quieres que siga con ello, pulsa Parar.",
@@ -495,7 +494,11 @@
     "too_much_text_once": "Demasiado texto de golpe",
     "undone_n_files_back_before": "Deshecho: {n} archivos como estaban antes de «{m}» (+{a} −{d})",
     "wait_claude_finish_stop_before": "Espera a que Claude termine (o páralo) antes de deshacer",
-    "writing": "Escribiendo"
+    "writing": "Escribiendo",
+    "no_default_program": "No se ha podido abrir {f} con su programa predeterminado. Mira si tiene uno en los ajustes del sistema.",
+    "no_editor_chosen": "No hay ningún programa elegido para ver código. Elígelo en Preferencias → General.",
+    "editor_gone": "No encuentro {p}. Elige otro programa en Preferencias → General.",
+    "editor_failed": "No se ha podido abrir {p}."
   },
   "task_settings": {
     "applies_once_finishes_what_doing": "se aplica cuando termine lo que está haciendo",

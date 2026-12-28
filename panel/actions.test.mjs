@@ -28,6 +28,7 @@ const BEFORE = `
 /api/chats/*/mode
 /api/chats/*/model
 /api/chats/*/model-offer
+/api/chats/*/open-file
 /api/chats/*/qa-result
 /api/chats/*/quality
 /api/chats/*/quality*
@@ -48,7 +49,6 @@ const BEFORE = `
 /api/chats/*/terminal
 /api/chats/*/unarchive
 /api/chats/*/unsend
-/api/chats/*/vscode
 /api/commands
 /api/context
 /api/context/file

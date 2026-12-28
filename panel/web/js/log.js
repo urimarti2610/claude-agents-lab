@@ -13,10 +13,10 @@ function toolRow(e) {
   t.append(head);
   const fpath = FILE_TOOLS.has(e.name) && e.arg && !e.arg.includes("\n") ? e.arg : "";
   if (fpath) {
-    const vs = el("button", "vsc"); vs.type = "button"; vs.title = L("common.open_vs_code"); vs.setAttribute("aria-label", L("chat.open_f_vs_code", { f: fpath.split("/").pop() }));
-    vs.append(oct("link-external"));
-    vs.onclick = () => openInVSCode(fpath, 0);
-    t.classList.add("hasvsc"); t.append(vs);
+    const f = fpath.split("/").pop(), go = el("button", "openf"); go.type = "button"; go.title = L("common.open_default_program"); go.setAttribute("aria-label", L("chat.open_f", { f }));
+    go.append(oct("link-external"));
+    go.onclick = () => openTaskFile(fpath, 0, false);
+    t.classList.add("hasopen"); t.append(editorButton("openf", 0, () => openTaskFile(fpath, 0, true)), go);
   }
   const isOpen = expanded.has(e.id);
   const body = el("div");

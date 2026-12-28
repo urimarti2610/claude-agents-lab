@@ -67,13 +67,21 @@
     background: var(--canvas); border: 0; font: 12px/20px var(--mono); color: var(--fg); text-align: left; cursor: pointer; }
   .tool > .head:hover { background: var(--row-hover); }
   .tool > .head b { font-weight: 600; }
-  .tool.hasvsc { position: relative; } .tool.hasvsc > .head { padding-right: 40px; }
-  .tool > .vsc { position: absolute; top: 3px; right: 8px; display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--fg-muted); cursor: pointer; opacity: .45; }
-  .tool > .vsc:hover, .tool > .vsc:focus-visible { opacity: 1; color: var(--accent); background: var(--row-hover); }
+  .in-editor { display: none !important; } .has-editor .in-editor { display: inline-grid !important; place-items: center; }
+  .tool.hasopen { position: relative; } .tool.hasopen > .head { padding-right: 40px; } .has-editor .tool.hasopen > .head { padding-right: 68px; }
+  .tool > .openf { position: absolute; top: 3px; right: 8px; display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--fg-muted); cursor: pointer; opacity: .45; }
+  .tool > .openf.in-editor { right: 36px; }
+  .tool > .openf:hover, .tool > .openf:focus-visible { opacity: 1; color: var(--accent); background: var(--row-hover); }
+  /* A file's name in a reply: the code editor's button shows on top of it, touching it so the pointer can get there. */
+  .filebox { position: relative; }
+  .filebox > .over { position: absolute; left: 0; top: 1px; transform: translateY(-100%); z-index: 3; width: 28px; height: 24px; padding: 0; border: 1px solid var(--border); border-radius: 6px;
+    background: var(--canvas); color: var(--fg-muted); box-shadow: 0 1px 3px rgb(0 0 0 / .2); cursor: pointer; opacity: 0; pointer-events: none; }
+  .filebox:hover > .over, .filebox:focus-within > .over { opacity: 1; pointer-events: auto; }
+  .filebox > .over:hover, .filebox > .over:focus-visible { color: var(--accent); background: var(--canvas-subtle); }
   .fileref { all: unset; cursor: pointer; color: var(--accent); border-radius: 4px; overflow-wrap: anywhere; }
   .fileref:hover { text-decoration: underline; } .fileref:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-  .fileref .vsc-ic { width: .8em; height: .8em; margin-left: .25em; vertical-align: -.05em; opacity: .55; }
-  .fileref:hover .vsc-ic { opacity: 1; }
+  .fileref .open-ic { width: .8em; height: .8em; margin-left: .25em; vertical-align: -.05em; opacity: .55; }
+  .fileref:hover .open-ic { opacity: 1; }
   .md .fileref.incode code { color: inherit; }
   .tool > .head .arg { color: var(--fg-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tool > .head time { color: var(--fg-muted); }

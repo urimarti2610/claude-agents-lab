@@ -4,6 +4,7 @@ import os from "node:os";
 import { runningNow } from "../agents.mjs";
 import { chats, chromeOn, purgeOldArchived, runtime, summary } from "../chats.mjs";
 import { DEV, ROOT_FROM_ENV, panelConfig, saveConfig, tilde } from "../config.mjs";
+import { editorNow, programs, setEditor } from "../editors.mjs";
 import { chatGit } from "../git-state.mjs";
 import { sendJSON } from "../http.mjs";
 import { L, LANGS } from "../i18n.mjs";
@@ -36,7 +37,7 @@ export const get = {
     // Archived tasks opened from the right panel, so its rows can still link to them.
     const archivedLinks = [...chats.values()].filter((c) => c.archived && (c.sources?.length || ticketOf(c)))
       .map((c) => ({ id: c.id, title: c.title, project: c.project, repo: c.repo || "", updated: c.updated, archived: true, sources: c.sources || [], jiraKey: ticketOf(c), qa: c.qa || "", qaKind: c.qaKind || "", delivery: c.delivery }));
-    return sendJSON(res, 200, { chats: list, projects: projs, spendToday: spend[today()] || 0, spendTotal: total, chromeDefault: chromeOn({}), archivedCount, archivedLinks, jiraSite: jiraConfig()?.site || "", jiraLinks, root: tilde(DEV), rootLocked: ROOT_FROM_ENV, onboarded: !!panelConfig.onboarded, publishLang: panelConfig.publishLang || {}, qualityAutoPr: panelConfig.qualityAutoPr || {}, role: myRole(), roleSet: ROLES.has(panelConfig.role), docRole: docRole(), projectTeams: projectTeamsInfo(), suggestNearLimit: panelConfig.suggestNearLimit === true, deptReview: reviewMode(panelConfig.deptReview), deptReviews: deptReviews(projs.map((p) => p.name)), archiveDays: panelConfig.archiveDays ?? 30, team: teamStatus(), teamBoard: teamBoard(), sharedDocs: sharedDocs(), started: BOOT, version, updatePending: update.pending ? { commits: update.pending.commits } : null });
+    return sendJSON(res, 200, { chats: list, projects: projs, spendToday: spend[today()] || 0, spendTotal: total, chromeDefault: chromeOn({}), archivedCount, archivedLinks, jiraSite: jiraConfig()?.site || "", jiraLinks, root: tilde(DEV), rootLocked: ROOT_FROM_ENV, onboarded: !!panelConfig.onboarded, publishLang: panelConfig.publishLang || {}, qualityAutoPr: panelConfig.qualityAutoPr || {}, role: myRole(), roleSet: ROLES.has(panelConfig.role), docRole: docRole(), projectTeams: projectTeamsInfo(), suggestNearLimit: panelConfig.suggestNearLimit === true, deptReview: reviewMode(panelConfig.deptReview), deptReviews: deptReviews(projs.map((p) => p.name)), archiveDays: panelConfig.archiveDays ?? 30, codeEditor: editorNow(), team: teamStatus(), teamBoard: teamBoard(), sharedDocs: sharedDocs(), started: BOOT, version, updatePending: update.pending ? { commits: update.pending.commits } : null });
   },
   async "/api/usage"({ res }) {
     try {
@@ -48,6 +49,9 @@ export const get = {
   async "/api/ports"({ res }) {
     try { return sendJSON(res, 200, await localPorts()); }
     catch (e) { return sendJSON(res, 500, { error: L("panel.cant_read_ports") + short(e.message, 200) }); }
+  },
+  // The programs installed here, to choose the code editor from (Preferences → General).
+  async "/api/editors"({ res }) {  return sendJSON(res, 200, { programs: programs() });
   },
   async "/api/schedules"({ res }) {
     try { return sendJSON(res, 200, await schedules()); }
@@ -133,6 +137,11 @@ export const post = {
     if (!["http:", "https:"].includes(target.protocol)) return sendJSON(res, 400, { error: L("panel.i_only_open_web_links") });
     spawn(process.platform === "darwin" ? "open" : "xdg-open", [target.href], { detached: true, stdio: "ignore" }).on("error", () => {}).unref();
     return sendJSON(res, 200, { ok: true });
+  },
+  // The program that shows code: one of /api/editors by its id, or "" for none.
+  async "/api/editor"({ res, body }) {
+    if (typeof body.id !== "string" || !setEditor(body.id)) return sendJSON(res, 400, { error: L("panel.invalid_value") });
+    return sendJSON(res, 200, { ok: true, codeEditor: editorNow() });
   },
   // Days an archived task is kept before it is deleted by itself (0: never). Preferences → Proyectos.
   async "/api/archive-days"({ res, body }) {

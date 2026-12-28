@@ -1,5 +1,5 @@
   /* Preferences → Phone, and what a phone doesn't show: it belongs to the computer (server/phone.mjs refuses it anyway). */
-  .onphone :is(#consoleBtn, #termBtn, #ptPhone, #pRootBtn, #pSetup, #pUpd) { display: none !important; }
+  .onphone :is(#consoleBtn, #termBtn, #ptPhone, #pRootBtn, #pEditorRow, .in-editor, #pSetup, #pUpd) { display: none !important; }
   #pPhone { display: grid; gap: 16px; }
   .phbox { padding: 14px 16px; display: grid; gap: 10px; }
   .phbox p, .phbox ol { margin: 0; font-size: 13px; } .phbox ol { padding-left: 20px; display: grid; gap: 6px; }

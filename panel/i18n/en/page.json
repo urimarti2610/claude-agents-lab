@@ -62,7 +62,6 @@
     "not_sent": "Not sent",
     "not_sent_text_back_message": "Not sent. The text is back in the message box.",
     "one_new_task_per_project": "One new task per project is created with the text written in its message box. Nothing is sent: you review it and send it yourself.",
-    "open_f_vs_code": "Open {f} in VS Code",
     "open_pr": "Open the PR",
     "opening_terminal": "Opening terminal…",
     "opens_preferences_where_can_keep": "Opens Preferences, where you can keep them on near the limit",
@@ -95,7 +94,8 @@
     "uploading": "uploading…",
     "wait_files_finish_uploading": "Wait for the files to finish uploading",
     "write_below_what_want_claude": "Write below what you want Claude to do in this project.",
-    "you": "You"
+    "you": "You",
+    "open_f": "Open {f}"
   },
   "common": {
     "1_uncommitted_change": "1 uncommitted change",
@@ -198,8 +198,6 @@
     "open": "Open",
     "open_k_jira": "Open {k} in Jira",
     "open_ports": "Open ports",
-    "open_vs_code": "Open in VS Code",
-    "opening_vs_code": "Opening in VS Code…",
     "output": "Output",
     "p_done": "{p} is done",
     "p_no_jira_project_yet": "{p} has no Jira project yet.",
@@ -258,7 +256,11 @@
     "workspace_repo": "Workspace repo",
     "x_created": "{x} created",
     "x_turned_off_p": "{x} turned off in {p}",
-    "yours": "yours"
+    "yours": "yours",
+    "open_default_program": "Open with the default program",
+    "open_in_p": "Open in {p}",
+    "opening_in_p": "Opening in {p}…",
+    "opening_file": "Opening…"
   },
   "context": {
     "already_all_repos_p_instead": "You already have all its repos in {p}. Instead of creating another folder, you can link the document to that project.",
@@ -1046,7 +1048,12 @@
     "delete_folder": "Delete folder",
     "remove_link": "Remove link",
     "p_deleted": "{p} deleted",
-    "lost_env_l": "files with keys that git ignores: {l}"
+    "lost_env_l": "files with keys that git ignores: {l}",
+    "code_editor": "Program to view code",
+    "code_editor_hint": "Files open with their default program. If you choose one here, each file also gets an icon to open it there.",
+    "code_editors": "Code and text editors",
+    "other_programs": "Other programs",
+    "p_not_installed": "{p} (no longer installed)"
   },
   "project_tab": {
     "blocked": "Blocked by",
@@ -1878,7 +1885,6 @@
     "lines": "{n} lines",
     "read_whole": "Read it all",
     "fold": "Fold",
-    "open_editor": "Open in VS Code",
     "file_outside": "{f} links to a file outside the repo, so it isn't read.",
     "file_too_big": "{f} is too big to show here. Open it in the editor.",
     "file_unreadable": "Couldn't read {f}.",

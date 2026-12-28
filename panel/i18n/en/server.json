@@ -450,7 +450,6 @@
     "asks_permission_x": "Asks for permission: {x}",
     "attached_files": "Attached files:",
     "cant_find_f": "Can't find {f}",
-    "cant_find_vs_code_code": "Can't find VS Code (the `code` command). Install it or put its path in CLAUDE_PANEL_EDITOR.",
     "choosing_model": "Choosing the model",
     "claude_already_getting_queued_messages": "Claude is already getting the queued messages.",
     "claude_already_read_if_dont": "Claude has already read it. If you don't want it to go on with it, press Stop.",
@@ -495,7 +494,11 @@
     "too_much_text_once": "Too much text at once",
     "undone_n_files_back_before": "Undone: {n} files back to before “{m}” (+{a} −{d})",
     "wait_claude_finish_stop_before": "Wait for Claude to finish (or stop it) before undoing",
-    "writing": "Writing"
+    "writing": "Writing",
+    "no_default_program": "Couldn't open {f} with its default program. Check that it has one in the system settings.",
+    "no_editor_chosen": "No program is chosen to view code. Choose one in Preferences → General.",
+    "editor_gone": "Can't find {p}. Choose another program in Preferences → General.",
+    "editor_failed": "Couldn't open {p}."
   },
   "task_settings": {
     "applies_once_finishes_what_doing": "applies once it finishes what it is doing",

@@ -1,11 +1,10 @@
 // What Claude knows of a project: instructions, repos, documents, skills and checks.
-import { spawn } from "node:child_process";
+import { openFile } from "../editors.mjs";
 import { sendJSON } from "../http.mjs";
 import { L } from "../i18n.mjs";
 import { instructionsFile, instructionsOf, projectInfo, saveInstructions } from "../project-info.mjs";
 import { myRole } from "../teams.mjs";
 import { projectTarget } from "../projects.mjs";
-import { vscodeBin } from "../system.mjs";
 import { short } from "../util.mjs";
 
 // Only a project (and a repo) the panel knows: anything else throws before a file is looked at.
@@ -37,14 +36,12 @@ export const post = {
     if (r.error) return sendJSON(res, r.error === "big" ? 413 : 409, { error: r.error });
     return sendJSON(res, 200, r);
   },
-  // Opens a repo's CLAUDE.md in VS Code. Only the project and the repo come from the page, never a path.
+  // Opens a repo's CLAUDE.md with its default program or, with `editor`, in the chosen code editor. Only the project and the repo come from the page, never a path.
   async "/api/project-info/open"({ res, body }) {
     let f;
     try { f = instructionsFile(...known(body.project, body.repo)); } catch (e) { return sendJSON(res, 400, { error: short(e.message, 300) }); }
     if (!f) return sendJSON(res, 404, { error: L("task.cant_find_f", { f: "CLAUDE.md" }) });
-    const bin = vscodeBin();
-    if (!bin) return sendJSON(res, 409, { error: L("task.cant_find_vs_code_code") });
-    spawn(bin, [f.dir, "-g", f.file], { detached: true, stdio: "ignore" }).on("error", () => {}).unref();
+    try { await openFile({ file: f.file, folder: f.dir }, body.editor === true); } catch (e) { return sendJSON(res, 409, { error: e.message }); }
     return sendJSON(res, 200, { ok: true });
   },
 };

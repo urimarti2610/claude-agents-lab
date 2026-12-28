@@ -62,7 +62,6 @@
     "not_sent": "No enviado",
     "not_sent_text_back_message": "No se ha enviado. El texto está otra vez en el cuadro de mensaje.",
     "one_new_task_per_project": "Se crea una tarea nueva por proyecto con el texto escrito en su caja de mensaje. No se envía nada: lo revisas y lo mandas tú.",
-    "open_f_vs_code": "Abrir {f} en VS Code",
     "open_pr": "Abrir la PR",
     "opening_terminal": "Abriendo terminal…",
     "opens_preferences_where_can_keep": "Abre Preferencias, donde puedes mantenerlas cerca del límite",
@@ -95,7 +94,8 @@
     "uploading": "subiendo…",
     "wait_files_finish_uploading": "Espera a que acaben de subirse los archivos",
     "write_below_what_want_claude": "Escribe abajo qué quieres que haga Claude en este proyecto.",
-    "you": "Tú"
+    "you": "Tú",
+    "open_f": "Abrir {f}"
   },
   "common": {
     "1_uncommitted_change": "1 cambio sin commit",
@@ -198,8 +198,6 @@
     "open": "Abierto",
     "open_k_jira": "Abrir {k} en Jira",
     "open_ports": "Puertos abiertos",
-    "open_vs_code": "Abrir en VS Code",
-    "opening_vs_code": "Abriendo en VS Code…",
     "output": "Salida",
     "p_done": "{p} ha terminado",
     "p_no_jira_project_yet": "{p} aún no tiene un proyecto de Jira.",
@@ -258,7 +256,11 @@
     "workspace_repo": "Repo del workspace",
     "x_created": "{x} creada",
     "x_turned_off_p": "{x} desactivado en {p}",
-    "yours": "tuyo"
+    "yours": "tuyo",
+    "open_default_program": "Abrir con el programa predeterminado",
+    "open_in_p": "Abrir en {p}",
+    "opening_in_p": "Abriendo en {p}…",
+    "opening_file": "Abriendo…"
   },
   "context": {
     "already_all_repos_p_instead": "Ya tienes todos sus repos en {p}. En vez de crear otra carpeta, puedes vincular el documento a ese proyecto.",
@@ -1046,7 +1048,12 @@
     "delete_folder": "Eliminar carpeta",
     "remove_link": "Quitar enlace",
     "p_deleted": "{p} eliminado",
-    "lost_env_l": "archivos con claves que git ignora: {l}"
+    "lost_env_l": "archivos con claves que git ignora: {l}",
+    "code_editor": "Programa para ver código",
+    "code_editor_hint": "Los archivos se abren con su programa predeterminado. Si eliges uno aquí, cada archivo tiene además un icono para abrirlo en él.",
+    "code_editors": "Editores de código y texto",
+    "other_programs": "Otros programas",
+    "p_not_installed": "{p} (ya no está instalado)"
   },
   "project_tab": {
     "blocked": "Bloqueada por",
@@ -1878,7 +1885,6 @@
     "lines": "{n} líneas",
     "read_whole": "Leerlo entero",
     "fold": "Plegar",
-    "open_editor": "Abrir en VS Code",
     "file_outside": "{f} es un enlace a un archivo de fuera del repo, y no se lee.",
     "file_too_big": "{f} es demasiado grande para enseñarlo aquí. Ábrelo en el editor.",
     "file_unreadable": "No se ha podido leer {f}.",

@@ -1,4 +1,4 @@
-// POST /api/chats/:id/<action>, its folder: git, terminal, VS Code, quality, QA result.
+// POST /api/chats/:id/<action>, its folder: git, terminal, opening a file, quality, QA result.
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -8,6 +8,7 @@ import { runtime, save, summary, touch } from "../chats.mjs";
 import { DEV, tilde } from "../config.mjs";
 import { qaResult, qaTask } from "../delivery-flow.mjs";
 import { askDept, runReview } from "../dept-review.mjs";
+import { openFile } from "../editors.mjs";
 import { broadcast } from "../events.mjs";
 import { chatGit, gitAction } from "../git-state.mjs";
 import { git } from "../git.mjs";
@@ -16,13 +17,12 @@ import { L } from "../i18n.mjs";
 import { invalidateGit, projectTarget, projects } from "../projects.mjs";
 import { qualityAction } from "../quality-actions.mjs";
 import { qualityDir, repoDir } from "../quality-state.mjs";
-import { vscodeBin } from "../system.mjs";
 import { terms } from "../terminal.mjs";
 import { short } from "../util.mjs";
 
 export const actions = {
-  // A file the chat talks about, opened in VS Code (in the window of the folder or copy it is in).
-  async vscode({ res, body, chat }) {
+  // A file the chat talks about, opened with its default program or, with `editor`, in the code editor chosen in Preferences.
+  async "open-file"({ res, body, chat }) {
     const raw = String(body.file || "").trim();
     if (!raw || raw.length > 1000 || raw.includes("\0")) return sendJSON(res, 400, { error: L("task.invalid_file") });
     const line = Math.max(0, Math.min(1e7, parseInt(body.line, 10) || 0));
@@ -31,12 +31,8 @@ export const actions = {
     const dirs = [...new Set([qualityDir(chat), chat.cwd, ...(chat.work?.copies || []), ...(ws?.workspace && chat.cwd === ws.path ? ws.repos.map((r) => r.path) : [])])].filter((d) => fs.existsSync(d));
     const found = await findFile(raw.replace(/^~(?=\/|$)/, os.homedir()), dirs, chat.touched || []), abs = found.abs;
     if (!abs) return sendJSON(res, 404, { error: found.many ? L("task.there_several_f_l", { f: raw, l: found.many.slice(0, 4).map((f) => path.relative(dirs.find((d) => f.startsWith(d + path.sep)), f)).join(", ") + (found.many.length > 4 ? "…" : "") }) : L("task.cant_find_f", { f: raw }) });
-    const st = fs.statSync(abs), home = dirs.filter((d) => abs === d || abs.startsWith(d + path.sep)).sort((a, b) => b.length - a.length)[0];
-    const bin = vscodeBin();
-    if (!bin) return sendJSON(res, 409, { error: L("task.cant_find_vs_code_code") });
-    const target = st.isFile() && line ? `${abs}:${line}` : abs;
-    const args = home && abs !== home ? [home, "-g", target] : st.isFile() ? ["-g", target] : [abs];
-    spawn(bin, args, { detached: true, stdio: "ignore" }).on("error", () => {}).unref();
+    const folder = dirs.filter((d) => abs === d || abs.startsWith(d + path.sep)).sort((a, b) => b.length - a.length)[0];
+    try { await openFile({ file: abs, line, folder }, body.editor === true); } catch (e) { return sendJSON(res, 409, { error: e.message }); }
     return sendJSON(res, 200, { ok: true });
   },
   // A QA task's verdict, from its two buttons: the ticket goes where the team document says.
