@@ -1,0 +1,28 @@
+  /* talking instead of writing (voice.js): the microphone beside Send and, while it listens, a bar over the box; classes start with .vc- */
+  .vc-btn { flex: none; margin-left: 4px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  .vc-btn[hidden] { display: none; }
+  .vc-btn .oct { pointer-events: none; }
+  .vc-on .vc-btn .oct { color: #fff; }
+  .qk-box { position: relative; }
+  .qk-box .vc-btn { margin-left: 0; min-height: 32px; }
+  .vc-on { min-height: 92px; }
+  .editor.vc-on { display: flex; flex-direction: column; justify-content: flex-end; }
+  .vc-on .vc-btn.btn, .vc-on .vc-btn.btn:hover { position: relative; z-index: 3; color: #fff; background: var(--danger); border-color: transparent; transform: scale(1.25); transform-origin: right bottom; transition: transform .12s; }
+  .vc-on.vc-free .vc-btn.btn { background: var(--primary); transform: none; }
+  .vc-bar { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; gap: 4px; padding: 8px 12px; border-radius: inherit; background: var(--canvas); }
+  .qk-box .vc-bar { border: 1px solid var(--border); border-radius: var(--radius); }
+  .vc-text { flex: 1; min-height: 0; overflow: hidden; overflow-wrap: anywhere; font-size: 14px; line-height: 1.45; }
+  .vc-row { display: flex; align-items: center; gap: 8px; min-height: 28px; padding-right: 56px; font-size: 13px; color: var(--fg-muted); }
+  .vc-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--danger); animation: vc-blink 1.2s ease-in-out infinite; }
+  .vc-hint { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .vc-bar.held .vc-drop { display: none; }
+  @keyframes vc-blink { 50% { opacity: .25; } }
+  @media (prefers-reduced-motion: reduce) { .vc-dot { animation: none; } .vc-on .vc-btn { transition: none; } }
+  /* On a phone there is one button: the microphone with the box empty, Send once there is something to send. */
+  @media (hover: none) and (pointer: coarse) {
+    .vc-btn { min-width: 44px; min-height: 40px; }
+    .editor footer .vc-btn { margin-left: auto; }
+    .vc-drop { min-width: 40px; min-height: 40px; }
+    .editor.vc-has:has(#text:placeholder-shown):has(#attach[hidden]) #sendBtn, .qk-box.vc-has:has(#qkText:placeholder-shown) #qkSend { display: none; }
+    :is(.editor:not(:has(#text:placeholder-shown):has(#attach[hidden])), .qk-box:not(:has(#qkText:placeholder-shown))):not(.vc-on) .vc-btn { display: none; }
+  }

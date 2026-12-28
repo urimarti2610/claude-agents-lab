@@ -2308,6 +2308,21 @@
     "no_connection": "Sin conexión con el ordenador",
     "still_there": "No se ha podido deshacer. Abre la tarea para pararla."
   },
+  "voice": {
+    "hold": "Mantén pulsado para hablar, o toca para hablar sin manos",
+    "slide": "‹ Desliza para cancelar",
+    "cancel": "Descartar lo dicho",
+    "starting": "Activando el micrófono…",
+    "listening": "Te escucho…",
+    "finishing": "Terminando…",
+    "nothing": "No se ha oído nada",
+    "kept": "Lo que has dicho queda en el borrador de la otra tarea",
+    "who_listens": "Tu navegador pasa la voz a texto. Chrome la envía a Google para hacerlo. El panel no recibe ni guarda el audio.",
+    "not_allowed": "El navegador no deja usar el micrófono. Dale permiso en los ajustes de esta página.",
+    "no_mic": "No se encuentra ningún micrófono",
+    "no_network": "No se ha podido pasar la voz a texto: sin conexión con el servicio del navegador",
+    "failed": "Este navegador no ha podido pasar la voz a texto"
+  },
   "landing": {
     "others": "Otros proyectos",
     "title": "Elige un proyecto",
