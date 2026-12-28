@@ -13,10 +13,14 @@ const foldKinds = new Set(JSON.parse(localStorage.getItem("panelFoldKinds") || '
 if (!localStorage.getItem("panelFoldQualSeen")) { foldKinds.add("qual"); localStorage.setItem("panelFoldKinds", JSON.stringify([...foldKinds])); localStorage.setItem("panelFoldQualSeen", "1"); }
 const qualOutOpen = new Map(); // "chat:standard:state" → open, for quality outputs the person toggled
 const foldedByDefault = (name) => !!name && FOLD_KINDS.some(([k, , m]) => foldKinds.has(k) && m(name));
+// What you fold or unfold by hand wins over Plegado, also when the row is drawn again (a subagent at work, a result that arrives).
+const foldedByHand = new Set(); // entry ids; the ones unfolded by hand are in "expanded"
+function foldRow(id, folded) { if (folded) { foldedByHand.add(id); expanded.delete(id); } else { foldedByHand.delete(id); expanded.add(id); } }
+const rowFolded = (e, big) => foldedByHand.has(e.id) || ((big || foldedByDefault(e.name)) && !expanded.has(e.id));
 function renderFoldOpts() {
-  $("#foldOpts").replaceChildren(...FOLD_KINDS.map(([k, label]) => {
+  $("#foldOpts").replaceChildren(...FOLD_KINDS.map(([k, label, m]) => {
     const l = el("label"); const cb = el("input"); cb.type = "checkbox"; cb.checked = foldKinds.has(k);
-    cb.onchange = () => { cb.checked ? foldKinds.add(k) : foldKinds.delete(k); localStorage.setItem("panelFoldKinds", JSON.stringify([...foldKinds])); if (current) { renderLog(false); if (k === "qual") renderQuality(current); } };
+    cb.onchange = () => { cb.checked ? foldKinds.add(k) : foldKinds.delete(k); localStorage.setItem("panelFoldKinds", JSON.stringify([...foldKinds])); if (current) { for (const e of current.log) if (e.name && m(e.name)) { foldedByHand.delete(e.id); expanded.delete(e.id); } renderLog(false); if (k === "qual") renderQuality(current); } };
     l.append(cb, document.createTextNode(label)); return l;
   }));
 }
