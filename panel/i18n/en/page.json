@@ -2308,6 +2308,21 @@
     "no_connection": "No connection to the computer",
     "still_there": "Could not undo it. Open the task to stop it."
   },
+  "voice": {
+    "hold": "Hold to talk, or tap to talk hands-free",
+    "slide": "‹ Slide to cancel",
+    "cancel": "Discard what you said",
+    "starting": "Turning the microphone on…",
+    "listening": "Listening…",
+    "finishing": "Finishing…",
+    "nothing": "Nothing was heard",
+    "kept": "What you said is in the other task's draft",
+    "who_listens": "Your browser turns your voice into text. Chrome sends it to Google to do so. The panel never gets or keeps the audio.",
+    "not_allowed": "The browser doesn't allow the microphone. Allow it in this page's settings.",
+    "no_mic": "No microphone was found",
+    "no_network": "Your voice couldn't be turned into text: no connection to the browser's service",
+    "failed": "This browser couldn't turn your voice into text"
+  },
   "landing": {
     "others": "Other projects",
     "title": "Choose a project",
