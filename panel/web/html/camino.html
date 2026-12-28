@@ -2,6 +2,16 @@
   <div class="cm-page">
     <nav id="cmStrip" class="cm-strip" aria-label="{{pages.projects}}" hidden></nav>
     <div id="cmTasks" hidden></div>
+    <section id="quick" class="qk" aria-labelledby="qkH" hidden>
+      <form id="qkForm">
+        <label id="qkH" for="qkText">{{quick.title}}</label>
+        <div class="qk-box">
+          <textarea id="qkText" class="input" rows="2" maxlength="20000" enterkeyhint="send" placeholder="{{quick.placeholder}}"></textarea>
+          <button type="submit" class="btn primary" id="qkSend" disabled>{{main.send}}</button>
+        </div>
+      </form>
+      <ul id="qkList" aria-live="polite" aria-label="{{quick.sent_list}}"></ul>
+    </section>
     <section id="cmLanding" class="ln-page" aria-labelledby="lnTitle" hidden></section>
     <header class="cm-head" id="cmHead" data-nofocus>
       <div class="cm-top">

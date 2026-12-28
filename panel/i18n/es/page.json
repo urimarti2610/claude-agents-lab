@@ -2291,6 +2291,23 @@
     "from_x": "{x}: {e}",
     "jira_off": "Conecta Jira para ver también los comentarios de tus tickets."
   },
+  "quick": {
+    "title": "¿Qué quieres hacer?",
+    "placeholder": "Di qué y en qué proyecto. Puedes enviar varios seguidos.",
+    "sent_list": "Mensajes enviados",
+    "sending": "Buscando el proyecto…",
+    "new_in": "Tarea nueva en {p}",
+    "follow": "Enviado a «{t}», en {p}",
+    "which": "¿En qué proyecto?",
+    "continue_t": "Seguir con «{t}»",
+    "another": "Otro proyecto…",
+    "retry": "Reintentar",
+    "discard": "Descartar el mensaje",
+    "hide": "Quitar de la lista",
+    "undoing": "Deshaciendo…",
+    "no_connection": "Sin conexión con el ordenador",
+    "still_there": "No se ha podido deshacer. Abre la tarea para pararla."
+  },
   "landing": {
     "others": "Otros proyectos",
     "title": "Elige un proyecto",

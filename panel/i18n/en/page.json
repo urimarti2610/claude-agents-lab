@@ -2291,6 +2291,23 @@
     "from_x": "{x}: {e}",
     "jira_off": "Connect Jira to also see the comments on your tickets."
   },
+  "quick": {
+    "title": "What do you want to do?",
+    "placeholder": "Say what, and in which project. You can send several in a row.",
+    "sent_list": "Sent messages",
+    "sending": "Finding the project…",
+    "new_in": "New task in {p}",
+    "follow": "Sent to “{t}”, in {p}",
+    "which": "In which project?",
+    "continue_t": "Go on with “{t}”",
+    "another": "Another project…",
+    "retry": "Try again",
+    "discard": "Discard the message",
+    "hide": "Remove from the list",
+    "undoing": "Undoing…",
+    "no_connection": "No connection to the computer",
+    "still_there": "Could not undo it. Open the task to stop it."
+  },
   "landing": {
     "others": "Other projects",
     "title": "Choose a project",
