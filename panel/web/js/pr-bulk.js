@@ -30,7 +30,7 @@ function bulkButton(label, icon, fn, { danger, confirm } = {}) {
 // A tab with nothing to show: icon and one line, centered.
 function gempty(icon, text) { const d = el("div", "gempty"); d.append(oct(icon), el("span", null, text)); return d; }
 function renderBulk() {
-  if (!bulkCtx) return;
+  if (!bulkCtx || ghBusy.get(bulkBox.dataset.lock)?.done === false) return; // at work: drawn again when it ends
   const { g } = bulkCtx;
   const sel = g.prs.filter((p) => prSel.has(p.number));
   bulkBox.replaceChildren();
@@ -92,7 +92,7 @@ function bulkDirect(action, sel, btn) {
     const verb = L({ merge: "github_bulk.merged", close: "github_bulk.closed", "update-branch": "github_bulk.updated" }[action]);
     toast([ok.length && `${verb}: ${ok.join(", ")}`, bad.length && L("github_bulk.failed_x", { x: bad.join(" · ") })].filter(Boolean).join(" — "), bad.length ? 12_000 : 6000, bad.length ? (ok.length ? "warning" : "error") : "success");
     if (action === "merge") jiraChanged();
-  });
+  }, sel.map((p) => ghKey(g, "#" + p.number)));
 }
 // A new task that works through the selected PRs; you follow it in its own chat.
 async function bulkClaude(kind, sel) {

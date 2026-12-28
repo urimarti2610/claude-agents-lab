@@ -5,25 +5,26 @@ function taskPrData(c, fresh) {
   const urls = (c.delivery?.prs || []).map((p) => p.url).filter(Boolean).join(",");
   let m = tpMem.get(c.id);
   if (!m || m.urls !== urls) tpMem.set(c.id, (m = { urls, t: 0 }));
+  if (m.busy && fresh) m.again = true; // another PR's action ended meanwhile: what is on its way is already old
   if (!urls || m.busy || (!fresh && Date.now() - m.t < 60_000)) return m;
-  m.busy = true;
+  m.busy = true; m.again = false;
   m.p = api(`/api/gh/prs?project=${encodeURIComponent(c.project)}&urls=${encodeURIComponent(urls)}${fresh ? "&fresh=1" : ""}`)
     .then((r) => { m.data = r; }, (e) => { m.data = { error: e.message }; })
-    .finally(() => { m.busy = false; m.t = Date.now(); if (current?.id === c.id) renderTaskPrs(current, true); });
+    .finally(() => { m.busy = false; m.t = Date.now(); if (m.again) return taskPrData(c, true).p; if (current?.id === c.id) renderTaskPrs(current, true); });
   return m;
 }
-// Drawn again only when its data changes (or `force`), never with one of its menus open or an action running.
+// Drawn again only when its data changes (or `force`); the buttons of a PR at work or with its menu open stay as they are.
 function renderTaskPrs(c, force) {
   const box = $("#sbPrsBox"), list = $("#sbPrs"), mine = c?.delivery?.prs || [];
   box.hidden = !c?.id || !mine.length || state.role === "pm";
   if (box.hidden) { list.replaceChildren(); list.dataset.sig = ""; return; }
   const m = taskPrData(c), sig = `${c.id}|${m.urls}|${m.t}`;
   if (!force && list.dataset.sig === sig) return;
-  if (list.querySelector(".gh-menu[open], .working")) return;
   list.dataset.sig = sig;
   const r = m.data;
   if (!r) return list.replaceChildren(el("p", "gh-quiet", L("ticket.prs_loading")));
   const got = new Map((r.prs || []).map((p) => [p.url, p]));
+  const before = ghBoxes(list), at = list.contains(document.activeElement) && document.activeElement;
   const ctx = { project: c.project, jiraKey: jiraKeyOf(c), scope: "task:", refresh: () => { taskPrData(c, true); refreshCamino(true); } };
   list.replaceChildren(...(r.error ? [el("p", "gh-quiet", L("ticket.prs_error", { e: r.error }))] : []), ...mine.map((d) => {
     // What GitHub did not answer for: what the task knows (its link, title and state).
@@ -31,6 +32,8 @@ function renderTaskPrs(c, force) {
     const g = got.get(d.url), p = !g ? { ...known, error: "no data" } : g.error ? { ...g, ...known, error: g.error } : { ...g, title: g.title || d.title };
     return GithubPr(p, { acts: p.state === "OPEN" && p.gh && ghPrActs(ctx, p) });
   }));
+  ghKeep(list, before);
+  if (at && at.isConnected) at.focus({ preventScroll: true });
 }
 // Its ⟳: GitHub asked again now (not the minute-old copy), spinning until the answer is drawn.
 $("#sbPrsRefresh").onclick = async (ev) => {

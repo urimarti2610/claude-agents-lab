@@ -606,6 +606,7 @@
     "select_n": "Select #{n}",
     "sends_unresolved_review_comments_task": "Sends the unresolved review comments to the task on that branch (or a new one) to fix and push",
     "show_changes": "Show changes",
+    "still_working": "An action is still running here: wait for it to finish",
     "sure_there_red_checks": "Sure? There are red checks",
     "sure_unmerged_work": "Sure? It has unmerged work",
     "task": "this task",

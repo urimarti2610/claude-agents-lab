@@ -136,11 +136,13 @@ function openActs(pr) {
         const r = run?.call(b, e);
         if (b.dataset.armed) return; // asks "sure?": the next click does it
         if (r?.then) await r.catch(() => {});
-        if (b.isConnected) $("#actsDlg").close();
+        if (b.isConnected && !box.querySelector(".working, [data-armed]")) $("#actsDlg").close(); // not under another one
       };
     }
+    const on = rows.find((b) => b.dataset.pr)?.dataset.pr; if (on) g.dataset.lock = on; // a PR's: busy, only its group waits
     g.append(h, ...rows); return g;
   }));
+  ghMark();
   q.value = ""; actsFilter();
   if (!$("#actsDlg").open) $("#actsDlg").showModal();
   readyToType(q);

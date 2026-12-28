@@ -145,6 +145,9 @@ function ghPrActs(ctx, p) {
   }
   const { fix, menu } = ghPrClaude(ctx, p, k);
   acts.append(...[fix, extLink(p.url + "/files", L("ticket.pr_review"), "btn sm"), menu].filter(Boolean));
+  // Its lock (ghLock), on each button too: a ticket shows them loose.
+  acts.dataset.lock = `gh:${p.repo}#${p.number}`;
+  for (const b of acts.querySelectorAll("button")) b.dataset.pr = acts.dataset.lock;
   return acts;
 }
 // The task working on its branch in this project, if there is one: the comments go to it instead of a new one.
