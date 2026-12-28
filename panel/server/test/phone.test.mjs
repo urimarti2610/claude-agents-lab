@@ -86,8 +86,8 @@ test("a paired phone uses the panel, but not what belongs to the computer", asyn
   assert.equal((await post(at + "/rename", { title: "Desde el móvil" }, phone)).status, 200);
   assert.equal((await post(at + "/rename", { title: "x" }, { ...phone, origin: "https://evil.com" })).status, 403);
   assert.equal((await post(at + "/rename", { title: "x" }, { ...phone, origin: `http://127.0.0.1:${PORT}` })).status, 403, "the Origin has to be the phone's address");
-  for (const p of [at + "/term", "/api/dirs", "/api/phone", `/api//chats/${chat.id}/term/`]) assert.equal((await get(p, phone)).status, 403, p);
-  for (const p of [at + "/term/input", at + "/terminal", at + "/vscode", at + "/quality/save", at + "/quality/trust", "/api/projects/quality/save", "/api/stop", "/api/restart", "/api/update", "/api/open", "/api/setup/root",
+  for (const p of [at + "/term", "/api/dirs", "/api/editors", "/api/phone", `/api//chats/${chat.id}/term/`]) assert.equal((await get(p, phone)).status, 403, p);
+  for (const p of [at + "/term/input", at + "/terminal", at + "/open-file", "/api/editor", at + "/quality/save", at + "/quality/trust", "/api/projects/quality/save", "/api/stop", "/api/restart", "/api/update", "/api/open", "/api/setup/root",
     "/api/projects/delete", "/api/tools", "/api/mcp/global", "/api/jira/config", "/api//jira/config/", "/api/figma/config", "/api/phone/code", "/api/phone/on"]) assert.equal((await post(p, {}, phone)).status, 403, p);
 });
 

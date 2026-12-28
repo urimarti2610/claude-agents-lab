@@ -84,11 +84,11 @@ export const phoneNow = () => {
 // ---------- what stays on the computer ----------
 // The console, what opens a window there, what stops the panel, and settings that run programs or hold tokens.
 // It is not a wall around Claude: from the phone you talk to it and answer its permission requests like at the desk.
-const ONLY_HERE = new Set(["GET /api/dirs", ...["open", "project-info/open", "stop", "restart", "update", "setup/root", "ports/close", "schedules/remove", "projects/delete",
+const ONLY_HERE = new Set(["GET /api/dirs", "GET /api/editors", ...["open", "editor", "project-info/open", "stop", "restart", "update", "setup/root", "ports/close", "schedules/remove", "projects/delete",
   "tools", "mcp/global", "jira/config", "jira/disconnect", "figma/config", "figma/disconnect", "projects/quality/save", "projects/quality/trust"].map((p) => "POST /api/" + p)]);
 export function onlyHere(method, parts) {
   const [, area, , action, what] = parts;
   if (parts[0] !== "api") return false;
   if (area === "phone" || ONLY_HERE.has(`${method} /${parts.join("/")}`)) return true;
-  return area === "chats" && (["term", "terminal", "vscode"].includes(action) || (action === "quality" && ["save", "trust"].includes(what)));
+  return area === "chats" && (["term", "terminal", "open-file"].includes(action) || (action === "quality" && ["save", "trust"].includes(what)));
 }

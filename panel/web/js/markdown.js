@@ -4,7 +4,7 @@ const SAFE_URL = /^(https?:\/\/|mailto:)/i;
 function linkOrText(href, text) {
   return SAFE_URL.test(href) ? extLink(href, text, "mdlink") : document.createTextNode(text);
 }
-// File paths in a reply ("panel/server.mjs:554", `index.html`, `~/x/y.md#L12`) open in VS Code.
+// File paths in a reply ("panel/server.mjs:554", `index.html`, `~/x/y.md#L12`) open on the computer (open-file.js).
 const FILE_EXT = /\.(?:md|mdx|js|mjs|cjs|ts|mts|cts|tsx|jsx|json|jsonc|html?|css|scss|sass|less|py|pyi|sh|bash|zsh|fish|ya?ml|toml|go|rs|java|kt|kts|swift|rb|php|c|h|cc|cpp|hpp|cs|m|mm|txt|lock|env|sql|vue|svelte|astro|xml|ini|cfg|conf|gradle|ipynb|csv|tsv|svg|webmanifest|dart|lua|r|pl|ex|exs|erl|tf|hcl|proto|graphql|gql|prisma|gitignore|dockerignore|npmrc|nvmrc|editorconfig|log|patch|diff|plist|properties)$/i;
 const FILE_NAMES = /^(?:Makefile|Dockerfile|Containerfile|LICENSE|Gemfile|Procfile|Justfile|Rakefile|Brewfile|Vagrantfile)$/;
 const FILE_RE = /^((?:~|\.{1,2})?\/?(?:[\w.@+-]+\/)*[\w.@+-]+)(?::(\d+)(?:-\d+)?(?::\d+)?|#L(\d+)(?:-L?\d+)?)?$/;
@@ -14,17 +14,13 @@ function fileRef(s) {
   const base = m[1].split("/").pop();
   return FILE_EXT.test(base) || FILE_NAMES.test(base) ? { file: m[1], line: +(m[2] || m[3] || 0) } : null;
 }
-function openInVSCode(file, line) {
-  const id = current?.id;
-  if (!id) return;
-  api(`/api/chats/${id}/vscode`, { file, line }).then(() => toast(L("common.opening_vs_code"), 2500, "info"), (e) => toast(e.message, 6000, "error"));
-}
 function fileLink(text, ref, asCode) {
   const b = el("button", "fileref" + (asCode ? " incode" : "")); b.type = "button";
-  b.title = L("common.open_vs_code") + (ref.line ? " · " + L("common.line_n", { n: ref.line }) : "");
-  b.append(asCode ? el("code", null, text) : document.createTextNode(text), oct("link-external", "vsc-ic"));
-  b.onclick = (ev) => { ev.stopPropagation(); openInVSCode(ref.file, ref.line); };
-  return b;
+  b.title = L("common.open_default_program");
+  b.append(asCode ? el("code", null, text) : document.createTextNode(text), oct("link-external", "open-ic"));
+  b.onclick = (ev) => { ev.stopPropagation(); openTaskFile(ref.file, ref.line, false); };
+  const box = el("span", "filebox"); box.append(b, editorButton("over", ref.line, () => openTaskFile(ref.file, ref.line, true)));
+  return box;
 }
 function inline(p, text) {
   // Bare paths need a folder ("src/a.js"); a lone "Node.js" in a sentence is not a file.

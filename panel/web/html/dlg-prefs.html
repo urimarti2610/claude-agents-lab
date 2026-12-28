@@ -18,6 +18,8 @@
           <div class="pcard">
             <div class="prow"><div class="plbl"><label for="pLang">{{preferences.language}}</label></div>
               <div class="pctl"><select id="pLang" class="input"></select></div></div>
+            <div class="prow" id="pEditorRow"><div class="plbl"><label for="pEditor">{{preferences.code_editor}}</label><small>{{preferences.code_editor_hint}}</small></div>
+              <div class="pctl"><select id="pEditor" class="input"></select></div></div>
             <div class="prow full"><div class="plbl"><b>{{common.projects_folder}}</b><small>{{common.every_folder_inside_project}}</small></div>
               <div class="rootrow"><span data-oct="file-directory"></span><span class="mono" id="pRoot"></span>
                 <button class="linkbtn" type="button" id="pRootBtn">{{preferences.change}}</button></div>

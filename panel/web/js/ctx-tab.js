@@ -129,12 +129,12 @@ function cxFileText(project, repo) {
   else { const t = el("div", "cx-scroll"); t.tabIndex = 0; t.setAttribute("role", "region"); t.setAttribute("aria-label", r.file || "CLAUDE.md"); t.append(renderMarkdown(r.text)); box.append(t); }
   return box;
 }
-const cxEdit = (project, repo) => cxLink(L("ctx.open_editor"), "edit:" + repo, async (b) => {
-  b.disabled = true;
-  try { await api("/api/project-info/open", { project, repo }); toast(L("common.opening_vs_code"), 2500, "info"); }
-  catch (e) { toast(e.message, 6000, "error"); }
-  b.disabled = false;
-});
+function cxEdit(project, repo) {
+  const open = (inEditor) => async (b) => { b.disabled = true; await openFileSaying("/api/project-info/open", { project, repo }, inEditor); b.disabled = false; };
+  const box = el("span", "cx-open"), ed = editorButton("cx-link", 0, open(true)); ed.dataset.f = "editor:" + repo;
+  box.append(cxLink(L("common.open"), "edit:" + repo, open(false)), ed);
+  return box;
+}
 const cxCreate = (project, repo, label = L("ctx.create_claude")) => cxButton(label, "create:" + repo, async (b) => {
   b.disabled = true;
   if (!(await startIn(project, L("ctx.create_prompt"), { repo, title: L("ctx.create_title", { p: repo || project }) }))) b.disabled = false;

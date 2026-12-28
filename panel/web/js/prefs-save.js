@@ -21,6 +21,7 @@ $("#pSave").onclick = async () => {
   await saveSuggest();
   await saveDeptReview();
   await saveArchiveDays();
+  await saveEditor();
   await saveProjLang();
   await saveProjQualityPr();
   await saveProjDoc();

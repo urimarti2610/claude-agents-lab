@@ -22,7 +22,7 @@ function keepLive(list, now, since) {
 }
 async function refreshState() {
   const since = performance.now(), s = await api("/api/state");
-  s.chats = keepLive(s.chats, state.chats || [], since); state = s; state.ready = true; applyRoot(); applyRole(); applyPages(); renderSide(); }
+  s.chats = keepLive(s.chats, state.chats || [], since); state = s; state.ready = true; applyEditor(); applyRoot(); applyRole(); applyPages(); renderSide(); }
 
 const handed = (c) => JSON.stringify([c?.delivery?.prs?.map((p) => p.url + p.state), c?.delivery?.ticket?.status]);
 const es = new EventSource("/api/events");
