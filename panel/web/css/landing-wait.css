@@ -1,0 +1,41 @@
+  /* the start page's «Te espera»: one box, one row per thing that waits for you (landing-wait.js); security is the last (landing-security.css) */
+  .ln-wait { margin-bottom: 36px; }
+  .ln-wait h2 { display: flex; width: fit-content; align-items: center; gap: 8px; margin: 0; font-size: 16px; font-weight: 600; line-height: 24px; border-radius: 4px; }
+  .ln-wait h2:focus { outline: none; } .ln-wait h2:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .ln-wait h2 .counter { min-width: 26px; }
+  .ln-wait-list { margin: 8px 0 0; padding: 0; list-style: none; border: 1px solid color-mix(in srgb, var(--attention) 45%, var(--border)); border-radius: 10px; background: var(--canvas); }
+  .ln-wait-list > li + li { border-top: 1px solid var(--border-muted); }
+  .ln-w { font: inherit; color: inherit; text-align: left; width: 100%; min-width: 0; height: 64px; padding: 0 16px; border: 0; border-radius: 9px; background: none;
+    display: grid; grid-template-columns: 16px 20px 168px minmax(0, 1fr) auto; gap: 0 12px; align-items: center; transition: background-color .15s ease-out; }
+  button.ln-w, .ln-w-more { cursor: pointer; }
+  button.ln-w:hover, .ln-w-more:hover { background: var(--row-hover); }
+  .ln-w:focus-visible, .ln-w-more:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .ln-w-attention { color: var(--attention); } .ln-w-success { color: var(--success); } .ln-w-danger { color: var(--danger); } .ln-w-muted { color: var(--fg-muted); }
+  .ln-w-p { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ln-w-txt { display: grid; min-width: 0; line-height: 21px; }
+  .ln-w-txt > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ln-w-txt b { font-weight: 500; }
+  .ln-w-txt small { font-size: 13px; color: var(--fg-muted); }
+  .ln-w-in { display: none; }
+  .ln-w-go { display: inline-flex; align-items: center; gap: 8px; color: var(--accent); font-weight: 500; white-space: nowrap; } .ln-w-go .oct { color: var(--fg-muted); }
+  .ln-w:hover .ln-w-go > span { text-decoration: underline; text-underline-offset: 3px; }
+  .ln-w-more { font: inherit; font-weight: 500; color: var(--accent); text-align: left; display: block; width: 100%; height: 44px; padding: 0 16px 0 76px; border: 0; background: none; }
+  /* nothing waits: a line, without a box */
+  .ln-calm { display: flex; align-items: center; gap: 8px; min-height: 44px; min-width: 0; } .ln-calm > .oct { flex: none; color: var(--fg-muted); }
+  .ln-calm h2 { flex: none; font-size: 14px; }
+  .ln-calm-txt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg-muted); font-variant-numeric: tabular-nums; }
+  .ln-calm > .btn { flex: none; }
+  .ln-calm-more { font: inherit; color: var(--accent); flex: none; display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 0 4px; border: 0; border-radius: 6px; background: none; cursor: pointer; }
+  .ln-calm-more:hover { text-decoration: underline; text-underline-offset: 3px; } .ln-calm-more:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }
+  .ln-calm + .lns-fold { border: 1px solid var(--border); border-radius: 10px; padding-left: 16px; }
+  @media (max-width: 640px) {
+    .ln-wait { margin-bottom: 32px; }
+    .ln-w { grid-template-columns: 16px 20px minmax(0, 1fr) auto; gap: 0 10px; padding: 0 12px; }
+    .ln-w-p, .ln-w-go > span { display: none; }
+    .ln-w .ln-w-txt small { display: flex; gap: 6px; } .ln-w-in { display: block; flex: none; max-width: 42%; color: var(--fg); }
+    .ln-w-txt small > span { overflow: hidden; text-overflow: ellipsis; }
+    .ln-w-more { padding-left: 68px; } .ln-calm-more, .ln-calm > .btn { min-height: 44px; }
+    .ln-calm + .lns-fold { padding-left: 12px; }
+    /* what is wrong is read whole, under the line */
+    .ln-calm.long { flex-wrap: wrap; } .ln-calm.long > .ln-calm-txt { order: 1; flex: 1 1 100%; padding: 0 0 8px 24px; white-space: normal; }
+  }
+  @media (prefers-reduced-motion: reduce) { .ln-w { transition: none; } }

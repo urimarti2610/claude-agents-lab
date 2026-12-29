@@ -2,24 +2,9 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
+import { Node } from "../testing/nodes.mjs";
 
 const web = (f) => fs.readFileSync(new URL("../../web/js/" + f, import.meta.url), "utf8"), KEY = "panelLandingView";
-
-// Just enough of a page for lnDraw: what it draws is kept as a tree of plain nodes.
-class Node {
-  constructor(tag, cls = "", text) { Object.assign(this, { tag, className: cls || "", kids: [], attrs: {}, dataset: {}, style: { setProperty() {} }, classList: { toggle() {} } }); if (text != null) this.append(text); }
-  append(...x) { for (const k of x) { if (k instanceof Node) { k.remove(); k.parent = this; } this.kids.push(k); } }
-  prepend(x) { this.kids.unshift(x); }
-  replaceChildren(...x) { for (const k of [...this.kids]) k.remove?.(); this.kids = []; this.append(...x); }
-  insertBefore(x, at) { x.remove(); x.parent = this; this.kids.splice(at ? this.kids.indexOf(at) : this.kids.length, 0, x); }
-  remove() { if (this.parent) this.parent.kids.splice(this.parent.kids.indexOf(this), 1); this.parent = null; }
-  setAttribute(k, v) { this.attrs[k] = v; } getAttribute(k) { return this.attrs[k] ?? null; }
-  get children() { return this.kids.filter((k) => k instanceof Node); } get childNodes() { return this.kids; } get firstChild() { return this.kids[0] || null; } get lastChild() { return this.kids.at(-1) || null; }
-  get textContent() { return this.kids.map((k) => k.textContent ?? k).join(""); }
-  get isConnected() { return this.id === "cmLanding" || !!this.parent?.isConnected; }
-  all() { return this.children.flatMap((k) => [k, ...k.all()]); }
-  querySelector() { return null; } contains() { return false; } matches() { return false; } addEventListener() {}
-}
 
 const team = (state, pending = 0) => ({ state, pending, team: {}, devs: 1, jobs: [], sprint: null });
 // The start page with these teams and this choice saved. `web` has a task and `docs` nothing going on.
@@ -31,11 +16,11 @@ function page({ crews = {}, saved } = {}) {
     state: { projects: [{ name: "web" }, { name: "docs" }], chats: [{ id: "a", project: "web", title: "Pay", status: "idle" }], crews, jiraLinks: {}, archivedCount: 0, role: "solo" },
     el, L: (k) => k, oct: (n) => el("svg", n), pjButton: button, tdButton: (cls, text = "") => button("", cls, [text]), pjIcon: () => el("i"), statusIcon: () => el("svg"), autoMenu() {},
     pjDraw: (b, sig, make) => b.replaceChildren(...make()), byName: (a, b) => a.localeCompare(b), ghFold: (s) => s.toLowerCase(), projectHue: () => 1, ago: () => "", noEmoji: String, statusText: () => "", jiraKeyOf: () => null,
-    JIRA_IN_TITLE: /x^/, cmLinked: () => [], cm: { data: new Map(), errors: new Map() }, cmCount: (one, n) => n, signalItems: () => [], lnSecurity: () => null, openSetup() {}, coDraw: () => [], goCamino() {}, goPage() {}, goProject() {},
+    JIRA_IN_TITLE: /x^/, cmLinked: () => [], cm: { data: new Map(), errors: new Map() }, cmCount: (one, n) => n, signalItems: () => [], lnSecurity: () => null, lnSec: { open: false }, openSetup() {}, coDraw: () => [], goCamino() {}, goPage() {}, goProject() {}, CSS: { escape: String },
   };
   // The drawing of each room (crew-office) and its order box (crew-orders) have their own tests: here, only that there is a room.
   env.tdTasks = (p) => env.state.chats.filter((c) => c.project === p);
-  const lnDraw = new Function(...Object.keys(env), `${web("landing-offices.js")}\n${web("landing.js")}\nloRoom = (name) => [el("b", "room", name)];\nreturn lnDraw;`)(...Object.values(env));
+  const lnDraw = new Function(...Object.keys(env), `${web("landing-offices.js")}\n${web("landing.js")}\n${web("landing-wait.js")}\nloRoom = (name) => [el("b", "room", name)];\nreturn lnDraw;`)(...Object.values(env));
   lnDraw();
   const has = (cls) => box.all().filter((n) => n.className.split(" ").includes(cls));
   return { box, store, has, state: env.state, draw: lnDraw, view: () => has("lo-switch")[0]?.children.find((b) => b.attrs["aria-pressed"] === "true").dataset.k,

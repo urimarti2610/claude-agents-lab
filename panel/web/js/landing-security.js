@@ -1,5 +1,5 @@
-// ---------- the start page's security card: every open alert of every project, and one button to fix them all ----------
-// The server reads and groups them (server/security.mjs); the tasks are the ones of GitHub → Security (gh-secfix.js), one per repo. Classes start with .lns-
+// ---------- the start page's security: every open alert of every project, and one button to fix them all ----------
+// The server reads and groups them (server/security.mjs); the tasks are the ones of GitHub → Security (gh-secfix.js), one per repo. It is the last row of «Te espera», which draws it (landing-wait.js). Classes start with .lns-
 const lnSec = { at: 0, busy: false, data: null, error: "", armed: "", doing: "", open: false }; // armed: what a second click does; doing: what is going on now
 const LNS_FRESH = 300_000, SEV_RANK = { critical: 4, high: 3, medium: 2, low: 1 };
 async function lnSecLoad() {
@@ -67,66 +67,59 @@ function lnsTurnOn(repos) {
     await lnSecLoad();
   });
 }
-// The project's GitHub tab, on Security.
-function lnsSee(r) {
-  ghSub = "sec"; localStorage.setItem("panelGhSub", "sec");
-  if (r.repoName) localStorage.setItem("panelGhRepo:" + r.project, r.repoName);
-  pjRemember(r.project, { chat: "", ticket: "", tab: "github" }); lnOpen(r.project);
-}
 function lnsButton(k, cls, icon, text, fn, busy) {
-  const b = tdButton(cls, text); b.dataset.k = "sec:" + k; b.onclick = fn; b.disabled = !!lnSec.doing;
+  const b = tdButton(cls, text); b.dataset.k = "sec:" + k; b.onclick = fn;
+  if (lnSec.doing) b.setAttribute("aria-disabled", "true"); // not `disabled`: it would lose the focus. lnsAsk and lnsDo do nothing meanwhile
   if (busy) b.prepend(oct("sync", "spin")); else if (icon) b.prepend(oct(icon));
   return b;
 }
 function lnsRow(r) {
-  const row = el("div", "lns-row"), sev = GH_SEV[r.groups[0].severity] || GH_SEV.low, left = lnsLeft(r), task = r.groups.map((g) => secFixTask(r.project, g)).find(Boolean);
-  const see = tdButton("lns-repo"); see.dataset.k = "sec:see:" + r.repo; see.onclick = () => lnsSee(r);
+  const row = el("div", "lns-repo-row"), sev = GH_SEV[r.groups[0].severity] || GH_SEV.low, left = lnsLeft(r), task = r.groups.map((g) => secFixTask(r.project, g)).find(Boolean);
+  const see = tdButton("lns-repo"); see.dataset.k = "sec:see:" + r.repo; see.onclick = () => lnGitHub(r.project, "sec", r.repoName);
   see.append(pjIcon(r.project), el("b", null, lnsName(r)), gst(sev[0], "alert", L(sev[1])), el("span", "muted", secFixCount(lnsAlerts(r.groups))));
   see.title = L("landing_security.see_aria", { r: lnsName(r) });
   row.append(see);
-  if (task) row.append(ownerButton(task, lnsName(r), lnsName(r)));
+  if (task) { const own = ownerButton(task, lnsName(r), lnsName(r)); own.dataset.k = "sec:task:" + r.repo; row.append(own); }
   if (left.length) {
     const fix = lnsButton("fix:" + r.repo, "btn sm", "sparkle-fill", L("landing_security.fix_one"), () => lnsFix("fix:" + r.repo, [r]), lnSec.doing === "fix:" + r.repo);
     fix.setAttribute("aria-label", L("landing_security.fix_one_aria", { r: lnsName(r) })); row.append(fix);
   }
   return row;
 }
-// The card, or null when there is no GitHub to speak of. dataset.sig: what it shows, for lnDraw to know if it changed.
+// What there is to say and do, or null when there is no GitHub to speak of. title and sub: in a line; acts: its buttons; fold: each repo and what is not watched;
+// total: open alerts; todo: repos with alerts nobody is fixing; failed: it could not be read; sig: what doesn't show in the text.
 function lnSecurity() {
   if (state.role === "pm" || !state.projects.length) return null;
   if (!lnSec.busy && Date.now() - lnSec.at > LNS_FRESH) void lnSecLoad();
   const { repos = [], failed = [] } = lnSec.data || {};
   if (lnSec.data && !repos.length && !failed.length && !lnSec.error) return null;
-  const box = el("section", "lns"), head = el("div", "lns-head"), say = el("div", "lns-say"), h = el("h2", null, L("landing_security.title")), acts = el("div", "lns-acts");
-  h.id = "lnsH"; box.setAttribute("aria-labelledby", h.id); h.prepend(oct("shield-check"));
-  const notes = [], note = (text, ...more) => { const p = el("div", "lns-note"); p.append(el("span", null, text), ...more); notes.push(p); };
+  const acts = [], fold = [], note = (text, ...more) => { const p = el("div", "lns-note"); p.append(el("span", null, text), ...more); fold.push(p); };
   const bad = repos.filter((r) => r.groups.length).sort((a, b) => SEV_RANK[b.groups[0].severity] - SEV_RANK[a.groups[0].severity] || lnsAlerts(b.groups) - lnsAlerts(a.groups));
-  const total = bad.reduce((n, r) => n + lnsAlerts(r.groups), 0);
-  let text;
-  if (!lnSec.data) text = lnSec.error ? L("landing_security.error") : L("landing_security.reading");
-  else if (!total) text = repos.length ? L("landing_security.fine") : L("landing_security.error");
+  const total = bad.reduce((n, r) => n + lnsAlerts(r.groups), 0), todo = bad.filter((r) => lnsLeft(r).length), broken = !!lnSec.error || (!!lnSec.data && !repos.length);
+  let title, sub = "";
+  if (!lnSec.data && !lnSec.error) title = L("landing_security.reading");
+  else if (!repos.length) title = L("landing_security.error");
+  else if (!total) { const n = repos.filter((r) => !r.unread).length; title = L("landing_security.fine"); sub = lnsN("landing_security.read_one", "landing_security.read_n", n); }
   else {
     const of = (s) => bad.flatMap((r) => r.groups).flatMap((g) => g.alerts).filter((a) => a.severity === s).length, c = of("critical"), hi = of("high");
-    text = [total === 1 ? L("landing_security.one_alert_in") : lnsN("landing_security.n_alerts_one", "landing_security.n_alerts_in", bad.length, { n: total, r: bad.length }), c && lnsN("landing_security.one_critical", "landing_security.n_critical", c), hi && lnsN("landing_security.one_high", "landing_security.n_high", hi)].filter(Boolean).join(" · ");
+    title = total === 1 ? L("landing_security.one_alert_in") : lnsN("landing_security.n_alerts_one", "landing_security.n_alerts_in", bad.length, { n: total, r: bad.length });
+    sub = [!todo.length && L("landing_security.all_going"), c && lnsN("landing_security.one_critical", "landing_security.n_critical", c), hi && lnsN("landing_security.one_high", "landing_security.n_high", hi)].filter(Boolean).join(" · ");
   }
-  say.append(h, el("p", null, text)); head.append(say, acts);
-  if (lnSec.error || (lnSec.data && !repos.length)) {
-    if (lnSec.data && repos.length) note(L("landing_security.error"));
-    acts.append(lnsButton("retry", "btn", "sync", L("landing_security.retry"), () => { void lnSecLoad(); lnSecDraw(); }, lnSec.busy));
-  }
-  const todo = bad.filter((r) => lnsLeft(r).length);
-  if (todo.length) {
-    const sure = lnsN("landing_security.fix_all_sure_one", "landing_security.fix_all_sure", todo.length), on = lnSec.doing === "all";
-    const b = lnsButton("all", "btn primary", "sparkle-fill", on ? L("landing_security.creating") : lnSec.armed === "all" ? sure : L("landing_security.fix_all"), () => lnsAsk("all", () => lnsFix("all", todo)), on);
-    b.title = L("landing_security.fix_all_why"); acts.append(b);
-  } else if (bad.length) acts.append(el("span", "muted", L("landing_security.all_going")));
+  if (broken && repos.length) sub = L("landing_security.error"); // what was read before stays
+  if (broken) acts.push(lnsButton("retry", "btn", "sync", L("landing_security.retry"), () => { void lnSecLoad(); lnSecDraw(); }, lnSec.busy));
   if (repos.length) {
-    const m = el("details", "menu"), sum = el("summary", "btn"), pop = el("div", "pop");
-    sum.append(oct(lnSec.doing === "review" ? "sync" : "search", lnSec.doing === "review" ? "spin" : ""), document.createTextNode(L("landing_security.review"))); sum.title = L("landing_security.review_why"); sum.dataset.k = "sec:review";
+    const m = el("details", "menu lns-review"), sum = el("summary", "btn"), pop = el("div", "pop");
+    sum.append(oct(lnSec.doing === "review" ? "sync" : "search", lnSec.doing === "review" ? "spin" : ""), el("span", "lns-long", L("landing_security.review")), el("span", "lns-short", L("landing_security.review_short"))); sum.setAttribute("aria-label", L("landing_security.review")); sum.title = L("landing_security.review_why"); sum.dataset.k = "sec:review";
     pop.append(el("p", "lns-why", L("landing_security.review_why")));
     for (const r of repos) { const t = lnsReviewing(r), b = tdButton("", lnsName(r)); b.prepend(t ? statusIcon(t) : oct("repo")); b.dataset.k = "sec:review:" + r.repo; b.onclick = () => lnsReview(r); pop.append(b); }
-    m.append(sum, pop); m.open = !!$("#cmLanding .lns-acts .menu")?.open; autoMenu(m); acts.append(m);
+    m.append(sum, pop); m.open = !!$("#cmLanding .lns-review")?.open; autoMenu(m); acts.push(m);
   }
+  if (todo.length) {
+    const sure = lnsN("landing_security.fix_all_sure_one", "landing_security.fix_all_sure", todo.length), on = lnSec.doing === "all", armed = lnSec.armed === "all";
+    const b = lnsButton("all", "btn primary" + (armed ? " sure" : ""), "sparkle-fill", on ? L("landing_security.creating") : armed ? sure : L("landing_security.fix_all"), () => lnsAsk("all", () => lnsFix("all", todo)), on);
+    b.title = L("landing_security.fix_all_why"); acts.push(b);
+  }
+  fold.push(...bad.map(lnsRow));
   const off = repos.filter((r) => r.off.length);
   if (off.length) {
     const sure = lnsN("landing_security.off_sure_one", "landing_security.off_sure", off.length), on = lnSec.doing === "off";
@@ -136,12 +129,5 @@ function lnSecurity() {
   }
   const unread = [...repos.filter((r) => r.unread).map(lnsName), ...failed];
   if (unread.length && repos.length) note(L("landing_security.unread", { list: unread.join(", ") }));
-  box.append(head);
-  if (bad.length) {
-    const d = el("details", "lns-list"), s = el("summary", null, L("landing_security.by_repo")); s.dataset.k = "sec:list"; s.prepend(oct("chevron-right"));
-    d.open = lnSec.open; d.ontoggle = () => { lnSec.open = d.open; }; d.append(s, ...bad.map(lnsRow)); box.append(d);
-  }
-  box.append(...notes);
-  box.dataset.sig = JSON.stringify([box.textContent, lnSec.busy, lnSec.doing, lnSec.armed, repos.map((r) => lnsReviewing(r)?.status)]);
-  return box;
+  return { title, sub, acts, fold, total, todo: todo.length, failed: broken, sig: [lnSec.busy, lnSec.doing, lnSec.armed, repos.map((r) => [r.repo, lnsReviewing(r)?.status, lnsLeft(r).flatMap((g) => g.alerts.map((a) => a.source))])] };
 }
