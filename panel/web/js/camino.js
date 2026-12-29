@@ -9,11 +9,11 @@ const cm = {
   role: "", how: "", howData: new Map(), howKey: "", howFresh: false, // the project whose status the Proyecto tab shows
   gh: sessionStorage.getItem("cmGh") || "", ghKey: "", was: "", // the project the GitHub tab shows, and the tab shown last
 };
-const CM_TABS = ["mio", "todo", "proyecto", "github", "normas"], CM_STUCK = 3, CM_ROWS = 8, CM_FRESH = 120_000;
+const CM_TABS = ["mio", "todo", "proyecto", "equipo", "github", "normas"], CM_STUCK = 3, CM_ROWS = 8, CM_FRESH = 120_000;
 const CM_FLOW = { none: "camino.flow_none", missing: "camino.flow_missing", other: "camino.flow_other" };
 const cmFold = JSON.parse(localStorage.getItem("panelCmFold") || "{}"); // group -> open, once you fold or unfold it
 const cmTabOf = (t) => (t === "todo" ? "mio" : t); // both are the Tickets tab: your stretch, or the whole path
-const cmPanel = (t) => $({ mio: "#cmMio", todo: "#cmTodo", proyecto: "#cmProyecto", github: "#cmGithub", normas: "#cmNormas" }[t]);
+const cmPanel = (t) => $({ mio: "#cmMio", todo: "#cmTodo", proyecto: "#cmProyecto", equipo: "#cmEquipo", github: "#cmGithub", normas: "#cmNormas" }[t]);
 const cmManager = () => !["dev", "qa", "pm"].includes(state.role); // sees the whole path
 const cmLinked = () => (jiraStatus.configured ? stripProjects().filter((p) => state.jiraLinks?.[p]) : []);
 const cmShown = () => cmLinked().filter((p) => !cm.project || p === cm.project);
@@ -240,7 +240,7 @@ function renderCamino() {
   tdText($("#cmSeeMio"), L(cmManager() ? "camino.what_matters" : "camino.my_stretch"));
   cmDrawNotes();
   if (cm.tab !== "mio") closeTicket();
-  ({ mio: cmDrawMine, todo: cmDrawAll, proyecto: cmDrawHow, github: cmDrawGh, normas: cmDrawNorms })[cm.tab]();
+  ({ mio: cmDrawMine, todo: cmDrawAll, proyecto: cmDrawHow, equipo: crDraw, github: cmDrawGh, normas: cmDrawNorms })[cm.tab]();
 }
 // The projects with tasks, a tab each, and how those are: what finished or waits elsewhere is in sight from here. The way to
 // all of them is the logo (topbar.js).

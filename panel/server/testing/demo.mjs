@@ -10,7 +10,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { DOCS, FULL, JIRA, PROJECTS, TASKS } from "./demo-data.mjs";
+import { CREWS, DOCS, FULL, JIRA, PROJECTS, TASKS } from "./demo-data.mjs";
 import { SITE, demoFetch } from "./demo-jira.mjs";
 
 const PORT = Number(process.argv[2]) || 4790, ROLE = process.argv[3] || "solo";
@@ -57,6 +57,7 @@ write(process.env.DEMO_GH, { repos, docs: DOCS, at: new Date().toISOString() });
 
 write(path.join(HOME, ".config/claude-panel/config.json"), { onboarded: true, role: ROLE, sharedDoc: { cafe: "https://github.com/acme/docs/blob/main/cafe.md", academia: "https://github.com/acme/docs/blob/main/academia.md" } });
 write(path.join(HOME, ".config/claude-panel/jira.json"), { site: SITE, email: "marta@example.com", token: "demo" });
+write(path.join(DATA, "crews.json"), CREWS);
 write(path.join(DATA, "jira-links.json"), Object.fromEntries(Object.entries(JIRA).map(([key, j]) => [j.project, key])));
 write(process.env.FAKE_CLAUDE_ACTS, Object.fromEntries(TASKS.filter((t) => t.act).map((t) => [t.ask, t])));
 TASKS.filter((t) => !t.act).forEach((t, i) => {

@@ -1,0 +1,233 @@
+// The team that runs a project by itself ("Equipo"): what to do next, whether there is room in the plan for it, and what
+// each role's answer changes. Pure: no GitHub, no Claude and no clock of its own, so all of it can be tested (server/crew.mjs acts).
+//
+// crew = { project, on, reason, ...what the person answered (settingsOf), product, stories, sprints, runs, jobs, notes, needs, decisions, diary }
+// A run goes from a Play to its end; pausing it and going on is the same run. Its report is made from here (crew-report.mjs).
+// A story goes backlog → todo (in the sprint) → dev → checks (its PR's CI) → qa → merge → done; or blocked, or dropped.
+import { JIRA_ISSUE_RE } from "./jira.mjs";
+import { checkSummary } from "./server/gh.mjs";
+import { clip, short } from "./server/util.mjs";
+
+export const MAX_TRIES = 4, MAX_FAILS = 3, MAX_SPRINT = 8, LOW_BACKLOG = 4;
+const HOUR = 3_600_000, WEEK = 7 * 24 * HOUR;
+const MAX_STORIES = 400, MAX_NEW = 20, MAX_DIARY = 200;
+export const DEFAULTS = { merge: true, deploy: false, devs: 2, weekMax: 80, fiveMax: 80, until: "goal", sprintsMax: 1, team: { pm: true, em: true, qa: true }, jira: true, docs: true, space: "" };
+const ROLE_OF = { define: "pm", next: "pm", plan: "em", release: "em", dev: "dev", fix: "dev", qa: "qa" };
+// Who does it: without product the EM takes its part, and without an EM the developers.
+export const roleOf = (c, kind) => { let r = ROLE_OF[kind]; if (r === "pm" && !c.team.pm) r = "em"; if (r === "em" && !c.team.em) r = "dev"; return r; };
+const ACTIVE = new Set(["dev", "checks", "qa", "merge"]);
+
+export function settingsOf(body, was = DEFAULTS) {
+  const num = (v, lo, hi, d) => (Number.isFinite(Number(v)) && v !== "" && v != null ? Math.min(hi, Math.max(lo, Math.round(Number(v)))) : d);
+  const yes = (k, from = body, old = was) => (typeof from?.[k] === "boolean" ? from[k] : old[k]);
+  return {
+    context: typeof body.context === "string" ? clip(body.context, 8000) : was.context || "",
+    until: ["goal", "sprints", "nonstop"].includes(body.until) ? body.until : was.until, sprintsMax: num(body.sprintsMax, 1, 20, was.sprintsMax),
+    team: { pm: yes("pm", body.team, was.team), em: yes("em", body.team, was.team), qa: yes("qa", body.team, was.team) },
+    jira: yes("jira"), docs: yes("docs"), space: /^\d{1,20}$/.test(body.space || "") ? body.space : body.space === "" ? "" : was.space,
+    goal: typeof body.goal === "string" ? clip(body.goal, 8000) : was.goal || "", deployHow: typeof body.deployHow === "string" ? clip(body.deployHow, 2000) : was.deployHow || "",
+    merge: typeof body.merge === "boolean" ? body.merge : was.merge, deploy: typeof body.deploy === "boolean" ? body.deploy : was.deploy,
+    devs: num(body.devs, 1, 4, was.devs), weekMax: num(body.weekMax, 10, 95, was.weekMax), fiveMax: num(body.fiveMax, 10, 95, was.fiveMax),
+  };
+}
+export const newCrew = (project, body) => ({ project, on: false, reason: "", ...settingsOf(body), product: "", stories: [], sprints: [], runs: [], decisions: [], pages: [], jobs: [], notes: [], needs: [], diary: [], n: 0, fails: 0, dry: 0 });
+
+// ---- the plan's limits ----
+// go: new work may start. stop: what is running has to be cut now. until: when there will be room again.
+// The week is spread out: what may be used grows with it, with a sixth of it in hand, so Monday doesn't eat Friday's.
+export function budget(u, { weekMax, fiveMax }, now) {
+  if (!u?.available) return { go: false, stop: false, why: "unknown", until: 0 };
+  const at = (w) => (w?.resetsAt ? new Date(w.resetsAt).getTime() || 0 : 0);
+  const pct = (w) => (at(w) && at(w) <= now ? 0 : Number(w?.pct) || 0); // already reset: a new window starts from nothing
+  const five = pct(u.fiveHour), week = pct(u.sevenDay), end = at(u.sevenDay);
+  if (week >= weekMax) return { go: false, stop: week >= Math.min(98, weekMax + 3), why: "week", until: end };
+  if (five >= fiveMax) return { go: false, stop: five >= Math.min(97, fiveMax + 8), why: "five", until: at(u.fiveHour) };
+  if (end > now) {
+    const share = (t) => weekMax * Math.min(1, 1 - (end - t) / WEEK + 1 / 6);
+    if (week >= share(now)) return { go: false, stop: false, why: "pace", until: Math.min(end, Math.ceil(end - (1 + 1 / 6 - (week + 1) / weekMax) * WEEK)) };
+  }
+  return { go: true, stop: false, why: "", until: 0 };
+}
+
+// ---- what to do next ----
+export const sprintOf = (c) => c.sprints.findLast((s) => !s.ended) || null;
+export const inSprint = (c, s) => (s ? c.stories.filter((x) => x.sprint === s.n) : []);
+const story = (c, id) => c.stories.find((x) => x.id === id);
+const depsDone = (c, s) => s.after.every((id) => { const d = story(c, id); return !d || d.state === "done" || d.state === "dropped"; });
+// What a sprint can take: the backlog, less what waits (also through others) for a story that is blocked.
+export function backlog(c) {
+  const no = new Set(c.stories.filter((s) => s.state === "blocked").map((s) => s.id));
+  for (let n = -1; n !== no.size;) { n = no.size; for (const s of c.stories) if (s.state === "backlog" && s.after.some((id) => no.has(id))) no.add(s.id); }
+  return c.stories.filter((s) => s.state === "backlog" && !no.has(s.id));
+}
+
+// The jobs to start now: [{ kind, story }], or { end: true } (the sprint is over) or { empty: true } (nothing left to do).
+export function next(c) {
+  const has = (...kinds) => c.jobs.some((j) => kinds.includes(j.kind)), out = [];
+  if (!c.product) return has("define") ? [] : [{ kind: "define" }];
+  if (c.notes.length && !has("next", "define")) out.push({ kind: "next" });
+  const sprint = sprintOf(c);
+  if (!sprint) {
+    if (out.length || has("next", "plan")) return out;
+    const ready = backlog(c);
+    if (c.team.pm && !c.looked && ready.length < LOW_BACKLOG) return [{ kind: "next" }];
+    // Without an EM nobody plans: the next few, in product's order.
+    return !ready.length ? [{ empty: true }] : c.team.em ? [{ kind: "plan" }] : [{ take: ready.slice(0, 4).map((s) => s.id) }];
+  }
+  const mine = inSprint(c, sprint), busy = new Set(c.jobs.map((j) => j.story).filter(Boolean));
+  let room = c.devs - busy.size;
+  const start = (kind, s) => { if (room > 0) { out.push({ kind, story: s.id }); room--; } };
+  // What is nearly done goes first: it frees what waits for it.
+  for (const s of mine) if (s.state === "qa" && !busy.has(s.id)) start("qa", s);
+  for (const s of mine) if (s.state === "dev" && !busy.has(s.id)) start(s.chat && s.fix ? "fix" : "dev", s);
+  const ready = mine.filter((s) => s.state === "todo" && !busy.has(s.id) && depsDone(c, s));
+  for (const s of ready) start("dev", s);
+  if (!ready.length && !busy.size && !mine.some((s) => ACTIVE.has(s.state))) {
+    const merged = mine.some((s) => s.state === "done");
+    if (c.deploy && merged && !sprint.release) { if (!has("release")) out.push({ kind: "release" }); }
+    else out.push({ end: true });
+  }
+  return out;
+}
+
+// ---- a story's PR ----
+// What its state on GitHub asks for: { to } (another state), { fix } (back to the developer), { merge }, { hold } (the person's turn) or null (wait).
+export function prStep(s, v, { merge, base, now, qa = true }) {
+  if (v.state === "MERGED") return { to: "done" };
+  if (s.state === "blocked") return null;
+  if (v.state === "CLOSED") return { block: "closed" };
+  if (v.isCrossRepository || v.baseRefName !== base) return { block: "base" };
+  const ci = checkSummary(v.statusCheckRollup || []);
+  if (v.mergeable === "CONFLICTING") return { fix: `La rama del PR tiene conflictos con ${base}. Trae ${base} al día (git fetch y merge), resuélvelos sin perder lo de nadie, pasa los tests y haz push.` };
+  if (ci.fail) return { fix: `Fallan estos checks del PR: ${ci.failed.slice(0, 10).map((x) => short(x, 100)).join(", ")}. Mira su log (gh run view --log-failed), arregla la causa, no desactives ni borres tests, y haz push.` };
+  if (now - (s.since || 0) > 3 * HOUR && ci.pending) return { block: "checks" };
+  if (ci.pending || v.mergeable === "UNKNOWN") return null;
+  if (!ci.total && now - (s.since || 0) < 90_000) return null; // its checks may not have started yet
+  if (s.state === "checks") return { to: qa ? "qa" : "merge" };
+  // Something new was pushed after QA said yes: it looks again. Bringing the base in, which the panel itself asks for, doesn't count.
+  if (qa && v.headRefOid !== s.qaSha && !s.brought) return { to: "qa" };
+  if (v.reviewDecision === "CHANGES_REQUESTED") return { block: "review" };
+  if (s.brought && now - (s.since || 0) > 3 * HOUR) return { block: "policy" }; // left to GitHub, and it doesn't merge it
+  if (merge && !qa && !ci.total) return { hold: "unchecked" }; // no QA and no checks: nobody has looked at it
+  return merge ? { merge: true } : { hold: "yours" };
+}
+
+// ---- what each role answers: a ```json block at the end ----
+export function readReply(text) {
+  const blocks = [...String(text || "").matchAll(/```json\s*\n([\s\S]*?)```/g)].map((m) => m[1]);
+  for (const b of blocks.reverse()) try { const r = JSON.parse(b); if (r && typeof r === "object" && !Array.isArray(r)) return r; } catch {}
+  return null;
+}
+const texts = (v, n, len) => (Array.isArray(v) ? v : []).filter((x) => typeof x === "string" && x.trim()).slice(0, n).map((x) => clip(x, len));
+
+export function say(c, role, text, now) {
+  text = clip(text, 600);
+  if (!text) return;
+  c.diary.push({ t: now, role, text });
+  if (c.diary.length > MAX_DIARY) c.diary.splice(0, c.diary.length - MAX_DIARY);
+}
+function addStories(c, list, { repos, top = false }) {
+  const refs = new Map(), added = [];
+  for (const x of (Array.isArray(list) ? list : []).slice(0, MAX_NEW)) {
+    const title = short(x?.title, 120);
+    if (!title || c.stories.length + added.length >= MAX_STORIES || c.stories.some((s) => s.state !== "dropped" && s.state !== "done" && s.title === title)) continue;
+    const s = { id: `H${++c.n}`, title, detail: clip(x.detail, 4000), criteria: texts(x.criteria, 12, 400), repo: repos.includes(x.repo) ? x.repo : repos[0] || "", want: x.after, after: [],
+      jira: JIRA_ISSUE_RE.test(String(x.jira || "")) ? String(x.jira) : "", state: "backlog", tries: 0 };
+    if (typeof x.ref === "string") refs.set(x.ref, s.id);
+    added.push(s);
+  }
+  // Only on what was already there or comes before it: a circle would wait for itself forever.
+  for (const [i, s] of added.entries()) {
+    const known = new Set([...c.stories.map((o) => o.id), ...added.slice(0, i).map((o) => o.id)]);
+    s.after = texts(s.want, 10, 40).map((r) => refs.get(r) || r).filter((id) => known.has(id));
+    delete s.want;
+  }
+  if (top) c.stories.unshift(...added); else c.stories.push(...added);
+  return added;
+}
+function addNeeds(c, list) {
+  const fresh = texts(list, 6, 400).filter((t) => !c.needs.some((n) => n.text === t));
+  for (const text of fresh) c.needs.push({ id: `N${++c.n}`, text });
+  return fresh;
+}
+export function block(c, s, why, now) { s.state = "blocked"; s.note = clip(why, 600); s.since = now; delete s.fix; }
+export function sendBack(c, s, why, now) {
+  s.tries++;
+  if (s.tries > MAX_TRIES) return block(c, s, why, now);
+  Object.assign(s, { state: "dev", fix: why, since: now, brought: false, qaSha: "" });
+}
+
+// A job ended with this answer. Returns { needs } (new things only the person can do), or throws when the answer is no use.
+export function apply(c, job, r, { repos, pr, now }) {
+  const s = job.story && story(c, job.story), role = roleOf(c, job.kind);
+  if (job.kind === "define" || job.kind === "next") {
+    const product = clip(r.product, 12_000);
+    if (job.kind === "define" && !product) throw new Error("no product");
+    if (product) c.product = product;
+    for (const id of texts(r.drop, 100, 20)) { const d = story(c, id); if (d && ["backlog", "blocked"].includes(d.state)) d.state = "dropped"; }
+    addStories(c, r.stories, { repos });
+    const order = texts(r.order, MAX_STORIES, 20), at = (x) => (order.includes(x.id) ? order.indexOf(x.id) : order.length);
+    if (order.length) c.stories.sort((a, b) => at(a) - at(b));
+    c.notes.splice(0, job.notes || 0);
+    c.looked = true;
+  } else if (job.kind === "plan") {
+    const can = new Set(backlog(c).map((x) => x.id)), ids = [...new Set(texts(r.stories, MAX_SPRINT, 20))].filter((id) => can.has(id));
+    if (!ids.length) throw new Error("no stories");
+    const n = c.sprints.length + 1;
+    c.sprints.push({ n, goal: short(r.goal, 300), started: now, run: runOf(c)?.n });
+    ids.forEach((id) => Object.assign(story(c, id), { state: "todo", sprint: n, note: "" }));
+    for (const id of ids) if (typeof r.notes?.[id] === "string") story(c, id).how = clip(r.notes[id], 2000);
+    // One that waits for something left out of the sprint would never start: that comes in too.
+    for (let i = 0; i < ids.length; i++) for (const d of story(c, ids[i]).after) if (story(c, d)?.state === "backlog") { Object.assign(story(c, d), { state: "todo", sprint: n }); ids.push(d); }
+    c.looked = false;
+  } else if (role === "dev") {
+    if (pr) { if (s.pr?.url !== pr.url) pr.opened = now; s.pr = { ...s.pr, ...pr }; s.run = runOf(c)?.n; }
+    if (r.summary) s.summary = clip(r.summary, 1500);
+    delete s.fix;
+    if (r.ok === false || !s.pr) block(c, s, short(r.summary, 600) || "sin PR", now);
+    else Object.assign(s, { state: "checks", since: now });
+  } else if (job.kind === "qa") {
+    const issues = texts(r.issues, 12, 800);
+    if (typeof r.ok !== "boolean" || (!r.ok && !issues.length)) throw new Error("no verdict");
+    if (r.summary) s.tested = clip(r.summary, 1500);
+    if (r.ok) Object.assign(s, { state: "merge", qaSha: job.sha, since: now, note: "" });
+    else sendBack(c, s, "QA lo ha probado y no lo da por bueno:\n" + issues.map((x) => "- " + x).join("\n"), now);
+  } else if (job.kind === "release") {
+    if (typeof r.ok !== "boolean") throw new Error("no verdict");
+    sprintOf(c).release = { ok: r.ok, url: /^https?:\/\/[^\s"'<>]+$/.test(r.url || "") ? short(r.url, 300) : "", summary: clip(r.summary, 1000), t: now };
+    if (!r.ok) { addStories(c, r.fixes, { repos, top: true }); c.looked = false; }
+  }
+  for (const d of (Array.isArray(r.decisions) ? r.decisions : []).slice(0, 5)) {
+    const what = clip(d?.what, 400), why = clip(d?.why, 600);
+    if (what && !c.decisions.some((x) => x.what === what)) c.decisions.push({ t: now, run: runOf(c)?.n, role, story: s?.id || "", what, why });
+  }
+  if (c.decisions.length > 300) c.decisions.splice(0, c.decisions.length - 300);
+  say(c, role, r.say || r.summary, now);
+  return { needs: addNeeds(c, r.needs) };
+}
+export const runOf = (c) => c.runs.at(-1) || null;
+// The sprints this run was asked for are done.
+export const runDone = (c) => c.until === "sprints" && c.sprints.filter((s) => s.run === runOf(c)?.n && s.ended).length >= c.sprintsMax;
+export function endSprint(c, now) {
+  const s = sprintOf(c), mine = inSprint(c, s);
+  s.ended = now;
+  s.done = mine.filter((x) => x.state === "done").length; s.total = mine.length;
+  for (const x of mine) if (x.state === "todo") { x.state = "backlog"; delete x.sprint; } // it waited for one that got blocked
+  c.dry = s.done ? 0 : c.dry + 1;
+  c.looked = false;
+  return s;
+}
+
+// ---- what a role must not run by itself ----
+// A seat belt, not a wall: merging is the panel's, and only after QA and the checks.
+const NO = [
+  [/\bgh\s+pr\s+merge\b|\bgh\s+api\b[^|;&]*\/merge\b|mergePullRequest/, "Los merges los hace el panel, cuando QA y los checks dicen que sí. Deja el PR abierto y termina."],
+  [/\bgit\b[^|;&]*\bpush\b[^|;&]*(\s--force(?!-with-lease)\b|\s-[a-zA-Z]*f\b|\s--mirror\b|\s--delete\b)/, "Nada de push forzado ni de borrar ramas remotas: corrige con un commit nuevo."],
+  [/\bgh\s+repo\s+(delete|archive|edit|rename)\b/, "Los ajustes del repo son de la persona. Si hace falta, dilo en «needs»."],
+];
+export function forbidden(command, base = "main") {
+  const text = String(command || ""), hit = NO.find(([re]) => re.test(text));
+  if (hit) return hit[1];
+  for (const [, args] of text.matchAll(/\bgit\b[^|;&\n]*?\bpush\b([^|;&\n]*)/g)) if (args.trim().split(/\s+/).some((a) => a.replace(/^\+/, "").split(":").at(-1).replace(/^refs\/heads\//, "") === base)) return `Nadie sube directamente a ${base}: todo va por PR.`;
+  return "";
+}

@@ -5,6 +5,8 @@ import { query } from "@anthropic-ai/claude-agent-sdk";
 import { isAgentEvent } from "../background.mjs";
 import { deliveryBriefing } from "../delivery.mjs";
 import { GUIDE_SKILL, guideBriefing } from "../guide.mjs";
+import { forbidden } from "../crew.mjs";
+import { crewBriefing } from "../crew-prompts.mjs";
 import { cutTurn, readUuids } from "../queue.mjs";
 import { quickBriefing } from "../quick.mjs";
 import { freshClaude } from "./claude-update.mjs";
@@ -108,6 +110,11 @@ export function startRuntime(chat) {
 
   const canUseTool = (toolName, toolInput, { signal, suggestions }) =>
     new Promise((resolve) => {
+      // The team that works by itself (crew.mjs): nobody is there to answer, so what needs a person is not done.
+      if (chat.crew?.alone) {
+        if (toolName !== "AskUserQuestion") touch(chat, { t: "tool", icon: "x", text: L("crew.not_allowed_alone", { x: describeTool(toolName, toolInput).text }) });
+        return resolve({ behavior: "deny", message: toolName === "AskUserQuestion" ? "Nadie va a contestar: decide tú lo más razonable y dilo en tu resumen." : "No hay nadie que lo autorice. Hazlo de otra forma permitida, o deja en «needs» lo que falta." });
+      }
       const pid = crypto.randomUUID();
       const isQuestion = toolName === "AskUserQuestion";
       chat.pending = {
@@ -137,7 +144,7 @@ export function startRuntime(chat) {
     });
 
   const shared = sharedDoc(chat.project) ? projectContext.briefing(chat.project, briefSkip(chat.project)) : "";
-  const brief = [repoBriefing(chat), qualityBriefing(chat), langBriefing(chat), deliveryBriefing(chat.delivery), quickBriefing(chat), guideOn(chat.project) && guideBriefing(), shared].filter(Boolean).join("\n\n");
+  const brief = [repoBriefing(chat), qualityBriefing(chat), langBriefing(chat), deliveryBriefing(chat.delivery), quickBriefing(chat), crewBriefing(chat), guideOn(chat.project) && guideBriefing(), shared].filter(Boolean).join("\n\n");
   const options = {
     cwd: chat.cwd,
     resume: chat.sdkSessionId || undefined,
@@ -145,7 +152,13 @@ export function startRuntime(chat) {
     settingSources: ["user", "project", "local"],
     systemPrompt: { type: "preset", preset: "claude_code", ...(brief && { append: brief }) },
     // Quality standards: when Claude ends a turn that changed files, the panel checks them and may send it back to work.
-    hooks: { Stop: [{ timeout: 3600, hooks: [(input, _id, { signal }) => qualityStop(chat, input, signal)] }] },
+    hooks: {
+      Stop: [{ timeout: 3600, hooks: [(input, _id, { signal }) => qualityStop(chat, input, signal)] }],
+      ...(chat.crew && { PreToolUse: [{ matcher: "Bash", hooks: [async (input) => {
+        const why = chat.crew.alone && forbidden(input?.tool_input?.command, chat.crew.base);
+        return why ? { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: why } } : {};
+      }] }] }),
+    },
     pathToClaudeCodeExecutable: CLAUDE,
     permissionMode: MODES.has(chat.mode) ? chat.mode : undefined,
     // Subagents: their text too (not only their tool calls), and a one-line summary of what each is doing every ~30 s.

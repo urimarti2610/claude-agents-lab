@@ -16,6 +16,7 @@ A local web panel (127.0.0.1 only) to talk to Claude Code per project: start a t
 - Permission and question cards answered with buttons; permission mode per task (Preguntar, Aceptar ediciones, Auto, Solo planificar).
 - Spend per task, today and total (estimate at API prices).
 - New task on any git repo in the projects folder (~/dev by default, or any folder the person picks), optionally on a new branch.
+- A team per project that works by itself (product, EM, developers, QA): from the goal to merged and deployed sprints, within the plan limits the owner sets, with a summary at the end.
 - From the owner's phone (Preferences → Phone, off by default): the same page over their private Tailscale network, only for devices they pair.
 
 ## Constraints

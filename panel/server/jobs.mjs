@@ -10,6 +10,7 @@ import { signalsSweep } from "./signals.mjs";
 import { reviewSweep, securitySweep } from "./sweeps.mjs";
 import { autoMergeSweep } from "./auto-merge.mjs";
 import { purgeWorktrees } from "./copies.mjs";
+import { crewSweep } from "./crew.mjs";
 import { mergedCopiesSweep } from "./project-delete.mjs";
 import { purgeUploads } from "./files.mjs";
 
@@ -48,6 +49,8 @@ export function startJobs() {
   setInterval(() => securitySweep().catch(() => {}), 30 * 60_000);
   setTimeout(() => signalsSweep().catch(() => {}), 20_000);
   setInterval(() => signalsSweep().catch(() => {}), 5 * 60_000);
+
+  setInterval(() => crewSweep(), 10_000).unref();
 
   const copies = () => mergedCopiesSweep().then((r) => { if (r.length) console.log("Copias fusionadas borradas:", r.join(", ")); }).catch(() => {});
   setTimeout(copies, 90_000).unref();

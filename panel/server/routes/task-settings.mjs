@@ -1,10 +1,11 @@
 // POST /api/chats/:id/<action>, how it runs: model, effort, mode, title, archive.
 import fs from "node:fs";
+import { archiveTask } from "../archive-task.mjs";
 import { offerWaits } from "../auto-model.mjs";
 import { modelsCache } from "../caches.mjs";
 import { runtime, touch } from "../chats.mjs";
 import { listStyles } from "../claude-info.mjs";
-import { deleteArchived, purgeWorktrees } from "../copies.mjs";
+import { deleteArchived } from "../copies.mjs";
 import { handOver, sessionKept } from "../delivery-flow.mjs";
 import { purgeUploads } from "../files.mjs";
 import { git, gitLong } from "../git.mjs";
@@ -123,16 +124,8 @@ export const actions = {
     return sendJSON(res, 200, { ok: true });
   },
   async archive({ res, chat }) {
-    const rt = runtime.get(chat.id);
-    if (rt && chat.status !== "idle") return sendJSON(res, 409, { error: L("task_settings.working_stop_before_archiving") });
-    rt?.input.close();
-    chat.archived = true;
-    touch(chat);
-    let kept = [];
-    if (chat.worktree?.path && !chat.worktree.removed) {
-      try { ({ kept } = await purgeWorktrees({ only: chat.worktree.path, closing: chat.id })); } catch (e) { kept = [{ reason: short(e.message, 160) }]; }
-    }
-    purgeUploads();
+    if (runtime.has(chat.id) && chat.status !== "idle") return sendJSON(res, 409, { error: L("task_settings.working_stop_before_archiving") });
+    const kept = await archiveTask(chat);
     return sendJSON(res, 200, { ok: true, kept });
   },
   async delete({ res, chat }) {
