@@ -77,17 +77,18 @@ const crModel = () => { const { model, effort } = newModel(); return { ...(model
 
 // ---- drawing it ----
 function crPaint() {
-  const { crew: c, read, error, view, report } = crNow, team = !!c && !view;
-  $("#crTeam").hidden = !team; $("#crForm").hidden = view !== "ask";
+  const { crew: c, read, error, view, report } = crNow, split = !!c && view !== "ask", team = split && !view, rep = split && !team;
+  // The room stays on the left in both views; its other half has the blocks of each day or the summary.
+  $("#crTeam").hidden = !split; $("#crTeam").classList.toggle("rep", rep); $("#crForm").hidden = view !== "ask";
   $("#crSave").textContent = L(c?.on ? "crew.save" : "crew.start");
   pjDraw($("#crTop"), JSON.stringify([read, error, view, c && [c.on, c.reason, c.wait, c.jobs.length, crRun(c)], LANG]), () => (error ? [el("p", "cm-note bad", error)] : !read ? [el("p", "cm-none", L("common.loading"))] : view === "ask" ? [] : c ? [crHead(c, view)] : [crIntro()]));
   // Each block is drawn on its own, around the order box (#crTell), which is never drawn again: it would lose what you write.
-  const part = (id, data, make) => pjDraw($(id), JSON.stringify([team && data, LANG]), () => (team ? make().filter(Boolean) : []));
-  part("#crRoom", c && [c.project, c.needs, c.pending, c.jobs, c.stories, c.sprints, c.on, !!c.wait, c.team, c.devs, ofView], () => [crWho(c)]);
+  const part = (id, data, make, on = team) => pjDraw($(id), JSON.stringify([on && data, LANG]), () => (on ? make().filter(Boolean) : []));
+  part("#crRoom", c && [c.project, c.needs, c.pending, c.jobs, c.stories, c.sprints, c.on, !!c.wait, c.team, c.devs, ofView], () => [crWho(c)], split);
   part("#crWait", c && c.needs, () => [crNeeds(c)]);
   part("#crNow", c && [c.stories, c.sprints, c.jobs], () => [crSprint(c), crBlocked(c)]);
   part("#crMore", c && [c.stories, c.sprints, c.product, c.diary, [...crOpen], new Date().toDateString()], () => [crDiary(c), crBacklog(c), crPast(c), crProduct(c)]);
-  pjDraw($("#crRep"), JSON.stringify([view === "report" && [report, [...crOpen]], LANG]), () => (view !== "report" ? [] : report ? crReport(report) : [el("p", "cm-none", L("common.loading"))]));
+  part("#crRep", [report, [...crOpen]], () => (report ? crReport(report) : [el("p", "cm-none", L("common.loading"))]), rep);
 }
 const crButton = (k, icon, text, fn, cls = "") => pjButton(k, "btn " + cls, icon ? [oct(icon), text] : [text], fn);
 function crHead(c, view) {
@@ -97,9 +98,10 @@ function crHead(c, view) {
   const day = (t) => new Intl.DateTimeFormat(LANG, { weekday: "long", hour: "2-digit", minute: "2-digit" }).format(t);
   const why = waiting ? L(CR_WAIT[c.wait.why], { t: c.wait.why === "five" ? hhmm(c.wait.until) : day(c.wait.until) }) : !c.on && c.reason ? L(CR_WHY[c.reason]) : "";
   if (why) text.append(el("p", null, why));
-  if (!view) acts.append(ofSwitch());
-  acts.append(view === "report" ? crButton("cr-team", "", L("crew.see_team"), () => crView("")) : crButton("cr-edit", "", L("crew.edit"), () => crView("ask")));
-  if (view !== "report" && run) acts.append(crButton("cr-report", "", L("crew.see_report"), () => crView("report")));
+  acts.append(ofSwitch());
+  // The same key both ways, so the focus stays on it.
+  acts.append(view === "report" ? crButton("cr-view", "", L("crew.see_team"), () => crView("")) : crButton("cr-edit", "", L("crew.edit"), () => crView("ask")));
+  if (view !== "report" && run) acts.append(crButton("cr-view", "", L("crew.see_report"), () => crView("report")));
   // After its end the questions come again; after a pause it just goes on.
   const b = ended ? crButton("cr-play", "play", L("crew.new_run"), () => crView("ask"), "primary cr-play")
     : crButton("cr-play", c.on ? "pause" : "play", L(c.on ? "crew.pause" : "crew.play"), async () => { b.disabled = true; await crAct(c.on ? "pause" : "play", c.on ? {} : crModel()); b.disabled = false; }, "cr-play" + (c.on ? "" : " primary"));

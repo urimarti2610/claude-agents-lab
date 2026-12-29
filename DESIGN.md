@@ -163,13 +163,16 @@ title, 22 on a phone), 20 (page state), 16 (section), 14 (body), 13 (secondary),
 ## Layout
 
 - Page padding: 24px 32px; 16px 12px on a phone. The team's page and the start page use all the width. The team's
-  questions, its summary and the presentation of a project without a team keep a width to read, 1040px at most.
+  questions and the presentation of a project without a team keep a width to read, 1040px at most.
 - 8px inside a group, 16 to 24px between groups, 36px between sections.
 - Start page grid: `repeat(auto-fill, minmax(min(100%, 340px), 1fr))`, 16px gap. A single project is at most 560px wide.
 - Team page **(office)**: the header at full width and, under it, two equal halves 24px apart (`.cr-split`). Left, the room or
   the roles, which stay in sight while the page scrolls. Right, the blocks, always in this order: what waits for you, the order
   box, the sprint, blocked ones of other sprints, the diary and, folded, the backlog, past sprints and the product.
   Office and List only change the left half.
+- The team's summary is the same page with its five parts, one block each, in the right half instead of those blocks. "Ver el
+  resumen" and "Ver el equipo" only change that half: the room keeps its place and its size. From the summary, the whiteboard
+  and the tray go back to the team and to their block.
 - The blocks are one set: 1px border, 8px corners, 16px inside and between them, 16px titles.
 - The room fills its half but is never taller than what is seen of the page: in a low window it shrinks to be seen whole.
 - The board follows the width of the right half (container `cr-side`), not the page's.
@@ -179,7 +182,7 @@ title, 22 on a phone), 20 (page state), 16 (section), 14 (body), 13 (secondary),
 | Width | Change |
 | --- | --- |
 | 1101px or more | Two halves. The board has 2 columns, and 4 when its half is wider than 1100px. |
-| 1100px or less | One column, in the same order: the room, at most 836px wide, and the blocks below. The board has 2 columns. |
+| 1100px or less | One column, in the same order: the room, at most 836px wide, and the blocks below. The board has 2 columns. In the summary, its parts go first and the room below. |
 | 760px or less | Phone layout, below. Only what waits for you and the folded blocks have a box. |
 
 ### At 375px (office)
@@ -187,7 +190,7 @@ title, 22 on a phone), 20 (page state), 16 (section), 14 (body), 13 (secondary),
 - The room is whole, never scrolled or cropped. Tags show only the name (`DEV 2`); touching a character tells what it is
   doing in the line under the room.
 - Order: project, state, Office/List, Pause, room, what waits for you, order box, sprint, blocked ones, diary
-  and the folded blocks.
+  and the folded blocks. In the summary: its five parts and then the room.
 - The board shows one column at a time. Four buttons with the count choose it. Opens on "En curso".
 - Buttons are 44px high and text fields use 16px, so iOS doesn't zoom in.
 - Nothing scrolls sideways, also at 320px.
