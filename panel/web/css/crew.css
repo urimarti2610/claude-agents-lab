@@ -3,7 +3,6 @@
   .cr-page > div:empty { display: none !important; } .cr-page h2, .cr-page h3, .cr-page p, .cr-page ul { margin: 0; } .cr-page ul { padding: 0; list-style: none; }
   .cr-page h3 { font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px; } .cr-page h3 .muted, .cr-page h4 .muted { font-weight: 400; margin-left: 8px; }
   #crNow, #crMore { display: grid; gap: 24px; } .cr-page > *, #crNow > *, #crMore > * { min-width: 0; }
-  .cr-intro h2 { font-size: 18px; font-weight: 600; } .cr-intro p { margin-top: 6px; max-width: 68ch; color: var(--fg-muted); }
   .cr-head { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 12px; align-items: center; }
   .cr-head h2 { font-size: 18px; font-weight: 600; line-height: 1.3; } .cr-head p { color: var(--fg-muted); text-wrap: pretty; }
   .cr-st.working { color: var(--success); } .cr-st.waiting { color: var(--attention); } .cr-st.off, .cr-st.starting { color: var(--fg-muted); }
@@ -37,7 +36,7 @@
   .cr-tag { font-size: 12px; line-height: 21px; color: var(--fg-muted); white-space: nowrap; } .cr-tag.yours { color: var(--attention); font-weight: 600; }
   .cr-tell label, .cr-form > label { font-weight: 600; } .cr-tell > div { display: flex; gap: 8px; align-items: flex-end; margin-top: 6px; } .cr-tell textarea { flex: 1; min-width: 0; }
   .cr-page textarea { resize: vertical; width: 100%; field-sizing: content; max-height: 50vh; }
-  .cr-intro .cr-play { margin-top: 16px; } .cr-headacts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; } .cr-headacts .btn { min-height: 36px; }
+  .cr-headacts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; } .cr-headacts .btn { min-height: 36px; }
   /* the questions before it starts */
   .cr-form { display: grid; gap: 28px; max-width: 720px; } .cr-form h2 { font-size: 18px; font-weight: 600; } .cr-form fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
   .cr-q { display: grid; gap: 8px; } .cr-q > label, .cr-q > legend { font-size: 15px; font-weight: 600; padding: 0; } .cr-q > legend { margin-bottom: 10px; } .cr-q > p { font-size: 13px; margin-top: 8px; }
