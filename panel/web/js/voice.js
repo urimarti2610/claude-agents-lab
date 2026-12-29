@@ -51,7 +51,7 @@ function vcDraw(v) {
   v.hint.textContent = v.ending ? L("voice.finishing") : v.held ? L("voice.slide") : "";
   v.bar.classList.toggle("held", v.held); v.p.box.classList.toggle("vc-free", !v.held);
   if (v.icon !== v.held) { v.icon = v.held; v.p.btn.replaceChildren(oct(v.held ? "mic" : "paper-airplane")); }
-  v.p.btn.title = L(v.held ? "voice.hold" : "main.send"); v.p.btn.setAttribute("aria-label", v.p.btn.title);
+  vcName(v.p, L(v.held ? "voice.hold" : "main.send"));
 }
 // how: "send", "keep" (leave it in the box) or "drop"
 function vcEnd(v, how) {
@@ -82,7 +82,9 @@ function vcEatClick() {
   addEventListener("click", eat, true);
   addEventListener("pointerdown", () => removeEventListener("click", eat, true), { once: true, capture: true });
 }
-function vcIdle(p) { p.btn.replaceChildren(oct("mic")); p.btn.title = L("voice.hold"); p.btn.setAttribute("aria-label", p.btn.title); }
+function vcIdle(p) { p.btn.replaceChildren(oct("mic")); vcName(p, L("voice.hold")); }
+// p.name: who it is for, when there are several microphones on the page.
+function vcName(p, text) { p.btn.title = text; p.btn.setAttribute("aria-label", p.name ? `${text}. ${p.name}` : text); }
 
 function vcMount(p) {
   const b = p.btn; b.hidden = false; p.box.classList.add("vc-has"); vcIdle(p);

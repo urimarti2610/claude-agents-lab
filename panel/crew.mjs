@@ -208,10 +208,13 @@ export function apply(c, job, r, { repos, pr, now }) {
 }
 export const runOf = (c) => c.runs.at(-1) || null;
 // The little the start page shows of each project's team: how it is, how far its open sprint is (as crProgress counts it, in
-// web/js/crew-board.js) and how many things wait for the person. Nothing of what it is about: that is only in its own tab.
+// web/js/crew-board.js) and how many things wait for the person.
+// Of what it is about, only the last line of who reads the person's orders (roleOf "next"); the rest is in its own tab.
 export function brief(c) {
+  const reader = roleOf(c, "next"), last = c.diary.findLast((d) => d.role === reader);
   const sprint = sprintOf(c), mine = inSprint(c, sprint).filter((s) => s.state !== "dropped"), asked = new Set(c.needs.map((n) => n.story).filter(Boolean));
   return {
+    said: last ? { t: last.t, role: last.role, text: short(last.text, 240) } : null,
     state: !c.on ? (runOf(c)?.ended ? "ended" : "off") : c.wait ? "waiting" : c.jobs.length ? "working" : "starting",
     sprint: sprint && { done: mine.filter((s) => s.state === "done").length, total: mine.length, states: mine.map((s) => s.state) }, // a note each on its whiteboard
     pending: c.needs.length + c.stories.filter((s) => (s.state === "blocked" && !asked.has(s.id)) || (s.state === "merge" && s.hold)).length,
