@@ -4,13 +4,13 @@ let signals = {}, signalsReading = false; // reading: the panel just started and
 async function loadSignals() { try { const r = await api("/api/signals"); signals = r.signals || {}; signalsReading = !!r.reading; renderPages(); } catch {} }
 function signalsChanged(project, s) { if (s) signals[project] = s; else delete signals[project]; renderPages(); }
 const signalsOf = (project) => signals[project] || null;
-// The ones worth a look, ready to draw: [{ kind: "ok" | "bad" | "warn", icon, text, repo }]. Empty when there is nothing, or nothing read yet.
+// The ones worth a look, ready to draw: [{ kind: "ok" | "bad" | "warn", icon, text, n, repo }]. Empty when there is nothing, or nothing read yet.
 function signalItems(project) {
   const s = signalsOf(project), out = [];
   if (!s || state.role === "pm") return out;
   // In a folder with several repos, the one it is about: the first that has it.
   const where = (k) => Object.keys(s.byRepo || {}).find((r) => s.byRepo[r][k]) || "";
-  const add = (kind, icon, key, n, repo) => out.push({ kind, icon, text: L(key, { n }), repo });
+  const add = (kind, icon, key, n, repo) => out.push({ kind, icon, text: L(key, { n }), n, repo });
   if (s.prs?.ready) add("ok", "git-pull-request", s.prs.ready === 1 ? "signals.pr_ready" : "signals.prs_ready", s.prs.ready, where("ready"));
   if (s.prs?.failing) add("bad", "git-pull-request", s.prs.failing === 1 ? "signals.pr_failing" : "signals.prs_failing", s.prs.failing, where("failing"));
   if (s.deploy) add("bad", "x-circle-fill", SIGNAL_DEPLOY.test(s.deploy.name) ? "signals.deploy_failed" : "signals.run_failed", s.deploy.name, s.deploy.repo);

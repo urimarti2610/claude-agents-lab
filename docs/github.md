@@ -112,12 +112,13 @@ new one appears (*shop-api: 2 new vulnerabilities*), even if you are not looking
 
 ### Every project at once
 
-The start page has a **Security** card with the open alerts of every repo: Dependabot, code scanning and exposed secrets.
+The last row of *Waiting for you*, on the start page, is **Security**: the open alerts of every repo (Dependabot, code scanning and exposed
+secrets). When nothing waits for you, its actions are in the *Security* link of the line left there.
 
 | Action | What it does |
 | --- | --- |
 | **Fix everything** | After a second click, one task per repo with alerts, each in its own copy and with a single PR. Alerts an open task already has are left out. It doesn't merge. |
-| Fix (in *See by repository*) | The same for one repo. Its name opens its Security tab. |
+| Fix (in *By repository*) | The same for one repo. Its name opens its Security tab. |
 | **Find problems with Claude** | A security review of the repo you pick, for what the scanners don't see: permissions, injection, secrets, and the risks AI brings (prompt injection, model output used without checks, agents with too many permissions, made-up packages, CI that runs outside text). It fixes what it confirms in one PR and lists the rest. |
 | Turn on protections | After a second click, turns on what is off in the repos you are admin of: Dependabot alerts, CodeQL and, in public repos, secret scanning with push protection. |
 

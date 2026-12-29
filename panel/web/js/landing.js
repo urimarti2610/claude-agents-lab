@@ -47,7 +47,7 @@ function lnCard(p) {
     t.append(statusIcon(c), el("span", null, title)); tasks.append(t); said.push(`${title} (${statusText(c)})`);
   }
   if (cs.length > LN_TASKS) { const t = L("landing.n_more_tasks", { n: cs.length - LN_TASKS }); tasks.append(el("span", "ln-task more", t)); said.push(t); }
-  // Jira, below, and the PRs ready to merge.
+  // Jira, below. The PRs ready to merge are in «Te espera» (landing-wait.js).
   const rows = el("span", "ln-rows"), row = (icon, text, cls = "") => { const r = el("span", "ln-row " + cls); r.append(oct(icon), el("span", null, text)); rows.append(r); said.push(text); };
   if (jira && !d) row("sync", L(cm.errors.get(name) ? "landing.jira_error" : "common.loading"), "quiet");
   else if (jira) {
@@ -55,7 +55,6 @@ function lnCard(p) {
     const t = lnTickets(name);
     if (t.n) row("issue-opened", cmCount(t.key[0], t.key[1], t.n), "strong");
   }
-  for (const x of signalItems(name)) if (x.kind === "ok") row(x.icon, x.text);
   open.append(head, ...(tasks.childNodes.length ? [tasks] : []), ...(rows.childNodes.length ? [rows] : []));
   open.setAttribute("aria-label", [name, alerts?.dataset.say, ...said].filter(Boolean).join(". "));
   card.append(open, ...(team ? [lnTeam(name, team)] : []));
@@ -66,38 +65,19 @@ function lnMini(p) {
   const alerts = lnAlerts(p.name), b = pjButton("ln:" + p.name, "ln-mini", [pjIcon(p.name), el("span", "ln-name", p.name), ...(alerts ? [alerts] : [])], () => lnOpen(p.name));
   b.title = lnWhere(p); b.setAttribute("aria-label", [p.name, alerts?.dataset.say].filter(Boolean).join(". ")); return b;
 }
-// What waits for you, in every project: straight to it.
-function lnWaiting() {
-  const cs = state.chats.filter((c) => c.status === "waiting").sort((a, b) => b.updated - a.updated);
-  if (!cs.length) return null;
-  const box = el("section", "ln-wait"), h = el("h2", null, L("landing.waiting_title")); h.id = "lnWaitH"; box.setAttribute("aria-labelledby", h.id);
-  const list = el("div", "ln-wait-list");
-  for (const c of cs) {
-    const b = tdButton("ln-wait-row"), txt = el("span", "ln-wait-txt"), title = (jiraKeyOf(c) && (c.title || "").replace(JIRA_IN_TITLE, "")) || c.title || L("left_panel.untitled");
-    const ask = c.pending?.questions?.[0]?.question || (c.pending?.title ? L("todos.asks_permission_x", { x: noEmoji(c.pending.title) }) : statusText(c));
-    txt.append(el("b", null, title), el("span", null, ask));
-    b.dataset.k = "w:" + c.id; b.style.setProperty("--td-hue", projectHue(c.project));
-    b.append(pjIcon(c.project), el("span", "ln-wait-p", c.project), txt, oct("chevron-right"));
-    b.onclick = () => goPage("proyecto", { chat: c.id });
-    list.append(b);
-  }
-  box.append(h, list);
-  return box;
-}
 // Opens a project where it was left, or on its first tab: its stretch of the path, or its tasks when it has no Jira.
 function lnOpen(name) { goProject(name); $("#pageCamino").scrollTop = 0; }
 
 function lnDraw() {
   const box = $("#cmLanding"), all = state.projects.toSorted((a, b) => byName(a.name, b.name)), q = ghFold(lnQ.trim());
   const list = all.filter((p) => !q || ghFold(p.name).includes(q));
-  const waiting = state.chats.filter((c) => c.status === "waiting"), where = new Set(waiting.map((c) => c.project)).size;
-  const sub = !all.length ? "" : waiting.length ? L(waiting.length === 1 ? "landing.one_waits_in" : where === 1 ? "landing.n_wait_one" : "landing.n_wait_in", { n: waiting.length, p: where }) : L("landing.n_projects", { n: all.length });
+  const sub = all.length ? L("landing.n_projects", { n: all.length }) : "";
   // Offices: the rooms draw themselves, each on its own (landing-offices.js); here, only that they are there and who has none.
   const teams = all.some((p) => state.crews?.[p.name]), offices = teams && loView === "offices", rooms = offices ? loDraw(list) : null;
-  const cards = offices ? [] : list.filter(lnActive).map(lnCard), minis = offices ? list.filter((p) => !state.crews[p.name]).map(loNone) : list.filter((p) => !lnActive(p)).map(lnMini), wait = lnWaiting(), sec = lnSecurity(), sig = JSON.stringify([[...cards.flatMap((c) => [c, ...c.children]), ...minis].map((c) => [c.dataset.k, c.className, c.title, c.getAttribute("aria-label")]), wait?.textContent, sec?.dataset.sig, sub, lnQ, all.length > LN_FIND, state.archivedCount, LANG, teams, offices, !!rooms?.firstChild]);
+  const cards = offices ? [] : list.filter(lnActive).map(lnCard), minis = offices ? list.filter((p) => !state.crews[p.name]).map(loNone) : list.filter((p) => !lnActive(p)).map(lnMini), wait = lnWaiting(), sig = JSON.stringify([[...cards.flatMap((c) => [c, ...c.children]), ...minis].map((c) => [c.dataset.k, c.className, c.title, c.getAttribute("aria-label")]), wait?.dataset.sig, sub, lnQ, all.length > LN_FIND, state.archivedCount, LANG, teams, offices, !!rooms?.firstChild]);
   if (box.dataset.sig === sig) return;
   box.dataset.sig = sig;
-  const typing = document.activeElement?.id === "lnQ", focus = box.contains(document.activeElement) && document.activeElement.dataset.k;
+  const typing = document.activeElement?.id === "lnQ", on = box.contains(document.activeElement) && document.activeElement, focus = on && on.dataset.k, waits = on && !!on.closest(".ln-wait");
   const top = el("div", "ln-top"), say = el("div"), h = el("h1", null, L(offices ? "landing.offices" : "landing.title")); h.id = "lnTitle";
   say.append(h, el("p", null, sub || L("landing.empty_sub")));
   const acts = el("div", "ln-acts");
@@ -125,7 +105,11 @@ function lnDraw() {
   else if (grid !== rooms) grid.append(...cards);
   let rest = null;
   if (minis.length) { rest = el("section", "ln-more"); const l = el("div", "ln-list"); l.append(...minis); if (cards.length || offices) rest.append(el("h2", null, L(offices ? "landing.no_team" : "landing.others"))); rest.append(l); }
-  loPut(box, [top, wait, sec, grid.childNodes.length && grid, rest].filter(Boolean));
+  loPut(box, [top, wait, grid.childNodes.length && grid, rest].filter(Boolean));
   if (typing) { const f = $("#lnQ"); f.focus(); f.setSelectionRange(f.value.length, f.value.length); }
-  else if (focus) box.querySelector(`[data-k="${CSS.escape(focus)}"]`)?.focus({ preventScroll: true });
+  else if (on) {
+    // What had it may be gone (answered, fixed): then the block's title, not the top of the page.
+    const same = focus && box.querySelector(`[data-k="${CSS.escape(focus)}"]`); same?.focus({ preventScroll: true });
+    if (waits && !box.contains(document.activeElement)) box.querySelector("#lnWaitH")?.focus({ preventScroll: true });
+  }
 }
