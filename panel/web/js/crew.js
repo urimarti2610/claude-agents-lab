@@ -89,7 +89,6 @@ function crPaint() {
   pjDraw($("#crMore"), JSON.stringify([view, c && [c.stories, c.sprints, c.product, c.diary], [...crOpen], new Date().toDateString()]), () => (team ? [crBacklog(c), crPast(c), crProduct(c), crDiary(c)].filter(Boolean) : []));
 }
 const crButton = (k, icon, text, fn, cls = "") => pjButton(k, "btn " + cls, icon ? [oct(icon), text] : [text], fn);
-function crIntro() { const d = el("div", "cr-intro"); d.append(el("h2", null, L("crew.intro_title")), el("p", null, L("crew.intro")), crButton("cr-play", "play", L("crew.play"), () => crView("ask"), "primary cr-play")); return d; }
 function crHead(c, view) {
   const box = el("div", "cr-head"), text = el("div"), acts = el("div", "cr-headacts"), run = crRun(c), ended = !c.on && run?.ended, waiting = c.on && c.wait, st = !c.on ? "off" : waiting ? "waiting" : c.jobs.length ? "working" : "starting";
   const name = view === "report" ? L(ended ? "crew.rep_title" : "crew.rep_so_far") : { off: L("crew.st_off"), waiting: L("crew.st_waiting"), working: L("crew.st_working"), starting: L("crew.st_starting") }[st];

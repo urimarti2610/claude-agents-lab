@@ -117,6 +117,10 @@ merge and deploy to production, what they manage (Jira, Confluence) and how much
 **Plan limits.** Nothing new starts at your maximum for the 5 hours or the week; well past it, what is running is cut and
 goes on after the reset. The weekly maximum is spread over the days. If the limits can't be read (an API key), nothing starts.
 
+**Before the first Play.** A project without a team shows the same room with its four roles standing and no desks
+(`web/js/crew-intro.js`), what each one does, and three things to know: it works with PRs, it keeps to your limits and you can
+pause it. Play opens the questions; nothing starts until you send them.
+
 **Office or List.** The Team tab shows the team as a room (`web/js/crew-office.js`), with a desk per role and per developer: who
 works, who has nothing to do, a dark room when it is paused and a mug while it waits for credits. Click a desk with work to
 open its conversation. List says the same as text. The choice stays in this browser.
