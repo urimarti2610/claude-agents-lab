@@ -1,0 +1,309 @@
+---
+name: Claude Panel
+description: A GitHub-like local panel where one person runs several Claude Code tasks and teams at once.
+colors:
+  canvas: "#ffffff"
+  canvas-dark: "#0d1117"
+  canvas-subtle: "#f6f8fa"
+  canvas-subtle-dark: "#151b23"
+  border: "#d0d7de"
+  border-dark: "#3d444d"
+  border-muted: "#d8dee4"
+  border-muted-dark: "#2a313c"
+  fg: "#1f2328"
+  fg-dark: "#f0f6fc"
+  fg-muted: "#59636e"
+  fg-muted-dark: "#9198a1"
+  accent: "#0969da"
+  accent-dark: "#4493f8"
+  accent-subtle: "#ddf4ff"
+  accent-subtle-dark: "rgb(56 139 253 / .15)"
+  success: "#1a7f37"
+  success-dark: "#3fb950"
+  attention: "#9a6700"
+  attention-dark: "#d29922"
+  attention-subtle: "#fff8c5"
+  attention-subtle-dark: "rgb(187 128 9 / .15)"
+  danger: "#d1242f"
+  danger-dark: "#f85149"
+  danger-subtle: "#ffebe9"
+  danger-subtle-dark: "rgb(248 81 73 / .1)"
+  done: "#8250df"
+  done-dark: "#ab7df8"
+  btn: "#f6f8fa"
+  btn-dark: "#212830"
+  primary: "#1f883d"
+  primary-dark: "#238636"
+  track: "#e1e4e8"
+  track-dark: "#2a313c"
+  role-pm: "#D9609B"
+  role-em: "#8E6BD8"
+  role-dev: "#4C7BD9"
+  role-qa: "#2A9D8F"
+typography:
+  title:
+    fontFamily: "-apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Noto Sans\", Helvetica, Arial, sans-serif"
+    fontSize: "26px"
+    fontWeight: 600
+    lineHeight: 1.25
+    letterSpacing: "-.012em"
+  heading:
+    fontSize: "20px"
+    fontWeight: 600
+    lineHeight: 1.3
+  section:
+    fontSize: "16px"
+    fontWeight: 600
+  body:
+    fontSize: "14px"
+    fontWeight: 400
+    lineHeight: 1.5
+  small:
+    fontSize: "13px"
+  label:
+    fontSize: "12px"
+rounded:
+  control: "6px"
+  box: "8px"
+  card: "10px"
+  pill: "2em"
+spacing:
+  xs: "4px"
+  sm: "8px"
+  md: "16px"
+  lg: "24px"
+  xl: "36px"
+components:
+  button:
+    backgroundColor: "{colors.btn}"
+    textColor: "{colors.fg}"
+    rounded: "{rounded.control}"
+    padding: "5px 12px"
+  button-primary:
+    backgroundColor: "{colors.primary}"
+    textColor: "#ffffff"
+    rounded: "{rounded.control}"
+    padding: "5px 12px"
+  board-card:
+    backgroundColor: "{colors.canvas}"
+    textColor: "{colors.fg}"
+    rounded: "{rounded.control}"
+    padding: "10px"
+---
+
+# Design System: Claude Panel
+
+## Overview
+
+The panel looks like GitHub: Primer colours, Octicons, system font, flat surfaces with one-pixel borders. That direction
+is binding (see `PRODUCT.md`). The only thing of its own is the little mascots, and the office they work in.
+
+Two sources, in this order:
+
+1. `panel/web/css/base.css` holds the colours and the base controls. If this file and `base.css` differ, `base.css` wins.
+2. [`docs/redesign/oficina.html`](docs/redesign/oficina.html) is the mockup of the offices, the board and the start page.
+   Open it in the browser. Its strip at the top changes the state, and each state has its own address. It fixes the look
+   and the behaviour, not the code. The rules marked **(office)** come from it and are not in the panel yet.
+
+The person comes back hours later and looks for a few seconds. Each screen answers, in this order: which project, what is
+happening, what waits for me.
+
+## Colors
+
+Always use the variable, never the value. In the tables, light / dark.
+
+| Variable | Light | Dark | Use |
+| --- | --- | --- | --- |
+| `--canvas` | `#ffffff` | `#0d1117` | Page, cards |
+| `--canvas-subtle` | `#f6f8fa` | `#151b23` | Top bar, board columns, around the room |
+| `--border` | `#d0d7de` | `#3d444d` | Edge of cards and boxes |
+| `--border-muted` | `#d8dee4` | `#2a313c` | Lines between rows |
+| `--fg` | `#1f2328` | `#f0f6fc` | Text |
+| `--fg-muted` | `#59636e` | `#9198a1` | Secondary text, neutral icons |
+| `--accent` | `#0969da` | `#4493f8` | Links, focus, what is selected, in review |
+| `--success` | `#1a7f37` | `#3fb950` | Working, went well |
+| `--attention` | `#9a6700` | `#d29922` | Waits for you, or for the plan's limit |
+| `--danger` | `#d1242f` | `#f85149` | Blocked, failed, recording |
+| `--done` | `#8250df` | `#ab7df8` | Finished stories and their progress |
+| `--primary` | `#1f883d` | `#238636` | The one main button |
+
+- **State is never only colour.** It always has its icon and its word.
+- **`--attention` is for the person.** Don't use it to decorate or for something nobody has to act on or wait for.
+- **On a coloured background**, secondary text is `--fg` mixed with that background, not `--fg-muted`.
+
+### Project colour
+
+Each project has a hue (`--td-hue`). `--td-c` is `hsl(hue 62% 45%)` in light and `hsl(hue 62% 55%)` in dark. It only says
+which project it is: the top edge of its card and, in its room, the band on the walls, the rug and a slight tint. Declare
+`--td-c` on the element that sets `--td-hue`: on `:root` every project gets the same colour. Never use it for a state, and always put
+the project's name with it.
+
+### Role colour (office)
+
+They come from `MASCOT_COLORS` in `panel/web/js/mascots.js` and are the same in light and dark. They paint only the
+character (`--mc`), never text, borders or backgrounds.
+
+| Role | Colour | Accessory | Tag |
+| --- | --- | --- | --- |
+| Product | `#D9609B` | Light bulb on an antenna | PM |
+| EM | `#8E6BD8` | Orange cap, visor to the front | EM |
+| Development | `#4C7BD9` | Headphones | DEV 1 to DEV 4 |
+| QA | `#2A9D8F` | Round glasses | QA |
+
+## Typography
+
+System font everywhere. Weights: 400, 500 for buttons and card titles, 600 for headings and names. Sizes: 26 (start page
+title, 22 on a phone), 20 (page state), 16 (section), 14 (body), 13 (secondary), 12 (labels, the smallest).
+
+- `--mono` only for code and ticket keys. Numbers that change use `tabular-nums`.
+- Long text: 75 characters per line at most. Titles on the board and in the detail wrap and are never cut. A project's
+  name is cut only on the card of the start page, with the whole name in its `title`.
+- No text inside the drawing of the room: names go on top, as HTML, so they stay at 12px at any size.
+
+## Layout
+
+- Page padding: 24px 32px; 16px 12px on a phone. The team page is at most 1200px wide; the start page uses all the width.
+- 8px inside a group, 16 to 24px between groups, 36px between sections.
+- Start page grid: `repeat(auto-fill, minmax(min(100%, 340px), 1fr))`, 16px gap. A single project is at most 560px wide.
+- Team page **(office)**: the room and, beside it, a 340px column with what waits for you and the order box. Below, the
+  sprint and the diary. Office and List only change the first block; everything else stays in its place.
+
+### Breakpoints (office)
+
+| Width | Change |
+| --- | --- |
+| 1100px or less | The side column goes below the room. The board has 2 columns. |
+| 760px or less | Phone layout, below. |
+
+### At 375px (office)
+
+- The room is whole, never scrolled or cropped. Tags show only the name (`DEV 2`); touching a character tells what it is
+  doing in the line under the room.
+- Order: project, state, Office/List, Pause, room, what waits for you, order box, sprint, diary.
+- The board shows one column at a time. Four buttons with the count choose it. Opens on "En curso".
+- Buttons are 44px high and text fields use 16px, so iOS doesn't zoom in.
+- Nothing scrolls sideways, also at 320px.
+
+## Elevation & Depth
+
+Flat. Depth comes from a border and `--canvas-subtle`. `--shadow-overlay` only for what floats: menus, lists, notices.
+In the room, each piece of furniture has three tones: top, left side (14% darker) and right side (26% darker).
+
+## Shapes
+
+6px for controls and board cards, 8px for boxes and columns, 10px for project cards and the room, `2em` for counters.
+Borders are 1px. Only project cards have a 3px top edge, in the project's colour. No box has a coloured bar on one side.
+
+## Components
+
+### Buttons and fields
+
+As in `base.css`. One `.btn.primary` per decision. A switch between two views is a group of joined buttons with
+`aria-pressed`; the active one uses `--accent-subtle` and `--accent`. At least 36px high, 44px on a phone.
+
+**Keyboard focus:** `2px solid var(--accent)`, 2px outside (2px inside where it would be cut off), always visible with
+`:focus-visible`. After an action redraws the page, the focus stays on the same control. In the room, Tab goes through
+the board, the characters (PM, EM, developers, QA) and the tray, each with a name that says what it is doing.
+
+### Characters (office)
+
+The SVG of `mascotTpl` (`panel/web/html/topbar.html`, viewBox `0 0 22 20`, body in `--mc`) with its role's accessory
+instead of `.acc`. The accessory goes inside `.bob`, so it moves with the head. In lists it is 26px (20px on cards),
+always still, and next to the role's name.
+
+| Pose | When (`crewView`) | What is seen |
+| --- | --- | --- |
+| Working | `on`, and has a job that is not `halted` | Types; screen on |
+| No work now | `on`, no job | Standing, blinks; screen off |
+| Resting | `wait` is set | Holds a mug; the clock on the wall in `--attention` |
+| Asleep | `on: false`, not ended | Eyes shut, "z", room darkened by 24% |
+| Finished | the run has `ended` | Arms up, tick, bunting on the wall |
+
+### Room (office)
+
+Our own isometric drawing in inline SVG, 2:1. No graphics, names or looks from Habbo or any other game.
+
+- Tile 32 × 16 (half width × half height). Point: `x' = (x − y) · 32`, `y' = (x + y) · 16 − z`.
+- Floor of 12 × 12 tiles, walls 150 high, viewBox `-400 -160 800 560`. The character is drawn at 2.4×.
+- **Places never change**, and are 4 tiles apart. That distance is what keeps tags and characters from overlapping.
+
+| Place | Tile (x, y) |
+| --- | --- |
+| PM · EM · QA | 2,6 · 6,2 · 10,2 |
+| DEV 1 · 2 · 3 · 4 | 6,6 · 10,6 · 6,10 · 10,10 |
+| Tray "Te espera" | 2,10 |
+| Plant | 1.4,1.4 |
+
+- Draw from back to front, by `x + y`. The desk is behind the character, to its right; the tag, under its feet.
+- **Whiteboard** (right wall, x from 3 to 9): one note per story, four groups like the board's columns, blocked ones in
+  `--danger`. Its tag says sprint and progress, and goes to the board.
+- **Tray:** one paper per item in `needs`, with a "!" over it. Its tag goes to the list. With nothing: "Bandeja vacía".
+- A role that is not in the team has a plant in its place, not an empty desk. Developers: as many desks as `devs`.
+- A project without a team is a room with cardboard boxes. Its presentation shows the four characters without desks.
+- On the start page it is the same drawing without tags. State, progress and what waits for you are written under it.
+- The drawing is `aria-hidden`: everything it says is also in text.
+
+### Sprint board (office)
+
+| Column | `state` | Icon |
+| --- | --- | --- |
+| Por hacer | `todo` | `circle` |
+| En curso | `dev` | `sync`, in `--success` |
+| En revisión | `checks`, `qa`, `merge` | `git-pull-request` |
+| Hecho | `done` | `check-circle-fill`, in `--done` |
+
+- `blocked` goes apart, above the columns, with its reason and "Reintentar". It counts in the sprint's total.
+- `backlog` is folded under the board. `dropped` is not shown.
+- In review, each card says which step: Checks, En QA, Entrando. With `hold`, "Fusiónala tú" in `--attention`.
+- A card has its title, key, PR and the face of who is on it.
+
+### Orders (office)
+
+- The project is named at every step: "Orden para" with its icon and name over the box (also while recording), "Orden
+  recibida en …" and the answer, "Producto, de …". The buttons' accessible names carry it too.
+- On the start page only one order box is open at a time, inside its project's card. A draft stays with its project.
+- Steps: writing or recording, received, answer. Received also says when it will be read: now, when you press Play, when
+  there are credits, or in the next run. Read by product; without it, the EM; without both, a developer.
+- Recording follows `voice.css`: red dot, time, what is understood, discard and send.
+
+### Start page (office)
+
+Proyectos / Oficinas switch the same list. In Proyectos each card ends with the team's row: faces, state, progress and
+what waits for you. The row opens the team; the rest of the card, the project.
+
+### Diary (office)
+
+Grouped by day (Hoy, Ayer, then the date), newest first. Each line: the role's face, its name, the text and the time.
+
+## Motion
+
+Motion says something about the work, or it isn't there. It uses `transform` and `opacity`. State changes on controls
+take .15s, ease-out.
+
+| Motion (office) | Timing | With reduced motion |
+| --- | --- | --- |
+| Working: arms, body, one line on the screen | .28s, .56s and 1.6s, loop | Still, screen on |
+| No work: blinks | 4.8s, loop | Eyes open |
+| Resting: steam | 2.4s, loop | Mug with still steam |
+| Asleep: "z" rises | 2.4s, loop | Asleep, still "z" |
+| Finished: somersaults | .9s, twice | Arms up and tick |
+| Something in the tray: "!" hops | .7s, loop | Still "!" |
+| Enters the room | .75s, once | Already in its place |
+| An order flies to who reads it | .9s, once, `cubic-bezier(.16, 1, .3, 1)` | No flight: "Orden recibida" |
+
+- With `prefers-reduced-motion: reduce` there are no animations or transitions, and the room is still shown: the pose
+  says the same. (The mascots of the top bar are hidden instead.)
+- Stop the loops of rooms that are not on screen. The mockup doesn't do it.
+
+## Do's and Don'ts
+
+### Do:
+- **Do** reuse the panel's words: "Trabajando", "Esperando créditos", "En pausa", "Te espera".
+- **Do** try each screen with 4 developers, a very long title, a team without PM, EM or QA, and 1, 3 and 8 projects.
+- **Do** look at it at 375 and 1440px, in light and dark.
+
+### Don't:
+- **Don't** load fonts, images or scripts from outside, or use emoji as icons: inline Octicons only.
+- **Don't** make the room the only way to know or do something: List has it all.
+- **Don't** invent states: use those of `crewView` in `panel/server/crew.mjs`.
+- **Don't** use gradients, glass effects or coloured glows.
