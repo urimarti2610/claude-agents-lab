@@ -15,6 +15,11 @@
   .of-bd { fill: color-mix(in srgb, var(--of-desk) 50%, var(--canvas)); stroke: var(--border); stroke-width: 3; } .of-n-todo { fill: color-mix(in srgb, var(--fg-muted) 55%, var(--canvas)); } .of-n-dev { fill: var(--success); } .of-n-review { fill: var(--accent); } .of-n-done { fill: var(--done); } .of-n-blocked { fill: var(--danger); }
   .of-tray { --b: var(--of-mon); } .of-tray.full { --b: color-mix(in srgb, var(--attention) 60%, var(--canvas)); } .of-paper { --b: var(--of-paper); } .of-bang { fill: none; stroke: var(--attention); stroke-width: 5; stroke-linecap: round; }
   .of-shadow { fill: var(--of-shade); opacity: .14; } .of-dim { fill: var(--of-scr); opacity: .24; }
+  /* a line being written on the screen of who works, and the "!" of the tray: only while the room is on screen */
+  .of-line { transform-box: fill-box; transform-origin: 0 0; }
+  /* its own layer, so what moves in the drawing doesn't paint the page around it again */
+  @media (prefers-reduced-motion: no-preference) { .moving > svg { will-change: transform; } .moving .of-line { animation: ofType 1.6s steps(6) infinite; } .moving .of-bang { animation: ofHop .7s cubic-bezier(.3, 0, .3, 1) infinite; } }
+  @keyframes ofType { from { transform: scaleX(.15); } } @keyframes ofHop { 0%, 55%, 100% { transform: none; } 28% { transform: translateY(-6px); } }
   /* what is written on top: always at 12px, whatever the size of the room */
   .of-state { position: absolute; left: 12px; top: 12px; display: flex; align-items: center; gap: 6px; padding: 3px 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--canvas); font-size: 12px; font-weight: 600; line-height: 18px; }
   .of-state .oct { color: var(--fg-muted); } .of-state.limit { color: var(--attention); border-color: var(--attention); } .of-state.limit .oct { color: inherit; }
