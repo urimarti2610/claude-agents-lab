@@ -42,7 +42,7 @@ function page() {
   const api = new Function(...Object.keys(env), src + "\nreturn { crOffice, pjDraw, loCrew, loSeats };")(...Object.values(env));
   const see = (on) => { for (const eye of eyes) eye.fn([...eye.on].map((target) => ({ target, isIntersecting: on }))); };
   return { box, document, see, eyes, end: () => timers.splice(0).forEach((f) => f?.()), ...api, room: () => box.has("of-room")[0], faces: () => Object.fromEntries(box.has("cr-face").map((x, i) => [x.className.match(/r-(\w+)/)[1] + i, x])),
-    // As the Team tab does it (crPaint, crWho): the room in a box of its own, with what waits for you beside it and the board below.
+    // A room inside another box, with things that come and go around both: more than the Team tab does (crPaint), where it is alone in its own.
     tab: (c, needs = 0) => api.pjDraw(box, JSON.stringify([c, needs]), () => { const now = el("div", "of-now"); now.append(api.crOffice(c, { open() {}, go() {} })); if (needs) now.append(el("section", "needs")); return [now, el("section", "board")]; }),
     // As the start page does it (loRoom).
     card: (t) => api.pjDraw(box, JSON.stringify(t), () => { const c = api.loCrew("web", t); return [api.crOffice(c, { size: "small", over: api.loSeats("web", c) }), el("div", "body")]; }) };
