@@ -85,7 +85,7 @@ function crPaint() {
   $("#crTell").hidden = !team; $("#crForm").hidden = view !== "ask";
   $("#crSave").textContent = L(c?.on ? "crew.save" : "crew.start");
   pjDraw($("#crTop"), JSON.stringify([read, error, view, c && [c.on, c.reason, c.wait, c.jobs.length, crRun(c)], LANG]), () => (error ? [el("p", "cm-note bad", error)] : !read ? [el("p", "cm-none", L("common.loading"))] : view === "ask" ? [] : c ? [crHead(c, view)] : [crIntro()]));
-  pjDraw($("#crNow"), JSON.stringify([view, view === "report" ? report : c && [c.needs, c.jobs, c.stories, c.sprints, c.on, !!c.wait], [...crOpen]]), () => (view === "report" ? (report ? crReport(report) : [el("p", "cm-none", L("common.loading"))]) : team ? [crNeeds(c), crRoles(c), crSprint(c), crBlocked(c)].filter(Boolean) : []));
+  pjDraw($("#crNow"), JSON.stringify([view, view === "report" ? report : c && [c.needs, c.jobs, c.stories, c.sprints, c.on, !!c.wait, c.team, c.devs], ofView, LANG, [...crOpen]]), () => (view === "report" ? (report ? crReport(report) : [el("p", "cm-none", L("common.loading"))]) : team ? [...crWho(c), crSprint(c), crBlocked(c)].filter(Boolean) : []));
   pjDraw($("#crMore"), JSON.stringify([view, c && [c.stories, c.sprints, c.product, c.diary], [...crOpen], new Date().toDateString()]), () => (team ? [crBacklog(c), crPast(c), crProduct(c), crDiary(c)].filter(Boolean) : []));
 }
 const crButton = (k, icon, text, fn, cls = "") => pjButton(k, "btn " + cls, icon ? [oct(icon), text] : [text], fn);
@@ -97,6 +97,7 @@ function crHead(c, view) {
   const day = (t) => new Intl.DateTimeFormat(LANG, { weekday: "long", hour: "2-digit", minute: "2-digit" }).format(t);
   const why = waiting ? L(CR_WAIT[c.wait.why], { t: c.wait.why === "five" ? hhmm(c.wait.until) : day(c.wait.until) }) : !c.on && c.reason ? L(CR_WHY[c.reason]) : "";
   if (why) text.append(el("p", null, why));
+  if (!view) acts.append(ofSwitch());
   acts.append(view === "report" ? crButton("cr-team", "", L("crew.see_team"), () => crView("")) : crButton("cr-edit", "", L("crew.edit"), () => crView("ask")));
   if (view !== "report" && run) acts.append(crButton("cr-report", "", L("crew.see_report"), () => crView("report")));
   // After its end the questions come again; after a pause it just goes on.
@@ -112,12 +113,20 @@ function crNeeds(c) {
   for (const n of c.needs) { const li = el("li"), b = pjButton("n:" + n.id, "btn sm", [L("crew.need_done")], async () => { b.disabled = true; if (!(await crAct("need", { id: n.id }))) b.disabled = false; }); li.append(el("span", null, n.text), b); ul.append(li); }
   box.append(h, ul); return box;
 }
+// What each one is doing, as you chose to see it, and what waits for you.
+function crWho(c) {
+  if (ofView === "list") return [crNeeds(c), crRoles(c)];
+  const box = el("div", "of-now"), needs = crNeeds(c);
+  box.append(crOffice(c, { hue: projectHue(c.project), open: (chat) => goPage("proyecto", { chat }) })); if (needs) box.append(needs);
+  return [box];
+}
+const crJob = (c, j) => L(CR_KIND[j.kind], { t: c.stories.find((s) => s.id === j.story)?.title || "" });
 function crRoles(c) {
-  const box = el("ul", "cr-roles"), title = (id) => c.stories.find((s) => s.id === id)?.title || "";
+  const box = el("ul", "cr-roles");
   for (const role of ["pm", "em", "dev", "qa"]) {
     const li = el("li"), jobs = c.jobs.filter((j) => j.role === role), h = el("h3"); h.append(crFace(role, crPose(c, role)), document.createTextNode(L(CR_ROLE[role]))); li.append(h);
     if (!jobs.length) li.append(el("p", "muted", L("crew.idle")));
-    for (const j of jobs) { const b = pjButton("j:" + j.chat, "linkbtn", [L(CR_KIND[j.kind], { t: title(j.story) })], () => goPage("proyecto", { chat: j.chat })); b.title = L("crew.open_task"); li.append(b); }
+    for (const j of jobs) { const b = pjButton("j:" + j.chat, "linkbtn", [crJob(c, j)], () => goPage("proyecto", { chat: j.chat })); b.title = L("crew.open_task"); li.append(b); }
     box.append(li);
   }
   return box;
