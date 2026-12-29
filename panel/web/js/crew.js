@@ -121,28 +121,24 @@ function crRoles(c) {
   }
   return box;
 }
-function crStory(s) {
-  const li = el("li", "cr-story s-" + s.state), top = el("div"), yours = s.state === "merge" && s.hold, [label, icon] = CR_STATE[s.state], chat = state.chats.find((x) => x.id === s.chat);
-  const name = chat ? pjButton("s:" + s.id, "linkbtn", [s.title], () => goPage("proyecto", { chat: chat.id })) : el("span", null, s.title);
+// Its name (opens its task), its ticket and PR, and trying it again: the same on the board and in the lists.
+function crName(s) {
+  const chat = state.chats.find((x) => x.id === s.chat), name = chat ? pjButton("s:" + s.id, "linkbtn", [s.title], () => goPage("proyecto", { chat: chat.id })) : el("span", null, s.title);
   name.title = [s.detail, s.criteria.length && `${L("crew.criteria")}:\n${s.criteria.map((x) => "- " + x).join("\n")}`].filter(Boolean).join("\n\n");
-  top.append(name);
-  if (s.jira) top.append(jiraTag(s.jira, "a"));
-  if (s.pr) top.append(extLink(s.pr.url, "#" + s.pr.number, "num"));
+  return name;
+}
+const crLinks = (s) => [s.jira && jiraTag(s.jira, "a"), s.pr && extLink(s.pr.url, "#" + s.pr.number, "num")].filter(Boolean);
+function crRetry(s) { const b = pjButton("r:" + s.id, "btn sm", [L("crew.retry")], async () => { b.disabled = true; if (!(await crAct("retry", { story: s.id }))) b.disabled = false; }); return b; }
+function crStory(s) {
+  const li = el("li", "cr-story s-" + s.state), top = el("div"), yours = s.state === "merge" && s.hold, [label, icon] = CR_STATE[s.state];
+  top.append(crName(s), ...crLinks(s));
   li.append(oct(icon), top, el("span", "cr-tag" + (yours ? " yours" : ""), L(yours ? "crew.s_yours" : label)));
   if (s.note && s.state === "blocked") li.append(el("p", null, s.note));
-  if (s.state === "blocked") { const b = pjButton("r:" + s.id, "btn sm", [L("crew.retry")], async () => { b.disabled = true; if (!(await crAct("retry", { story: s.id }))) b.disabled = false; }); li.append(b); }
+  if (s.state === "blocked") li.append(crRetry(s));
   return li;
 }
 const crList = (list) => { const ul = el("ul", "cr-list"); ul.append(...list.map(crStory)); return ul; };
 function crRelease(r) { const p = el("p", "cr-release" + (r.ok ? "" : " bad")); p.append(oct(r.ok ? "check-circle-fill" : "alert"), el("span", null, `${L(r.ok ? "crew.deployed" : "crew.deploy_failed")}. ${r.summary}`)); if (r.url) p.append(extLink(r.url, r.url.replace(/^https?:\/\//, ""))); return p; }
-function crSprint(c) {
-  const s = c.sprints.findLast((x) => !x.ended), box = el("section", "cr-sprint");
-  if (!s) { if (!c.sprints.length) box.append(el("h3", null, L("crew.no_sprint"))); return c.sprints.length ? null : box; }
-  const mine = c.stories.filter((x) => x.sprint === s.n && x.state !== "dropped"), h = el("h3", null, L("crew.sprint_n", { n: s.n }));
-  h.append(el("span", "muted num", L("crew.done_of", { d: mine.filter((x) => x.state === "done").length, t: mine.length })));
-  box.append(h); if (s.goal) box.append(el("p", null, s.goal));
-  box.append(crList(mine)); return box;
-}
 function crBlocked(c) {
   const now = c.sprints.findLast((x) => !x.ended)?.n, list = c.stories.filter((s) => s.state === "blocked" && s.sprint !== now);
   if (!list.length) return null;
