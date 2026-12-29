@@ -31,7 +31,7 @@
   .of-board > .of-tag { position: absolute; right: 0; bottom: 70%; max-width: none; white-space: nowrap; } .of-board small { display: flex; justify-content: center; gap: 8px; } .of-board small > span { display: inline-flex; align-items: center; gap: 3px; }
   .of-board small .oct { width: 12px; height: 12px; } .of-board .c-dev .oct { color: var(--success); } .of-board .c-done .oct { color: var(--done); } .of-board .c-blocked { color: var(--danger); }
   button.of-board:hover .of-tag { border-color: var(--fg-muted); } button.of-board:hover b { color: var(--accent); } .of-board:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-  .of-wait > .of-tag b { white-space: nowrap; } .of-wait:not(.full) > .of-tag b { font-weight: 400; color: var(--fg-muted); } .of-wait.full > .of-tag { border-color: var(--attention); color: var(--attention); }
+  .of-wait > .of-tag { max-width: none; } .of-wait > .of-tag b { white-space: nowrap; } .of-wait:not(.full) > .of-tag b { font-weight: 400; color: var(--fg-muted); } .of-wait.full > .of-tag { border-color: var(--attention); color: var(--attention); }
   .of-list { display: none; }
   .of-row { display: grid; grid-template-columns: 60px minmax(0, 1fr); gap: 0 12px; align-items: baseline; width: 100%; min-height: 44px; padding: 11px 12px; border: 0; background: none; color: inherit; font: inherit; font-size: 13px; text-align: left; }
   .of-row > span { overflow-wrap: anywhere; } .of-row .of-more { display: block; margin: 0; font-size: 12px; } .of-link { color: var(--accent); } button.of-row { cursor: pointer; } button.of-row:hover .of-link { text-decoration: underline; }
@@ -40,7 +40,8 @@
   @container (max-width: 560px) {
     .of-tag { padding: 0 4px; } .of-tag small, .of-tag .of-more { display: none; } .of-state { left: 8px; top: 8px; }
     .of-seat { padding-top: max(26px, calc(var(--of-u) * 54)); transform: translate(-50%, max(-24px, calc(var(--of-u) * -50))); }
-    .of-wait > .of-tag { position: relative; left: -16px; } /* away from the developer next to it */
+    /* away from the developer next to it, but never past the edge of the room: 18cqw is where the tray is */
+    .of-wait { transform: translate(max(-50% - 16px, 4px - 18cqw), max(-24px, calc(var(--of-u) * -50))); }
     .of-list { display: block; border-top: 1px solid var(--border); background: var(--canvas); } .of-list li + li { border-top: 1px solid var(--border-muted); }
   }
   .of-switch { display: inline-flex; } .of-switch .btn { border-radius: 0; margin-left: -1px; position: relative; } .of-switch .btn:first-child { border-radius: var(--radius) 0 0 var(--radius); margin-left: 0; } .of-switch .btn:last-child { border-radius: 0 var(--radius) var(--radius) 0; }
