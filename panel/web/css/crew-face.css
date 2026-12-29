@@ -7,6 +7,8 @@
   .cr-face .legs path { stroke: var(--mc); stroke-width: 2.2; stroke-linecap: round; fill: none; }
   .cr-face :is(.bob, .eyes, .bodyc, .steam) { transform-box: fill-box; transform-origin: 50% 0; }
   .cr-face.p-work .bodyc:nth-of-type(2) { transform: translateY(-1.6px); } /* one arm up: it types */
+  .cr-face.p-sleep .legs { opacity: 0; } .cr-face.p-sleep .bob { transform: translateY(4px); } .cr-face.p-sleep .eyes { transform: translateY(2px) scaleY(.3); }
+  .cr-face .zz text { font: 700 10px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; text-anchor: middle; fill: var(--fg-muted); }
   .cr-face.moving.p-work .bodyc:nth-of-type(2) { animation: crTap .28s ease-in-out infinite alternate-reverse; }
   .cr-face.moving.p-work .bodyc:nth-of-type(3) { animation: crTap .28s ease-in-out infinite alternate; }
   .cr-face.moving.p-work .bob { animation: crBob .56s ease-in-out infinite alternate; }

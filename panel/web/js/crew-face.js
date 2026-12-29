@@ -8,13 +8,14 @@ const CR_ACC = {
 };
 const CR_MUG = `<path d="M24.5 8.6h1.2a1.3 1.3 0 0 1 0 2.8h-1.2" fill="none" stroke="#E76F51"/><rect x="20.5" y="7.6" width="4.2" height="5" rx="1" fill="#E76F51"/><path class="steam" d="M22 6.2c-.8-1 .8-1.6 0-2.8M23.8 6.2c-.8-1 .8-1.6 0-2.8" fill="none" stroke="var(--fg-muted)" stroke-width=".8" stroke-linecap="round"/>`;
 const crSvgG = (cls, markup) => { const g = document.createElementNS(SVGNS, "g"); g.setAttribute("class", cls); g.innerHTML = markup; return g; };
-// pose: "work", "wait" (nothing to do now) or "rest" (with a mug). Still unless `moving`: in lists it never moves.
+// pose: "work", "wait" (nothing to do now), "rest" (with a mug) or "sleep" (the room of a paused team). Still unless `moving`: in lists it never moves.
 // Only a drawing: the role's name always goes next to it as text.
 function crFace(role, pose = "wait", moving = false) {
   const s = mascotTpl.content.querySelector("svg").cloneNode(true), bob = s.querySelector(".bob"), eyes = s.querySelector(".eyes"), acc = crSvgG("hat", CR_ACC[role]);
   s.querySelectorAll(".acc, .bub").forEach((n) => n.remove());
   if (role === "qa") { eyes.before(acc); [11.4, 16].forEach((x, i) => eyes.children[i].setAttribute("x", x)); } else bob.append(acc); // the eyes look through the glasses
   if (pose === "rest") s.querySelector(".life").append(crSvgG("mug", CR_MUG));
+  if (pose === "sleep") s.querySelector(".life").append(crSvgG("zz", `<text x="11" y="-5">z</text>`));
   s.setAttribute("viewBox", "-1 -5 24 24"); s.setAttribute("class", `cr-face r-${role} p-${pose}${moving ? " moving" : ""}`); s.setAttribute("aria-hidden", "true");
   return s;
 }
