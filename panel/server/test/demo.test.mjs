@@ -4,17 +4,15 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import net from "node:net";
-import os from "node:os";
-import path from "node:path";
 import { once } from "node:events";
 import { fileURLToPath } from "node:url";
+import { tmpDir } from "../testing/tmp.mjs";
 
 const demo = fileURLToPath(new URL("../testing/demo.mjs", import.meta.url));
 const freePort = async () => { const s = net.createServer().listen(0, "127.0.0.1"); await once(s, "listening"); const { port } = s.address(); s.close(); await once(s, "close"); return port; };
 
 test("the demo starts with its projects, tasks and links, and cleans up when stopped", { timeout: 60_000 }, async (t) => {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "demo-test-")), port = await freePort();
-  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+  const tmp = tmpDir("demo-test-"), port = await freePort();
   const child = spawn(process.execPath, [demo, String(port), "qa"], { env: { ...process.env, TMPDIR: tmp }, stdio: ["ignore", "pipe", "pipe"] });
   t.after(() => child.kill("SIGKILL"));
   let out = ""; child.stderr.on("data", (d) => { out += d; });

@@ -7,6 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { computeSprint, prHealth, prHygiene, epicsNotInDoc, ticketReadiness, actionMessage, createStatus, ESTADO_ACTIONS, ESTADO_ID_RE, WHAT, TAIL } from "./status.mjs";
 import { LANGUAGES } from "./i18n/index.mjs";
+import { tmpDir } from "./server/testing/tmp.mjs";
 
 const NOW = Date.parse("2026-12-14T10:00:00Z");
 const SPRINT = { id: 42, name: "Sprint 7", goal: "Pagos", startDate: "2026-12-07T09:00:00Z", activatedDate: "2026-12-07T09:30:00Z", endDate: "2026-12-21T09:00:00Z" };
@@ -105,7 +106,7 @@ test("every action has its English, and the page knows its title", () => {
 });
 
 test("write: one folder per action with the data, ESTADO.md and drafts/; folderOf only takes the panel's ids", async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "estado-"));
+  const dir = tmpDir("estado-");
   try {
     const api = createStatus({ jira: {}, gh: async () => "[]", dir, now: () => NOW });
     const sprint = computeSprint({ sprint: SPRINT, issues: [issue("UM-1", "done"), issue("UM-5", "new", { created: "2026-12-09T08:00:00Z" })], spFields: ["customfield_10016"], now: NOW });

@@ -28,7 +28,7 @@ cd panel && pnpm install && node server.mjs
 | --- | --- |
 | `panel/server.mjs` | The entry: starts the HTTP server on 127.0.0.1 and the background jobs. |
 | `panel/server/` | The server, one module per topic (`chats`, `git-state`, `copies`, `github`, `jira-panel`…). `router.mjs` checks and dispatches each request, `routes/` has the endpoints by area, `jobs.mjs` every timer. Importing a module starts nothing, so each can be tested alone. |
-| `panel/server/test/`, `server/testing/` | Server tests and what they share: `serve.mjs` starts a real server with a temporary home and fake `claude` and `gh`. |
+| `panel/server/test/`, `server/testing/` | Server tests and what they share: `serve.mjs` starts a real server with a temporary home and fake `claude` and `gh`; `tmp.mjs` gives a test a temporary folder that deletes itself. |
 | `panel/i18n/` | The texts, one folder per language: `page.json` (page), `server.json` (server), `lang.json` (the language itself). |
 | `panel/quality.mjs` | Quality standards: reads `.claude/quality.json` and your own, which apply to the files a task changed, runs their commands (no shell), takes the screenshots (`playwright-core` driving the installed Chrome), compares them with Figma frames or repo PNGs (`pixelmatch`, `pngjs`), the report posted on the PR and what Claude is told when one fails. |
 | `panel/qa.mjs` | "Probar (QA)" in the Jira tab: reads an issue, its comments and its linked PRs (Jira REST, dev-status API, `gh`) and writes them as Markdown files for a QA task, plus the short first message Claude gets. |

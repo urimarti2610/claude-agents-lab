@@ -2,13 +2,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { createAccount } from "./account.mjs";
+import { tmpDir } from "./server/testing/tmp.mjs";
 
 function setup(t) {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), "panel-account-"));
-  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const home = tmpDir("panel-account-");
   fs.mkdirSync(path.join(home, ".claude"));
   const config = (id, extra = {}) => fs.writeFileSync(path.join(home, ".claude.json"), JSON.stringify({ oauthAccount: id && { accountUuid: id, organizationUuid: "o" }, ...extra }));
   const creds = (id, token) => fs.writeFileSync(path.join(home, ".claude/.credentials.json"), JSON.stringify({ claudeAiOauth: { accountUuid: id, organizationUuid: "o", accessToken: token } }));

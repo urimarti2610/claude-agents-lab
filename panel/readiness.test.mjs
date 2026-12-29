@@ -2,7 +2,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import * as quality from "./quality.mjs";
 import {
@@ -12,6 +11,7 @@ import {
   createReadiness, allMerged, readyForQa, compact, findPlaywright, testingTools,
 } from "./readiness.mjs";
 import { LANGUAGES, sourceL, translate } from "./i18n/index.mjs";
+import { tmpDir } from "./server/testing/tmp.mjs";
 
 const t = (text) => ({ type: "text", text });
 const doc = (text) => ({ type: "doc", version: 1, content: [{ type: "paragraph", content: [t(text)] }] });
@@ -288,7 +288,7 @@ test("a task's PRs by link: read like a ticket's, without Jira; bad links droppe
 });
 
 test("Playwright configs: at the root or two folders down, never in node_modules", () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "pw-test-"));
+  const root = tmpDir("pw-test-");
   const mk = (p) => { fs.mkdirSync(path.dirname(path.join(root, p)), { recursive: true }); fs.writeFileSync(path.join(root, p), ""); };
   mk("a/playwright.config.ts");
   mk("b/apps/web/playwright.config.mjs");
@@ -299,7 +299,6 @@ test("Playwright configs: at the root or two folders down, never in node_modules
   assert.deepEqual(findPlaywright([path.join(root, "a")]), [{ dir: path.join(root, "a"), config: "playwright.config.ts" }]);
   assert.deepEqual(findPlaywright([path.join(root, "b")]).map((x) => x.config), [path.join("apps", "web", "playwright.config.mjs")]);
   assert.deepEqual(findPlaywright([path.join(root, "c"), path.join(root, "missing")]), []);
-  fs.rmSync(root, { recursive: true, force: true });
 });
 
 test("testing skills and plugins, by name or description", () => {
