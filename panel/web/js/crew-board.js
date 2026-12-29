@@ -21,9 +21,9 @@ function crSprint(c) {
   return box;
 }
 // Where the room's whiteboard and tray take you, with the focus. `wait`: it is one of the things that wait for you, those `pending`
-// counts (brief, in crew.mjs); the tray goes to the first on the page. The key keeps the focus there when it is drawn again.
+// counts (brief, in crew.mjs); the tray goes to the first on the page. From the summary, back to the team first: they are its blocks. The key keeps the focus there when it is drawn again.
 function crSpot(box, k, label = "", wait = false) { box.tabIndex = -1; box.dataset.k = "at:" + k; box.classList.add("cr-spot"); if (label) box.setAttribute("aria-label", label); if (wait) box.dataset.wait = ""; }
-function crGo(where) { const to = $("#crTeam").querySelector(where === "board" ? "#crBoard" : "[data-wait]"); if (to) { to.scrollIntoView({ block: "start" }); to.focus({ preventScroll: true }); } }
+function crGo(where) { if (crNow.view === "report") crView(""); const to = $("#crTeam").querySelector(where === "board" ? "#crBoard" : "[data-wait]"); if (to) { to.scrollIntoView({ block: "start" }); to.focus({ preventScroll: true }); } }
 function crBar({ done, total }) {
   const row = el("div", "cr-prog"), bar = el("div", "bar"), fill = el("i"); fill.style.width = (total ? (done / total) * 100 : 0) + "%";
   for (const [k, v] of Object.entries({ role: "progressbar", "aria-label": L("crew.stories_done"), "aria-valuemin": 0, "aria-valuemax": total, "aria-valuenow": done })) bar.setAttribute(k, v);

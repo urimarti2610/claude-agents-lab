@@ -137,6 +137,12 @@ is one column, in that order.
 
 <img src="screenshots/crew-office-desktop.png" alt="The Team tab: the office on the left and the team's blocks on the right" width="700">
 
+When a run ends, the tab opens on its summary: the five parts take the right half and the room, or the list, stays on the left.
+*Ver el equipo* and *Ver el resumen* only change that half. The whiteboard and the tray take you back to the team, to their
+block. With 1100px or less the summary comes first and the room below.
+
+<img src="screenshots/team-report.png" alt="The summary of a run on the right, beside the team's office" width="700">
+
 **From the project's other chats.** Say "how is the team going?" or "tell the team to leave payments for later" in any other
 task of the project: Claude sees its state (`status`, never asks) and can `tell` it something, `pause` it, retry a blocked
 story or say that what it needed is done; these follow the task's permission mode. What it tells is in the diary with the
