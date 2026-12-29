@@ -1,0 +1,12 @@
+  /* A project without a team (crew-intro.js): the four roles and Play, their room beside, and what to know under both. */
+  .cr-intro { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 480px); gap: 32px 40px; align-items: center; }
+  .cr-intro > * { min-width: 0; } .cr-intro p { color: var(--fg-muted); text-wrap: pretty; } .cr-intro b { font-weight: 600; }
+  .cr-intro h2 { font-size: 20px; font-weight: 600; line-height: 1.3; text-wrap: balance; } .cr-intro-lead { max-width: 60ch; } .cr-page .cr-intro-lead { margin-top: 8px; }
+  .cr-page .cr-intro-roles { display: grid; gap: 12px; margin: 20px 0 24px; } .cr-intro-roles li { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 12px; } .cr-intro-roles .cr-face { margin-top: 6px; }
+  .cr-intro-go { display: flex; align-items: center; gap: 12px; } .cr-intro-go > .btn { flex: none; } .cr-intro-go > p { font-size: 13px; }
+  .cr-intro-facts { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 32px; } .cr-page .cr-intro-facts { padding-top: 24px; border-top: 1px solid var(--border-muted); }
+  .cr-intro-facts li { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 10px; } .cr-intro-facts .oct { margin-top: 3px; color: var(--fg-muted); } .cr-intro-facts p { font-size: 13px; }
+  @container cm (max-width: 760px) {
+    .cr-intro { grid-template-columns: minmax(0, 1fr); gap: 20px; } .cr-intro > .of-office { order: -1; } .cr-intro-facts { grid-template-columns: minmax(0, 1fr); }
+    .cr-intro-go > .btn { min-height: 44px; }
+  }

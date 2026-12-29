@@ -44,6 +44,10 @@ panel/start.sh   # installs deps if missing, starts the server if not running, o
 
   <img src="screenshots/start-teams-desktop.png" alt="The start page, with each team's row at the end of its card" width="700">
 
+- *Proyectos / Oficinas* on the start page (once a project has a team; the choice stays in this browser): Oficinas shows a small room per project with a team, with its state, its sprint and what waits for you. First the ones that need you, then the ones at work, then the ones that stopped. The name opens its Team tab and a desk with work its conversation; the projects without a team are below, each with the way to create it. It asks the server for nothing: it is drawn from the teams' summary in `/api/state` and its live changes, each room on its own. `panel/web/js/landing-offices.js`.
+
+  <img src="screenshots/start-offices-desktop.png" alt="The start page as offices: a room per project with a team" width="700">
+
 - Quick messages (the box on the start page, made for the phone): say what you want without choosing a project, several in a row. If the message names the project ("en Playus…") and it has no open tasks, it goes there with no model asked; otherwise one short call to Claude Code's quickest model, with the names of the projects and the open tasks, says where it goes: a new task or one already open that it follows. In doubt it starts nothing and shows the likely projects to pick one. Each new task works in its own copy, says first what it understood, asks if it isn't clear, and goes as far as the PR: merging is yours. In a workspace, a message that names no repo works from its root, and Claude is told to make a copy of each repo it changes. *Deshacer* stops and archives the new task (or takes the message back if Claude hasn't read it) and lets you pick another project. What wasn't sent for lack of connection stays in the browser and goes when it is back, never twice. With a single project there is no start page, so no box. `POST /api/quick` in `panel/server/quick.mjs`.
 
   <img src="screenshots/phone-quick.png" alt="The quick message box on a phone" height="360">
@@ -112,6 +116,10 @@ merge and deploy to production, what they manage (Jira, Confluence) and how much
 
 **Plan limits.** Nothing new starts at your maximum for the 5 hours or the week; well past it, what is running is cut and
 goes on after the reset. The weekly maximum is spread over the days. If the limits can't be read (an API key), nothing starts.
+
+**Before the first Play.** A project without a team shows the same room with its four roles standing and no desks
+(`web/js/crew-intro.js`), what each one does, and three things to know: it works with PRs, it keeps to your limits and you can
+pause it. Play opens the questions; nothing starts until you send them.
 
 **Office or List.** The Team tab shows the team as a room (`web/js/crew-office.js`), with a desk per role and per developer: who
 works, who has nothing to do, a dark room when it is paused and a mug while it waits for credits. Click a desk with work to
