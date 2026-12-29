@@ -269,12 +269,16 @@ Our own isometric drawing in inline SVG, 2:1. No graphics, names or looks from H
 
 ### Start page (office)
 
-Proyectos / Oficinas switch the same list. In Proyectos each card ends with the team's row: faces, state, progress and
-what waits for you. The row opens the team; the rest of the card, the project.
+Without any team the start page is the plain list of projects: no switch, no rooms, no word about teams and no invitation to
+make one, even if Oficinas was the last choice. That choice is kept, and counts again once a project has a team.
+
+With a team (also paused or ended), Proyectos / Oficinas switch the same list; it opens in Proyectos until you choose.
+The card of a project without a team doesn't mention it. In Proyectos the card of a project with a team ends with its
+row: faces, state, progress and what waits for you. The row opens the team; the rest of the card, the project.
 
 In Oficinas, a card per project with a team: the small room, name, state, what waits for you and the sprint's progress. First
 the ones that need you, then the ones at work, then the ones that stopped; nothing changes place while a room is in use.
-Projects without a team have no room: they are a short list below. Without any team there is no switch.
+Projects without a team have no room: they are a short list below.
 
 ### Diary (office)
 
