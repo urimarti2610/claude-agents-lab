@@ -1,6 +1,6 @@
 // ---------- the start page as offices (DESIGN.md, "Start page"): a small room per project with a team ----------
 // Everything comes from the team's summary (state.crews: /api/state and its live changes), so there is nothing to ask for.
-// Each room is drawn on its own, and only when its team changes: the rest of the page stays as it is. Classes start with .lo-
+// Each room changes on its own, and only when its team does: the rest of the page stays as it is. Classes start with .lo-
 const LO_KEY = "panelLandingView";
 let loView = localStorage.getItem(LO_KEY) === "offices" ? "offices" : "projects"; // remembered in this browser
 
@@ -20,22 +20,23 @@ function loOrder(names, crews, was = []) {
   return [...was.filter((n) => names.includes(n)), ...sorted.filter((n) => !was.includes(n))];
 }
 // The summary as the team the room is drawn from (crOffice, ofSeats, crJob, and crProgress for its whiteboard: its open sprint, as number 1).
-const loCrew = (project, t) => ({ project, on: !["off", "ended"].includes(t.state), wait: t.state === "waiting", team: t.team, devs: t.devs, jobs: t.jobs, pending: t.pending,
+const loCrew = (project, t) => ({ project, on: !["off", "ended"].includes(t.state), wait: t.state === "waiting", team: t.team, devs: t.devs, jobs: t.jobs, pending: t.pending, done: t.done,
   sprints: t.sprint ? [{ n: 1 }] : [], stories: [...t.jobs.map((j) => ({ id: j.story, title: j.title })), ...(t.sprint?.states || []).map((state) => ({ state, sprint: 1 }))] });
 const loTeam = (project) => { goCamino({ project, tab: "equipo" }); $("#pageCamino").scrollTop = 0; };
 
-// On top of the drawing, a button on each desk with work. Its name shows when you point at it or get there with the keyboard.
+// On top of the drawing (items of ofKeep), a button on each desk with work. Its name shows when you point at it or get there with the keyboard.
 function loSeats(name, c) {
   return ofSeats(c).seats.filter((s) => s.job).map((s) => {
     const [x, y] = OF_CELL[s.id], [a, b] = ofAt(x, y), text = `${ofName(s)}: ${ofDoing(c, s)}${s.more ? `, ${L("crew.more_jobs", { n: s.more })}` : ""}`;
-    const seat = pjButton(`lo:${name}:${s.id}`, "lo-seat", [el("span", "lo-tag" + (a < -100 ? " start" : a > 100 ? " end" : ""), text)], () => goPage("proyecto", { chat: s.job.chat }));
-    seat.style.left = ((a + 400) / 8).toFixed(2) + "%"; seat.style.top = ((b + 160 - 18) / 5.6).toFixed(2) + "%";
-    seat.setAttribute("aria-label", `${text}. ${L("crew.open_task")}`); return seat;
+    return ["lo:" + s.id, JSON.stringify([text, s.job.chat, LANG]), () => {
+      const seat = pjButton(`lo:${name}:${s.id}`, "lo-seat", [el("span", "lo-tag" + (a < -100 ? " start" : a > 100 ? " end" : ""), text)], () => goPage("proyecto", { chat: s.job.chat }));
+      seat.style.left = ((a + 400) / 8).toFixed(2) + "%"; seat.style.top = ((b + 160 - 18) / 5.6).toFixed(2) + "%";
+      seat.setAttribute("aria-label", `${text}. ${L("crew.open_task")}`); return seat;
+    }];
   });
 }
 function loRoom(name, t) {
-  const c = loCrew(name, t), shot = crOffice(c, { size: "small", hue: projectHue(name) }), body = el("div", "lo-body"), h = el("h2"), line = el("p", "lo-line"), [icon, label] = LN_TEAM[t.state];
-  shot.querySelector(".of-room").append(...loSeats(name, c));
+  const c = loCrew(name, t), shot = crOffice(c, { size: "small", hue: projectHue(name), over: loSeats(name, c) }), body = el("div", "lo-body"), h = el("h2"), line = el("p", "lo-line"), [icon, label] = LN_TEAM[t.state];
   const open = pjButton("lo:" + name, "lo-name", [name], () => loTeam(name)); open.title = name; open.setAttribute("aria-label", L("landing.team_of", { p: name })); h.append(pjIcon(name), open);
   const part = (i, cls, text) => { const s = el("span", cls); if (i) s.append(i); s.append(text); line.append(s); };
   part(oct(icon, `cr-st ${t.state === "ended" ? "working" : t.state}`), "lo-state", L(label));
@@ -57,12 +58,13 @@ function loDraw(list) {
     let card = loRooms.get(n);
     if (!card) {
       card = el("article", "lo-card"); card.dataset.project = n; card.setAttribute("aria-label", n);
-      // .lo-room is drawn again with each change of its team; .lo-orders never is: it has the box to tell it something (crew-orders.js).
+      // .lo-room changes with its team; .lo-orders never is: it has the box to tell it something (crew-orders.js).
       card.append(el("div", "lo-room"), el("div", "lo-orders")); loRooms.set(n, card); card.lastChild.append(...coDraw(n));
     }
     coDraw(n);
     const room = card.firstChild, seat = room.contains(document.activeElement);
     pjDraw(room, JSON.stringify([state.crews[n], LANG]), () => loRoom(n, state.crews[n]));
+    ofWatch(room.querySelector(".of-room")); // it may be back on the page with nothing new to draw
     if (seat && !room.contains(document.activeElement)) room.querySelector(".lo-name").focus({ preventScroll: true }); // that desk has no work now
     if (loGrid.children[i] !== card) loGrid.insertBefore(card, loGrid.children[i] || null);
   }
