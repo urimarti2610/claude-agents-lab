@@ -84,8 +84,8 @@ function crPaint() {
   $("#crTell").hidden = !team; $("#crForm").hidden = view !== "ask";
   $("#crSave").textContent = L(c?.on ? "crew.save" : "crew.start");
   pjDraw($("#crTop"), JSON.stringify([read, error, view, c && [c.on, c.reason, c.wait, c.jobs.length, crRun(c)], LANG]), () => (error ? [el("p", "cm-note bad", error)] : !read ? [el("p", "cm-none", L("common.loading"))] : view === "ask" ? [] : c ? [crHead(c, view)] : [crIntro()]));
-  pjDraw($("#crNow"), JSON.stringify([view, view === "report" ? report : c && [c.needs, c.jobs, c.stories, c.sprints], [...crOpen]]), () => (view === "report" ? (report ? crReport(report) : [el("p", "cm-none", L("common.loading"))]) : team ? [crNeeds(c), crRoles(c), crSprint(c), crBlocked(c)].filter(Boolean) : []));
-  pjDraw($("#crMore"), JSON.stringify([view, c && [c.stories, c.sprints, c.product, c.diary], [...crOpen]]), () => (team ? [crBacklog(c), crPast(c), crProduct(c), crDiary(c)].filter(Boolean) : []));
+  pjDraw($("#crNow"), JSON.stringify([view, view === "report" ? report : c && [c.needs, c.jobs, c.stories, c.sprints, c.on, !!c.wait], [...crOpen]]), () => (view === "report" ? (report ? crReport(report) : [el("p", "cm-none", L("common.loading"))]) : team ? [crNeeds(c), crRoles(c), crSprint(c), crBlocked(c)].filter(Boolean) : []));
+  pjDraw($("#crMore"), JSON.stringify([view, c && [c.stories, c.sprints, c.product, c.diary], [...crOpen], new Date().toDateString()]), () => (team ? [crBacklog(c), crPast(c), crProduct(c), crDiary(c)].filter(Boolean) : []));
 }
 const crButton = (k, icon, text, fn, cls = "") => pjButton(k, "btn " + cls, icon ? [oct(icon), text] : [text], fn);
 function crIntro() { const d = el("div", "cr-intro"); d.append(el("h2", null, L("crew.intro_title")), el("p", null, L("crew.intro")), crButton("cr-play", "play", L("crew.play"), () => crView("ask"), "primary cr-play")); return d; }
@@ -114,10 +114,10 @@ function crNeeds(c) {
 function crRoles(c) {
   const box = el("ul", "cr-roles"), title = (id) => c.stories.find((s) => s.id === id)?.title || "";
   for (const role of ["pm", "em", "dev", "qa"]) {
-    const li = el("li"), jobs = c.jobs.filter((j) => j.role === role), h = el("h3"); h.append(oct(CR_ROLE_ICON[role]), document.createTextNode(L(CR_ROLE[role]))); li.append(h);
+    const li = el("li"), jobs = c.jobs.filter((j) => j.role === role), h = el("h3"); h.append(crFace(role, crPose(c, role)), document.createTextNode(L(CR_ROLE[role]))); li.append(h);
     if (!jobs.length) li.append(el("p", "muted", L("crew.idle")));
     for (const j of jobs) { const b = pjButton("j:" + j.chat, "linkbtn", [L(CR_KIND[j.kind], { t: title(j.story) })], () => goPage("proyecto", { chat: j.chat })); b.title = L("crew.open_task"); li.append(b); }
-    li.classList.toggle("busy", c.on && jobs.some((j) => !j.halted)); box.append(li);
+    box.append(li);
   }
   return box;
 }
@@ -157,12 +157,6 @@ function crPast(c) {
   return list.length ? crFold("past", L("crew.past"), list.length, () => list.map((s) => { const d = el("div", "cr-past"), h = el("h4", null, L("crew.sprint_n", { n: s.n })); h.append(el("span", "muted num", L("crew.done_of", { d: s.done, t: s.total }))); d.append(h, el("p", null, s.goal)); if (s.release) d.append(crRelease(s.release)); return d; })) : null;
 }
 function crProduct(c) { return c.product ? crFold("product", L("crew.product"), 0, () => [renderMarkdown(c.product)]) : null; }
-function crDiary(c) {
-  const box = el("section", "cr-diary"), ul = el("ul"); box.append(el("h3", null, L("crew.diary")));
-  if (!c.diary.length) box.append(el("p", "muted", L("crew.diary_empty")));
-  for (const d of c.diary.slice(-60).reverse()) { const li = el("li"); li.append(oct(CR_ROLE_ICON[d.role]), el("b", null, L(CR_ROLE[d.role])), el("span", null, d.text), timeEl(d.t, FMT_DAY.format(d.t) + " " + hhmm(d.t))); ul.append(li); }
-  box.append(ul); return box;
-}
 
 $("#crForm").onsubmit = async (e) => {
   e.preventDefault();

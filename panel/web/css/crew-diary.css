@@ -1,0 +1,11 @@
+  /* The team's diary as a conversation (crew-diary.js). */
+  .cr-diary h4 { margin: 0; padding: 14px 0 6px; font-size: 13px; font-weight: 600; border-bottom: 1px solid var(--border-muted); }
+  .cr-diary ul { padding-top: 4px; }
+  .cr-diary li { display: grid; grid-template-columns: 26px 84px minmax(0, 1fr) auto; gap: 2px 10px; padding: 10px 0 4px; font-size: 14px; line-height: 21px; }
+  .cr-diary li.same { padding-top: 2px; }
+  .cr-diary li > .cr-face { grid-row: 1; margin: -4px 0 -1px; } .cr-diary li > .oct { grid-row: 1; margin: 3px 5px; color: var(--fg-muted); }
+  .cr-diary li > b { grid-column: 2; font-weight: 600; } .cr-diary li > span { max-width: 75ch; overflow-wrap: anywhere; }
+  .cr-diary time { font-size: 12px; line-height: 21px; color: var(--fg-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  @container cm (max-width: 760px) {
+    .cr-diary li { grid-template-columns: 26px minmax(0, 1fr) auto; } .cr-diary li > span { grid-column: 2 / -1; grid-row: 2; }
+  }
