@@ -2323,7 +2323,7 @@
     "listening": "Listening…",
     "finishing": "Finishing…",
     "nothing": "Nothing was heard",
-    "kept": "What you said is in the other task's draft",
+    "kept": "What you said is in the draft where you started",
     "who_listens": "Your browser turns your voice into text. Chrome sends it to Google to do so. The panel never gets or keeps the audio.",
     "not_allowed": "The browser doesn't allow the microphone. Allow it in this page's settings.",
     "no_mic": "No microphone was found",

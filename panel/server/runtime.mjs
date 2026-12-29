@@ -6,7 +6,7 @@ import { isAgentEvent } from "../background.mjs";
 import { deliveryBriefing } from "../delivery.mjs";
 import { GUIDE_SKILL, guideBriefing } from "../guide.mjs";
 import { forbidden } from "../crew.mjs";
-import { crewBriefing } from "../crew-prompts.mjs";
+import { CREW_LOOK, CREW_SERVER, crewBriefing, crewNote } from "../crew-prompts.mjs";
 import { cutTurn, readUuids } from "../queue.mjs";
 import { quickBriefing } from "../quick.mjs";
 import { freshClaude } from "./claude-update.mjs";
@@ -115,6 +115,7 @@ export function startRuntime(chat) {
         if (toolName !== "AskUserQuestion") touch(chat, { t: "tool", icon: "x", text: L("crew.not_allowed_alone", { x: describeTool(toolName, toolInput).text }) });
         return resolve({ behavior: "deny", message: toolName === "AskUserQuestion" ? "Nadie va a contestar: decide tú lo más razonable y dilo en tu resumen." : "No hay nadie que lo autorice. Hazlo de otra forma permitida, o deja en «needs» lo que falta." });
       }
+      if (toolName === CREW_LOOK) return resolve({ behavior: "allow", updatedInput: toolInput }); // only looks
       const pid = crypto.randomUUID();
       const isQuestion = toolName === "AskUserQuestion";
       chat.pending = {
@@ -144,11 +145,14 @@ export function startRuntime(chat) {
     });
 
   const shared = sharedDoc(chat.project) ? projectContext.briefing(chat.project, briefSkip(chat.project)) : "";
-  const brief = [repoBriefing(chat), qualityBriefing(chat), langBriefing(chat), deliveryBriefing(chat.delivery), quickBriefing(chat), crewBriefing(chat), guideOn(chat.project) && guideBriefing(), shared].filter(Boolean).join("\n\n");
+  const team = chat.crew ? null : hooks.crewTools(chat);
+  const brief = [repoBriefing(chat), qualityBriefing(chat), langBriefing(chat), deliveryBriefing(chat.delivery), quickBriefing(chat), crewBriefing(chat), team?.started && crewNote(), guideOn(chat.project) && guideBriefing(), shared].filter(Boolean).join("\n\n");
   const options = {
     cwd: chat.cwd,
     resume: chat.sdkSessionId || undefined,
     canUseTool,
+    // The project's own team, for the chats that are not part of it.
+    ...(team && { mcpServers: { [CREW_SERVER]: team.server } }),
     settingSources: ["user", "project", "local"],
     systemPrompt: { type: "preset", preset: "claude_code", ...(brief && { append: brief }) },
     // Quality standards: when Claude ends a turn that changed files, the panel checks them and may send it back to work.

@@ -48,8 +48,15 @@ test("the plugin is written once, and again only when something changed", () => 
   assert.equal(`${name}:guide`, GUIDE_SKILL);
 });
 
+test("it tells the team that works by itself from the document and the people, with the tools that exist", () => {
+  const md = guideMd(base), tools = fs.readFileSync(new URL("./server/crew-tools.mjs", import.meta.url), "utf8");
+  assert.match(md, /## The team that works by itself/); assert.match(md, /Voice/);
+  for (const [, name] of tools.matchAll(/make\("(\w+)"/g)) assert.ok(md.includes("`" + name + "`"), name);
+  assert.match(guideBriefing(), /equipo de Claudes/);
+});
+
 test("what every task carries stays small", () => {
   assert.ok(guideBriefing().length < 400);
   assert.ok(guideMd(base).match(/^description: (.*)$/m)[1].length < 450);
-  assert.ok(guideMd(base).length < 11_000);
+  assert.ok(guideMd(base).length < 15_000);
 });
