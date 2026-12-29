@@ -44,7 +44,6 @@ test("no secret reaches the page or Claude", () => {
 });
 
 // Stand-ins that keep what they are told in HOME: the real ones would touch the person's own.
-delete process.env.XDG_CONFIG_HOME;
 const units = path.join(HOME, ".config/systemd/user"), tab = path.join(HOME, "crontab"), log = path.join(HOME, "systemctl.log");
 const fake = (name, js) => { const f = path.join(HOME, "bin", name); fs.writeFileSync(f, `#!${process.execPath}\nconst fs = require("node:fs"), a = process.argv.slice(2);\n${js}`); fs.chmodSync(f, 0o755); };
 const timers = { user: ["mine", "shared", "vendor"], system: ["root"] };
