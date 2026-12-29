@@ -2,7 +2,7 @@
 // when the plan's limits say so. What to do is decided in ../crew.mjs; this only does it. One look every few seconds.
 import path from "node:path";
 import { AGAIN, RESUME, promptFor } from "../crew-prompts.mjs";
-import { MAX_FAILS, apply, block, budget, endSprint, inSprint, newCrew, next, prStep, readReply, roleOf, runDone, runOf, say, sendBack, settingsOf, sprintOf } from "../crew.mjs";
+import { MAX_FAILS, apply, block, brief, budget, endSprint, inSprint, newCrew, next, prStep, readReply, roleOf, runDone, runOf, say, sendBack, settingsOf, sprintOf } from "../crew.mjs";
 import { report } from "../crew-report.mjs";
 import { archiveTask } from "./archive-task.mjs";
 import { mergeOrQueue, watchAutoMerge } from "./auto-merge.mjs";
@@ -41,9 +41,11 @@ export function crewView(project) {
   const { jobs, notes, looked, n, dry, fails, decisions, pages, model, ...rest } = c;
   return { ...rest, decided: decisions.slice(-5).map(({ role, what, why }) => ({ role, what, why })), notes: notes.length, jobs: jobs.map((j) => ({ kind: j.kind, role: roleOf(c, j.kind), story: j.story || "", chat: j.chat, at: j.at, halted: !!j.halted })), stories: c.stories.map(({ fix, how, qaSha, sha, brought, since, summary, tested, known: k, mergeFails, looked: l, ...s }) => s) };
 }
+// Every team in short, for the start page.
+export const crewBriefs = () => Object.fromEntries(Object.values(crews).map((c) => [c.project, brief(c)]));
 const keep = () => writeJSON(FILE, crews);
 // `alert`: something the person should know even if they are not looking.
-function changed(c, alert = "") { keep(); broadcast({ type: "crew", project: c.project, crew: crewView(c.project), ...(alert && { alert: short(alert, 400) }) }); }
+function changed(c, alert = "") { keep(); broadcast({ type: "crew", project: c.project, crew: crewView(c.project), brief: brief(c), ...(alert && { alert: short(alert, 400) }) }); }
 
 // ---- the person's buttons ----
 async function reposOf(project) {

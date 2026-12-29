@@ -5,6 +5,7 @@ import { runningNow } from "../agents.mjs";
 import { chats, chromeOn, purgeOldArchived, runtime, summary } from "../chats.mjs";
 import { DEV, ROOT_FROM_ENV, panelConfig, saveConfig, tilde } from "../config.mjs";
 import { editorNow, programs, setEditor } from "../editors.mjs";
+import { crewBriefs } from "../crew.mjs";
 import { chatGit } from "../git-state.mjs";
 import { sendJSON } from "../http.mjs";
 import { L, LANGS } from "../i18n.mjs";
@@ -37,7 +38,7 @@ export const get = {
     // Archived tasks opened from the right panel, so its rows can still link to them.
     const archivedLinks = [...chats.values()].filter((c) => c.archived && (c.sources?.length || ticketOf(c)))
       .map((c) => ({ id: c.id, title: c.title, project: c.project, repo: c.repo || "", updated: c.updated, archived: true, sources: c.sources || [], jiraKey: ticketOf(c), qa: c.qa || "", qaKind: c.qaKind || "", delivery: c.delivery }));
-    return sendJSON(res, 200, { chats: list, projects: projs, spendToday: spend[today()] || 0, spendTotal: total, chromeDefault: chromeOn({}), archivedCount, archivedLinks, jiraSite: jiraConfig()?.site || "", jiraLinks, root: tilde(DEV), rootLocked: ROOT_FROM_ENV, onboarded: !!panelConfig.onboarded, publishLang: panelConfig.publishLang || {}, qualityAutoPr: panelConfig.qualityAutoPr || {}, role: myRole(), roleSet: ROLES.has(panelConfig.role), docRole: docRole(), projectTeams: projectTeamsInfo(), suggestNearLimit: panelConfig.suggestNearLimit === true, deptReview: reviewMode(panelConfig.deptReview), deptReviews: deptReviews(projs.map((p) => p.name)), archiveDays: panelConfig.archiveDays ?? 30, codeEditor: editorNow(), team: teamStatus(), teamBoard: teamBoard(), sharedDocs: sharedDocs(), started: BOOT, version, updatePending: update.pending ? { commits: update.pending.commits } : null });
+    return sendJSON(res, 200, { chats: list, projects: projs, spendToday: spend[today()] || 0, spendTotal: total, chromeDefault: chromeOn({}), archivedCount, archivedLinks, jiraSite: jiraConfig()?.site || "", jiraLinks, root: tilde(DEV), rootLocked: ROOT_FROM_ENV, onboarded: !!panelConfig.onboarded, publishLang: panelConfig.publishLang || {}, qualityAutoPr: panelConfig.qualityAutoPr || {}, role: myRole(), roleSet: ROLES.has(panelConfig.role), docRole: docRole(), projectTeams: projectTeamsInfo(), suggestNearLimit: panelConfig.suggestNearLimit === true, deptReview: reviewMode(panelConfig.deptReview), deptReviews: deptReviews(projs.map((p) => p.name)), archiveDays: panelConfig.archiveDays ?? 30, codeEditor: editorNow(), team: teamStatus(), teamBoard: teamBoard(), sharedDocs: sharedDocs(), crews: crewBriefs(), started: BOOT, version, updatePending: update.pending ? { commits: update.pending.commits } : null });
   },
   async "/api/usage"({ res }) {
     try {

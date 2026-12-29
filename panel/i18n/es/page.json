@@ -2331,6 +2331,10 @@
     "failed": "Este navegador no ha podido pasar la voz a texto"
   },
   "landing": {
+    "team_ended": "Terminado",
+    "one_pending": "1 cosa te espera",
+    "n_pending": "{n} cosas te esperan",
+    "team_of": "Equipo de {p}",
     "others": "Otros proyectos",
     "title": "Elige un proyecto",
     "empty_sub": "Añade la carpeta de tus proyectos para empezar.",

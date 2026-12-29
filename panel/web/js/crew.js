@@ -29,7 +29,8 @@ async function crRead(project) {
   crNow.read = true; crPaint();
 }
 function crDraw() { if (crNow.project !== cm.project) void crRead(cm.project); crPaint(); }
-function crChanged({ project, crew, alert }) {
+function crChanged({ project, crew, brief, alert }) {
+  crewAt.set(project, performance.now()); state.crews = { ...state.crews, [project]: brief }; if (!$("#cmLanding").hidden) lnDraw();
   const ended = !crew?.on && crRun(crew)?.ended, here = project === crNow.project, first = ended && crEnded.get(project) !== crRun(crew).n;
   if (first) { crEnded.set(project, crRun(crew).n); if (document.hasFocus()) inboxAdd({ kind: "info", cat: "ask", text: alert || L("crew.ended_open", { p: project }) }, false); else alertUser(alert || L("crew.ended_open", { p: project }), "", null, "ask"); showToast(L("crew.ended_open", { p: project }), Infinity, "success", { label: L("crew.see_report"), fn: () => { crNow.project = ""; goCamino({ project, tab: "equipo" }); } }, "crew:" + project); }
   else if (alert) alertUser(alert, "", null, "ask");

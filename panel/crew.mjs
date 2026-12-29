@@ -145,9 +145,10 @@ function addStories(c, list, { repos, top = false }) {
   if (top) c.stories.unshift(...added); else c.stories.push(...added);
   return added;
 }
-function addNeeds(c, list) {
+// `stuck`: the story this same answer leaves blocked, so what it asks for and the story are one thing waiting, not two (brief).
+function addNeeds(c, list, stuck = "") {
   const fresh = texts(list, 6, 400).filter((t) => !c.needs.some((n) => n.text === t));
-  for (const text of fresh) c.needs.push({ id: `N${++c.n}`, text });
+  for (const text of fresh) c.needs.push({ id: `N${++c.n}`, text, ...(stuck && { story: stuck }) });
   return fresh;
 }
 export function block(c, s, why, now) { s.state = "blocked"; s.note = clip(why, 600); s.since = now; delete s.fix; }
@@ -203,9 +204,19 @@ export function apply(c, job, r, { repos, pr, now }) {
   }
   if (c.decisions.length > 300) c.decisions.splice(0, c.decisions.length - 300);
   say(c, role, r.say || r.summary, now);
-  return { needs: addNeeds(c, r.needs) };
+  return { needs: addNeeds(c, r.needs, s?.state === "blocked" ? s.id : "") };
 }
 export const runOf = (c) => c.runs.at(-1) || null;
+// The little the start page shows of each project's team: how it is, how far its open sprint is (as crProgress counts it, in
+// web/js/crew-board.js) and how many things wait for the person. Nothing of what it is about: that is only in its own tab.
+export function brief(c) {
+  const sprint = sprintOf(c), mine = inSprint(c, sprint).filter((s) => s.state !== "dropped"), asked = new Set(c.needs.map((n) => n.story).filter(Boolean));
+  return {
+    state: !c.on ? (runOf(c)?.ended ? "ended" : "off") : c.wait ? "waiting" : c.jobs.length ? "working" : "starting",
+    sprint: sprint && { done: mine.filter((s) => s.state === "done").length, total: mine.length },
+    pending: c.needs.length + c.stories.filter((s) => (s.state === "blocked" && !asked.has(s.id)) || (s.state === "merge" && s.hold)).length,
+  };
+}
 // The sprints this run was asked for are done.
 export const runDone = (c) => c.until === "sprints" && c.sprints.filter((s) => s.run === runOf(c)?.n && s.ended).length >= c.sprintsMax;
 export function endSprint(c, now) {
