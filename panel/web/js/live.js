@@ -82,6 +82,7 @@ es.onmessage = (ev) => {
     if (a) { (a.steps ||= []).push(msg.step); changedRows.add(msg.agentId); queueChatPaint(); }
     return;
   }
+  if (msg.type === "crew") return crChanged(msg);
   if (msg.type === "signals") { msg.project ? signalsChanged(msg.project, msg.signals) : loadSignals(); return; }
   const { chat, entry, update } = msg;
   if (!chat) return; // something newer than this page
@@ -93,7 +94,8 @@ es.onmessage = (ev) => {
   else if (i >= 0) state.chats[i] = { ...state.chats[i], ...chat }; else state.chats.push(chat);
   const prev = lastStatus[chat.id]; lastStatus[chat.id] = chat.status;
   const watching = current?.id === chat.id && document.hasFocus();
-  if (prev && prev !== chat.status && !watching) {
+  // The team that works by itself says what matters on its own (crew.js), not each of its tasks.
+  if (prev && prev !== chat.status && !watching && !chat.crew?.alone) {
     if (chat.status === "waiting") alertUser(L("alerts.p_needs", { p: chat.project }), noEmoji(chat.pending?.title) || chat.title, chat.id, "ask", "warning");
     else if (chat.status === "idle" && prev === "working") alertUser(L("common.p_done", { p: chat.project }), chat.title, chat.id, null, "success");
   }

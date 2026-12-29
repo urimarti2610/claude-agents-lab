@@ -91,6 +91,32 @@ panel/start.sh   # installs deps if missing, starts the server if not running, o
   ```
   </details>
 
+## The team that works by itself
+
+Each project has a **Equipo / Team** tab. **Play** asks what they have to do, what they should know, who comes to work
+(product, EM, QA and 1–4 developers), how far to go (until it is done, so many sprints, or non-stop), whether they may
+merge and deploy to production, what they manage (Jira, Confluence) and how much of your Claude plan they may use. Then:
+
+1. Product defines the product and the backlog; the EM plans a sprint; each developer works on a story in its own copy
+   and opens its PR; QA tests it. Each is a normal task you can open and write to.
+2. The panel, not Claude, merges: only with GitHub's checks green, no conflicts, and QA's yes on that very commit. It never
+   goes past the repo's rules. A story rejected more than four times is blocked and the rest goes on.
+3. At the end of a sprint the EM deploys (if you allowed it) and checks that it works.
+4. In Jira the panel creates a ticket per story, moves it as the team's workflow says and, if none is running on the
+   board, opens and closes the sprint. In Confluence it keeps a page with the product, the sprints and the decisions, and adds
+   one per run. A page someone has edited is left alone. Both over REST, with the account in Preferences.
+5. When it ends, a summary: tickets, Confluence pages, PRs, overall state, and each critical decision with who made it and why.
+
+**Plan limits.** Nothing new starts at your maximum for the 5 hours or the week; well past it, what is running is cut and
+goes on after the reset. The weekly maximum is spread over the days. If the limits can't be read (an API key), nothing starts.
+
+**Nobody is there.** Its tasks run in Auto mode. What Auto would ask you is refused, and what only you can do (a key, an
+account) is listed under "Necesita de ti". `gh pr merge`, forced pushes and pushes to the main branch are refused too; that
+is a safety belt over their commands, not a sandbox. It works while the panel is running and the computer is awake.
+
+State is in `~/.local/share/claude-panel/crews.json`. Code: `crew.mjs` (what to do next), `crew-prompts.mjs`,
+`crew-report.mjs`, `server/crew.mjs` and `server/crew-atlassian.mjs`.
+
 ## From your phone
 
 Preferences → Móvil / Phone opens the panel on your phone, over [Tailscale](https://tailscale.com) (a private network

@@ -27,6 +27,7 @@
       <div class="cm-tabs" role="tablist" id="cmTabs" aria-label="{{camino.title}}">
         <button type="button" role="tab" id="cmTab-mio" data-tab="mio">{{camino.tickets}}</button>
         <button type="button" role="tab" id="cmTab-proyecto" aria-controls="cmProyecto" data-tab="proyecto">{{common.project}}</button>
+        <button type="button" role="tab" id="cmTab-equipo" aria-controls="cmEquipo" data-tab="equipo">{{crew.tab}}</button>
         <button type="button" role="tab" id="cmTab-github" aria-controls="cmGithub" data-tab="github">GitHub <span class="counter num" id="cntGh" hidden></span></button>
         <button type="button" role="tab" id="cmTab-normas" aria-controls="cmNormas" data-tab="normas">{{camino.norms}}</button>
       </div>
@@ -52,6 +53,57 @@
       </div>
     </section>
     <section id="cmProyecto" role="tabpanel" aria-labelledby="cmTab-proyecto" class="cm-proyecto"><div id="cmHow"></div></section>
+    <section id="cmEquipo" role="tabpanel" aria-labelledby="cmTab-equipo" class="cr-page">
+      <div id="crTop" aria-live="polite"></div>
+      <div id="crNow"></div>
+      <form id="crTell" class="cr-tell" hidden>
+        <label for="crText">{{crew.tell}}</label>
+        <div><textarea id="crText" class="input" rows="2" maxlength="4000" placeholder="{{crew.tell_ph}}"></textarea><button type="submit" class="btn">{{main.send}}</button></div>
+      </form>
+      <form id="crForm" class="cr-form" hidden aria-labelledby="crFormH">
+        <h2 id="crFormH">{{crew.ask_title}}</h2>
+        <div class="cr-q"><label for="crGoal">{{crew.goal}}</label><textarea id="crGoal" class="input" rows="4" maxlength="8000" placeholder="{{crew.goal_ph}}"></textarea></div>
+        <div class="cr-q"><label for="crContext">{{crew.context}}</label><textarea id="crContext" class="input" rows="3" maxlength="8000" placeholder="{{crew.context_ph}}"></textarea></div>
+        <fieldset class="cr-q"><legend>{{crew.who}}</legend>
+          <div class="cr-checks">
+            <label><input type="checkbox" id="crPm"><span><b>{{crew.pm}}</b> <small>{{crew.pm_help}}</small></span></label>
+            <label><input type="checkbox" id="crEm"><span><b>{{crew.em}}</b> <small>{{crew.em_help}}</small></span></label>
+            <label><input type="checkbox" id="crQa"><span><b>{{crew.qa}}</b> <small>{{crew.qa_help}}</small></span></label>
+            <label class="cr-devs"><input type="number" class="input num" id="crDevs" min="1" max="4"><span><b>{{crew.devs}}</b> <small>{{crew.devs_help}}</small></span></label>
+          </div>
+        </fieldset>
+        <fieldset class="cr-q"><legend>{{crew.until}}</legend>
+          <div class="cr-checks">
+            <label><input type="radio" name="crUntil" value="goal"><span>{{crew.until_goal}}</span></label>
+            <label><input type="radio" name="crUntil" value="sprints"><span>{{crew.until_sprints}} <input type="number" class="input num" id="crSprints" min="1" max="20" aria-label="{{crew.until_sprints_n}}"></span></label>
+            <label><input type="radio" name="crUntil" value="nonstop"><span>{{crew.until_nonstop}}</span></label>
+          </div>
+        </fieldset>
+        <fieldset class="cr-q"><legend>{{crew.alone}}</legend>
+          <div class="cr-checks">
+            <label><input type="checkbox" id="crMerge"><span><b>{{crew.merge}}</b> <small>{{crew.merge_help}}</small></span></label>
+            <label><input type="checkbox" id="crDeploy"><span><b>{{crew.deploy}}</b> <small>{{crew.deploy_help}}</small></span></label>
+          </div>
+          <div id="crHowBox"><label for="crHow">{{crew.deploy_how}}</label><textarea id="crHow" class="input" rows="2" maxlength="2000" placeholder="{{crew.deploy_how_ph}}"></textarea></div>
+        </fieldset>
+        <fieldset class="cr-q"><legend>{{crew.tools}}</legend>
+          <div class="cr-checks">
+            <label><input type="checkbox" id="crJira"><span><b>Jira</b> <small id="crJiraHelp"></small></span></label>
+            <label><input type="checkbox" id="crDocs"><span><b>Confluence</b> <small id="crDocsHelp"></small></span></label>
+          </div>
+          <div id="crSpaceBox" hidden><label for="crSpace">{{crew.space}}</label><select id="crSpace" class="input"></select></div>
+        </fieldset>
+        <fieldset class="cr-q"><legend>{{crew.limits}}</legend>
+          <div class="cr-nums">
+            <label>{{crew.five_max}} <span><input type="number" class="input num" id="crFive" min="10" max="95"> %</span></label>
+            <label>{{crew.week_max}} <span><input type="number" class="input num" id="crWeek" min="10" max="95"> %</span></label>
+          </div>
+          <p class="muted">{{crew.limits_help}}</p>
+        </fieldset>
+        <div class="cr-acts"><button type="submit" class="btn primary" id="crSave"></button><button type="button" class="btn" id="crCancel">{{common.cancel}}</button></div>
+      </form>
+      <div id="crMore"></div>
+    </section>
     <section id="cmGithub" role="tabpanel" aria-labelledby="cmTab-github" class="cm-github">
       <div id="cmGhFor"></div>
       <div id="ghPane">

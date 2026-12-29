@@ -14,7 +14,8 @@ import { invalidateGit, projectTarget } from "./projects.mjs";
 import { short } from "./util.mjs";
 
 // The answer, as [HTTP status, what to say]. `own`: what the panel itself notes on the task, never from the page.
-export async function newTask(body, own = {}) {
+// `base`, also only the panel's: the commit its own copy starts from, on a branch made (or made again) there.
+export async function newTask(body, own = {}, { base = "" } = {}) {
   invalidateGit();
   let ws, proj;
   try { ({ proj: ws, target: proj } = projectTarget(body.project, String(body.repo || ""))); }
@@ -51,7 +52,7 @@ export async function newTask(body, own = {}) {
         : { error: L("new_task.there_already_separate_copy_branch_but"), purge: { project: ws.name, repo: proj.name, branch } };
       const exists = (await git(proj.path, "rev-parse", "--verify", "--quiet", `refs/heads/${branch}`)).ok;
       // gitLong: checking out a big repo takes well over git()'s 4 s, and a killed checkout leaves a half-made copy.
-      try { await gitRun(proj.path, ["worktree", "add", ...(prepare ? [] : ["--quiet"]), ...(exists ? [dir, branch] : ["-b", branch, dir])], progress); return ""; }
+      try { await gitRun(proj.path, ["worktree", "add", ...(prepare ? [] : ["--quiet"]), ...(base ? ["--no-track", "-B", branch, dir, base] : exists ? [dir, branch] : ["-b", branch, dir])], progress); return ""; }
       catch (e) { return "git: " + short(e.message, 300); }
     });
     if (err) return [409, typeof err === "string" ? { error: err } : err];

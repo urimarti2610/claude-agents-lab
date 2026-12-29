@@ -39,6 +39,7 @@ function search(jql) {
 function answer(method, url, body) {
   const p = url.pathname, find = (re) => p.match(re)?.[1];
   const key = find(/\/issue\/([A-Z]+-\d+)/), t = key && all().find((x) => x.key === key), project = url.searchParams.get("projectKeyOrId") || find(/\/(?:project|createmeta)\/([A-Z]+)/);
+  if (p === "/wiki/api/v2/spaces") return { results: [{ id: "7", key: "CAF", name: "Café" }, { id: "8", key: "ENG", name: "Ingeniería" }] };
   if (p.endsWith("/myself")) return { displayName: "Marta", accountId: "Marta", emailAddress: "marta@example.com" };
   if (p.endsWith("/search/jql")) return search(body.jql);
   if (p.endsWith("/field")) return [{ id: "customfield_1", name: "Flagged", clauseNames: ["Flagged"] }, { id: "customfield_2", name: "Story point estimate", schema: { custom: "com.pyxis.greenhopper.jira:jsw-story-points" } }];

@@ -3,9 +3,10 @@
 //   "permission": asks to run a command and reports the answer    "question": asks the person
 //   "slow": works until it is interrupted                          "crash": dies
 // FAKE_CLAUDE_ACTS (the demo): a JSON file with what to do for other messages, { "<message>": { act, say, questions } }.
+// A key that ends in * is for every message that starts that way.
 // `claude update` (the panel runs it before opening Claude): nothing new.
 if (process.argv[2] === "update") { process.stdout.write("Claude Code is up to date\n"); process.exit(0); }
-const acts = process.env.FAKE_CLAUDE_ACTS ? JSON.parse(require("node:fs").readFileSync(process.env.FAKE_CLAUDE_ACTS, "utf8")) : {};
+const readActs = () => process.env.FAKE_CLAUDE_ACTS ? JSON.parse(require("node:fs").readFileSync(process.env.FAKE_CLAUDE_ACTS, "utf8")) : {};
 const out = (m) => process.stdout.write(JSON.stringify(m) + "\n");
 const uuid = () => require("node:crypto").randomUUID();
 const session_id = uuid();
@@ -21,13 +22,14 @@ async function turn() {
   if (busy || !queue.length) return;
   busy = true;
   if (!started) { started = true; out({ type: "system", subtype: "init", session_id, model: "fake", tools: [], mcp_servers: [], cwd: process.cwd(), uuid: uuid() }); }
-  const m = queue.shift(), sent = typeof m.message.content === "string" ? m.message.content : m.message.content.at(-1).text, plan = acts[sent] || {}, text = plan.act || sent;
+  const acts = readActs(), m = queue.shift(), sent = typeof m.message.content === "string" ? m.message.content : m.message.content.at(-1).text, plan = acts[sent] || Object.entries(acts).find(([k]) => k.endsWith("*") && sent.startsWith(k.slice(0, -1)))?.[1] || {}, text = plan.act || sent;
   out({ ...m, isReplay: true, session_id });
   if (text === "crash") process.exit(3);
   if (plan.say) say(plan.say);
   if (text === "permission") { const r = await ask("Bash", { command: "rm -rf build" }); say(`answer: ${JSON.stringify(r)}`); end(); }
   else if (text === "question") { const r = await ask("AskUserQuestion", { questions: plan.questions || [{ question: "Which?", options: [] }] }); say(`answer: ${JSON.stringify(r.updatedInput.answers)}`); end(); }
   else if (text === "slow") { if (!plan.say) say("working"); await new Promise((r) => (interrupt = r)); end({ subtype: "error_during_execution", is_error: true }); }
+  else if (text === "said") end();
   else { say("echo: " + text); end(); }
   busy = false; interrupt = null;
   turn();
