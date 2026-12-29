@@ -78,11 +78,16 @@ const crModel = () => { const { model, effort } = newModel(); return { ...(model
 // ---- drawing it ----
 function crPaint() {
   const { crew: c, read, error, view, report } = crNow, team = !!c && !view;
-  $("#crTell").hidden = !team; $("#crForm").hidden = view !== "ask";
+  $("#crTeam").hidden = !team; $("#crForm").hidden = view !== "ask";
   $("#crSave").textContent = L(c?.on ? "crew.save" : "crew.start");
   pjDraw($("#crTop"), JSON.stringify([read, error, view, c && [c.on, c.reason, c.wait, c.jobs.length, crRun(c)], LANG]), () => (error ? [el("p", "cm-note bad", error)] : !read ? [el("p", "cm-none", L("common.loading"))] : view === "ask" ? [] : c ? [crHead(c, view)] : [crIntro()]));
-  pjDraw($("#crNow"), JSON.stringify([view, view === "report" ? report : c && [c.needs, c.jobs, c.stories, c.sprints, c.on, !!c.wait, c.team, c.devs], ofView, LANG, [...crOpen]]), () => (view === "report" ? (report ? crReport(report) : [el("p", "cm-none", L("common.loading"))]) : team ? [...crWho(c), crSprint(c), crBlocked(c)].filter(Boolean) : []));
-  pjDraw($("#crMore"), JSON.stringify([view, c && [c.stories, c.sprints, c.product, c.diary], [...crOpen], new Date().toDateString()]), () => (team ? [crBacklog(c), crPast(c), crProduct(c), crDiary(c)].filter(Boolean) : []));
+  // Each block is drawn on its own, around the order box (#crTell), which is never drawn again: it would lose what you write.
+  const part = (id, data, make) => pjDraw($(id), JSON.stringify([team && data, LANG]), () => (team ? make().filter(Boolean) : []));
+  part("#crRoom", c && [c.project, c.needs, c.pending, c.jobs, c.stories, c.sprints, c.on, !!c.wait, c.team, c.devs, ofView], () => [crWho(c)]);
+  part("#crWait", c && c.needs, () => [crNeeds(c)]);
+  part("#crNow", c && [c.stories, c.sprints, c.jobs], () => [crSprint(c), crBlocked(c)]);
+  part("#crMore", c && [c.stories, c.sprints, c.product, c.diary, [...crOpen], new Date().toDateString()], () => [crDiary(c), crBacklog(c), crPast(c), crProduct(c)]);
+  pjDraw($("#crRep"), JSON.stringify([view === "report" && [report, [...crOpen]], LANG]), () => (view !== "report" ? [] : report ? crReport(report) : [el("p", "cm-none", L("common.loading"))]));
 }
 const crButton = (k, icon, text, fn, cls = "") => pjButton(k, "btn " + cls, icon ? [oct(icon), text] : [text], fn);
 function crHead(c, view) {
@@ -108,13 +113,8 @@ function crNeeds(c) {
   for (const n of c.needs) { const li = el("li"), b = pjButton("n:" + n.id, "btn sm", [L("crew.need_done")], async () => { b.disabled = true; if (!(await crAct("need", { id: n.id }))) b.disabled = false; }); li.append(el("span", null, n.text), b); ul.append(li); }
   box.append(h, ul); return box;
 }
-// What each one is doing, as you chose to see it, and what waits for you.
-function crWho(c) {
-  if (ofView === "list") return [crNeeds(c), crRoles(c)];
-  const box = el("div", "of-now"), needs = crNeeds(c);
-  box.append(crOffice(c, { hue: projectHue(c.project), open: (chat) => goPage("proyecto", { chat }), go: crGo })); if (needs) box.append(needs);
-  return [box];
-}
+// What each one is doing, as you chose to see it.
+const crWho = (c) => (ofView === "list" ? crRoles(c) : crOffice(c, { hue: projectHue(c.project), open: (chat) => goPage("proyecto", { chat }), go: crGo }));
 const crJob = (c, j) => L(CR_KIND[j.kind], { t: c.stories.find((s) => s.id === j.story)?.title || "" });
 function crRoles(c) {
   const box = el("ul", "cr-roles");

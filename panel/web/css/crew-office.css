@@ -1,7 +1,7 @@
   /* The team's room (crew-office.js). Classes start with .of-. No new colours: mixes of the ones in base.css and the project's. */
   .of-office { --td-c: hsl(var(--td-hue) 62% 45%); --of-shade: #1f2328; --of-desk: #ffffff; --of-mon: #59636e; --of-scr: #1f2328; --of-sun: #E9C46A; --of-paper: #ffffff; min-width: 0; container-type: inline-size; }
   .of-office.full { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--canvas-subtle); }
-  .of-room { --of-u: calc(min(100cqw, 836px) / 800); position: relative; aspect-ratio: 800 / 560; width: 100%; max-width: 836px; margin: 0 auto; }
+  .of-room { --of-u: calc(min(100cqw, var(--of-max, 836px)) / 800); position: relative; aspect-ratio: 800 / 560; width: 100%; max-width: var(--of-max, 836px); margin: 0 auto; }
   .of-room > svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
   .of-fl { fill: color-mix(in srgb, var(--td-c) 7%, var(--canvas-subtle)); } .of-fl2 { fill: color-mix(in srgb, var(--td-c) 11%, var(--canvas-subtle)); }
   .of-edge { fill: color-mix(in srgb, var(--td-c) 26%, var(--border)); } .of-edge2 { fill: color-mix(in srgb, var(--td-c) 40%, var(--border)); }
@@ -47,9 +47,6 @@
   .of-switch { display: inline-flex; } .of-switch .btn { border-radius: 0; margin-left: -1px; position: relative; } .of-switch .btn:first-child { border-radius: var(--radius) 0 0 var(--radius); margin-left: 0; } .of-switch .btn:last-child { border-radius: 0 var(--radius) var(--radius) 0; }
   .of-switch .btn:is([aria-pressed="true"], :focus-visible) { z-index: 1; }
   @container cm (max-width: 760px) { .of-switch { width: 100%; } .of-switch .btn { flex: 1; justify-content: center; min-height: 44px; } }
-  /* what waits for you stays next to the room when there is width, as in the mockup */
-  @container cm (min-width: 1001px) { .of-now:has(> .cr-needs) { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; align-items: start; } }
-  .of-now { display: grid; gap: 24px; } .of-now > * { min-width: 0; } .of-now .cr-needs li { flex-wrap: wrap; } .of-now .cr-needs li > span { flex: 1 1 180px; }
   @media (prefers-color-scheme: dark) {
     .of-office { --td-c: hsl(var(--td-hue) 62% 55%); --of-shade: #010409; --of-desk: #3d444d; --of-mon: #2a313c; --of-scr: #010409; --of-sun: #f0f6fc; --of-paper: #f0f6fc; }
   }
