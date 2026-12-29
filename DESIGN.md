@@ -271,6 +271,10 @@ Our own isometric drawing in inline SVG, 2:1. No graphics, names or looks from H
 Proyectos / Oficinas switch the same list. In Proyectos each card ends with the team's row: faces, state, progress and
 what waits for you. The row opens the team; the rest of the card, the project.
 
+In Oficinas, a card per project with a team: the small room, name, state, what waits for you and the sprint's progress. First
+the ones that need you, then the ones at work, then the ones that stopped; nothing changes place while a room is in use.
+Projects without a team have no room: they are a short list below. Without any team there is no switch.
+
 ### Diary (office)
 
 Grouped by day (Hoy, Ayer, then the date), newest first. Each line: the role's face, its name, the text and the time.
