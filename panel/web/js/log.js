@@ -34,14 +34,13 @@ function toolRow(e) {
   const hasBody = body.childElementCount > 0;
   const bigDiff = e.diff && (e.diff.old + "\n" + e.diff.new).split("\n").length > 24;
   // Small diffs and outputs show by default; big diffs open on click.
-  // A subagent at work stays open so you can follow it.
-  body.hidden = !hasBody || ((bigDiff || foldedByDefault(e.name)) && !isOpen && ag?.status !== "running");
+  body.hidden = !hasBody || rowFolded(e, bigDiff);
   head.setAttribute("aria-expanded", String(!body.hidden));
   head.onclick = () => {
     if (!hasBody) return;
     body.hidden = !body.hidden;
     head.setAttribute("aria-expanded", String(!body.hidden));
-    if (body.hidden) expanded.delete(e.id); else expanded.add(e.id);
+    foldRow(e.id, body.hidden);
   };
   t.append(body);
   return t;

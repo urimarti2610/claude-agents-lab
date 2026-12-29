@@ -46,7 +46,7 @@ setInterval(() => { for (const t of document.querySelectorAll("time[data-start]"
 async function showAgent(chatId, agentId) {
   if (current?.id !== chatId) { await openChat(chatId); location.hash = chatId; }
   if ($("#log").hidden) $("#tabConv").click();
-  expanded.add(agentId); renderLog(false);
+  foldRow(agentId, false); renderLog(false);
   const row = document.querySelector(`#log [data-tid="${CSS.escape(agentId)}"]`);
   if (row) { follow = false; row.scrollIntoView({ block: "center", behavior: "smooth" }); row.classList.add("flash"); setTimeout(() => row.classList.remove("flash"), 1500); }
 }
