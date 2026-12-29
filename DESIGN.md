@@ -162,24 +162,32 @@ title, 22 on a phone), 20 (page state), 16 (section), 14 (body), 13 (secondary),
 
 ## Layout
 
-- Page padding: 24px 32px; 16px 12px on a phone. The team page is at most 1200px wide; the start page uses all the width.
+- Page padding: 24px 32px; 16px 12px on a phone. The team's page and the start page use all the width. The team's
+  questions, its summary and the presentation of a project without a team keep a width to read, 1040px at most.
 - 8px inside a group, 16 to 24px between groups, 36px between sections.
 - Start page grid: `repeat(auto-fill, minmax(min(100%, 340px), 1fr))`, 16px gap. A single project is at most 560px wide.
-- Team page **(office)**: the room and, beside it, a 340px column with what waits for you and the order box. Below, the
-  sprint and the diary. Office and List only change the first block; everything else stays in its place.
+- Team page **(office)**: the header at full width and, under it, two equal halves 24px apart (`.cr-split`). Left, the room or
+  the roles, which stay in sight while the page scrolls. Right, the blocks, always in this order: what waits for you, the order
+  box, the sprint, blocked ones of other sprints, the diary and, folded, the backlog, past sprints and the product.
+  Office and List only change the left half.
+- The blocks are one set: 1px border, 8px corners, 16px inside and between them, 16px titles.
+- The room fills its half but is never taller than what is seen of the page: in a low window it shrinks to be seen whole.
+- The board follows the width of the right half (container `cr-side`), not the page's.
 
 ### Breakpoints (office)
 
 | Width | Change |
 | --- | --- |
-| 1100px or less | The side column goes below the room. The board has 2 columns. |
-| 760px or less | Phone layout, below. |
+| 1101px or more | Two halves. The board has 2 columns, and 4 when its half is wider than 1100px. |
+| 1100px or less | One column, in the same order: the room, at most 836px wide, and the blocks below. The board has 2 columns. |
+| 760px or less | Phone layout, below. Only what waits for you and the folded blocks have a box. |
 
 ### At 375px (office)
 
 - The room is whole, never scrolled or cropped. Tags show only the name (`DEV 2`); touching a character tells what it is
   doing in the line under the room.
-- Order: project, state, Office/List, Pause, room, what waits for you, order box, sprint, diary.
+- Order: project, state, Office/List, Pause, room, what waits for you, order box, sprint, blocked ones, diary
+  and the folded blocks.
 - The board shows one column at a time. Four buttons with the count choose it. Opens on "En curso".
 - Buttons are 44px high and text fields use 16px, so iOS doesn't zoom in.
 - Nothing scrolls sideways, also at 320px.

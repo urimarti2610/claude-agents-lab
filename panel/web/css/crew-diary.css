@@ -6,6 +6,8 @@
   .cr-diary li > .cr-face { grid-row: 1; margin: -4px 0 -1px; } .cr-diary li > .oct { grid-row: 1; margin: 3px 5px; color: var(--fg-muted); }
   .cr-diary li > b { grid-column: 2; font-weight: 600; } .cr-diary li > span { max-width: 75ch; overflow-wrap: anywhere; }
   .cr-diary time { font-size: 12px; line-height: 21px; color: var(--fg-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .cr-diary > .btn { margin-top: 12px; }
   @container cm (max-width: 760px) {
+    .cr-diary > .btn { min-height: 44px; padding-inline: 16px; }
     .cr-diary li { grid-template-columns: 26px minmax(0, 1fr) auto; } .cr-diary li > span { grid-column: 2 / -1; grid-row: 2; }
   }

@@ -130,6 +130,13 @@ works, who has nothing to do, a dark room when it is paused and a mug while it w
 open its conversation. The whiteboard has the open sprint's numbers and takes you to its board; the tray at the door has what
 waits for you, as many things as the start page says, and takes you to the first one. List says the same as text. The choice stays in this browser.
 
+With width for it, the page is in two halves: the room (or the list) on the left, always in sight, and on the right what waits
+for you, the box to tell the team something, the open sprint, the blocked stories of other sprints, the diary (the 8 newest
+lines; *Ver más* brings the rest, up to 60) and, folded, the backlog, the past sprints and the product. With 1100px or less it
+is one column, in that order.
+
+<img src="screenshots/crew-office-desktop.png" alt="The Team tab: the office on the left and the team's blocks on the right" width="700">
+
 **From the project's other chats.** Say "how is the team going?" or "tell the team to leave payments for later" in any other
 task of the project: Claude sees its state (`status`, never asks) and can `tell` it something, `pause` it, retry a blocked
 story or say that what it needed is done; these follow the task's permission mode. What it tells is in the diary with the

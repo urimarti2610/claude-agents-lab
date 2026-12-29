@@ -55,11 +55,19 @@
     <section id="cmProyecto" role="tabpanel" aria-labelledby="cmTab-proyecto" class="cm-proyecto"><div id="cmHow"></div></section>
     <section id="cmEquipo" role="tabpanel" aria-labelledby="cmTab-equipo" class="cr-page">
       <div id="crTop" aria-live="polite"></div>
-      <div id="crNow"></div>
-      <form id="crTell" class="cr-tell" hidden>
-        <label for="crText">{{crew.tell}}</label>
-        <div class="cr-box"><textarea id="crText" class="input" rows="2" maxlength="4000" placeholder="{{crew.tell_ph}}"></textarea><button type="submit" class="btn" id="crSend">{{main.send}}</button><button type="button" class="btn vc-btn" id="crVoice" hidden></button></div>
-      </form>
+      <div id="crTeam" class="cr-split" hidden>
+        <div id="crRoom" class="cr-split-main"></div>
+        <div class="cr-split-side">
+          <div id="crWait"></div>
+          <form id="crTell" class="cr-tell">
+            <label for="crText">{{crew.tell}}</label>
+            <div class="cr-box"><textarea id="crText" class="input" rows="2" maxlength="4000" placeholder="{{crew.tell_ph}}"></textarea><button type="submit" class="btn" id="crSend">{{main.send}}</button><button type="button" class="btn vc-btn" id="crVoice" hidden></button></div>
+          </form>
+          <div id="crNow"></div>
+          <div id="crMore"></div>
+        </div>
+      </div>
+      <div id="crRep"></div>
       <form id="crForm" class="cr-form" hidden aria-labelledby="crFormH">
         <h2 id="crFormH">{{crew.ask_title}}</h2>
         <div class="cr-q"><label for="crGoal">{{crew.goal}}</label><textarea id="crGoal" class="input" rows="4" maxlength="8000" placeholder="{{crew.goal_ph}}"></textarea></div>
@@ -102,7 +110,6 @@
         </fieldset>
         <div class="cr-acts"><button type="submit" class="btn primary" id="crSave"></button><button type="button" class="btn" id="crCancel">{{common.cancel}}</button></div>
       </form>
-      <div id="crMore"></div>
     </section>
     <section id="cmGithub" role="tabpanel" aria-labelledby="cmTab-github" class="cm-github">
       <div id="cmGhFor"></div>

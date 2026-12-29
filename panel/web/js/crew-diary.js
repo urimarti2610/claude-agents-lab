@@ -1,9 +1,9 @@
 // ---------- the team's diary, read as a conversation: by day, newest first, without repeating the face of who goes on talking ----------
-const CR_DIARY_MAX = 60;
+const CR_DIARY_MAX = 60, CR_DIARY_NEW = 8; // the ones there are, and the ones it shows until you ask for the rest
 // [{ day, list: [{ t, role, text, same }] }]: `same` when the line above, that same day, is of the same role.
-function crDays(diary) {
+function crDays(diary, max = CR_DIARY_MAX) {
   const days = [];
-  for (const d of diary.slice(-CR_DIARY_MAX).reverse()) {
+  for (const d of diary.slice(-max).reverse()) {
     const day = new Date(d.t).setHours(0, 0, 0, 0);
     if (days.at(-1)?.day !== day) days.push({ day, list: [] });
     const { list } = days.at(-1); list.push({ ...d, same: list.at(-1)?.role === d.role });
@@ -16,16 +16,19 @@ function crDayName(day) {
   return name[0].toUpperCase() + name.slice(1);
 }
 function crDiary(c) {
+  const open = crOpen.has("diary"); let n = 0;
   const box = el("section", "cr-diary"); box.append(el("h3", null, L("crew.diary")));
   if (!c.diary.length) box.append(el("p", "muted", L("crew.diary_empty")));
-  for (const { day, list } of crDays(c.diary)) {
+  for (const { day, list } of crDays(c.diary, open ? CR_DIARY_MAX : CR_DIARY_NEW)) {
     const ul = el("ul");
     for (const d of list) {
       const li = el("li", d.same ? "same" : null);
       if (!d.same) li.append(d.role === "you" ? oct("person") : crFace(d.role));
       li.append(el("b", null, L(CR_ROLE[d.role])), el("span", null, d.text), timeEl(d.t, hhmm(d.t))); ul.append(li);
+      if (n++ === CR_DIARY_NEW) { li.tabIndex = -1; li.dataset.k = "d:rest"; } // where the focus goes when the button is gone
     }
     box.append(el("h4", null, crDayName(day)), ul);
   }
+  if (!open && c.diary.length > CR_DIARY_NEW) box.append(pjButton("d:more", "btn sm", [L("crew.diary_more")], () => { crOpen.add("diary"); crPaint(); $("#crMore [data-k='d:rest']").focus({ preventScroll: true }); }));
   return box;
 }
