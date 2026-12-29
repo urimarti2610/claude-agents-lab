@@ -2331,6 +2331,14 @@
     "failed": "This browser couldn't turn your voice into text"
   },
   "landing": {
+    "view": "What to see on the start page",
+    "projects": "Projects",
+    "offices": "Offices",
+    "no_team": "Without a team",
+    "no_sprint": "No open sprint",
+    "make_team": "Create team",
+    "make_team_in": "Create {p}'s team",
+    "team_nothing": "Nothing is waiting for you",
     "team_ended": "Finished",
     "one_pending": "1 thing is waiting for you",
     "n_pending": "{n} things are waiting for you",

@@ -2331,6 +2331,14 @@
     "failed": "Este navegador no ha podido pasar la voz a texto"
   },
   "landing": {
+    "view": "Qué ver en la portada",
+    "projects": "Proyectos",
+    "offices": "Oficinas",
+    "no_team": "Sin equipo",
+    "no_sprint": "Ningún sprint abierto",
+    "make_team": "Crear equipo",
+    "make_team_in": "Crear el equipo de {p}",
+    "team_nothing": "Nada te espera",
     "team_ended": "Terminado",
     "one_pending": "1 cosa te espera",
     "n_pending": "{n} cosas te esperan",

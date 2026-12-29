@@ -92,17 +92,20 @@ function lnDraw() {
   const list = all.filter((p) => !q || ghFold(p.name).includes(q));
   const waiting = state.chats.filter((c) => c.status === "waiting"), where = new Set(waiting.map((c) => c.project)).size;
   const sub = !all.length ? "" : waiting.length ? L(waiting.length === 1 ? "landing.one_waits_in" : where === 1 ? "landing.n_wait_one" : "landing.n_wait_in", { n: waiting.length, p: where }) : L("landing.n_projects", { n: all.length });
-  const cards = list.filter(lnActive).map(lnCard), minis = list.filter((p) => !lnActive(p)).map(lnMini), wait = lnWaiting(), sec = lnSecurity(), sig = JSON.stringify([[...cards.flatMap((c) => [c, ...c.children]), ...minis].map((c) => [c.dataset.k, c.className, c.title, c.getAttribute("aria-label")]), wait?.textContent, sec?.dataset.sig, sub, lnQ, all.length > LN_FIND, state.archivedCount, LANG]);
+  // Offices: the rooms draw themselves, each on its own (landing-offices.js); here, only that they are there and who has none.
+  const teams = all.some((p) => state.crews?.[p.name]), offices = teams && loView === "offices", rooms = offices ? loDraw(list) : null;
+  const cards = offices ? [] : list.filter(lnActive).map(lnCard), minis = offices ? list.filter((p) => !state.crews[p.name]).map(loNone) : list.filter((p) => !lnActive(p)).map(lnMini), wait = lnWaiting(), sec = lnSecurity(), sig = JSON.stringify([[...cards.flatMap((c) => [c, ...c.children]), ...minis].map((c) => [c.dataset.k, c.className, c.title, c.getAttribute("aria-label")]), wait?.textContent, sec?.dataset.sig, sub, lnQ, all.length > LN_FIND, state.archivedCount, LANG, teams, offices, !!rooms?.firstChild]);
   if (box.dataset.sig === sig) return;
   box.dataset.sig = sig;
   const typing = document.activeElement?.id === "lnQ", focus = box.contains(document.activeElement) && document.activeElement.dataset.k;
-  const top = el("div", "ln-top"), say = el("div"), h = el("h1", null, L("landing.title")); h.id = "lnTitle";
+  const top = el("div", "ln-top"), say = el("div"), h = el("h1", null, L(offices ? "landing.offices" : "landing.title")); h.id = "lnTitle";
   say.append(h, el("p", null, sub || L("landing.empty_sub")));
   const acts = el("div", "ln-acts");
+  if (teams) acts.append(loSwitch());
   if (all.length > LN_FIND) {
     const find = el("input", "input"); find.type = "search"; find.id = "lnQ"; find.value = lnQ; find.placeholder = L("landing.find"); find.setAttribute("aria-label", L("landing.find"));
     find.oninput = () => { lnQ = find.value; lnDraw(); };
-    find.onkeydown = (e) => { if (e.key === "Enter") box.querySelector(".ln-open, .ln-mini")?.click(); };
+    find.onkeydown = (e) => { if (e.key === "Enter") box.querySelector(".ln-open, .lo-name, .ln-mini")?.click(); };
     acts.append(find);
   }
   const add = tdButton("btn", L("landing.add")); add.prepend(oct("plus")); add.dataset.k = "add"; add.onclick = () => openSetup();
@@ -114,14 +117,14 @@ function lnDraw() {
   more.append(sum, pop); more.open = !!box.querySelector(".ln-acts .menu")?.open; autoMenu(more);
   acts.append(add, more);
   top.append(say, acts);
-  const grid = el("div", "ln-grid");
+  const grid = rooms?.firstChild ? rooms : el("div", "ln-grid");
   if (!all.length) {
     const e = el("div", "td-empty"), go = tdButton("btn primary", L("todos.choose_folder")); go.onclick = () => openSetup();
     e.append(el("h2", null, L("todos.empty")), el("p", null, L("todos.empty_help")), go); grid.append(e);
   } else if (!list.length) grid.append(el("p", "cm-none", L("landing.none_found", { q: lnQ })));
-  else grid.append(...cards);
+  else if (grid !== rooms) grid.append(...cards);
   let rest = null;
-  if (minis.length) { rest = el("section", "ln-more"); const l = el("div", "ln-list"); l.append(...minis); if (cards.length) rest.append(el("h2", null, L("landing.others"))); rest.append(l); }
+  if (minis.length) { rest = el("section", "ln-more"); const l = el("div", "ln-list"); l.append(...minis); if (cards.length || offices) rest.append(el("h2", null, L(offices ? "landing.no_team" : "landing.others"))); rest.append(l); }
   box.replaceChildren(...[top, wait, sec, grid.childNodes.length && grid, rest].filter(Boolean));
   if (typing) { const f = $("#lnQ"); f.focus(); f.setSelectionRange(f.value.length, f.value.length); }
   else if (focus) box.querySelector(`[data-k="${CSS.escape(focus)}"]`)?.focus({ preventScroll: true });
