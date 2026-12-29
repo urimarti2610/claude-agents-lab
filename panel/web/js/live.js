@@ -20,9 +20,10 @@ function keepLive(list, now, since) {
   const newer = (id) => liveAt.get(id) > since, out = list.filter((c) => !newer(c.id));
   return [...out, ...now.filter((c) => newer(c.id)).map((c) => ({ ...list.find((x) => x.id === c.id), ...c }))];
 }
+const crewAt = new Map(); // the same, for each project's team
 async function refreshState() {
   const since = performance.now(), s = await api("/api/state");
-  s.chats = keepLive(s.chats, state.chats || [], since); state = s; state.ready = true; applyEditor(); applyRoot(); applyRole(); applyPages(); renderSide(); }
+  s.chats = keepLive(s.chats, state.chats || [], since); for (const [p, t] of crewAt) if (t > since) s.crews[p] = state.crews[p]; state = s; state.ready = true; applyEditor(); applyRoot(); applyRole(); applyPages(); renderSide(); }
 
 const handed = (c) => JSON.stringify([c?.delivery?.prs?.map((p) => p.url + p.state), c?.delivery?.ticket?.status]);
 const es = new EventSource("/api/events");

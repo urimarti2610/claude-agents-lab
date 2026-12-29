@@ -2331,6 +2331,10 @@
     "failed": "This browser couldn't turn your voice into text"
   },
   "landing": {
+    "team_ended": "Finished",
+    "one_pending": "1 thing is waiting for you",
+    "n_pending": "{n} things are waiting for you",
+    "team_of": "{p}'s team",
     "others": "Other projects",
     "title": "Choose a project",
     "empty_sub": "Add your projects folder to start.",

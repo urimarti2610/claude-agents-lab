@@ -31,8 +31,8 @@ test("your stretch and the whole path are the same tab", () => {
   for (const id of ["cmSeeMio", "cmSeeTodo", "cmRefresh", "cmLinks", "cmNew", "cmPaths"]) assert.equal(html.split(`id="${id}"`).length, 2, id);
 });
 
-test("a project has a card with a task or a ticket that needs you; else it is a line of the list", () => {
+test("a project has a card with a task, a ticket that needs you or its team at work or waiting for you; else it is a line of the list", () => {
   const line = read("js/landing.js").match(/const lnActive = .*/)[0];
-  const active = new Function("state", "cmLinked", "cm", "lnTickets", line + "\nreturn lnActive;")({ chats: [{ project: "a" }] }, () => ["b", "c", "d"], { data: new Map([["b", {}], ["c", {}]]) }, (p) => ({ n: p === "b" ? 2 : 0 }));
-  assert.deepEqual(["a", "b", "c", "d", "e"].filter((name) => active({ name })), ["a", "b"]);
+  const active = new Function("state", "cmLinked", "cm", "lnTickets", line + "\nreturn lnActive;")({ chats: [{ project: "a" }], crews: { f: { state: "waiting", pending: 0 }, g: { state: "off", pending: 1 }, h: { state: "off", pending: 0 }, i: { state: "ended", pending: 0 } } }, () => ["b", "c", "d"], { data: new Map([["b", {}], ["c", {}]]) }, (p) => ({ n: p === "b" ? 2 : 0 }));
+  assert.deepEqual(["a", "b", "c", "d", "e", "f", "g", "h", "i"].filter((name) => active({ name })), ["a", "b", "f", "g"]);
 });

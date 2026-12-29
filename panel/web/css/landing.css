@@ -24,11 +24,20 @@
   .ln-wait-txt span { font-size: 13px; color: color-mix(in srgb, var(--fg) 78%, var(--attention-subtle)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   /* a project: its colour only says which one it is */
-  .ln-card { --td-c: hsl(var(--td-hue) 62% 45%); font: inherit; color: inherit; text-align: left; cursor: pointer; min-width: 0;
-    display: flex; flex-direction: column; gap: 14px; padding: 18px 18px 16px; border: 1px solid var(--border); border-top: 3px solid var(--td-c); border-radius: 10px; background: var(--canvas);
+  .ln-card { --td-c: hsl(var(--td-hue) 62% 45%); min-width: 0;
+    display: flex; flex-direction: column; border: 1px solid var(--border); border-top: 3px solid var(--td-c); border-radius: 10px; background: var(--canvas);
     transition: border-color .15s ease-out, box-shadow .15s ease-out, transform .15s ease-out; }
   .ln-card:hover { border-color: color-mix(in srgb, var(--td-c) 55%, var(--border)); border-top-color: var(--td-c); box-shadow: 0 4px 14px color-mix(in srgb, var(--fg) 9%, transparent); }
-  .ln-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .ln-card:has(> .ln-open:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+  /* the project: all the card but the team's row */
+  .ln-open { font: inherit; color: inherit; text-align: left; cursor: pointer; min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 14px; padding: 18px 18px 16px; border: 0; background: none; outline: none; }
+  /* its team: how it is, its sprint and what waits for you */
+  .ln-team { font: inherit; color: inherit; text-align: left; cursor: pointer; display: grid; grid-template-columns: 16px minmax(0, 1fr) 16px; gap: 10px; align-items: center; min-height: 44px; padding: 10px 18px;
+    border: 0; border-top: 1px solid var(--border-muted); border-radius: 0 0 9px 9px; background: none; transition: background-color .15s ease-out; }
+  .ln-team:hover { background: var(--row-hover); } .ln-team:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .ln-team > .oct:last-child { color: var(--fg-muted); }
+  .ln-team-txt { display: grid; min-width: 0; font-size: 14px; } .ln-team-txt b { font-weight: 500; }
+  .ln-team small { font-size: 13px; color: var(--fg-muted); font-variant-numeric: tabular-nums; } .ln-pend { color: var(--attention); font-weight: 600; }
   .ln-card.needs { border-color: color-mix(in srgb, var(--attention) 55%, var(--border)); border-top-color: var(--td-c); }
   .ln-head { display: flex; align-items: center; gap: 12px; min-width: 0; }
   .ln-head > .identicon { width: 28px; height: 28px; font-size: 14px; border-radius: 7px; flex: none; }
@@ -64,7 +73,7 @@
     .ln-wait-row { grid-template-columns: auto minmax(0, 1fr) 16px; padding: 12px; }
     .ln-wait-p { display: none; }
   }
-  @media (prefers-reduced-motion: reduce) { .ln-card, .ln-mini, .ln-wait-row { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { .ln-card, .ln-mini, .ln-team, .ln-wait-row { transition: none; } }
 
   /* the project open: which one it is, above the path's title */
   .cm-who { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 6px; font-size: 14px; min-width: 0; }

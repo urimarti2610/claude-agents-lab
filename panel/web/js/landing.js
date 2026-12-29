@@ -19,12 +19,24 @@ function lnAlerts(name) {
 // Where its code is and its last commit: said when you point at it.
 const lnWhere = (p) => [state.role !== "pm" && (p.workspace ? L(p.repos.length === 1 ? "todos.one_repo" : "todos.n_repos", { n: p.repos.length }) : p.branch),
   p.lastCommit ? L("todos.last_commit_t", { t: ago(p.lastCommit * 1000) }) : L("todos.no_commits")].filter(Boolean).join(" · ");
-// Something going on: a task, or a ticket that needs you.
-const lnActive = (p) => state.chats.some((c) => c.project === p.name) || (cmLinked().includes(p.name) && cm.data.has(p.name) && lnTickets(p.name).n > 0);
+// Its team (Equipo), in one row: how it is, how far its sprint is and what waits for you. A button of its own, beside the card's.
+const LN_TEAM = { off: ["pause", "crew.st_off"], waiting: ["hourglass", "crew.st_waiting"], working: ["sync", "crew.st_working"], starting: ["sync", "crew.st_starting"], ended: ["check-circle-fill", "landing.team_ended"] };
+function lnTeam(name, t) {
+  const [icon, label] = LN_TEAM[t.state], text = el("span", "ln-team-txt"), more = el("small"), said = [L(label)];
+  const part = (x, cls) => { if (more.firstChild) more.append(" · "); more.append(el("span", cls, x)); said.push(x); };
+  if (t.sprint) part(L("crew.done_so_far", { d: t.sprint.done, t: t.sprint.total }));
+  if (t.pending) part(cmCount("landing.one_pending", "landing.n_pending", t.pending), "ln-pend");
+  text.append(el("b", null, `${L("crew.tab")} · ${L(label)}`)); if (more.firstChild) text.append(more);
+  const b = pjButton("lt:" + name, "ln-team", [oct(icon, `cr-st ${t.state === "ended" ? "working" : t.state}`), text, oct("chevron-right")], () => { goCamino({ project: name, tab: "equipo" }); $("#pageCamino").scrollTop = 0; });
+  b.setAttribute("aria-label", [L("landing.team_of", { p: name }), ...said].join(". ")); return b;
+}
+// Something going on: a task, a ticket that needs you, or its team at work or waiting for you.
+const lnActive = (p) => state.chats.some((c) => c.project === p.name) || (cmLinked().includes(p.name) && cm.data.has(p.name) && lnTickets(p.name).n > 0) || [state.crews?.[p.name]].some((t) => t && (t.pending > 0 || !["off", "ended"].includes(t.state)));
 function lnCard(p) {
-  const name = p.name, jira = cmLinked().includes(name), d = cm.data.get(name), cs = tdTasks(name), alerts = lnAlerts(name);
-  const card = pjButton("ln:" + name, "ln-card" + (cs.some((c) => c.status === "waiting") ? " needs" : ""), [], () => lnOpen(name));
-  card.style.setProperty("--td-hue", projectHue(name)); card.title = lnWhere(p);
+  const name = p.name, jira = cmLinked().includes(name), d = cm.data.get(name), cs = tdTasks(name), alerts = lnAlerts(name), team = state.crews?.[name];
+  // Two places to go, so two buttons side by side: the project, and its team.
+  const card = el("div", "ln-card" + (cs.some((c) => c.status === "waiting") ? " needs" : "")), open = pjButton("ln:" + name, "ln-open", [], () => lnOpen(name));
+  card.style.setProperty("--td-hue", projectHue(name)); open.title = lnWhere(p);
   const head = el("span", "ln-head"); head.append(pjIcon(name), el("span", "ln-name", name));
   if (alerts) head.append(alerts);
   if (jira) head.append(el("span", "ln-key", state.jiraLinks[name]));
@@ -44,8 +56,9 @@ function lnCard(p) {
     if (t.n) row("issue-opened", cmCount(t.key[0], t.key[1], t.n), "strong");
   }
   for (const x of signalItems(name)) if (x.kind === "ok") row(x.icon, x.text);
-  card.append(head, ...(tasks.childNodes.length ? [tasks] : []), ...(rows.childNodes.length ? [rows] : []));
-  card.setAttribute("aria-label", [name, alerts?.dataset.say, ...said].filter(Boolean).join(". "));
+  open.append(head, ...(tasks.childNodes.length ? [tasks] : []), ...(rows.childNodes.length ? [rows] : []));
+  open.setAttribute("aria-label", [name, alerts?.dataset.say, ...said].filter(Boolean).join(". "));
+  card.append(open, ...(team ? [lnTeam(name, team)] : []));
   return card;
 }
 // A project with nothing going on: its name, and GitHub's icon when something is wrong.
@@ -79,7 +92,7 @@ function lnDraw() {
   const list = all.filter((p) => !q || ghFold(p.name).includes(q));
   const waiting = state.chats.filter((c) => c.status === "waiting"), where = new Set(waiting.map((c) => c.project)).size;
   const sub = !all.length ? "" : waiting.length ? L(waiting.length === 1 ? "landing.one_waits_in" : where === 1 ? "landing.n_wait_one" : "landing.n_wait_in", { n: waiting.length, p: where }) : L("landing.n_projects", { n: all.length });
-  const cards = list.filter(lnActive).map(lnCard), minis = list.filter((p) => !lnActive(p)).map(lnMini), wait = lnWaiting(), sec = lnSecurity(), sig = JSON.stringify([[...cards, ...minis].map((c) => [c.dataset.k, c.className, c.title, c.getAttribute("aria-label")]), wait?.textContent, sec?.dataset.sig, sub, lnQ, all.length > LN_FIND, state.archivedCount, LANG]);
+  const cards = list.filter(lnActive).map(lnCard), minis = list.filter((p) => !lnActive(p)).map(lnMini), wait = lnWaiting(), sec = lnSecurity(), sig = JSON.stringify([[...cards.flatMap((c) => [c, ...c.children]), ...minis].map((c) => [c.dataset.k, c.className, c.title, c.getAttribute("aria-label")]), wait?.textContent, sec?.dataset.sig, sub, lnQ, all.length > LN_FIND, state.archivedCount, LANG]);
   if (box.dataset.sig === sig) return;
   box.dataset.sig = sig;
   const typing = document.activeElement?.id === "lnQ", focus = box.contains(document.activeElement) && document.activeElement.dataset.k;
@@ -89,7 +102,7 @@ function lnDraw() {
   if (all.length > LN_FIND) {
     const find = el("input", "input"); find.type = "search"; find.id = "lnQ"; find.value = lnQ; find.placeholder = L("landing.find"); find.setAttribute("aria-label", L("landing.find"));
     find.oninput = () => { lnQ = find.value; lnDraw(); };
-    find.onkeydown = (e) => { if (e.key === "Enter") box.querySelector(".ln-card, .ln-mini")?.click(); };
+    find.onkeydown = (e) => { if (e.key === "Enter") box.querySelector(".ln-open, .ln-mini")?.click(); };
     acts.append(find);
   }
   const add = tdButton("btn", L("landing.add")); add.prepend(oct("plus")); add.dataset.k = "add"; add.onclick = () => openSetup();
