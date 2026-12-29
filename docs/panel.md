@@ -44,7 +44,7 @@ panel/start.sh   # installs deps if missing, starts the server if not running, o
 
   <img src="screenshots/start-teams-desktop.png" alt="The start page, with each team's row at the end of its card" width="700">
 
-- *Proyectos / Oficinas* on the start page (once a project has a team; the choice stays in this browser): Oficinas shows a small room per project with a team, with its state, its sprint and what waits for you. First the ones that need you, then the ones at work, then the ones that stopped. The name opens its Team tab and a desk with work its conversation; the projects without a team are below, each with the way to create it. It asks the server for nothing: it is drawn from the teams' summary in `/api/state` and its live changes, each room on its own. `panel/web/js/landing-offices.js`.
+- *Proyectos / Oficinas* on the start page (only while a project in the list has a team, also paused or ended; the choice stays in this browser). Without any team the page doesn't mention them and shows the projects, even if Oficinas was the last choice, which counts again with the first team; the switch then appears without reloading. Oficinas shows a small room per project with a team, with its state, its sprint and what waits for you. First the ones that need you, then the ones at work, then the ones that stopped. The name opens its Team tab and a desk with work its conversation; the projects without a team are below, each with the way to create it. It asks the server for nothing: it is drawn from the teams' summary in `/api/state` and its live changes, each room on its own. `panel/web/js/landing-offices.js`.
 
   <img src="screenshots/start-offices-desktop.png" alt="The start page as offices: a room per project with a team" width="700">
 
