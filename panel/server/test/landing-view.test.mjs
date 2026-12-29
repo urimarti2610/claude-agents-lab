@@ -33,7 +33,7 @@ function page({ crews = {}, saved } = {}) {
     pjDraw: (b, sig, make) => b.replaceChildren(...make()), byName: (a, b) => a.localeCompare(b), ghFold: (s) => s.toLowerCase(), projectHue: () => 1, ago: () => "", noEmoji: String, statusText: () => "", jiraKeyOf: () => null,
     JIRA_IN_TITLE: /x^/, cmLinked: () => [], cm: { data: new Map(), errors: new Map() }, cmCount: (one, n) => n, signalItems: () => [], lnSecurity: () => null, openSetup() {}, goCamino() {}, goPage() {}, goProject() {}, ofWatch() {}, coDraw: () => [], coTalking: () => false,
   };
-  // The drawing of each room is its own test (crew-office): here, only that there is a room.
+  // The drawing of each room (crew-office) and its order box (crew-orders) have their own tests: here, only that there is a room.
   env.tdTasks = (p) => env.state.chats.filter((c) => c.project === p);
   const lnDraw = new Function(...Object.keys(env), `${web("landing-offices.js")}\n${web("landing.js")}\nloRoom = (name) => [el("b", "room", name)];\nreturn lnDraw;`)(...Object.values(env));
   lnDraw();

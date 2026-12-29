@@ -37,3 +37,20 @@ test("the diary shows the last 60 lines", () => {
   const list = crDays(Array.from({ length: 80 }, (_, i) => ({ t: at(1, 0) + i * 1000, role: "pm", text: String(i) }))).flatMap((d) => d.list);
   assert.deepEqual([list.length, list[0].text, list.at(-1).text], [60, "79", "20"]);
 });
+test("the diary shows the 8 newest lines and a button for the rest, and what you opened stays open when it is drawn again", () => {
+  const el = (tag, cls, text) => ({ tag, cls, text, dataset: {}, kids: [], append(...k) { this.kids.push(...k); } }), crOpen = new Set(), focused = [];
+  let painted = 0;
+  const page = { el, crOpen, L: (k) => k, CR_ROLE: {}, crFace: () => el("svg"), oct: () => el("svg"), timeEl: () => el("time"), hhmm: String, LANG: "en",
+    pjButton: (k, cls, label, onclick) => Object.assign(el("button", cls), { k, onclick }), crPaint: () => painted++, $: (s) => ({ focus: () => focused.push(s) }) };
+  const crDiary = new Function(...Object.keys(page), diary + "return crDiary;")(...Object.values(page));
+  const c = { diary: Array.from({ length: 70 }, (_, i) => ({ t: at(1, 0) + i * 1000, role: "pm", text: String(i) })) };
+  const lines = (box) => box.kids.filter((k) => k.tag === "ul").flatMap((ul) => ul.kids), more = (box) => box.kids.find((k) => k.k === "d:more");
+  assert.equal(lines(crDiary(c)).length, 8);
+  more(crDiary(c)).onclick();
+  assert.deepEqual([painted, focused.length], [1, 1]);
+  c.diary.push({ t: at(1, 1), role: "qa", text: "new" });
+  assert.deepEqual([lines(crDiary(c)).length, more(crDiary(c))], [60, undefined]);
+  assert.equal(lines(crDiary(c))[8].dataset.k, "d:rest"); // the focus has where to go
+  crOpen.clear();
+  assert.equal(more(crDiary({ diary: c.diary.slice(0, 8) })), undefined);
+});
