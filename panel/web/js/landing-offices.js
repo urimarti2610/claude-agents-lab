@@ -48,7 +48,7 @@ function loRoom(name, t) {
 
 // The rooms: always the same boxes, so a change in one doesn't touch the others, the scroll or the focus.
 const loGrid = el("div", "ln-grid lo-grid"), loRooms = new Map(); // project -> its card
-const loInUse = () => loGrid.isConnected && (loGrid.contains(document.activeElement) || loGrid.matches(":hover"));
+const loInUse = () => loGrid.isConnected && (loGrid.contains(document.activeElement) || loGrid.matches(":hover") || coTalking());
 function loDraw(list) {
   const names = list.map((p) => p.name).filter((n) => state.crews[n]), was = [...loRooms.keys()].filter((n) => loRooms.get(n).isConnected);
   const order = loOrder(names, state.crews, loInUse() ? [...loGrid.children].map((x) => x.dataset.project) : []);
@@ -57,9 +57,10 @@ function loDraw(list) {
     let card = loRooms.get(n);
     if (!card) {
       card = el("article", "lo-card"); card.dataset.project = n; card.setAttribute("aria-label", n);
-      // .lo-room is drawn again with each change of its team; .lo-orders never is: it is the place for the box to give it an order.
-      card.append(el("div", "lo-room"), el("div", "lo-orders")); loRooms.set(n, card);
+      // .lo-room is drawn again with each change of its team; .lo-orders never is: it has the box to tell it something (crew-orders.js).
+      card.append(el("div", "lo-room"), el("div", "lo-orders")); loRooms.set(n, card); card.lastChild.append(...coDraw(n));
     }
+    coDraw(n);
     const room = card.firstChild, seat = room.contains(document.activeElement);
     pjDraw(room, JSON.stringify([state.crews[n], LANG]), () => loRoom(n, state.crews[n]));
     if (seat && !room.contains(document.activeElement)) room.querySelector(".lo-name").focus({ preventScroll: true }); // that desk has no work now
@@ -67,6 +68,13 @@ function loDraw(list) {
   }
   loGrid.classList.toggle("one", order.length === 1);
   return loGrid;
+}
+// Puts the page together around the rooms without taking them out of it: out, even for a moment, they lose the focus and the finger on the microphone.
+function loPut(box, parts) {
+  const i = parts.indexOf(loGrid);
+  if (i < 0 || loGrid.parentNode !== box) return box.replaceChildren(...parts);
+  for (const x of [...box.childNodes]) if (x !== loGrid) x.remove();
+  loGrid.before(...parts.slice(0, i)); loGrid.after(...parts.slice(i + 1));
 }
 // Nobody is using them any more: now each one goes to its place.
 const loLeft = () => setTimeout(() => { if (loView === "offices" && loGrid.isConnected && !$("#cmLanding").hidden && !loInUse()) lnDraw(); });

@@ -9,25 +9,20 @@ const CR_ROLE_ICON = { pm: "light-bulb", em: "project", dev: "code", qa: "checkl
 const CR_STATE = { todo: ["crew.s_todo", "circle"], dev: ["crew.s_dev", "sync"], checks: ["crew.s_checks", "clock"], qa: ["crew.s_qa", "checklist"], merge: ["crew.s_merge", "git-merge"], done: ["crew.s_done", "check-circle-fill"], blocked: ["crew.s_blocked", "alert"], backlog: ["crew.s_backlog", "circle"] };
 
 const crRun = (c) => c?.runs.at(-1);
-// What you were writing to a team stays with its project.
-const crWhere = (project) => "crew:" + project;
-let crWriting = "";
-function crDraft(project) {
-  if (project === crWriting) return;
-  const t = $("#crText"), text = t.value.trim(), key = draftKey(crWhere(project));
-  if (crWriting && text) localStorage.setItem(draftKey(crWhere(crWriting)), text);
-  crWriting = project; t.value = localStorage.getItem(key) || ""; localStorage.removeItem(key);
-}
+let crAsking = ""; // the team whose questions come first when its tab opens (crAskIn)
 async function crRead(project) {
   crDraft(project);
   crNow = { project, crew: null, read: false, error: "", where: {}, view: "", report: null };
   try {
     const r = await api("/api/crew?project=" + encodeURIComponent(project)); if (crNow.project !== project) return;
     crNow.where = r.where || {}; if (!crNow.read) crNow.crew = r.crew;
-    if (!crNow.crew?.on && crRun(crNow.crew)?.ended) { crEnded.set(project, crRun(crNow.crew).n); crView("report"); } // it ended: what it did comes first
-  } catch (e) { if (crNow.project !== project) return; crNow.error = e.message; }
+    if (crAsking === project) { crAsking = ""; crView("ask"); }
+    else if (!crNow.view && !crNow.crew?.on && crRun(crNow.crew)?.ended) { crEnded.set(project, crRun(crNow.crew).n); crView("report"); } // it ended: what it did comes first
+  } catch (e) { if (crNow.project !== project) return; crAsking = ""; crNow.error = e.message; }
   crNow.read = true; crPaint();
 }
+// Straight to its questions, from another page: read again, so they are filled with what the team has now.
+function crAskIn(project) { crAsking = project; crNow.project = ""; loTeam(project); }
 function crDraw() { if (crNow.project !== cm.project) void crRead(cm.project); crPaint(); }
 function crChanged({ project, crew, brief, alert }) {
   crewAt.set(project, performance.now()); state.crews = { ...state.crews, [project]: brief }; if (!$("#cmLanding").hidden) lnDraw();
@@ -72,10 +67,11 @@ async function crSpaces(now) {
 const crForm = () => ({ goal: $("#crGoal").value.trim(), context: $("#crContext").value.trim(), deployHow: $("#crHow").value.trim(), team: { pm: $("#crPm").checked, em: $("#crEm").checked, qa: $("#crQa").checked }, devs: $("#crDevs").value,
   until: $('#crForm [name="crUntil"]:checked').value, sprintsMax: $("#crSprints").value, merge: $("#crMerge").checked, deploy: $("#crDeploy").checked,
   ...(!$("#crJira").disabled && { jira: $("#crJira").checked }), ...(!$("#crDocs").disabled && { docs: $("#crDocs").checked, space: $("#crSpace").value || "" }), weekMax: $("#crWeek").value, fiveMax: $("#crFive").value });
-async function crAct(what, body = {}) {
-  const project = crNow.project;
+const crAct = (what, body) => crActIn(crNow.project, what, body);
+// The same for a team that may not be the one in the tab. `failed`: the text that says it, with the project's name.
+async function crActIn(project, what, body = {}, failed = "") {
   try { const r = await api("/api/crew/" + what, { project, ...body }); if (crNow.project === project) { crNow.crew = r.crew; crPaint(); } return r.crew; }
-  catch (e) { toast(e.message, 6000, "error"); return null; }
+  catch (e) { toast(failed ? L(failed, { p: project, e: e.message }) : e.message, 6000, "error"); return null; }
 }
 const crModel = () => { const { model, effort } = newModel(); return { ...(model && { model }), ...(effort && { effort }) }; };
 
@@ -181,4 +177,3 @@ $("#crForm").onsubmit = async (e) => {
 };
 $("#crForm").onchange = crFit;
 $("#crCancel").onclick = () => crView("");
-$("#crTell").onsubmit = async (e) => { e.preventDefault(); const t = $("#crText"), text = t.value.trim(); if (!text) return t.focus(); if (await crAct("note", { text })) { t.value = ""; toast(L("crew.told"), 3000, "success"); } };

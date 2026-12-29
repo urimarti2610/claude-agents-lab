@@ -45,6 +45,9 @@ panel/start.sh   # installs deps if missing, starts the server if not running, o
   <img src="screenshots/start-teams-desktop.png" alt="The start page, with each team's row at the end of its card" width="700">
 
 - *Proyectos / Oficinas* on the start page (once a project has a team; the choice stays in this browser): Oficinas shows a small room per project with a team, with its state, its sprint and what waits for you. First the ones that need you, then the ones at work, then the ones that stopped. The name opens its Team tab and a desk with work its conversation; the projects without a team are below, each with the way to create it. It asks the server for nothing: it is drawn from the teams' summary in `/api/state` and its live changes, each room on its own. `panel/web/js/landing-offices.js`.
+- *Dile algo al equipo*, in each room of Oficinas: a box for that project's team, to write or, where the browser has speech recognition, to talk (hold the microphone, let go to send, slide left to cancel). One box open at a time; the draft stays with its project and is the same as in its Team tab. Once sent, the room says it arrived and when it will be read (paused or ended: with Play), and later the last line product wrote in its diary, which may be about something else. It is a message: it can't merge, deploy or change limits. Next to it, *Pausar* or *Reanudar*; a team that ended has *Nueva tanda*, which goes to its questions. `panel/web/js/crew-orders.js`.
+
+  <img src="screenshots/start-orders-desktop.png" alt="An order sent from a team's room, with what product wrote later" width="700">
 
   <img src="screenshots/start-offices-desktop.png" alt="The start page as offices: a room per project with a team" width="700">
 

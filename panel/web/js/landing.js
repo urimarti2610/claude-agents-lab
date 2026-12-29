@@ -125,7 +125,7 @@ function lnDraw() {
   else if (grid !== rooms) grid.append(...cards);
   let rest = null;
   if (minis.length) { rest = el("section", "ln-more"); const l = el("div", "ln-list"); l.append(...minis); if (cards.length || offices) rest.append(el("h2", null, L(offices ? "landing.no_team" : "landing.others"))); rest.append(l); }
-  box.replaceChildren(...[top, wait, sec, grid.childNodes.length && grid, rest].filter(Boolean));
+  loPut(box, [top, wait, sec, grid.childNodes.length && grid, rest].filter(Boolean));
   if (typing) { const f = $("#lnQ"); f.focus(); f.setSelectionRange(f.value.length, f.value.length); }
   else if (focus) box.querySelector(`[data-k="${CSS.escape(focus)}"]`)?.focus({ preventScroll: true });
 }

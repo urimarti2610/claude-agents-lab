@@ -23,6 +23,6 @@
     .vc-btn { min-width: 44px; min-height: 40px; }
     .editor footer .vc-btn { margin-left: auto; }
     .vc-drop { min-width: 40px; min-height: 40px; }
-    .editor.vc-has:has(#text:placeholder-shown):has(#attach[hidden]) #sendBtn, .qk-box.vc-has:has(#qkText:placeholder-shown) #qkSend, .cr-box.vc-has:has(#crText:placeholder-shown) #crSend { display: none; }
-    :is(.editor:not(:has(#text:placeholder-shown):has(#attach[hidden])), .qk-box:not(:has(#qkText:placeholder-shown)), .cr-box:not(:has(#crText:placeholder-shown))):not(.vc-on) .vc-btn { display: none; }
+    .editor.vc-has:has(#text:placeholder-shown):has(#attach[hidden]) #sendBtn, .qk-box.vc-has:has(#qkText:placeholder-shown) #qkSend, .cr-box.vc-has:has(textarea:placeholder-shown) [type="submit"] { display: none; }
+    :is(.editor:not(:has(#text:placeholder-shown):has(#attach[hidden])), .qk-box:not(:has(#qkText:placeholder-shown)), .cr-box:not(:has(textarea:placeholder-shown))):not(.vc-on) .vc-btn { display: none; }
   }

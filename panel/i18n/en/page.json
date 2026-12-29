@@ -2330,6 +2330,24 @@
     "no_network": "Your voice couldn't be turned into text: no connection to the browser's service",
     "failed": "This browser couldn't turn your voice into text"
   },
+  "orders": {
+    "for": "Order for",
+    "for_p": "Order for {p}",
+    "tell_p": "Tell the team something: {p}",
+    "send_to": "Send to {p}",
+    "resume": "Resume",
+    "resume_p": "Resume {p}'s team",
+    "pause_p": "Pause {p}'s team",
+    "new_run_p": "New run of {p}'s team",
+    "got": "Order received in {p}",
+    "when_soon": "{r} will read it as soon as it can.",
+    "when_credits": "{r} will read it when there are credits.",
+    "when_play": "{r} will read it when you press Play.",
+    "when_run": "{r} will read it when you press Play for a new run.",
+    "last_of": "Latest from {r}, in {p}",
+    "failed": "The order didn't reach {p}, and the text is still in its box: {e}",
+    "failed_act": "{p}: {e}"
+  },
   "landing": {
     "view": "What to see on the start page",
     "projects": "Projects",
