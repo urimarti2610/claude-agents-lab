@@ -54,14 +54,14 @@ test("it needs a goal and a repo on GitHub", async () => {
 
 test("in short, for the start page: how it is, its open sprint and what waits for you, each thing once", () => {
   const c = newCrew("x", { goal: "secreto", context: "secreto" }), S = (id, state, more) => ({ id, title: "secreto", state, sprint: 2, after: [], ...more });
-  assert.deepEqual(brief(c), { said: null, state: "off", sprint: null, pending: 0, team: { pm: true, em: true, qa: true }, devs: c.devs, jobs: [] });
+  assert.deepEqual(brief(c), { said: null, state: "off", sprint: null, done: 0, pending: 0, team: { pm: true, em: true, qa: true }, devs: c.devs, jobs: [] });
   Object.assign(c, { runs: [{ n: 1, started: 1 }], sprints: [{ n: 1, ended: 5 }, { n: 2, goal: "secreto" }], diary: [{ t: 1, role: "pm", text: "secreto" }, { t: 2, role: "pm", text: "Los\npagos " + "x".repeat(400) }, { t: 3, role: "qa", text: "secreto" }, { t: 4, role: "you", text: "secreto" }], needs: [{ id: "N1", text: "secreto" }],
     stories: [S("H1", "done"), S("H2", "done", { sprint: 1 }), S("H3", "dropped"), S("H4", "blocked", { hold: "yours" }), S("H5", "merge", { hold: "yours" }), S("H6", "merge"), S("H7", "dev"), S("H8", "blocked", { sprint: 1 }), { id: "H9", state: "backlog", after: [] }] });
   const { team, devs, jobs, said: line, ...said } = brief(c);
   // Only the last line of who reads the orders, cut short.
   assert.deepEqual([line.t, line.role, line.text.length, line.text.startsWith("Los pagos xxx")], [2, "pm", 240, true]);
   assert.equal(brief({ ...c, team: { pm: false, em: true, qa: true } }).said, null);
-  assert.deepEqual(said, { state: "off", sprint: { done: 1, total: 5, states: ["done", "blocked", "merge", "merge", "dev"] }, pending: 4 });
+  assert.deepEqual(said, { state: "off", sprint: { done: 1, total: 5, states: ["done", "blocked", "merge", "merge", "dev"] }, done: 2, pending: 4 });
   // An answer that blocks its story and asks for what it lacks is one thing to do, until the story is tried again.
   apply(c, { kind: "dev", story: "H7" }, { ok: false, summary: "falta la clave", needs: ["La clave"] }, { repos: [], now: 1 });
   assert.equal(brief(c).pending, 5);
@@ -114,7 +114,7 @@ test("from Play to production, with nobody there, and it stops when there is not
 });
 
 test("the page gets every team in short, and the same with each change", async () => {
-  const { team, devs, diary } = crew(), { t, role, text } = diary.findLast((d) => d.role === "pm"), short = { web: { said: { t, role, text }, state: "ended", sprint: null, pending: 1, team, devs, jobs: [] } }, sent = [];
+  const { team, devs, diary } = crew(), { t, role, text } = diary.findLast((d) => d.role === "pm"), short = { web: { said: { t, role, text }, state: "ended", sprint: null, done: crew().stories.filter((s) => s.state === "done").length, pending: 1, team, devs, jobs: [] } }, sent = [];
   assert.deepEqual((await get("/api/state")).json().crews, short);
   const page = { write: (x) => sent.push(x) }; clients.add(page);
   try { await post("/api/crew/save", { project: "web", devs: 1 }); } finally { clients.delete(page); }

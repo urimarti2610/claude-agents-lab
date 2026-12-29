@@ -295,14 +295,19 @@ take .15s, ease-out.
 | No work: blinks | 4.8s, loop | Eyes open |
 | Resting: steam | 2.4s, loop | Mug with still steam |
 | Asleep: "z" rises | 2.4s, loop | Asleep, still "z" |
-| Finished: somersaults | .9s, twice | Arms up and tick |
+| A story is done: the ones who are not asleep do somersaults | .9s, twice; arms up and tick for 2.4s | Arms up and tick |
 | Something in the tray: "!" hops | .7s, loop | Still "!" |
 | Enters the room | .75s, once | Already in its place |
 | An order flies to who reads it | .9s, once, `cubic-bezier(.16, 1, .3, 1)` | No flight: "Orden recibida" |
 
 - With `prefers-reduced-motion: reduce` there are no animations or transitions, and the room is still shown: the pose
   says the same. (The mascots of the top bar are hidden instead.)
-- Stop the loops of rooms that are not on screen. The mockup doesn't do it.
+- Loops run only in rooms on screen (`.moving` on `.of-room`), and in none while the browser's tab is hidden. The mockup
+  doesn't do it.
+- What is done once is done for a change seen while the room is open, never for what it finds when it opens. A room that is
+  not on screen keeps its celebration until you see it.
+- A character is the same node whatever it does: change its pose, don't draw it again. Each one starts its loop at a
+  different moment, so they don't move all at once.
 
 ## Do's and Don'ts
 

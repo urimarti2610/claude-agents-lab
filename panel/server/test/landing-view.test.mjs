@@ -14,7 +14,7 @@ class Node {
   insertBefore(x, at) { x.remove(); x.parent = this; this.kids.splice(at ? this.kids.indexOf(at) : this.kids.length, 0, x); }
   remove() { if (this.parent) this.parent.kids.splice(this.parent.kids.indexOf(this), 1); this.parent = null; }
   setAttribute(k, v) { this.attrs[k] = v; } getAttribute(k) { return this.attrs[k] ?? null; }
-  get children() { return this.kids.filter((k) => k instanceof Node); } get childNodes() { return this.kids; } get firstChild() { return this.kids[0] || null; }
+  get children() { return this.kids.filter((k) => k instanceof Node); } get childNodes() { return this.kids; } get firstChild() { return this.kids[0] || null; } get lastChild() { return this.kids.at(-1) || null; }
   get textContent() { return this.kids.map((k) => k.textContent ?? k).join(""); }
   get isConnected() { return this.id === "cmLanding" || !!this.parent?.isConnected; }
   all() { return this.children.flatMap((k) => [k, ...k.all()]); }
@@ -31,7 +31,7 @@ function page({ crews = {}, saved } = {}) {
     state: { projects: [{ name: "web" }, { name: "docs" }], chats: [{ id: "a", project: "web", title: "Pay", status: "idle" }], crews, jiraLinks: {}, archivedCount: 0, role: "solo" },
     el, L: (k) => k, oct: (n) => el("svg", n), pjButton: button, tdButton: (cls, text = "") => button("", cls, [text]), pjIcon: () => el("i"), statusIcon: () => el("svg"), autoMenu() {},
     pjDraw: (b, sig, make) => b.replaceChildren(...make()), byName: (a, b) => a.localeCompare(b), ghFold: (s) => s.toLowerCase(), projectHue: () => 1, ago: () => "", noEmoji: String, statusText: () => "", jiraKeyOf: () => null,
-    JIRA_IN_TITLE: /x^/, cmLinked: () => [], cm: { data: new Map(), errors: new Map() }, cmCount: (one, n) => n, signalItems: () => [], lnSecurity: () => null, openSetup() {}, goCamino() {}, goPage() {}, goProject() {},
+    JIRA_IN_TITLE: /x^/, cmLinked: () => [], cm: { data: new Map(), errors: new Map() }, cmCount: (one, n) => n, signalItems: () => [], lnSecurity: () => null, openSetup() {}, goCamino() {}, goPage() {}, goProject() {}, ofWatch() {}, coDraw: () => [], coTalking: () => false,
   };
   // The drawing of each room is its own test (crew-office): here, only that there is a room.
   env.tdTasks = (p) => env.state.chats.filter((c) => c.project === p);

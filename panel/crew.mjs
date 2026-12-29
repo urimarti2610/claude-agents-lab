@@ -217,6 +217,7 @@ export function brief(c) {
     said: last ? { t: last.t, role: last.role, text: short(last.text, 240) } : null,
     state: !c.on ? (runOf(c)?.ended ? "ended" : "off") : c.wait ? "waiting" : c.jobs.length ? "working" : "starting",
     sprint: sprint && { done: mine.filter((s) => s.state === "done").length, total: mine.length, states: mine.map((s) => s.state) }, // a note each on its whiteboard
+    done: c.stories.filter((s) => s.state === "done").length, // of all its sprints: one more is a celebration in its room
     pending: c.needs.length + c.stories.filter((s) => (s.state === "blocked" && !asked.has(s.id)) || (s.state === "merge" && s.hold)).length,
     // What its room needs to be drawn on the start page (web/js/landing-offices.js), and no more: it goes with every change.
     team: { pm: !!c.team.pm, em: !!c.team.em, qa: !!c.team.qa }, devs: c.devs,
