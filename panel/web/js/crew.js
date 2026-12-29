@@ -109,7 +109,7 @@ function crHead(c, view) {
 }
 function crNeeds(c) {
   if (!c.needs.length) return null;
-  const box = el("section", "cr-needs"), ul = el("ul"), h = el("h3"); h.append(oct("alert-fill"), document.createTextNode(L("crew.needs")));
+  const box = el("section", "cr-needs"), ul = el("ul"), h = el("h3"); h.append(oct("alert-fill"), document.createTextNode(L("crew.needs"))); box.id = "crNeeds"; crSpot(box, "needs", L("crew.needs"), true);
   for (const n of c.needs) { const li = el("li"), b = pjButton("n:" + n.id, "btn sm", [L("crew.need_done")], async () => { b.disabled = true; if (!(await crAct("need", { id: n.id }))) b.disabled = false; }); li.append(el("span", null, n.text), b); ul.append(li); }
   box.append(h, ul); return box;
 }
@@ -117,7 +117,7 @@ function crNeeds(c) {
 function crWho(c) {
   if (ofView === "list") return [crNeeds(c), crRoles(c)];
   const box = el("div", "of-now"), needs = crNeeds(c);
-  box.append(crOffice(c, { hue: projectHue(c.project), open: (chat) => goPage("proyecto", { chat }) })); if (needs) box.append(needs);
+  box.append(crOffice(c, { hue: projectHue(c.project), open: (chat) => goPage("proyecto", { chat }), go: crGo })); if (needs) box.append(needs);
   return [box];
 }
 const crJob = (c, j) => L(CR_KIND[j.kind], { t: c.stories.find((s) => s.id === j.story)?.title || "" });
@@ -152,7 +152,7 @@ function crRelease(r) { const p = el("p", "cr-release" + (r.ok ? "" : " bad")); 
 function crBlocked(c) {
   const now = c.sprints.findLast((x) => !x.ended)?.n, list = c.stories.filter((s) => s.state === "blocked" && s.sprint !== now);
   if (!list.length) return null;
-  const box = el("section", "cr-sprint"); box.append(el("h3", null, L("crew.blocked")), crList(list)); return box;
+  const box = el("section", "cr-sprint"); crSpot(box, "blocked", L("crew.blocked"), true); box.append(el("h3", null, L("crew.blocked")), crList(list)); return box;
 }
 function crFold(id, title, n, make) {
   const d = el("details", "pvbox"), sum = el("summary"), body = el("div", "pvbody"); sum.dataset.k = "f:" + id; d.open = crOpen.has(id);

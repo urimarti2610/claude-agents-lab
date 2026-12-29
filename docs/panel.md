@@ -115,7 +115,8 @@ goes on after the reset. The weekly maximum is spread over the days. If the limi
 
 **Office or List.** The Team tab shows the team as a room (`web/js/crew-office.js`), with a desk per role and per developer: who
 works, who has nothing to do, a dark room when it is paused and a mug while it waits for credits. Click a desk with work to
-open its conversation. List says the same as text. The choice stays in this browser.
+open its conversation. The whiteboard has the open sprint's numbers and takes you to its board; the tray at the door has what
+waits for you, as many things as the start page says, and takes you to the first one. List says the same as text. The choice stays in this browser.
 
 **From the project's other chats.** Say "how is the team going?" or "tell the team to leave payments for later" in any other
 task of the project: Claude sees its state (`status`, never asks) and can `tell` it something, `pause` it, retry a blocked

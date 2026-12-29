@@ -106,7 +106,9 @@ test("the page gets every team in short, and the same with each change", async (
   assert.deepEqual((await get("/api/state")).json().crews, short);
   const page = { write: (x) => sent.push(x) }; clients.add(page);
   try { await post("/api/crew/save", { project: "web", devs: 1 }); } finally { clients.delete(page); }
-  assert.deepEqual(sent.map((x) => JSON.parse(x.slice(5))).find((m) => m.type === "crew").brief, short.web);
+  const told = sent.map((x) => JSON.parse(x.slice(5))).find((m) => m.type === "crew");
+  assert.deepEqual(told.brief, short.web);
+  assert.deepEqual([told.crew.pending, crew().pending], [1, 1], "the tray of its room, as many as the start page");
 });
 
 test("what it asked for, done by the person, goes to product as news", async () => {

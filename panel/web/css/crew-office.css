@@ -1,5 +1,5 @@
   /* The team's room (crew-office.js). Classes start with .of-. No new colours: mixes of the ones in base.css and the project's. */
-  .of-office { --td-c: hsl(var(--td-hue) 62% 45%); --of-shade: #1f2328; --of-desk: #ffffff; --of-mon: #59636e; --of-scr: #1f2328; --of-sun: #E9C46A; min-width: 0; container-type: inline-size; }
+  .of-office { --td-c: hsl(var(--td-hue) 62% 45%); --of-shade: #1f2328; --of-desk: #ffffff; --of-mon: #59636e; --of-scr: #1f2328; --of-sun: #E9C46A; --of-paper: #ffffff; min-width: 0; container-type: inline-size; }
   .of-office.full { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--canvas-subtle); }
   .of-room { --of-u: calc(min(100cqw, 836px) / 800); position: relative; aspect-ratio: 800 / 560; width: 100%; max-width: 836px; margin: 0 auto; }
   .of-room > svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
@@ -12,6 +12,8 @@
   .of-box .t { fill: var(--b); } .of-box .l { fill: color-mix(in srgb, var(--b), var(--of-shade) 14%); } .of-box .r { fill: color-mix(in srgb, var(--b), var(--of-shade) 26%); }
   .of-desk { --b: var(--of-desk); } .of-leg { --b: var(--border); } .of-mon { --b: var(--of-mon); } .of-pot { --b: #C96442; } .of-leaf { fill: #5BA350; }
   .of-scr { fill: var(--of-scr); } .of-on .of-scr { fill: color-mix(in srgb, var(--accent) 30%, #0d1117); } .of-code { fill: #7ee787; }
+  .of-bd { fill: color-mix(in srgb, var(--of-desk) 50%, var(--canvas)); stroke: var(--border); stroke-width: 3; } .of-n-todo { fill: color-mix(in srgb, var(--fg-muted) 55%, var(--canvas)); } .of-n-dev { fill: var(--success); } .of-n-review { fill: var(--accent); } .of-n-done { fill: var(--done); } .of-n-blocked { fill: var(--danger); }
+  .of-tray { --b: var(--of-mon); } .of-tray.full { --b: color-mix(in srgb, var(--attention) 60%, var(--canvas)); } .of-paper { --b: var(--of-paper); } .of-bang { fill: none; stroke: var(--attention); stroke-width: 5; stroke-linecap: round; }
   .of-shadow { fill: var(--of-shade); opacity: .14; } .of-dim { fill: var(--of-scr); opacity: .24; }
   /* what is written on top: always at 12px, whatever the size of the room */
   .of-state { position: absolute; left: 12px; top: 12px; display: flex; align-items: center; gap: 6px; padding: 3px 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--canvas); font-size: 12px; font-weight: 600; line-height: 18px; }
@@ -24,14 +26,21 @@
   .of-seat:is(:hover, :focus-visible) { z-index: 30 !important; } button.of-seat:hover .of-tag { border-color: var(--fg-muted); } button.of-seat:hover small { color: var(--accent); }
   .of-seat:is(:hover, :focus-visible) small { white-space: normal; overflow: visible; overflow-wrap: anywhere; text-wrap: pretty; }
   .of-seat:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  /* the whiteboard's button covers it, with its tag over the wall; the tray's is as a desk's */
+  .of-board { position: absolute; left: 61%; right: 1%; top: 1%; height: 44%; padding: 0; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; } button.of-board { cursor: pointer; }
+  .of-board > .of-tag { position: absolute; right: 0; bottom: 70%; max-width: none; white-space: nowrap; } .of-board small { display: flex; justify-content: center; gap: 8px; } .of-board small > span { display: inline-flex; align-items: center; gap: 3px; }
+  .of-board small .oct { width: 12px; height: 12px; } .of-board .c-dev .oct { color: var(--success); } .of-board .c-done .oct { color: var(--done); } .of-board .c-blocked { color: var(--danger); }
+  button.of-board:hover .of-tag { border-color: var(--fg-muted); } button.of-board:hover b { color: var(--accent); } .of-board:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .of-wait > .of-tag b { white-space: nowrap; } .of-wait:not(.full) > .of-tag b { font-weight: 400; color: var(--fg-muted); } .of-wait.full > .of-tag { border-color: var(--attention); color: var(--attention); }
   .of-list { display: none; }
-  .of-row { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 0 12px; align-items: baseline; width: 100%; min-height: 44px; padding: 11px 12px; border: 0; background: none; color: inherit; font: inherit; font-size: 13px; text-align: left; }
+  .of-row { display: grid; grid-template-columns: 60px minmax(0, 1fr); gap: 0 12px; align-items: baseline; width: 100%; min-height: 44px; padding: 11px 12px; border: 0; background: none; color: inherit; font: inherit; font-size: 13px; text-align: left; }
   .of-row > span { overflow-wrap: anywhere; } .of-row .of-more { display: block; margin: 0; font-size: 12px; } .of-link { color: var(--accent); } button.of-row { cursor: pointer; } button.of-row:hover .of-link { text-decoration: underline; }
   .of-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   /* too small for a line under each character: only its name there, and what it does in the list below */
   @container (max-width: 560px) {
     .of-tag { padding: 0 4px; } .of-tag small, .of-tag .of-more { display: none; } .of-state { left: 8px; top: 8px; }
     .of-seat { padding-top: max(26px, calc(var(--of-u) * 54)); transform: translate(-50%, max(-24px, calc(var(--of-u) * -50))); }
+    .of-wait > .of-tag { position: relative; left: -16px; } /* away from the developer next to it */
     .of-list { display: block; border-top: 1px solid var(--border); background: var(--canvas); } .of-list li + li { border-top: 1px solid var(--border-muted); }
   }
   .of-switch { display: inline-flex; } .of-switch .btn { border-radius: 0; margin-left: -1px; position: relative; } .of-switch .btn:first-child { border-radius: var(--radius) 0 0 var(--radius); margin-left: 0; } .of-switch .btn:last-child { border-radius: 0 var(--radius) var(--radius) 0; }
@@ -41,5 +50,5 @@
   @container cm (min-width: 1001px) { .of-now:has(> .cr-needs) { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; align-items: start; } }
   .of-now { display: grid; gap: 24px; } .of-now > * { min-width: 0; } .of-now .cr-needs li { flex-wrap: wrap; } .of-now .cr-needs li > span { flex: 1 1 180px; }
   @media (prefers-color-scheme: dark) {
-    .of-office { --td-c: hsl(var(--td-hue) 62% 55%); --of-shade: #010409; --of-desk: #3d444d; --of-mon: #2a313c; --of-scr: #010409; --of-sun: #f0f6fc; }
+    .of-office { --td-c: hsl(var(--td-hue) 62% 55%); --of-shade: #010409; --of-desk: #3d444d; --of-mon: #2a313c; --of-scr: #010409; --of-sun: #f0f6fc; --of-paper: #f0f6fc; }
   }
