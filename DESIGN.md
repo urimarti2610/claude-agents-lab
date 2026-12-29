@@ -237,7 +237,8 @@ Our own isometric drawing in inline SVG, 2:1. No graphics, names or looks from H
 - Draw from back to front, by `x + y`. The desk is behind the character, to its right; the tag, under its feet.
 - **Whiteboard** (right wall, x from 3 to 9): one note per story, four groups like the board's columns, blocked ones in
   `--danger`. Its tag says sprint and progress, and goes to the board.
-- **Tray:** one paper per item in `needs`, with a "!" over it. Its tag goes to the list. With nothing: "Bandeja vacía".
+- **Tray:** one paper per thing that waits for the person (`pending`, as on the start page; 6 drawn at most), with a "!"
+  over it. Its tag goes to the first one. With nothing: "Bandeja vacía", muted, and it is not a button.
 - A role that is not in the team has a plant in its place, not an empty desk. Developers: as many desks as `devs`.
 - A project without a team is a room with cardboard boxes. Its presentation shows the four characters without desks.
 - On the start page it is the same drawing without tags. State, progress and what waits for you are written under it.

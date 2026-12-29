@@ -213,7 +213,7 @@ export function brief(c) {
   const sprint = sprintOf(c), mine = inSprint(c, sprint).filter((s) => s.state !== "dropped"), asked = new Set(c.needs.map((n) => n.story).filter(Boolean));
   return {
     state: !c.on ? (runOf(c)?.ended ? "ended" : "off") : c.wait ? "waiting" : c.jobs.length ? "working" : "starting",
-    sprint: sprint && { done: mine.filter((s) => s.state === "done").length, total: mine.length },
+    sprint: sprint && { done: mine.filter((s) => s.state === "done").length, total: mine.length, states: mine.map((s) => s.state) }, // a note each on its whiteboard
     pending: c.needs.length + c.stories.filter((s) => (s.state === "blocked" && !asked.has(s.id)) || (s.state === "merge" && s.hold)).length,
     // What its room needs to be drawn on the start page (web/js/landing-offices.js), and no more: it goes with every change.
     team: { pm: !!c.team.pm, em: !!c.team.em, qa: !!c.team.qa }, devs: c.devs,
