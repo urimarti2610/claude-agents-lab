@@ -269,16 +269,87 @@ Our own isometric drawing in inline SVG, 2:1. No graphics, names or looks from H
 
 ### Start page (office)
 
-Without any team the start page is the plain list of projects: no switch, no rooms, no word about teams and no invitation to
-make one, even if Oficinas was the last choice. That choice is kept, and counts again once a project has a team.
+Three blocks, always in this order: what you want to do, what waits for you, projects. The top bar and the strip of
+projects stay above them, unchanged. Block titles are 16px, group titles 14px. 36px between blocks, 32px on a phone.
 
-With a team (also paused or ended), Proyectos / Oficinas switch the same list; it opens in Proyectos until you choose.
-The card of a project without a team doesn't mention it. In Proyectos the card of a project with a team ends with its
-row: faces, state, progress and what waits for you. The row opens the team; the rest of the card, the project.
+**1. Qué quieres hacer.** The quick messages box, with its microphone and its sent messages below, as today. It doesn't
+depend on any data, so it works from the first moment. Without projects it isn't shown.
 
-In Oficinas, a card per project with a team: the small room, name, state, what waits for you and the sprint's progress. First
-the ones that need you, then the ones at work, then the ones that stopped; nothing changes place while a room is in use.
-Projects without a team have no room: they are a short list below.
+**2. Te espera.** One box, one row per thing. A row is 64px high and is all one button: kind icon, project, title, one
+line of detail and what it does. On a phone the project's name goes in the detail line and the action is only its
+chevron. Its accessible name says it all.
+
+| Order | Row | Title and detail | Action |
+| --- | --- | --- | --- |
+| 1 | Task that waits (`alert-fill`), newest first | Its title. The question, or "Pide permiso: …" | "Responder" or "Ver el permiso": opens the task |
+| 2 | Team with `pending` (`person`), by name | "Equipo: 2 cosas te esperan". State and progress | "Ver el equipo" |
+| 3 | PR ready, only in projects without a team (`git-pull-request`), by name | "2 PR listas para mergear" | "Ver las PR": opens the project's GitHub tab |
+| 4 | Security (`shield-check`), always last | "Seguridad · 23 alertas en 6 repositorios". Critical, high and "Por repositorio" | "Buscar fallos con Claude" and "Arreglar todo" |
+
+- One row per project for teams and PRs, one per task. A PR of a project with a team is never here: the team merges it.
+- The number beside the title counts rows. Security counts as one, only while there are alerts nobody is fixing.
+- Up to 6 rows show whole. With more, the first 5 and "Ver N más", which opens them in place. Security stays in sight.
+- "Por repositorio" unfolds each repo with its severity, its count and "Arreglar"; then what is not being watched, with
+  "Activar protecciones"; then what could not be read. "Arreglar todo" and "Activar protecciones" ask for a second click.
+- If something waits but there are no alerts, Security stays as the last row, muted, without "Arreglar todo".
+- **Nothing waits:** no box. One 44px line, "Nada te espera · Sin alertas de seguridad abiertas", and "Seguridad", which
+  unfolds looking for bugs, protections and what could not be read. Missing protections alone don't make a row.
+- What waits is not said again in a subtitle or a second list. The task keeps its icon in its card, and the team its count.
+- **PM:** neither Security nor PRs, and no GitHub notices in the projects.
+
+**3. Proyectos.** Title with the number of projects, Proyectos / Oficinas, search (from 9 projects), "Añadir proyecto" and
+the menu (archived, import), right above the list. On a phone: title, add and menu; then the switch; then search. Search
+filters this block only, never what waits for you.
+
+- **En marcha**, in cards: any open task, or a team that is working, starting, waiting for credits or waiting for you.
+- **Otros proyectos**, in 44px rows: the rest, also with a paused or ended team, which the row says. On the right, its
+  tickets and GitHub's notices.
+- Tickets, notices and PRs never turn a row into a card. They arrive later, and a project must not change place then.
+- Both groups go by name. An empty group is not shown, nor its title.
+- A card has only what there is, never a sentence for what there isn't: name, notices and Jira key; up to 3 tasks, the
+  ones that wait first, and "y N más"; one line of Jira; the team's row.
+- The Jira line is always one: the sprint and, on the right, "3 para ti" (EM and PM: "3 parados"). Without a sprint, "Sin
+  sprint abierto". A project without Jira has no line.
+- The team's row: faces, state, progress and what waits for you, 58px high. It opens the team; the rest of the card, the
+  project.
+
+**Oficinas** switches the same list; it opens in Proyectos until you choose. A card per project with a team: the small
+room, name, state, what waits for you and the sprint's progress. First the ones that need you, then the ones at work, then
+the ones that stopped; nothing changes place while a room is in use. Projects without a team have no room: they are rows
+below, under "Sin equipo", with "Crear equipo".
+
+**Without any team** there is no switch, no rooms, no word about teams and no invitation to make one, even if Oficinas was
+the last choice. That choice is kept, and counts again once a project has a team. The card of a project without a team
+doesn't mention it either.
+
+**Without projects** there is only the Proyectos block, with its buttons and "Elegir carpeta".
+
+#### While it loads
+
+| Moment | What is there |
+| --- | --- |
+| No data yet | Real: the quick box, titles, switch, search, add and menu. Skeleton: the strip, rows, cards and counts |
+| Projects, tasks and teams are in | All real, but the Jira line, the tickets on the right and the Security row |
+| Something fails | Its own text in the same place and height. The rest stays |
+
+- **Same size.** A skeleton is the same element with a bar instead of each text: same classes, padding and line height. It
+  never has measurements of its own. Between loading and loaded, no block moves or changes height.
+- **How many.** The browser keeps the shape of the last visit, only numbers and yes or no, never names or titles: rows
+  waiting, whether Security had alerts, the lines of each card, how many other projects, and whether there were a strip, a
+  switch and a search box. The first time: the strip is left out, the line of "nothing waits", 3 cards with one task and 6
+  rows.
+- If what arrives doesn't fit that shape, something changed since then: the page adjusts once, without animation.
+- PR rows come with GitHub's data. While it is being read, their place is kept like Security's.
+- **Form.** Text: a 10px bar with 4px corners, shorter than its line. Icons and buttons: their own size and corners.
+  Colour `--track`. No project colour, no text inside and no gradient passing over it.
+- **Movement.** Bars appear after 200ms, so a quick load doesn't blink; their space is there from the start. Then all
+  pulse together, opacity from 1 to .6 in 1.2s, back and forth. The drawing of a room stays still. Data replaces them
+  without a transition.
+- **With reduced motion** they are there from the start and stay still.
+- They are `aria-hidden` and never take the focus. The block has `aria-busy` and says "Cargando tus proyectos…" once.
+- **Errors.** Jira: "No se ha podido leer Jira" in its line, "Jira no responde" in the row. Security: the same row, with
+  "Reintentar", and it doesn't count. If the panel doesn't answer and there is nothing to show, one box says so under the
+  quick box, with "Reintentar", and nothing says that nothing waits. If there was data, it stays.
 
 ### Diary (office)
 
