@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { createUsage } from "./usage.mjs";
+import { tmpDir } from "./server/testing/tmp.mjs";
 
 const session = (cwd, ts, call) => [
   { type: "attachment", cwd, attachment: { type: "mcp_instructions_delta", addedNames: ["claude.ai Gmail", "crm"], addedBlocks: ["x".repeat(4000), "x".repeat(400)] } },
@@ -12,8 +12,7 @@ const session = (cwd, ts, call) => [
 ].map((r) => JSON.stringify(r)).join("\n");
 
 test("MCP use of one project: its calls and fixed cost, and the calls everywhere", async (t) => {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "usage-"));
-  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+  const tmp = tmpDir("usage-");
   const dir = path.join(tmp, "projects", "x"), now = new Date().toISOString(), old = new Date(Date.now() - 60 * 864e5).toISOString();
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, "a.jsonl"), session("/dev/one/.claude/worktrees/w", now, "mcp__crm__get_stats"));

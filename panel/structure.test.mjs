@@ -8,6 +8,7 @@ import vm from "node:vm";
 import { execFile } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { includes, pageHtml, whereIs } from "./server/page.mjs";
+import { tmpDir } from "./server/testing/tmp.mjs";
 
 const PANEL = path.dirname(fileURLToPath(import.meta.url));
 const read = (f) => fs.readFileSync(path.join(PANEL, f), "utf8");
@@ -56,11 +57,10 @@ test("server modules have no import cycles", () => {
 });
 
 test("each server module loads on its own, and starts nothing", async () => {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), "panel-load-"));
+  const home = tmpDir("panel-load-");
   const load = (f) => new Promise((resolve) => execFile(process.execPath, ["-e", `import(${JSON.stringify(path.join(PANEL, f))})`],
     { env: { PATH: process.env.PATH, HOME: home }, timeout: 20_000 }, (e, out, err) => resolve(e ? `${f}: ${e.killed ? "still running after loading" : err.slice(0, 300)}` : "")));
   const queue = [...serverFiles], bad = [];
   await Promise.all(Array.from({ length: Math.min(8, os.availableParallelism()) }, async () => { for (let f; (f = queue.shift());) bad.push(await load(f)); }));
-  fs.rmSync(home, { recursive: true, force: true });
   assert.deepEqual(bad.filter(Boolean), []);
 });

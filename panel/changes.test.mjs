@@ -2,15 +2,14 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { changedSince, contentId, copiesOf, findFile, names, workSince } from "./changes.mjs";
+import { tmpDir } from "./server/testing/tmp.mjs";
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const g = (cwd, ...a) => execFileSync("git", ["-C", cwd, "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "-c", "protocol.file.allow=always", ...a], { encoding: "utf8", stdio: "pipe" });
 function repo(t) {
-  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "panel-changes-")));
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const dir = fs.realpathSync(tmpDir("panel-changes-"));
   const r = path.join(dir, "app");
   fs.mkdirSync(r); g(r, "init", "-q", "-b", "main");
   for (const f of ["a.txt", "b.txt", "old.txt"]) fs.writeFileSync(path.join(r, f), f);
@@ -66,7 +65,7 @@ test("a copy counts when the task names it, not when someone else works there", 
 });
 
 test("outside git there is nothing to ask; a copy's name is a whole word", async (t) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "panel-nogit-")); t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const dir = tmpDir("panel-nogit-");
   assert.deepEqual(await workSince({ repos: [dir], since: 0, text: "" }), []);
   assert.ok(names("cd /w/fix-a && ls", "/w/fix-a") && names("x=fix-a; y", "/w/fix-a"));
   assert.ok(!names("cd /w/fix-a-2", "/w/fix-a") && !names("/w/prefix-a", "/w/fix-a"));

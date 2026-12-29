@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { GUIDE_SKILL, guideBriefing, guideMd, writeGuide } from "./guide.mjs";
+import { tmpDir } from "./server/testing/tmp.mjs";
 
 const CONF = "https://x.atlassian.net/wiki/spaces/SD/pages/1/Doc", GH = "https://github.com/o/r/blob/main/docs/context.md";
 const base = { project: "shop", doc: { url: CONF, title: "Shop Context", folder: "/data/context/shop" }, team: null, jira: { key: "UM", site: "https://x.atlassian.net" }, lang: "en", role: "qa" };
@@ -36,7 +36,7 @@ test("a title can't add sections to the guide", () => {
 });
 
 test("the plugin is written once, and again only when something changed", () => {
-  const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "guide-")), "p");
+  const dir = path.join(tmpDir("guide-"), "p");
   const file = path.join(dir, "skills", "guide", "SKILL.md");
   writeGuide(dir, base);
   const ino = fs.statSync(file).ino;

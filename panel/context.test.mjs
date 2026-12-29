@@ -2,10 +2,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
 import { adfToMarkdown, parseDoc, parseMarkdown, markdownTitle, githubFile, classify, createContext } from "./context.mjs";
+import { tmpDir } from "./server/testing/tmp.mjs";
 
 const SITE = "acme.atlassian.net";
 const t = (text, marks) => ({ type: "text", text, ...(marks && { marks }) });
@@ -72,7 +72,7 @@ function fakeApis() {
 }
 
 function setup() {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ctx-"));
+  const dir = tmpDir("ctx-");
   const apis = fakeApis();
   const ctx = createContext({ dir, atlassian: () => ({ site: SITE, email: "a@b.c", token: "tok" }), fetchImpl: apis.fetch });
   return { dir, apis, ctx, url: `https://${SITE}/wiki/spaces/UM/pages/100/Unified+Media` };
@@ -239,7 +239,7 @@ test("the local copy can be listed and read, only through the files the index li
 });
 
 test("without an Atlassian account, or with a link to another site, nothing is fetched", async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ctx-"));
+  const dir = tmpDir("ctx-");
   const ctx = createContext({ dir, atlassian: () => null, fetchImpl: () => assert.fail("no fetch") });
   await assert.rejects(ctx.sync("um", `https://${SITE}/wiki/spaces/UM/pages/100/x`), /Conecta Jira/);
   const ctx2 = createContext({ dir, atlassian: () => ({ site: SITE, email: "a", token: "b" }), fetchImpl: () => assert.fail("no fetch") });
@@ -247,7 +247,7 @@ test("without an Atlassian account, or with a link to another site, nothing is f
 });
 
 test("fresh() does not wait forever for a slow source", async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ctx-"));
+  const dir = tmpDir("ctx-");
   const ctx = createContext({ dir, atlassian: () => ({ site: SITE, email: "a", token: "b" }), fetchImpl: (u, o) => new Promise((_, rej) => o.signal.addEventListener("abort", () => rej(new Error("abort")))) });
   const r = await ctx.fresh("um", `https://${SITE}/wiki/spaces/UM/pages/100/x`, 50);
   assert.equal(r.ok, false);
@@ -355,7 +355,7 @@ test("a Markdown document gives its title, repos and links", () => {
 });
 
 test("a GitHub document works without Jira; linked GitHub files are downloaded; only changed shas again", async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ctx-"));
+  const dir = tmpDir("ctx-");
   const gh = fakeGh(ghFiles());
   const ctx = createContext({ dir, atlassian: () => null, fetchImpl: () => assert.fail("no fetch without Jira or Figma"), ghApi: gh.api });
   const idx = await ctx.sync("um", GH_URL);
@@ -407,7 +407,7 @@ test("a GitHub document works without Jira; linked GitHub files are downloaded; 
 });
 
 test("a GitHub document that can't be read, or isn't Markdown, is said right away", async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ctx-"));
+  const dir = tmpDir("ctx-");
   const gh = fakeGh(ghFiles());
   const ctx = createContext({ dir, atlassian: () => null, fetchImpl: () => assert.fail("no fetch"), ghApi: gh.api });
   await assert.rejects(ctx.sync("um", "https://github.com/acme/team-docs/blob/main/docs/nope.md"), /No existe o tu cuenta no tiene acceso \(404\)/);
@@ -419,7 +419,7 @@ test("a GitHub document that can't be read, or isn't Markdown, is said right awa
 });
 
 test("preview reads a GitHub document without Jira and stores nothing", async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ctx-"));
+  const dir = tmpDir("ctx-");
   const gh = fakeGh(ghFiles());
   const ctx = createContext({ dir, atlassian: () => null, ghApi: gh.api });
   assert.deepEqual(await ctx.preview(GH_URL), { title: "Unified Media", url: GH_URL, repos: ["acme/um-api", "acme/um-web"], links: 7 });
@@ -429,7 +429,7 @@ test("preview reads a GitHub document without Jira and stores nothing", async ()
 test("a Confluence document downloads the GitHub files it links to", async () => {
   const apis = fakeApis(), url = `https://${SITE}/wiki/spaces/UM/pages/100/Unified+Media`;
   const gh = fakeGh(ghFiles());
-  const ctx2 = createContext({ dir: fs.mkdtempSync(path.join(os.tmpdir(), "ctx-")), atlassian: () => ({ site: SITE, email: "a@b.c", token: "tok" }), fetchImpl: apis.fetch, ghApi: gh.api });
+  const ctx2 = createContext({ dir: tmpDir("ctx-"), atlassian: () => ({ site: SITE, email: "a@b.c", token: "tok" }), fetchImpl: apis.fetch, ghApi: gh.api });
   apis.pages[100].adf = mainDoc([li(link("https://github.com/acme/specs/blob/main/api/v1.md"))]);
   await ctx2.sync("um", url);
   assert.match(fs.readFileSync(path.join(ctx2.folder("um"), "github/acme__specs__api__v1.md"), "utf8"), /# API v1/);

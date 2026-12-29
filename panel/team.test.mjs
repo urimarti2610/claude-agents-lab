@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { pageSkill, parseTeamConfig, parseTeamDoc, roleInTeam, skillChanges, skillsFor, writePlugin, roleOf, slug, TEMPLATE } from "./team.mjs";
+import { tmpDir } from "./server/testing/tmp.mjs";
 
 const DOC = `# Carbon Squad
 
@@ -97,7 +97,7 @@ test("the template parses into skills for every role", () => {
 });
 
 test("the plugin has a manifest and one SKILL.md per skill, rebuilt without leftovers", () => {
-  const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "team-")), "plugin");
+  const dir = path.join(tmpDir("team-"), "plugin");
   const skills = skillsFor(parseTeamDoc(DOC, "Carbon Squad"), "dev");
   const name = writePlugin(dir, { team: "Carbon Squad", url: "https://x/1", skills });
   assert.equal(name, "carbon-squad");

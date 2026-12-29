@@ -2,10 +2,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { createQa, criteriaIn, QA_ID_RE } from "./qa.mjs";
 import { translate } from "./i18n/index.mjs";
+import { tmpDir } from "./server/testing/tmp.mjs";
 
 const SITE = "acme.atlassian.net";
 const t = (text) => ({ type: "text", text });
@@ -82,7 +82,7 @@ function fakeGh() {
   return { gh, calls };
 }
 
-const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), "qa-test-"));
+const tmp = () => tmpDir("qa-test-");
 
 test("gathers the issue, comments and PRs from Jira's development panel into files", async () => {
   const dir = tmp();
@@ -130,7 +130,6 @@ test("gathers the issue, comments and PRs from Jira's development panel into fil
   assert.ok(g.calls.every((a) => a[0] === "pr" && ["view", "list"].includes(a[1])));
   // Jira had them: no GitHub search.
   assert.ok(!g.calls.some((a) => a[1] === "list"));
-  fs.rmSync(dir, { recursive: true, force: true });
 });
 
 test("read gives the issue, comments and PRs as one text, writing nothing", async () => {
@@ -143,7 +142,6 @@ test("read gives the issue, comments and PRs as one text, writing nothing", asyn
   assert.deepEqual(r.prs.map((x) => x.number), [13, 12]);
   assert.deepEqual(fs.readdirSync(dir), []);
   await assert.rejects(qa.read("um-7"), /no válida/);
-  fs.rmSync(dir, { recursive: true, force: true });
 });
 
 test("the first message is short and only points at the files", async () => {
@@ -160,7 +158,6 @@ test("the first message is short and only points at the files", async () => {
   // The server passes its L: the same message in the language of the page.
   const english = createQa({ dir, site: SITE, jira: fakeJira().jira, gh: fakeGh().gh, L: (key, vars) => translate("en", key, vars) });
   assert.match((await english.gather("UM-7")).text, /^QA-test UM-7/);
-  fs.rmSync(dir, { recursive: true, force: true });
 });
 
 test("falls back to gh search when Jira has no PRs, and keeps only PRs that name the key", async () => {
@@ -178,7 +175,6 @@ test("falls back to gh search when Jira has no PRs, and keeps only PRs that name
   const issue = fs.readFileSync(path.join(r.folder, "issue.md"), "utf8");
   assert.match(issue, /Sacados de la descripción/);
   assert.match(issue, /## Criterios de aceptación\n\n_\(Sacados de la descripción.\)_\n\n- Pausa al pulsar\n/);
-  fs.rmSync(dir, { recursive: true, force: true });
 });
 
 test("no PRs anywhere and an invalid key", async () => {
@@ -189,7 +185,6 @@ test("no PRs anywhere and an invalid key", async () => {
   assert.match(fs.readFileSync(path.join(r.folder, "prs.md"), "utf8"), /No he encontrado PRs enlazados/);
   await assert.rejects(qa.gather("um-7"), /no válida/);
   await assert.rejects(qa.gather("UM-7/../x"), /no válida/);
-  fs.rmSync(dir, { recursive: true, force: true });
 });
 
 test("acceptance criteria are found under a heading, a bold label or an inline \"Hecho cuando\"", () => {
@@ -227,7 +222,6 @@ test("e2e tasks: same files, their own steps, a short message with the Playwrigh
   assert.match(q.text, /Skills de pruebas que puedes usar: \/webapp-testing\.$/);
   await assert.rejects(qa.gather("UM-7", { mode: "rm -rf" }), /no válido/);
   assert.equal(qa.modeOf("../x"), null);
-  fs.rmSync(dir, { recursive: true, force: true });
 });
 
 test("with the team's way of testing: its words in INDEX.md, and the message says it comes first", async () => {

@@ -1,11 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { FALLBACK, KINDS, LANGUAGES, SOURCE, fillMarkup, langOf, loadLanguages, missing, pageScript } from "./index.mjs";
+import { tmpDir } from "../server/testing/tmp.mjs";
 
 const PANEL = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const holes = (s) => s.match(/\{\w+\}/g) || [];
@@ -42,7 +42,7 @@ test("Spanish and English are complete, and every key in the code exists", () =>
 });
 
 test("a new language is only a folder; what it lacks shows in English", () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "i18n-"));
+  const dir = tmpDir("i18n-");
   try {
     for (const l of [SOURCE, FALLBACK]) fs.cpSync(path.join(PANEL, "i18n", l), path.join(dir, l), { recursive: true });
     fs.mkdirSync(path.join(dir, "fr"));

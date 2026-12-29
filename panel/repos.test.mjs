@@ -1,14 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { branchPr, noteRepo, parseStatus, repoOfPath, shellWork } from "./repos.mjs";
+import { tmpDir } from "./server/testing/tmp.mjs";
 
 const git = (cwd, ...a) => execFileSync("git", ["-C", cwd, "-c", "user.name=t", "-c", "user.email=t@t", ...a], { encoding: "utf8" });
-const ws = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "panel-repos-")));
-test.after(() => fs.rmSync(ws, { recursive: true, force: true }));
+const ws = fs.realpathSync(tmpDir("panel-repos-"));
 const repos = ["backend", "frontend"].map((name) => {
   const p = path.join(ws, name);
   fs.mkdirSync(p); git(p, "init", "-q", "-b", "main"); git(p, "commit", "-q", "--allow-empty", "-m", "x");
@@ -29,12 +28,11 @@ test("a separate copy counts as its repo, wherever it is", () => {
 });
 
 test("a repo linked into the workspace is found by either path", () => {
-  const out = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "panel-linked-")));
+  const out = fs.realpathSync(tmpDir("panel-linked-"));
   git(out, "init", "-q"); fs.symlinkSync(out, path.join(ws, "app"));
   const all = [...repos, { name: "app", path: path.join(ws, "app") }];
   assert.equal(repoOfPath(all, path.join(ws, "app/x.js")).name, "app");
   assert.deepEqual(repoOfPath(all, path.join(out, "x.js")), { name: "app", dir: path.join(ws, "app"), rel: "x.js" });
-  fs.rmSync(out, { recursive: true, force: true });
 });
 
 test("a repo inside another one counts as the one around it", () => {

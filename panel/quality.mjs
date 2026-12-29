@@ -20,6 +20,7 @@
 //   All checks run at once (screenshots one after another); the first blocking failure stops the rest.
 // - note: what Claude should know about it, shown to Claude up front and when it fails.
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
 import { spawn } from "node:child_process";
@@ -244,6 +245,20 @@ export async function findChrome() {
   return null;
 }
 
+// Chrome with a temporary folder of its own, deleted when it closes. Chrome tidies up after itself, except when it is
+// killed: the panel stopping or updating itself in the middle of a screenshot.
+async function openChrome(executablePath) {
+  const { chromium } = await import("playwright-core");
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "panel-shots-"));
+  const clean = () => { process.off("exit", clean); try { fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 3 }); } catch {} };
+  process.on("exit", clean);
+  try {
+    const browser = await chromium.launch({ executablePath, headless: true, env: { ...process.env, TMPDIR: tmp } });
+    browser.on("disconnected", clean);
+    return browser;
+  } catch (e) { clean(); throw e; }
+}
+
 // Does anything answer at that address? Any HTTP answer counts (a 404 too: the server is up).
 async function answers(url, ms = 2500) {
   try { await fetch(url, { signal: AbortSignal.timeout(ms), redirect: "manual" }); return true; } catch { return false; }
@@ -289,8 +304,7 @@ export async function runScreens(std, cwd, outDir, signal, L) {
       if (!std.start) return res(false, L("quality_report.u_isnt_answering_start_app", { u: std.url }));
       stopApp = await startApp(std, cwd, signal, L);
     }
-    const { chromium } = await import("playwright-core");
-    browser = await chromium.launch({ executablePath: chrome, headless: true });
+    browser = await openChrome(chrome);
     signal?.addEventListener("abort", () => browser?.close().catch(() => {}));
     fs.mkdirSync(outDir, { recursive: true });
     const shots = [], problems = [];
@@ -405,8 +419,7 @@ export async function runDesign(std, cwd, outDir, signal, opts = {}) {
       if (!std.start) return res(false, L("quality_report.u_isnt_answering_start_app", { u: std.url }));
       stopApp = await startApp(std, cwd, signal, L);
     }
-    const { chromium } = await import("playwright-core");
-    browser = await chromium.launch({ executablePath: chrome, headless: true });
+    browser = await openChrome(chrome);
     signal?.addEventListener("abort", () => browser?.close().catch(() => {}));
     fs.mkdirSync(outDir, { recursive: true });
     const shots = [], problems = [];

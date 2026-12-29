@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { createTriage, gaps, adfText, order, cell } from "./triage.mjs";
 import { parseRules } from "./rules.mjs";
+import { tmpDir } from "./server/testing/tmp.mjs";
 
 const NOW = Date.parse("2026-12-14T12:00:00Z");
 const doc = (...paras) => ({ type: "doc", content: paras.map((t) => ({ type: "paragraph", content: [{ type: "text", text: t }] })) });
@@ -54,7 +55,7 @@ test("load: the backlog of a board with sprints, epics left out; without sprints
     [/\/board\/7\/epic/, { values: [{ key: "CS-2", summary: "Pagos" }] }],
     [/\/priority$/, [{ id: "3", name: "Medium" }]],
   ]);
-  const t = createTriage({ jira, dir: fs.mkdtempSync(path.join(os.tmpdir(), "tri-")), now: () => NOW });
+  const t = createTriage({ jira, dir: tmpDir("tri-"), now: () => NOW });
   const d = await t.load(CFG, "7", { dor: DOR });
   assert.equal(d.board.withSprints, true);
   assert.deepEqual([d.dor, d.checks], [true, ["epic", "estimate", "description", "criteria", "assignee"]]);
@@ -96,7 +97,7 @@ test("act: each change goes to the right endpoint, and bad values never reach Ji
 });
 
 test("prepare: a folder with the backlog and a short first message; found again only by its id", () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "tri-"));
+  const dir = tmpDir("tri-");
   const t = createTriage({ jira: fakeJira([]), dir, now: () => NOW });
   const data = { board: { id: 7, name: "Carbon" }, sprints: [{ id: 11, name: "CS 12" }], epics: [{ key: "CS-2" }], issues: Array.from({ length: 80 }, (_, n) => ({ key: `CS-${n + 1}`, type: "Story", summary: "x | y ".repeat(20), priority: "", epic: null, days: 3, gaps: ["epic", "criteria"] })) };
   const r = t.prepare(data, "carbon-squad:triaje");
