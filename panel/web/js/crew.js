@@ -9,7 +9,17 @@ const CR_ROLE_ICON = { pm: "light-bulb", em: "project", dev: "code", qa: "checkl
 const CR_STATE = { todo: ["crew.s_todo", "circle"], dev: ["crew.s_dev", "sync"], checks: ["crew.s_checks", "clock"], qa: ["crew.s_qa", "checklist"], merge: ["crew.s_merge", "git-merge"], done: ["crew.s_done", "check-circle-fill"], blocked: ["crew.s_blocked", "alert"], backlog: ["crew.s_backlog", "circle"] };
 
 const crRun = (c) => c?.runs.at(-1);
+// What you were writing to a team stays with its project.
+const crWhere = (project) => "crew:" + project;
+let crWriting = "";
+function crDraft(project) {
+  if (project === crWriting) return;
+  const t = $("#crText"), text = t.value.trim(), key = draftKey(crWhere(project));
+  if (crWriting && text) localStorage.setItem(draftKey(crWhere(crWriting)), text);
+  crWriting = project; t.value = localStorage.getItem(key) || ""; localStorage.removeItem(key);
+}
 async function crRead(project) {
+  crDraft(project);
   crNow = { project, crew: null, read: false, error: "", where: {}, view: "", report: null };
   try {
     const r = await api("/api/crew?project=" + encodeURIComponent(project)); if (crNow.project !== project) return;

@@ -2323,7 +2323,7 @@
     "listening": "Te escucho…",
     "finishing": "Terminando…",
     "nothing": "No se ha oído nada",
-    "kept": "Lo que has dicho queda en el borrador de la otra tarea",
+    "kept": "Lo que has dicho queda en el borrador de donde empezaste",
     "who_listens": "Tu navegador pasa la voz a texto. Chrome la envía a Google para hacerlo. El panel no recibe ni guarda el audio.",
     "not_allowed": "El navegador no deja usar el micrófono. Dale permiso en los ajustes de esta página.",
     "no_mic": "No se encuentra ningún micrófono",

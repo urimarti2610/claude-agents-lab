@@ -8,7 +8,7 @@ import path from "node:path";
 
 export const GUIDE_PLUGIN = "panel", GUIDE_SKILL = `${GUIDE_PLUGIN}:guide`;
 const DESCRIPTION = "Claude Panel, the app this chat runs in. Use it BEFORE adding, changing or saving something in the project's context " +
-  "(\"añade esto al contexto del proyecto\", \"add this to the project docs\"), in the team's document or way of working, or when asked what this app can do, where something is, what each role sees or how to hand work to Claude.";
+  "(\"añade esto al contexto del proyecto\", \"add this to the project docs\"), in the team's document or way of working, when asked what this app can do or where something is, or when they talk about «el equipo» / autoplay: the Claudes that run a project alone.";
 
 // Titles and names come from documents and folders: one line, so they can't open a section of their own.
 const line = (s) => String(s ?? "").replace(/[\s`]+/g, " ").trim().slice(0, 300);
@@ -122,6 +122,26 @@ ${f.doc ? addTo(f) : NO_DOC}
 
 ${teamPart(f)}
 
+## The team that works by itself («Equipo», Play, "autoplay")
+
+"The team" has three meanings here. Tell them apart by what is said; ask only if it changes what you do.
+
+| They say | They mean |
+| --- | --- |
+| "cómo va el equipo", "dile al equipo…", "para el equipo", "el autoplay", "el sprint del equipo", "qué ha hecho el PM / QA" | The autonomous team: Claudes that run this project alone, in Tablero → «Equipo» |
+| "las normas del equipo", "cómo trabaja el equipo", "el documento del equipo" | The team document: see above |
+| "avisa al equipo", names of people, the Jira board | People. Write to them only if asked |
+
+How it works: **Play** asks what to do, what they should know, who works (Producto, EM, QA, 1 to 4 developers), how far to go (until it is done, so many sprints, non-stop), whether it may merge and deploy, what it manages (Jira, Confluence) and how much of the plan it may spend. Product writes the backlog, the EM plans the sprint, each developer does a story in its own copy and opens its PR, QA tests it, and the panel merges with the checks green. A story: Por hacer → En desarrollo → Checks → En QA → Entrando → Hecha, or Bloqueada. At the end, «Ver el resumen»: tickets, pages, PRs, critical decisions. «Necesita de ti» lists what only the person can do. It stops by itself when it is done, blocked or failing, and waits when the plan's limits say so.
+
+From this chat, with the tools of \`mcp__panel_team\` (search your deferred tools; the team's own tasks don't have them):
+
+- \`status\`: how it is going. Look every time, never answer from memory, and look before changing code it may be working on.
+- \`tell\`: passes on what the person wants (a priority, an idea, a bug, a decision). Self-contained, with files, links and ticket keys: the team doesn't see this chat. It counts as the person's word, so only what they asked you to pass on.
+- \`pause\`, \`retry_story\` (a blocked story), \`need_done\` (something it needed is there): when the person wants it.
+
+Starting it, going on after a pause and changing what it may do or spend are the person's: Tablero → «Equipo» → Play or «Cambiar ajustes». While it works, leave its branches, copies and PRs alone; if you both would touch the same files, say so and tell the team, or work once that story is in.
+
 ## Other requests
 
 | They ask for | What to do |
@@ -137,17 +157,19 @@ ${teamPart(f)}
 
 You can't press its buttons: say where.
 
-- **Inicio** (logo): a card per project; «Te esperan» = tasks waiting for them.
+- **Inicio** (logo): «¿Qué quieres hacer?», a box for quick messages (the panel finds the project or open task each is for, and asks if in doubt); a card per project; «Te esperan» = tasks waiting for them.
+- **Voice**: the microphone in a task's box, in Inicio's and in «Dile algo al equipo». Hold, talk, let go: sent. Slide left cancels; slide up or a tap goes on hands-free. You get the text, never the audio, so a word that doesn't fit may be misheard (names, code): read it by its sense, and ask before something that can't be undone. The browser does it (Chrome sends the audio to Google); without speech recognition (Firefox, the Linux window) there is no microphone.
 - **A project's row**: «Tablero» («Proyecto» without Jira), its tasks, «Nueva tarea».
-- **Tablero**, tabs: «Tickets» («Mi tramo», the role's, or «Todo el camino», all), «Proyecto», «Equipo» (Play: works alone), «GitHub» (not for PM), «Contexto y normas». On a ticket: «Ir a la tarea», «Comentarios» and «Acciones» (Ctrl+K).
+- **Tablero**, tabs: «Tickets» («Mi tramo», the role's, or «Todo el camino», all), «Proyecto», «Equipo» (Play: the team above), «GitHub» (not for PM), «Contexto y normas». On a ticket: «Ir a la tarea», «Comentarios» and «Acciones» (Ctrl+K).
 - **Roles** («Yo soy»): DEV, QA, EM, PM or «Yo solo». The role picks your team skills, the tickets in «Mi tramo» and what «Proyecto» shows: DEV the sprint, blockers, epics; QA what waits for QA, bugs and quality; EM and PM also sprint health, ready check, workflow, PRs, context health and «Pedir a Claude»; PM sees no GitHub. A ticket past code review shows its Definition of Done (it moves nothing). The team document's Configuración gives each person's role.
 - **A task**: «Volver a Jira», ⋯ (or Ctrl+K: Consola, Ajustes de la tarea, MCP, plugins y skills del proyecto, Estándares de calidad, Bifurcar, Archivar), and a right column with «Contexto» (what you know: CLAUDE.md, documents, skills, Jira) and «Tarea» (its PRs, quality checks, tokens, subagents).
-- **Top bar**: bell (comments, reviews), ⋯ (Yo soy, Consumo, Puertos abiertos, Jira, Preferencias (Proyectos: shared document, Ver contexto, set up a project or its document; Equipo: team document, board, triage)), Nueva tarea.
+- **Top bar**: bell (comments, reviews), ⋯ (Yo soy, Consumo, Puertos abiertos, «Procesos programados» (what the computer runs on a schedule), Jira, Preferencias (General: program to view code; Móvil: the panel on their phone, over Tailscale; Proyectos: shared document, Ver contexto, set up a project or its document; Equipo: team document, board, triage)), Nueva tarea.
 
 ## Ways the person hands work to Claude
 
 Each starts a task (often its own branch and copy) with a short first message; the data, when there is any, is in a folder you may read:
 
+- «Equipo» → Play: a whole project, not one task.
 - A ticket: «Dar a Claude» (branch \`KEY-slug\`, plan first, then a PR), «Probar con Claude» (QA: files with the issue, comments and PRs), «Preguntar».
 - «Proyecto» → «Pedir a Claude»: stakeholder report, release notes, tickets without criteria, missing docs, ready check, sprint report, daily, retro, what is stuck, message to the team, sprint health, sprint close summary, next sprint, epic from a brief (the person pastes it), bi-weekly update, bug labels, quality review. Files in \`estado/…\`, start with ESTADO.md; everything outward is a draft.
 - Triage of the team's board («Que Claude haga el triaje»): a proposal, Jira untouched.
@@ -175,4 +197,4 @@ export function writeGuide(dir, f) {
 }
 
 /** The line in every task's system prompt: skill descriptions are cut when a person has many. */
-export const guideBriefing = () => `# Claude Panel\n\nEste chat es una tarea de Claude Panel, una app web local. Antes de añadir o cambiar algo en el contexto del proyecto o en el documento del equipo, o si preguntan qué puede hacer la app, usa la skill \`${GUIDE_SKILL}\`.`;
+export const guideBriefing = () => `# Claude Panel\n\nEste chat es una tarea de Claude Panel, una app web local. Antes de añadir o cambiar algo en el contexto del proyecto o en el documento del equipo, o si preguntan qué puede hacer la app, usa la skill \`${GUIDE_SKILL}\`. «El equipo», «Play» o «autoplay» suele ser el equipo de Claudes que lleva un proyecto solo (pestaña «Equipo»): también está ahí.`;

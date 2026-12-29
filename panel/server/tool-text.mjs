@@ -19,6 +19,11 @@ export function describeTool(name, inp = {}) {
     case "AskUserQuestion": return { icon: "question", text: L("tool_calls.asks_question") };
     case "ExitPlanMode": return { icon: "checklist", text: L("tool_calls.proposes_plan") };
     case "Skill": return { icon: "gear", text: L("tool_calls.uses_x_skill", { x: inp.skill || "?" }) };
+    case "mcp__panel_team__status": return { icon: "project", text: L("tool_calls.team_status") };
+    case "mcp__panel_team__tell": return { icon: "project", text: L("tool_calls.team_tell", { x: short(inp.message, 70) }) };
+    case "mcp__panel_team__pause": return { icon: "project", text: L("tool_calls.team_pause") };
+    case "mcp__panel_team__retry_story": return { icon: "project", text: L("tool_calls.team_retry", { x: short(inp.story, 20) }) };
+    case "mcp__panel_team__need_done": return { icon: "project", text: L("tool_calls.team_need", { x: short(inp.need, 20) }) };
     default:
       if (name.startsWith("mcp__")) return { icon: "plug", text: name.split("__").slice(1).join(" · ").replace(/_/g, " ") };
       return { icon: "gear", text: name };
@@ -28,6 +33,7 @@ export function describeTool(name, inp = {}) {
 // MCP servers and skills this task has used: calls, when last, and (MCP) the tool schemas loaded in its context.
 // Each keeps its last 20 calls (which tool, with what) to show what it looked up.
 export function noteExt(chat, name, inp = {}, id, sub) {
+  if (name.startsWith("mcp__panel_team__")) return; // the panel's own, not a connector to switch off
   const key = name.startsWith("mcp__") ? "mcp:" + name.split("__")[1] : name === "Skill" && inp.skill ? "skill:" + inp.skill : null;
   if (!key) return;
   const x = ((chat.ext ||= {})[key] ||= { calls: 0 });

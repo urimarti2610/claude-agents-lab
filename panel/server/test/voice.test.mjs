@@ -20,12 +20,12 @@ function page({ android = false } = {}) {
     stop() { this.stopped = true; }
     say(...parts) { this.onresult({ results: parts.map((transcript) => [{ transcript }]) }); }
   }
-  const env = { window: { SpeechRecognition: Rec }, navigator: { userAgent: android ? "Android 15" : "Linux", languages: ["es-ES"] }, LANG: "es", TOUCH: android, $, el: node, tdButton: node, oct: () => "",
+  const env = { window: { SpeechRecognition: Rec }, navigator: { userAgent: android ? "Android 15" : "Linux", languages: ["es-ES"] }, LANG: "es", TOUCH: android, $, crNow: { project: "web" }, crWhere: (x) => "crew:" + x, el: node, tdButton: node, oct: () => "",
     L: (k) => k, toast: (m) => toasts.push(m), localStorage: { getItem: (k) => store[k] ?? null, setItem: (k, v) => (store[k] = v) }, draftKey: (id) => "draft:" + id, draftId: () => where.id,
     sendText: () => { sent.push($("#text").value); $("#text").value = ""; }, setInterval: () => 0, clearInterval() {}, setTimeout() {}, addEventListener() {}, removeEventListener() {}, document: node(), Date: { now: () => clock.now }, Event: class {} };
   new Function(...Object.keys(env), source)(...Object.values(env));
   const b = $("#voiceBtn"), last = () => recs.at(-1);
-  return { b, last, recs, sent, toasts, store, where, clock, text: $("#text"), box: $("#composer .editor"),
+  return { $, b, last, recs, sent, toasts, store, where, clock, text: $("#text"), box: $("#composer .editor"),
     hold() { b.fire("pointerdown"); last().onstart(); clock.now += 1000; }, end() { last().onend(); } };
 }
 
@@ -59,6 +59,12 @@ test("if it fails, what was understood stays in the box and is not sent", () => 
 test("with another task open by the end, it goes to the first one's draft, never to the other", () => {
   const p = page(); p.hold(); p.last().say("para la primera"); p.b.fire("pointerup"); p.where.id = "task-2"; p.end();
   assert.deepEqual([p.sent, p.text.value, p.store["draft:task-1"]], [[], "", "para la primera"]);
+});
+
+test("the team's box has its own microphone, and it sends to the team", () => {
+  const p = page(); let told = 0; p.$("#crTell").requestSubmit = () => told++;
+  const b = p.$("#crVoice"); b.fire("pointerdown"); p.last().onstart(); p.clock.now += 1000; p.last().say("los pagos, después"); b.fire("pointerup"); p.end();
+  assert.deepEqual([told, p.$("#crText").value, p.sent], [1, "los pagos, después", []]);
 });
 
 test("Chrome on Android repeats what came before in each result: it is written once", () => {

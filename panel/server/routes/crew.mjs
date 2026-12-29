@@ -1,4 +1,5 @@
 // The team that runs a project by itself: play, pause, tell it something.
+import "../crew-tools.mjs"; // the project's other chats get them through hooks.mjs
 import { spaces } from "../crew-atlassian.mjs";
 import { change, crewReport, crewRoom, crewView, needDone, note, pause, play, retry } from "../crew.mjs";
 import { sendJSON } from "../http.mjs";

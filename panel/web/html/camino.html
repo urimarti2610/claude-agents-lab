@@ -58,7 +58,7 @@
       <div id="crNow"></div>
       <form id="crTell" class="cr-tell" hidden>
         <label for="crText">{{crew.tell}}</label>
-        <div><textarea id="crText" class="input" rows="2" maxlength="4000" placeholder="{{crew.tell_ph}}"></textarea><button type="submit" class="btn">{{main.send}}</button></div>
+        <div class="cr-box"><textarea id="crText" class="input" rows="2" maxlength="4000" placeholder="{{crew.tell_ph}}"></textarea><button type="submit" class="btn" id="crSend">{{main.send}}</button><button type="button" class="btn vc-btn" id="crVoice" hidden></button></div>
       </form>
       <form id="crForm" class="cr-form" hidden aria-labelledby="crFormH">
         <h2 id="crFormH">{{crew.ask_title}}</h2>

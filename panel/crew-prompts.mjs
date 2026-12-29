@@ -2,6 +2,8 @@
 import { backlog, inSprint, sprintOf } from "./crew.mjs";
 import { clip } from "./server/util.mjs";
 
+// The tools the project's other chats get (server/crew-tools.mjs).
+export const CREW_SERVER = "panel_team", CREW_LOOK = `mcp__${CREW_SERVER}__status`;
 const NAME = { pm: "PM (producto)", em: "EM (planificación y entregas)", dev: "DEV (desarrollo)", qa: "QA (pruebas)" };
 
 /** Goes in the system prompt while the panel is the one that asks. */
@@ -17,6 +19,13 @@ export const crewBriefing = (chat) => (!chat.crew ? "" : [
   "- En \"decisions\" van solo las decisiones críticas que has tomado tú: las que cambian el alcance, la arquitectura, los datos, la seguridad, el coste o lo que ve el usuario, y que la persona podría haber decidido de otra forma. Con su porqué y lo que has descartado. Lo normal es que no haya ninguna.",
   "- Acaba siempre con un único bloque ```json con la forma que se te pide. El panel solo lee ese bloque.",
 ].join("\n"));
+
+/** For the project's other chats, once it has a team: what "the team" is, and to look before touching what it does. */
+export const crewNote = () => `# El equipo de este proyecto
+Este proyecto tiene un equipo de Claudes (PM, EM, DEV y QA) que lo lleva solo por sprints: la pestaña «Equipo», con Play. Si la persona dice «el equipo», «el PM», «el sprint», «las historias» o «el autoplay», lo normal es que hable de él, no de personas.
+- Cómo va cambia a cada rato: míralo con \`${CREW_LOOK}\` antes de contestar, y antes de cambiar código que pueda estar haciendo él.
+- Lo que la persona quiera decirle va con \`mcp__${CREW_SERVER}__tell\`. También puedes pausarlo, reintentar una historia bloqueada o decirle que ya está lo que pedía. Arrancarlo solo puede la persona.
+- No toques sus ramas, sus copias ni sus PR salvo que la persona lo pida.`;
 
 const list = (items, none = "(nada)") => (items.length ? items.join("\n") : none);
 const line = (s) => `- ${s.id} · ${s.title}${s.repo ? ` [${s.repo}]` : ""}${s.jira ? ` (${s.jira})` : ""}${s.after.length ? ` · después de ${s.after.join(", ")}` : ""}`;

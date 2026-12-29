@@ -550,6 +550,11 @@
     "there_already_folder_n_things": "There is already a folder {n} with things in it: pick another name"
   },
   "tool_calls": {
+    "team_status": "Checking how the team is doing",
+    "team_tell": "Telling the team: {x}",
+    "team_pause": "Pausing the team",
+    "team_retry": "Putting story {x} back to work",
+    "team_need": "Telling the team that what it needed is done ({x})",
     "asks_question": "Asks you a question",
     "editing_x": "Editing {x}",
     "files": "files",
@@ -657,6 +662,7 @@
     "weekly": "every week"
   },
   "crew": {
+    "from_task": "From the task “{t}”: {x}",
     "not_allowed_alone": "Not done: nobody is there to allow it ({x})",
     "needs_github": "“{r}” has no GitHub repo. The team works with pull requests: connect it first.",
     "needs_goal": "Write what you want the team to do.",

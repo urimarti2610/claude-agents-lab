@@ -1,4 +1,4 @@
-// ---------- talking instead of writing, like a voice message: in a task's box and in the start page's ----------
+// ---------- talking instead of writing, like a voice message: in a task's box, the start page's and the team's ----------
 // Hold the microphone, talk, let go: it is sent. Slide left to cancel, up (or just tap it) to go on hands-free.
 // The browser turns the voice into text (SpeechRecognition); without it (Firefox, the Linux app) there is no microphone.
 // Only a clean ending sends: if something goes wrong, what was understood stays in the box. Classes start with .vc-
@@ -69,7 +69,7 @@ function vcDone(v) {
   const text = vcJoin(v.said, v.now), f = v.p.field;
   if (v.error) { v.rec.abort(); toast(L({ "not-allowed": "voice.not_allowed", "service-not-allowed": "voice.not_allowed", "audio-capture": "voice.no_mic", network: "voice.no_network" }[v.error] || "voice.failed"), 7000, "warning"); }
   if (!text) { if (!v.error && v.ending === "send") toast(L("voice.nothing"), 3000, "info"); return; }
-  if (v.p.where() !== v.where) { // only a task's box changes place: to its draft
+  if (v.p.where() !== v.where) { // another task, or another project's team: to the draft of the first
     const key = draftKey(v.where); localStorage.setItem(key, vcJoin(localStorage.getItem(key), text));
     return toast(L("voice.kept"), 5000, "info");
   }
@@ -110,6 +110,7 @@ function vcMount(p) {
 if (VC_API) {
   vcMount({ btn: $("#voiceBtn"), field: $("#text"), box: $("#composer .editor"), where: draftId, send: sendText });
   vcMount({ btn: $("#qkVoice"), field: $("#qkText"), box: $("#qkForm .qk-box"), where: () => "quick", send: () => $("#qkForm").requestSubmit() });
+  vcMount({ btn: $("#crVoice"), field: $("#crText"), box: $("#crTell .cr-box"), where: () => crWhere(crNow.project), send: () => $("#crTell").requestSubmit() });
   addEventListener("keydown", (e) => { if (vc && e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); vcEnd(vc, "drop"); } }, true);
   document.addEventListener("visibilitychange", () => { if (vc && document.hidden && vc.on) vcEnd(vc, "keep"); });
 }
