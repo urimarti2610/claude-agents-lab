@@ -163,10 +163,11 @@
       class="cr-page"
     >
       <div id="crTop" aria-live="polite"></div>
-      <div id="crTeam" class="cr-split" hidden>
-        <div id="crRoom" class="cr-split-main"></div>
-        <div class="cr-split-side">
+      <div id="crTeam" class="cr-team" hidden>
+        <div id="crMain" class="cr-col"></div>
+        <div id="crSide" class="cr-col">
           <div id="crWait"></div>
+          <div id="crWho"></div>
           <form id="crTell" class="cr-tell">
             <label for="crText">{{crew.tell}}</label>
             <div class="cr-box">
@@ -188,10 +189,11 @@
             ></div>
           </form>
           <div id="crNow"></div>
-          <div id="crMore"></div>
-          <div id="crRep"></div>
+          <div id="crDiary"></div>
+          <div id="crFold"></div>
         </div>
       </div>
+      <div id="crRep" class="cr-rep"></div>
       <form id="crForm" class="cr-form" hidden aria-labelledby="crFormH">
         <h2 id="crFormH">{{crew.ask_title}}</h2>
         <div class="cr-q"

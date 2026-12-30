@@ -1,5 +1,5 @@
 // ---------- the team's room (DESIGN.md, "Room"): who is at each desk and what they are doing, as a drawing ----------
-// Three steps: ofSeats says who sits where, ofScene draws the room, and crOffice puts the names on top. All of it comes
+// Three steps: ofSeats says who sits where, ofScene draws the room, and crOffice keeps it on the page. All of it comes
 // from the crew they get, never from crNow, and the drawing has no ids: there can be many rooms on the page. The numbers are
 // The room stays on the page and each piece of it changes only when what it shows does (ofKeep), so nothing that moves starts again.
 // not counted here: the whiteboard's come from crProgress, as the board's, and the tray's is `pending`, as on the start page.
@@ -98,7 +98,7 @@ function ofScene(svg, { state, seats, plants, sprint, pending }) {
 }
 
 // ---- when it moves: only the rooms on screen (.moving), and none while this tab of the browser is hidden ----
-const ofRooms = new Map(), OF_PARTY = 2400; // "size:project" -> its room; and how long a celebration stays, also when nothing moves
+const ofRooms = new Map(), OF_PARTY = 2400; // project -> its room; and how long a celebration stays, also when nothing moves
 let ofEye = null;
 function ofMove(room) {
   const on = !!room.ofSeen && !document.hidden; room.classList.toggle("moving", on);
@@ -115,71 +115,19 @@ function ofWatch(room) {
   ofEye.observe(room);
 }
 
-// ---- the room with its names ----
-const OF_STATE = { paused: ["pause", "crew.st_off"], limit: ["hourglass", "crew.st_waiting"] };
+// ---- the room of a project's card on the start page ----
 const ofName = (s) => OF_NAME[s.role] + (s.n ? " " + s.n : "");
 const ofDoing = (c, s) => (!s.job ? L("crew.idle") : s.active ? crJob(c, s.job) : L("crew.half_done", { t: crJob(c, s.job) }));
-// size: "full", with names and a way into each task, or "small", only the drawing (whoever uses it writes its state as text).
-// over: what goes on top of a small one, as items of ofKeep. The room of a project is the same one while it is on the page.
-// hue: the project's colour. open(chat): what a desk with work does. go("board" | "wait"): to the sprint, or to what waits for you.
-function crOffice(c, { size = "full", hue = 212, open, go, over = [] } = {}) {
-  const data = { ...ofSeats(c), sprint: crProgress(c), pending: c.pending || 0 }, key = `${size}:${c.project}`, done = c.done ?? c.stories.filter((s) => s.state === "done").length;
-  let box = ofRooms.get(key);
+// Only the drawing: whoever uses it writes its state as text. over: what goes on top of it, as items of ofKeep. hue: the project's colour.
+// The room of a project is the same one while it is on the page.
+function crOffice(c, { hue = 212, over = [] } = {}) {
+  const data = { ...ofSeats(c), sprint: crProgress(c), pending: c.pending || 0 }, done = c.done ?? c.stories.filter((s) => s.state === "done").length;
+  let box = ofRooms.get(c.project);
   if (!box?.isConnected) {
-    box = el("div", "of-office " + size); const svg = document.createElementNS(SVGNS, "svg"), room = el("div", "of-room");
+    box = el("div", "of-office small"); const svg = document.createElementNS(SVGNS, "svg"), room = el("div", "of-room");
     svg.setAttribute("viewBox", "-400 -160 800 560"); svg.setAttribute("aria-hidden", "true"); svg.ofKey = "svg"; svg.ofSig = ""; room.append(svg); box.append(room);
-    if (size !== "small") box.append(el("ul", "of-list"));
-    ofRooms.set(key, box); ofWatch(room);
+    ofRooms.set(c.project, box); ofWatch(room);
   } else if (done > box.ofDone) { box.firstChild.ofDue = true; ofMove(box.firstChild); } // one more than the last time it was drawn: never when it opens
   box.ofDone = done; box.style.setProperty("--td-hue", hue);
-  const room = box.firstChild, svg = room.firstChild, items = [["svg", ""]], rows = []; ofScene(svg, data);
-  if (size === "small") { ofKeep(room, [...items, ...over]); return pjStay(box); }
-  if (OF_STATE[data.state]) { const [icon, text] = OF_STATE[data.state]; items.push(["state", L(text), () => { const p = el("p", "of-state " + data.state); p.append(oct(icon), document.createTextNode(L(text))); return p; }]); }
-  // The whiteboard and the tray: a button when there is somewhere to go, with its row in the list as the desks.
-  const thing = (k, cls, { name, tag, text, more, go: to }, at) => {
-    const said = `${name}: ${text}`, sig = JSON.stringify([said, tag, to, cls]), make = (id, c2) => (to ? pjButton(id + k, c2, [], () => go?.(k)) : el("div", c2));
-    items.push([k, sig, () => {
-      const b = make("o:", cls), t = el("span", "of-tag num"); b.setAttribute("aria-label", to ? `${said}. ${to}` : said); if (!to) { b.tabIndex = 0; b.setAttribute("role", "img"); b.dataset.k = "o:" + k; }
-      t.append(el("b", null, tag)); if (more) t.append(more); b.append(t); if (at) ofPlace(b, at); return b;
-    }]);
-    rows.push([k, sig, () => { const row = make("ol:", "of-row"), li = el("li"); row.append(el("b", null, name), el("span", "num " + (to ? "of-link" : "muted"), text)); li.append(row); return li; }]);
-  };
-  thing("board", "of-board", ofSprintSaid(c, data.sprint));
-  for (const s of data.seats) {
-    const name = ofName(s), text = ofDoing(c, s), more = s.more ? L("crew.more_jobs", { n: s.more }) : "", said = `${name}: ${text}${more && `, ${more}`}`, sig = JSON.stringify([said, s.job?.chat]);
-    const head = () => { const b = el("b", "num", name); if (more) b.append(el("span", "of-more", more)); return b; };
-    const make = (k, cls) => (s.job ? pjButton(k + s.id, cls, [], () => open?.(s.job.chat)) : el("div", cls));
-    items.push([s.id, sig, () => {
-      const seat = make("o:", "of-seat"), tag = el("span", "of-tag"); ofPlace(seat, OF_CELL[s.id]);
-      seat.setAttribute("aria-label", s.job ? `${said}. ${L("crew.open_task")}` : said);
-      if (!s.job) { seat.tabIndex = 0; seat.setAttribute("role", "img"); seat.dataset.k = "o:" + s.id; }
-      tag.append(head(), el("small", null, text)); seat.append(tag); return seat;
-    }]);
-    rows.push([s.id, sig, () => { const row = make("ol:", "of-row"), li = el("li"); row.append(head(), el("span", s.job ? "of-link" : "muted", text)); li.append(row); return li; }]);
-  }
-  const n = data.pending;
-  thing("wait", "of-seat of-wait" + (n ? " full" : ""), { name: L("crew.tray"), tag: n ? L("crew.tray_n", { n }) : L("crew.tray_empty"), text: n ? cmCount("landing.one_pending", "landing.n_pending", n) : L("crew.tray_none"), go: n && L("crew.tray_go") }, OF_TRAY);
-  ofKeep(room, items); ofKeep(box.lastChild, rows); return pjStay(box);
-}
-function ofPlace(x, cell) { const [a, b] = ofAt(...cell); x.style.left = ((a + 400) / 8).toFixed(2) + "%"; x.style.top = ((b + 160) / 5.6).toFixed(2) + "%"; x.style.zIndex = cell[0] + cell[1]; }
-// What the whiteboard says: the sprint, how far it is and how many stories each column has. Between two sprints there is no board to go to.
-function ofSprintSaid(c, p) {
-  const name = L("crew.board"), go = L("crew.board_go");
-  if (!p) { const text = L(c.sprints.length ? "crew.no_open_sprint" : "crew.no_sprint"); return { name, tag: text, text, go: c.sprints.length ? "" : go }; }
-  const cols = [...CR_COLS.map((k) => [k.id, k.icon, k.name, p.cols[k.id].length]), ...(p.blocked.length ? [["blocked", "alert", "crew.blocked", p.blocked.length]] : [])], more = el("small");
-  for (const [id, icon, label, n] of cols) { const x = el("span", "c-" + id); x.title = L(label); x.append(oct(icon), document.createTextNode(n)); more.append(x); }
-  return { name, tag: `${L("crew.sprint_n", { n: p.sprint.n })} · ${L("crew.done_of", { d: p.done, t: p.total })}`, more, go,
-    text: `${L("crew.sprint_n", { n: p.sprint.n })}, ${L("crew.done_so_far", { d: p.done, t: p.total })}. ${cols.map(([, , label, n]) => `${L(label)}: ${n}`).join(", ")}` };
-}
-
-// ---- Office or List: which of the two you see, remembered in this browser ----
-const OF_KEY = "panelCrewView";
-let ofView = localStorage.getItem(OF_KEY) === "list" ? "list" : "office";
-function ofSwitch() {
-  const box = el("div", "of-switch"); box.setAttribute("role", "group"); box.setAttribute("aria-label", L("crew.view"));
-  for (const [v, text] of [["office", "crew.view_office"], ["list", "crew.view_list"]]) {
-    const b = pjButton("v:" + v, "btn", [L(text)], () => { ofView = v; localStorage.setItem(OF_KEY, v); for (const x of box.children) x.setAttribute("aria-pressed", String(x === b)); crPaint(); });
-    b.setAttribute("aria-pressed", String(v === ofView)); box.append(b);
-  }
-  return box;
+  ofScene(box.firstChild.firstChild, data); ofKeep(box.firstChild, [["svg", ""], ...over]); return pjStay(box);
 }

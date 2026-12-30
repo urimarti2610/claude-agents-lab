@@ -1,6 +1,6 @@
   /* the ticket's path (package F): classes start with .cm- */
   /* Each role has its colour here: it says whose stretch it is, never how something is going. */
-  #pageCamino { --cm: #7a45d6; --cm-bg: #f5efff; container: cm / size; } /* its height too: the team's room fits in it (crew.css) */
+  #pageCamino { --cm: #7a45d6; --cm-bg: #f5efff; container: cm / inline-size; }
   body[data-role="dev"] #pageCamino { --cm: #0969da; --cm-bg: #eaf5ff; }
   body[data-role="qa"] #pageCamino { --cm: #136f78; --cm-bg: #e3f6f6; }
   body[data-role="pm"] #pageCamino { --cm: #b02f7c; --cm-bg: #fff0f8; }

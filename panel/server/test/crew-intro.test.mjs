@@ -1,4 +1,4 @@
-// The team's presentation (web/js/crew-intro.js): the four roles standing, what is promised before Play, and that Play only asks.
+// The team's presentation (web/js/crew-intro.js): the four roles, what is promised before Play, and that Play only asks.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
@@ -10,23 +10,22 @@ const src = web("js/crew-intro.js"), texts = Object.fromEntries(["es", "en"].map
 // Just enough of a page to build it and look at what comes out.
 function build() {
   const node = (tag, cls, text) => ({ tag, cls, text, kids: [], attrs: {}, style: { setProperty() {} }, append(...x) { this.kids.push(...x); }, setAttribute(k, v) { this.attrs[k] = v; }, getAttribute(k) { return this.attrs[k]; }, get childNodes() { return this.kids; } });
-  const seen = { views: [], poses: [], keys: [], drawn: "", buttons: [] };
+  const seen = { views: [], poses: [], keys: [], buttons: [] };
   const env = {
-    localStorage: { getItem: () => null }, SVGNS: "", document: { createElementNS: (_, tag) => node(tag) }, el: node, oct: (icon) => node("oct", icon),
-    L: (k) => { seen.keys.push(k); return k; }, CR_ROLE: { pm: "crew.pm", em: "crew.em", dev: "crew.dev", qa: "crew.qa" }, crNow: { project: "demo" }, projectHue: () => 212,
-    crSvgG: (cls, markup) => { seen.drawn += markup; return node("g", cls); }, crFace: (role, pose = "wait") => { seen.poses.push([role, pose]); return node("svg", role); },
+    el: node, oct: (icon) => node("oct", icon),
+    L: (k) => { seen.keys.push(k); return k; }, CR_ROLE: { pm: "crew.pm", em: "crew.em", dev: "crew.dev", qa: "crew.qa" },
+    crFace: (role, pose = "wait") => { seen.poses.push([role, pose]); return node("svg", role); },
     crButton: (k, icon, text, fn, cls) => { const b = { k, fn, cls }; seen.buttons.push(b); return node("button", cls); }, crView: (v) => seen.views.push(v),
   };
-  const box = new Function(...Object.keys(env), web("js/crew-office.js") + src + "return crIntro();")(...Object.values(env));
+  const box = new Function(...Object.keys(env), src + "return crIntro();")(...Object.values(env));
   return { box, seen };
 }
 
-test("the four roles are there, waiting, and nothing in the room looks like work", () => {
+test("the four roles are there, each with its face, waiting: nothing looks like work", () => {
   const { box, seen } = build();
-  assert.deepEqual([...new Set(seen.poses.map(([r]) => r))].sort(), ["dev", "em", "pm", "qa"]);
+  assert.deepEqual(seen.poses.map(([r]) => r), ["pm", "em", "dev", "qa"]);
   assert.ok(seen.poses.every(([, pose]) => pose === "wait"));
-  assert.doesNotMatch(seen.drawn, /of-(on|code|scr|desk|mon)\b|clock hot|NaN|undefined/);
-  assert.equal(box.kids.find((k) => k.cls === "of-office full").attrs["aria-hidden"], "true");
+  assert.deepEqual(box.kids.map((k) => k.cls), ["cr-intro-text", "cr-intro-facts"]); // and nothing else beside
   for (const r of ["pm", "em", "dev", "qa"]) assert.ok(seen.keys.includes("crew.intro_" + r));
   for (const k of seen.keys) for (const l of ["es", "en"]) assert.ok(texts[l][k.slice(5)], `${l}: ${k}`);
 });
