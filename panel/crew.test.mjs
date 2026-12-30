@@ -170,5 +170,7 @@ test("a page for Confluence: Markdown it understands, and nothing else gets thro
 
 test("settings stay within what they can be", () => {
   const s = settingsOf({ devs: 99, weekMax: 100, fiveMax: "x", merge: "yes", goal: 3 });
-  assert.deepEqual([s.devs, s.weekMax, s.fiveMax, s.merge, s.goal], [4, 95, 80, true, ""]);
+  assert.deepEqual([s.devs, s.weekMax, s.fiveMax, s.merge, s.goal], [4, 100, 80, true, ""]);
+  // Both limits go up to 100 % of the plan, and no further.
+  for (const k of ["weekMax", "fiveMax"]) assert.deepEqual([99, 100, 101, 140].map((v) => settingsOf({ [k]: v })[k]), [99, 100, 100, 100], k);
 });
