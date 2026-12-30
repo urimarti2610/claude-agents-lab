@@ -158,7 +158,7 @@ title, 22 on a phone), 20 (page state), 16 (section), 14 (body), 13 (secondary),
 - `--mono` only for code and ticket keys. Numbers that change use `tabular-nums`.
 - Long text: 75 characters per line at most. Titles on the board and in the detail wrap and are never cut. A project's
   name is cut only on the card of the start page, with the whole name in its `title`.
-- No text inside the drawing of the room: names go on top, as HTML, so they stay at 12px at any size.
+- No text inside the drawing of the room: names go on top, as HTML, at 12px.
 
 ## Layout
 
@@ -166,31 +166,34 @@ title, 22 on a phone), 20 (page state), 16 (section), 14 (body), 13 (secondary),
   questions and the presentation of a project without a team keep a width to read, 1040px at most.
 - 8px inside a group, 16 to 24px between groups, 36px between sections.
 - Start page grid: `repeat(auto-fill, minmax(min(100%, 340px), 1fr))`, 16px gap. A single project is at most 560px wide.
-- Team page **(office)**: the header at full width and, under it, two equal halves 24px apart (`.cr-split`). Left, the room or
-  the roles, which stay in sight while the page scrolls. Right, the blocks, always in this order: what waits for you, the order
-  box, the sprint, blocked ones of other sprints, the diary and, folded, the backlog, past sprints and the product.
-  Office and List only change the left half.
-- The team's summary is the same page with its five parts, one block each, in the right half instead of those blocks. "Ver el
-  resumen" and "Ver el equipo" only change that half: the room keeps its place and its size. From the summary, the whiteboard
-  and the tray go back to the team and to their block.
+- Team page: the header and, under it, a low strip that says who does what, both at full width. Then two columns that scroll
+  with the page, with nothing fixed. Left, the wide one: what waits for you, the sprint, blocked ones of other sprints and,
+  folded, the backlog, past sprints and the product. Right, 340 to 480px: the order box and the diary.
+- **Strip** (`.cr-roles`): a place per role of the team, and one that was turned off while it still has a job. Its face, still,
+  its name and a line per job, each one a link to its conversation; 4 lines at most, then "+2 más". A line takes two rows at
+  most, with the whole text in its `title`. What is half done says "A medias" and goes last. Without work, "Sin trabajo
+  ahora", muted, and nothing more. The developers' place is twice as wide.
+- The team's summary goes alone under the header, one block per part, 1040px at most.
+- A project without a team: what it is, the four roles with their face in two columns, Play, and three things to know. No room.
 - The blocks are one set: 1px border, 8px corners, 16px inside and between them, 16px titles.
-- The room fills its half but is never taller than what is seen of the page: in a low window it shrinks to be seen whole.
-- The board follows the width of the right half (container `cr-side`), not the page's.
+- The board follows the width of its column (container `cr-col`), not the page's.
+- The keyboard goes in the order you see: the blocks change column in the page itself, never only with CSS. The order box is
+  the one that doesn't move, so it keeps its text, its focus and what is being recorded.
 
-### Breakpoints (office)
+### Breakpoints (team page)
 
 | Width | Change |
 | --- | --- |
-| 1101px or more | Two halves. The board has 2 columns, and 4 when its half is wider than 1100px. |
-| 1100px or less | One column, in the same order: the room, at most 836px wide, and the blocks below. The board has 2 columns. In the summary, its parts go first and the room below. |
-| 760px or less | Phone layout, below. Only what waits for you and the folded blocks have a box. |
+| 1101px or more | Strip and two columns. |
+| 1100px or less | One column: what waits for you, who does what, the order box, the sprint, blocked ones, the diary and the folded blocks. |
+| 760px or less | Phone layout, below. Only what waits for you, the strip and the folded blocks have a box. |
+
+The board has 4 columns when its own column is 820px or wider, and 2 when it is not.
 
 ### At 375px (office)
 
-- The room is whole, never scrolled or cropped. Tags show only the name (`DEV 2`); touching a character tells what it is
-  doing in the line under the room.
-- Order: project, state, Office/List, Pause, room, what waits for you, order box, sprint, blocked ones, diary
-  and the folded blocks. In the summary: its five parts and then the room.
+- The strip is a list: a row per role, with its face, its name and, on the right, what it does. Each job is 44px high.
+- Order: project, state, buttons, and then the blocks as in one column.
 - The board shows one column at a time. Four buttons with the count choose it. Opens on "En curso".
 - Buttons are 44px high and text fields use 16px, so iOS doesn't zoom in.
 - Nothing scrolls sideways, also at 320px.
@@ -213,8 +216,8 @@ As in `base.css`. One `.btn.primary` per decision. A switch between two views is
 `aria-pressed`; the active one uses `--accent-subtle` and `--accent`. At least 36px high, 44px on a phone.
 
 **Keyboard focus:** `2px solid var(--accent)`, 2px outside (2px inside where it would be cut off), always visible with
-`:focus-visible`. After an action redraws the page, the focus stays on the same control. In the room, Tab goes through
-the board, the characters (PM, EM, developers, QA) and the tray, each with a name that says what it is doing.
+`:focus-visible`. After an action redraws the page, the focus stays on the same control. In a room, Tab goes through the
+characters with work (PM, EM, developers, QA), each with a name that says what it is doing.
 
 ### Characters (office)
 
@@ -232,6 +235,8 @@ always still, and next to the role's name.
 
 ### Room (office)
 
+Only on the start page, in Oficinas: the team page has no room.
+
 Our own isometric drawing in inline SVG, 2:1. No graphics, names or looks from Habbo or any other game.
 
 - Tile 32 × 16 (half width × half height). Point: `x' = (x − y) · 32`, `y' = (x + y) · 16 − z`.
@@ -245,14 +250,14 @@ Our own isometric drawing in inline SVG, 2:1. No graphics, names or looks from H
 | Tray "Te espera" | 2,10 |
 | Plant | 1.4,1.4 |
 
-- Draw from back to front, by `x + y`. The desk is behind the character, to its right; the tag, under its feet.
+- Draw from back to front, by `x + y`. The desk is behind the character, to its right.
 - **Whiteboard** (right wall, x from 3 to 9): one note per story, four groups like the board's columns, blocked ones in
-  `--danger`. Its tag says sprint and progress, and goes to the board.
+  `--danger`.
 - **Tray:** one paper per thing that waits for the person (`pending`, as on the start page; 6 drawn at most), with a "!"
-  over it. Its tag goes to the first one. With nothing: "Bandeja vacía", muted, and it is not a button.
+  over it. With nothing, it is empty.
 - A role that is not in the team has a plant in its place, not an empty desk. Developers: as many desks as `devs`.
-- A project without a team is a room with cardboard boxes. Its presentation shows the four characters without desks.
-- On the start page it is the same drawing without tags. State, progress and what waits for you are written under it.
+- It has no tags: the name of who works shows when you point at its desk or get there with the keyboard. State, progress and
+  what waits for you are written under it.
 - The drawing is `aria-hidden`: everything it says is also in text.
 
 ### Sprint board (office)
@@ -400,6 +405,6 @@ take .15s, ease-out.
 
 ### Don't:
 - **Don't** load fonts, images or scripts from outside, or use emoji as icons: inline Octicons only.
-- **Don't** make the room the only way to know or do something: List has it all.
+- **Don't** make the room the only way to know or do something: the team page has it all.
 - **Don't** invent states: use those of `crewView` in `panel/server/crew.mjs`.
 - **Don't** use gradients, glass effects or coloured glows.

@@ -42,8 +42,8 @@ function page() {
   const api = new Function(...Object.keys(env), src + "\nreturn { crOffice, pjDraw, loCrew, loSeats };")(...Object.values(env));
   const see = (on) => { for (const eye of eyes) eye.fn([...eye.on].map((target) => ({ target, isIntersecting: on }))); };
   return { box, document, see, eyes, end: () => timers.splice(0).forEach((f) => f?.()), ...api, room: () => box.has("of-room")[0], faces: () => Object.fromEntries(box.has("cr-face").map((x, i) => [x.className.match(/r-(\w+)/)[1] + i, x])),
-    // A room inside another box, with things that come and go around both: more than the Team tab does (crPaint), where it is alone in its own.
-    tab: (c, needs = 0) => api.pjDraw(box, JSON.stringify([c, needs]), () => { const now = el("div", "of-now"); now.append(api.crOffice(c, { open() {}, go() {} })); if (needs) now.append(el("section", "needs")); return [now, el("section", "board")]; }),
+    // A room inside another box, with things that come and go around both: more than the start page does (loRoom), where only its card is around.
+    tab: (c, needs = 0) => api.pjDraw(box, JSON.stringify([c, needs]), () => { const now = el("div", "of-now"); now.append(api.crOffice(c, { over: api.loSeats("web", c) })); if (needs) now.append(el("section", "needs")); return [now, el("section", "board")]; }),
     // As the start page does it (loRoom).
     card: (t) => api.pjDraw(box, JSON.stringify(t), () => { const c = api.loCrew("web", t); return [api.crOffice(c, { size: "small", over: api.loSeats("web", c) }), el("div", "body")]; }) };
 }
@@ -66,11 +66,11 @@ test("the characters are the same ones after a change, and never leave the page,
 });
 test("a change that is not about a desk leaves it alone, with the focus, the same button and the same drawing", () => {
   const p = page(); p.tab(crew({ H1: "dev", H2: "todo" }));
-  const seat = p.box.querySelector('[data-k="o:dev1"]'), pieces = () => p.box.has("cr-face").map((x) => x.parentNode.firstChild), desks = pieces(), outs = () => { let n = 0; for (let x = seat; x !== p.box; x = x.parentNode) n += x.outs; return n; }, before = outs();
+  const seat = p.box.querySelector('[data-k="lo:web:dev1"]'), pieces = () => p.box.has("cr-face").map((x) => x.parentNode.firstChild), desks = pieces(), outs = () => { let n = 0; for (let x = seat; x !== p.box; x = x.parentNode) n += x.outs; return n; }, before = outs();
   seat.focus(); p.tab(crew({ H1: "dev", H2: "blocked" }, { pending: 1 }), 1);
   assert.equal(p.document.activeElement, seat); assert.equal(outs(), before); assert.deepEqual(pieces().map((x, i) => x === desks[i]), desks.map(() => true));
   p.tab(crew({ H1: "dev", H2: "blocked" }, { jobs: [job("dev", "H2")] })); // now it is: another task, and the focus goes to its new button
-  assert.notEqual(p.document.activeElement, seat); assert.equal(p.document.activeElement.dataset.k, "o:dev1");
+  assert.notEqual(p.document.activeElement, seat); assert.equal(p.document.activeElement.dataset.k, "lo:web:dev1");
 });
 test("who comes and who goes doesn't touch the others", () => {
   const p = page(); p.tab(crew({}, { devs: 1, jobs: [] })); const [pm] = p.box.has("r-pm"), [dev] = p.box.has("r-dev"), outs = pm.parentNode.outs;
@@ -85,7 +85,7 @@ test("a story that is done is celebrated once, and nothing when the page opens",
   p.end(); assert.equal(party(p), false);
   p.tab(crew({ H1: "done", H2: "done" }, { pending: 1 })); p.see(false); p.see(true); assert.equal(party(p), false);
   p.tab(crew({ H1: "done", H2: "done" }, { sprints: [{ n: 1, ended: 5 }, { n: 2 }] })); assert.equal(party(p), false);
-  // From List, or from another project, the room opens again: what was done meanwhile is not new.
+  // From Proyectos, or from another page, the room opens again: what was done meanwhile is not new.
   p.pjDraw(p.box, "list", () => []); p.tab(crew({ H1: "done", H2: "done", H3: "done" })); p.see(true); assert.equal(party(p), false);
 });
 test("what is done while the room is not on screen waits until you see it, once", () => {

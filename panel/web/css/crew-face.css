@@ -2,7 +2,6 @@
      The colour paints only the character, and is the same in light and dark. */
   .cr-face { display: block; flex: none; width: 26px; height: 26px; overflow: visible; }
   .cr-face.r-pm { --mc: #D9609B; } .cr-face.r-em { --mc: #8E6BD8; } .cr-face.r-dev { --mc: #4C7BD9; } .cr-face.r-qa { --mc: #2A9D8F; }
-  .cr-roles h3:has(> .cr-face) { gap: 13px; } /* room for the mug */
   .cr-face .bodyc { fill: var(--mc); } .cr-face .eyes { fill: #1f2328; }
   .cr-face .legs path { stroke: var(--mc); stroke-width: 2.2; stroke-linecap: round; fill: none; }
   .cr-face :is(.bob, .eyes, .bodyc, .steam, .flip) { transform-box: fill-box; transform-origin: 50% 0; } .cr-face .flip { transform-origin: 50% 50%; }

@@ -6,8 +6,7 @@ import test from "node:test";
 const web = (f) => fs.readFileSync(new URL("../../web/" + f, import.meta.url), "utf8");
 const src = web("js/crew-office.js");
 const board = web("js/crew-board.js"), COUNT = board.slice(board.indexOf("const CR_COLS"), board.indexOf("function crSprint"));
-const { OF_CELL, OF_TRAY, ofSeats, ofShell, ofDesk, ofPlant, ofBoard, ofTray, ofSprintSaid, crProgress } = new Function("localStorage", "L", "el", "oct", "document", COUNT + src + "return { OF_CELL, OF_TRAY, ofSeats, ofShell, ofDesk, ofPlant, ofBoard, ofTray, ofSprintSaid, crProgress };")(
-  { getItem: () => null }, (k, v) => k.replace("crew.", "") + (v ? Object.values(v).join("/") : ""), () => ({ append() {} }), () => "", { createTextNode: (x) => x });
+const { OF_CELL, OF_TRAY, ofSeats, ofShell, ofDesk, ofPlant, ofBoard, ofTray, crProgress } = new Function(COUNT + src + "return { OF_CELL, OF_TRAY, ofSeats, ofShell, ofDesk, ofPlant, ofBoard, ofTray, crProgress };")();
 const ALL = { pm: true, em: true, qa: true };
 const crew = (x) => ({ on: true, wait: null, devs: 2, team: ALL, jobs: [], stories: [], ...x });
 const job = (role, chat, x) => ({ role, kind: role === "qa" ? "qa" : "dev", story: "", chat, halted: false, ...x });
@@ -49,19 +48,14 @@ test("the job says its role: one of a role that was turned off still has its des
 });
 const SPRINT = { sprints: [{ n: 1, ended: 5 }, { n: 2 }], stories: ["todo", "dev", "checks", "qa", "merge", "done", "blocked", "dropped"].map((state) => ({ state, sprint: 2 })).concat({ state: "done", sprint: 1 }) };
 const count = (markup, cls) => markup.split(`"${cls}"`).length - 1;
-test("the whiteboard: a note per story, in the board's columns, and the same numbers as text", () => {
-  const p = crProgress(SPRINT), drawn = ofBoard(p), said = ofSprintSaid(SPRINT, p);
+test("the whiteboard: a note per story, in the board's columns", () => {
+  const p = crProgress(SPRINT), drawn = ofBoard(p);
   assert.deepEqual(["todo", "dev", "review", "done", "blocked"].map((k) => count(drawn, "of-n-" + k)), [1, 1, 3, 1, 1]);
-  assert.equal(said.tag, "sprint_n2 · done_of1/7");
-  assert.equal(said.text, "sprint_n2, done_so_far1/7. s_todo: 1, col_dev: 1, col_review: 3, col_done: 1, blocked: 1");
   const many = { sprints: [{ n: 1 }], stories: Array.from({ length: 12 }, () => ({ state: "done", sprint: 1 })) };
-  assert.equal(count(ofBoard(crProgress(many)), "of-n-done"), 8); // the drawing has room for 8; the text says them all
-  assert.match(ofSprintSaid(many, crProgress(many)).text, /col_done: 12/);
+  assert.equal(count(ofBoard(crProgress(many)), "of-n-done"), 8); // the drawing has room for 8
 });
-test("with no open sprint the whiteboard is empty, and is a way to the board only if there is one to see", () => {
+test("with no open sprint the whiteboard is empty", () => {
   assert.doesNotMatch(ofBoard(null), /of-n-/);
-  const never = ofSprintSaid({ sprints: [] }, null), between = ofSprintSaid({ sprints: [{ n: 1, ended: 5 }] }, null);
-  assert.deepEqual([never.text, never.go, between.text, between.go], ["no_sprint", "board_go", "no_open_sprint", ""]);
 });
 test("the tray: a paper per thing that waits, up to a pile, and nothing that calls you when it is empty", () => {
   assert.deepEqual([0, 1, 3, 40].map((n) => count(ofTray(n), "of-box of-paper")), [0, 1, 3, 6]);

@@ -9,5 +9,6 @@
   .cr-diary > .btn { margin-top: 12px; }
   @container cm (max-width: 760px) {
     .cr-diary > .btn { min-height: 44px; padding-inline: 16px; }
-    .cr-diary li { grid-template-columns: 26px minmax(0, 1fr) auto; } .cr-diary li > span { grid-column: 2 / -1; grid-row: 2; }
   }
+  /* in a narrow column, also with the page in two, the text goes under the name */
+  @container cr-col (max-width: 728px) { .cr-diary li { grid-template-columns: 26px minmax(0, 1fr) auto; } .cr-diary li > span { grid-column: 2 / -1; grid-row: 2; } }

@@ -125,29 +125,24 @@ merge and deploy to production, what they manage (Jira, Confluence) and how much
 **Plan limits.** Nothing new starts at your maximum for the 5 hours or the week; well past it, what is running is cut and
 goes on after the reset. The weekly maximum is spread over the days. If the limits can't be read (an API key), nothing starts.
 
-**Before the first Play.** A project without a team shows the same room with its four roles standing and no desks
-(`web/js/crew-intro.js`), what each one does, and three things to know: it works with PRs, it keeps to your limits and you can
-pause it. Play opens the questions; nothing starts until you send them.
+**Before the first Play.** A project without a team shows its four roles and what each one does (`web/js/crew-intro.js`),
+and three things to know: it works with PRs, it keeps to your limits and you can pause it. Play opens the questions; nothing starts until you send them.
 
-**Office or List.** The Team tab shows the team as a room (`web/js/crew-office.js`), with a desk per role and per developer: who
-works, who has nothing to do, a dark room when it is paused and a mug while it waits for credits. Click a desk with work to
-open its conversation. The whiteboard has the open sprint's numbers and takes you to its board; the tray at the door has what
-waits for you, as many things as the start page says, and takes you to the first one. The characters move with what they do
-(type, blink, a mug with steam, a "z"), and celebrate each story that is done; only in the rooms on screen, and not with
-reduced motion. List says the same as text. The choice stays in this browser.
+**Who does what.** Under the state, the Team tab has a low strip with a place per role: what it is doing, or that it has nothing
+to do now. The developers have a line per job. Click a line to open its conversation; what was left half done says so.
 
-With width for it, the page is in two halves: the room (or the list) on the left, always in sight, and on the right what waits
-for you, the box to tell the team something, the open sprint, the blocked stories of other sprints, the diary (the 8 newest
-lines; *Ver más* brings the rest, up to 60) and, folded, the backlog, the past sprints and the product. With 1100px or less it
-is one column, in that order.
+Under it, with 1101px or more, the page has two columns. On the left, what waits for you, the open sprint, the blocked stories
+of other sprints and, folded, the backlog, the past sprints and the product. On the right, the box to tell the team something
+and the diary (the 8 newest lines; *Ver más* brings the rest, up to 60). With less width it is one column: what waits for you,
+who does what, the box, the sprint, the blocked stories, the diary and the folded blocks. Tab goes in the same order, and
+what you are writing stays there whatever changes around it.
 
-<img src="screenshots/crew-office-desktop.png" alt="The Team tab: the office on the left and the team's blocks on the right" width="700">
+<img src="screenshots/crew-team-desktop.png" alt="The Team tab: who does what in a strip, the sprint on the left, and the order box and the diary on the right" width="700">
 
-When a run ends, the tab opens on its summary: the five parts take the right half and the room, or the list, stays on the left.
-*Ver el equipo* and *Ver el resumen* only change that half. The whiteboard and the tray take you back to the team, to their
-block. With 1100px or less the summary comes first and the room below.
+When a run ends, the tab opens on its summary, with its five parts one under the other. *Ver el equipo* and *Ver el resumen* go
+from one to the other.
 
-<img src="screenshots/team-report.png" alt="The summary of a run on the right, beside the team's office" width="700">
+<img src="screenshots/team-report.png" alt="The summary of a run" width="700">
 
 **From the project's other chats.** Say "how is the team going?" or "tell the team to leave payments for later" in any other
 task of the project: Claude sees its state (`status`, never asks) and can `tell` it something, `pause` it, retry a blocked
