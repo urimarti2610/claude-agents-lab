@@ -27,7 +27,7 @@ export function settingsOf(body, was = DEFAULTS) {
     jira: yes("jira"), docs: yes("docs"), space: /^\d{1,20}$/.test(body.space || "") ? body.space : body.space === "" ? "" : was.space,
     goal: typeof body.goal === "string" ? clip(body.goal, 8000) : was.goal || "", deployHow: typeof body.deployHow === "string" ? clip(body.deployHow, 2000) : was.deployHow || "",
     merge: typeof body.merge === "boolean" ? body.merge : was.merge, deploy: typeof body.deploy === "boolean" ? body.deploy : was.deploy,
-    devs: num(body.devs, 1, 4, was.devs), weekMax: num(body.weekMax, 10, 95, was.weekMax), fiveMax: num(body.fiveMax, 10, 95, was.fiveMax),
+    devs: num(body.devs, 1, 4, was.devs), weekMax: num(body.weekMax, 10, 100, was.weekMax), fiveMax: num(body.fiveMax, 10, 100, was.fiveMax),
   };
 }
 export const newCrew = (project, body) => ({ project, on: false, reason: "", ...settingsOf(body), product: "", stories: [], sprints: [], runs: [], decisions: [], pages: [], jobs: [], notes: [], needs: [], diary: [], n: 0, fails: 0, dry: 0 });
@@ -131,8 +131,10 @@ function addStories(c, list, { repos, top = false }) {
   for (const x of (Array.isArray(list) ? list : []).slice(0, MAX_NEW)) {
     const title = short(x?.title, 120);
     if (!title || c.stories.length + added.length >= MAX_STORIES || c.stories.some((s) => s.state !== "dropped" && s.state !== "done" && s.title === title)) continue;
-    const s = { id: `H${++c.n}`, title, detail: clip(x.detail, 4000), criteria: texts(x.criteria, 12, 400), repo: repos.includes(x.repo) ? x.repo : repos[0] || "", want: x.after, after: [],
-      jira: JIRA_ISSUE_RE.test(String(x.jira || "")) ? String(x.jira) : "", state: "backlog", tries: 0 };
+    const s = {
+      id: `H${++c.n}`, title, detail: clip(x.detail, 4000), criteria: texts(x.criteria, 12, 400), repo: repos.includes(x.repo) ? x.repo : repos[0] || "", want: x.after, after: [],
+      jira: JIRA_ISSUE_RE.test(String(x.jira || "")) ? String(x.jira) : "", state: "backlog", tries: 0
+    };
     if (typeof x.ref === "string") refs.set(x.ref, s.id);
     added.push(s);
   }
