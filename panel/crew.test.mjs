@@ -23,7 +23,7 @@ test("limits: under them it works; at one, nothing new; well past it, what runs 
   assert.equal(budget(usage(89, 10), MAX, NOW).stop, true);
   assert.deepEqual(budget(usage(10, 80), MAX, NOW), { go: false, stop: false, why: "week", until: NOW + DAY });
   assert.equal(budget(usage(10, 84), MAX, NOW).stop, true);
-  assert.equal(budget(usage(95, 10, { fiveIn: -H }), MAX, NOW).go, true, "that window is over");
+  assert.equal(budget(usage(100, 10, { fiveIn: -H }), MAX, NOW).go, true, "that window is over");
 });
 
 test("the week is spread out: ahead of the pace it waits, and until exactly when there is room again", () => {
