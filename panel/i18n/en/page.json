@@ -2836,7 +2836,7 @@
     "pm_help": "Defines the product and orders the backlog. Without product, they only do what you ask.",
     "em_help": "Plans the sprints and deploys. Without an EM, stories are done in order.",
     "qa_help": "Tests each PR before it goes in. Without QA only GitHub's checks count, and with none you merge them.",
-    "devs_help": "How many tasks at once, 1 to 4. More tasks use credits faster.",
+    "devs_help": "How many tasks at once, 1 to 4. QA goes apart: one for each task ready to test. More tasks use credits faster.",
     "until": "How far?",
     "until_goal": "Until what I ask for is done",
     "until_sprints": "A number of sprints:",

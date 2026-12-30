@@ -113,7 +113,8 @@ Each project has a **Equipo / Team** tab. **Play** asks what they have to do, wh
 merge and deploy to production, what they manage (Jira, Confluence) and how much of your Claude plan they may use. Then:
 
 1. Product defines the product and the backlog; the EM plans a sprint; each developer works on a story in its own copy
-   and opens its PR; QA tests it. Each is a normal task you can open and write to.
+   and opens its PR; QA tests it. Every story ready to test gets its own QA at once, apart from the number of developers.
+   Each is a normal task you can open and write to.
 2. The panel, not Claude, merges: only with GitHub's checks green, no conflicts, and QA's yes on that very commit. It never
    goes past the repo's rules. A story rejected more than four times is blocked and the rest goes on.
 3. At the end of a sprint the EM deploys (if you allowed it) and checks that it works.

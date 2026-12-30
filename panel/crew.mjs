@@ -75,10 +75,11 @@ export function next(c) {
     return !ready.length ? [{ empty: true }] : c.team.em ? [{ kind: "plan" }] : [{ take: ready.slice(0, 4).map((s) => s.id) }];
   }
   const mine = inSprint(c, sprint), busy = new Set(c.jobs.map((j) => j.story).filter(Boolean));
-  let room = c.devs - busy.size;
+  // Each story to test gets its own QA at once: they never wait for each other nor take a developer's place.
+  for (const s of mine) if (s.state === "qa" && !busy.has(s.id)) out.push({ kind: "qa", story: s.id });
+  let room = c.devs - c.jobs.filter((j) => j.story && j.kind !== "qa").length;
   const start = (kind, s) => { if (room > 0) { out.push({ kind, story: s.id }); room--; } };
-  // What is nearly done goes first: it frees what waits for it.
-  for (const s of mine) if (s.state === "qa" && !busy.has(s.id)) start("qa", s);
+  // What was sent back goes before anything new: it is nearly done, and frees what waits for it.
   for (const s of mine) if (s.state === "dev" && !busy.has(s.id)) start(s.chat && s.fix ? "fix" : "dev", s);
   const ready = mine.filter((s) => s.state === "todo" && !busy.has(s.id) && depsDone(c, s));
   for (const s of ready) start("dev", s);

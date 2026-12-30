@@ -72,6 +72,16 @@ test("no more at once than it was told, and without deploying if it may not", ()
   assert.deepEqual(kinds(c), ["end"]);
 });
 
+test("every story to test has its own QA at once, and none takes a developer's place", () => {
+  const c = planned(["H1", "H3", "H4"], { devs: 1 }), [a, , d] = c.stories;
+  a.state = d.state = "qa";
+  assert.deepEqual(kinds(c), ["qa:H1", "qa:H3", "dev:H4"]);
+  c.jobs.push({ kind: "dev", story: "H4" });
+  assert.deepEqual(kinds(c), ["qa:H1", "qa:H3"], "with the developers full too");
+  c.jobs = [{ kind: "qa", story: "H1" }, { kind: "qa", story: "H3" }];
+  assert.deepEqual(kinds(c), ["dev:H4"], "the ones being tested are not started twice");
+});
+
 test("rejected again and again, a story is blocked, and what waits for it is not planned", () => {
   const c = planned(["H1"]), a = c.stories[0];
   a.pr = { number: 1 }; a.chat = "x";
@@ -170,5 +180,5 @@ test("a page for Confluence: Markdown it understands, and nothing else gets thro
 
 test("settings stay within what they can be", () => {
   const s = settingsOf({ devs: 99, weekMax: 100, fiveMax: "x", merge: "yes", goal: 3 });
-  assert.deepEqual([s.devs, s.weekMax, s.fiveMax, s.merge, s.goal], [4, 95, 80, true, ""]);
+  assert.deepEqual([s.devs, s.weekMax, s.fiveMax, s.merge, s.goal], [4, 100, 80, true, ""]);
 });

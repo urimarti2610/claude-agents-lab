@@ -127,7 +127,7 @@ Arréglalo en la misma rama, pasa los tests, haz commit y push. Si algo de lo qu
 ${full(s)}
 """
 
-PR: ${s.pr.url}. Estás en la copia de quien la ha hecho, con su rama ya puesta. No cambies código ni hagas commits; lo que arranques, páralo al acabar.
+PR: ${s.pr.url}. Estás en la copia de quien la ha hecho, con su rama ya puesta. No cambies código ni hagas commits. A la vez se prueban y desarrollan otras historias en este ordenador: si arrancas algo, usa un puerto libre y datos temporales tuyos, comprueba que miras tu copia y no la de otro, y al acabar para solo lo que hayas arrancado tú.
 1. Lee el diff contra ${base} (gh pr diff ${s.pr.number}): fallos, casos límite, seguridad, datos que se pierden, tests desactivados o que no prueban nada.
 2. Pasa los tests, y prueba cada criterio de verdad: ejecuta la app o el código, no te quedes en leer.
 "ok" es true solo si se cumplen todos los criterios y no hay ningún fallo que importe. En "issues", solo lo que impide que entre, cada uno con cómo repetirlo; los gustos no cuentan. Escribe en ${lang}.
