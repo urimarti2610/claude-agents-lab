@@ -1,59 +1,167 @@
 <main id="pageCamino" class="page" hidden aria-labelledby="cmTitle">
   <div class="cm-page">
-    <nav id="cmStrip" class="cm-strip" aria-label="{{pages.projects}}" hidden></nav>
+    <nav
+      id="cmStrip"
+      class="cm-strip"
+      aria-label="{{pages.projects}}"
+      hidden
+    ></nav>
     <div id="cmTasks" hidden></div>
     <section id="quick" class="qk" aria-labelledby="qkH" hidden>
       <form id="qkForm">
         <label id="qkH" for="qkText">{{quick.title}}</label>
         <div class="qk-box">
-          <textarea id="qkText" class="input" rows="2" maxlength="20000" enterkeyhint="send" placeholder="{{quick.placeholder}}"></textarea>
-          <button type="submit" class="btn primary" id="qkSend" disabled>{{main.send}}</button>
+          <textarea
+            id="qkText"
+            class="input"
+            rows="2"
+            maxlength="20000"
+            enterkeyhint="send"
+            placeholder="{{quick.placeholder}}"
+          ></textarea>
+          <button type="submit" class="btn primary" id="qkSend" disabled
+            >{{main.send}}</button
+          >
           <button type="button" class="btn vc-btn" id="qkVoice" hidden></button>
         </div>
       </form>
       <ul id="qkList" aria-live="polite" aria-label="{{quick.sent_list}}"></ul>
     </section>
-    <section id="cmLanding" class="ln-page" aria-labelledby="lnTitle" hidden></section>
+    <section
+      id="cmLanding"
+      class="ln-page"
+      aria-labelledby="lnTitle"
+      hidden
+    ></section>
     <header class="cm-head" id="cmHead" data-nofocus>
       <div class="cm-top">
-        <div class="cm-say"><p class="cm-who" id="cmWho"></p><h1 id="cmTitle">{{camino.title}}</h1><p id="cmSub" aria-live="polite"></p></div>
+        <div class="cm-say"
+          ><p class="cm-who" id="cmWho"></p
+          ><h1 id="cmTitle">{{camino.title}}</h1
+          ><p id="cmSub" aria-live="polite"></p
+        ></div>
         <div class="cm-tools">
           <p id="cmSprint" class="num"></p>
-          <button type="button" class="btn" id="cmNew" title="{{camino.new_ticket}}" aria-label="{{camino.new_ticket}}"><span data-oct="plus"></span>{{camino.new_ticket}}</button>
-          <details class="menu" id="cmMore"><summary class="btn" aria-label="{{main.more_actions}}" title="{{main.more_actions}}"><span data-oct="kebab-horizontal"></span></summary>
-            <div class="pop"><button type="button" id="cmRefresh"><span data-oct="sync"></span>{{camino.refresh}}</button><div id="cmLinks"></div></div></details>
+          <button
+            type="button"
+            class="btn"
+            id="cmNew"
+            title="{{camino.new_ticket}}"
+            aria-label="{{camino.new_ticket}}"
+            ><span data-oct="plus"></span>{{camino.new_ticket}}</button
+          >
+          <details class="menu" id="cmMore"
+            ><summary
+              class="btn"
+              aria-label="{{main.more_actions}}"
+              title="{{main.more_actions}}"
+              ><span data-oct="kebab-horizontal"></span
+            ></summary>
+            <div class="pop"
+              ><button type="button" id="cmRefresh"
+                ><span data-oct="sync"></span>{{camino.refresh}}</button
+              ><div id="cmLinks"></div></div
+          ></details>
         </div>
       </div>
-      <div class="cm-tabs" role="tablist" id="cmTabs" aria-label="{{camino.title}}">
-        <button type="button" role="tab" id="cmTab-mio" data-tab="mio">{{camino.tickets}}</button>
-        <button type="button" role="tab" id="cmTab-proyecto" aria-controls="cmProyecto" data-tab="proyecto">{{common.project}}</button>
-        <button type="button" role="tab" id="cmTab-equipo" aria-controls="cmEquipo" data-tab="equipo">{{crew.tab}}</button>
-        <button type="button" role="tab" id="cmTab-github" aria-controls="cmGithub" data-tab="github">GitHub <span class="counter num" id="cntGh" hidden></span></button>
-        <button type="button" role="tab" id="cmTab-normas" aria-controls="cmNormas" data-tab="normas">{{camino.norms}}</button>
+      <div
+        class="cm-tabs"
+        role="tablist"
+        id="cmTabs"
+        aria-label="{{camino.title}}"
+      >
+        <button type="button" role="tab" id="cmTab-mio" data-tab="mio"
+          >{{camino.tickets}}</button
+        >
+        <button
+          type="button"
+          role="tab"
+          id="cmTab-proyecto"
+          aria-controls="cmProyecto"
+          data-tab="proyecto"
+          >{{common.project}}</button
+        >
+        <button
+          type="button"
+          role="tab"
+          id="cmTab-equipo"
+          aria-controls="cmEquipo"
+          data-tab="equipo"
+          >{{crew.tab}}</button
+        >
+        <button
+          type="button"
+          role="tab"
+          id="cmTab-github"
+          aria-controls="cmGithub"
+          data-tab="github"
+          >GitHub <span class="counter num" id="cntGh" hidden></span
+        ></button>
+        <button
+          type="button"
+          role="tab"
+          id="cmTab-normas"
+          aria-controls="cmNormas"
+          data-tab="normas"
+          >{{camino.norms}}</button
+        >
       </div>
       <div class="cm-bar" id="cmBar">
         <div class="cm-seg" role="group" aria-label="{{camino.which_tickets}}">
-          <button type="button" id="cmSeeMio" data-tab="mio">{{camino.my_stretch}}</button>
-          <button type="button" id="cmSeeTodo" data-tab="todo">{{camino.whole_path}}</button>
+          <button type="button" id="cmSeeMio" data-tab="mio"
+            >{{camino.my_stretch}}</button
+          >
+          <button type="button" id="cmSeeTodo" data-tab="todo"
+            >{{camino.whole_path}}</button
+          >
         </div>
         <div id="cmPaths"></div>
       </div>
     </header>
     <div id="cmNotes" data-nofocus></div>
-    <section id="cmMio" role="tabpanel" aria-labelledby="cmTab-mio" class="cm-mio">
+    <section
+      id="cmMio"
+      role="tabpanel"
+      aria-labelledby="cmTab-mio"
+      class="cm-mio"
+    >
       <div class="cm-side" data-nofocus>
-        <div class="cm-find"><input type="search" class="input" id="cmQ" autocomplete="off" aria-label="{{camino.find}}" placeholder="{{camino.find_short}}">
-          <button type="button" class="btn" id="cmOnly">{{camino.only_sprint}}</button></div>
+        <div class="cm-find"
+          ><input
+            type="search"
+            class="input"
+            id="cmQ"
+            autocomplete="off"
+            aria-label="{{camino.find}}"
+            placeholder="{{camino.find_short}}"
+          />
+          <button type="button" class="btn" id="cmOnly"
+            >{{camino.only_sprint}}</button
+          ></div
+        >
         <div id="cmList"></div>
       </div>
       <div class="cm-detail" id="cmDetail">
-        <button type="button" class="linkbtn cm-back" id="cmBack" data-nofocus><span data-oct="chevron-right"></span>{{camino.back}}</button>
+        <button type="button" class="linkbtn cm-back" id="cmBack" data-nofocus
+          ><span data-oct="chevron-right"></span>{{camino.back}}</button
+        >
         <div id="cmTicket"></div>
         <div id="cmPickOne"></div>
       </div>
     </section>
-    <section id="cmProyecto" role="tabpanel" aria-labelledby="cmTab-proyecto" class="cm-proyecto"><div id="cmHow"></div></section>
-    <section id="cmEquipo" role="tabpanel" aria-labelledby="cmTab-equipo" class="cr-page">
+    <section
+      id="cmProyecto"
+      role="tabpanel"
+      aria-labelledby="cmTab-proyecto"
+      class="cm-proyecto"
+      ><div id="cmHow"></div
+    ></section>
+    <section
+      id="cmEquipo"
+      role="tabpanel"
+      aria-labelledby="cmTab-equipo"
+      class="cr-page"
+    >
       <div id="crTop" aria-live="polite"></div>
       <div id="crTeam" class="cr-split" hidden>
         <div id="crRoom" class="cr-split-main"></div>
@@ -61,7 +169,23 @@
           <div id="crWait"></div>
           <form id="crTell" class="cr-tell">
             <label for="crText">{{crew.tell}}</label>
-            <div class="cr-box"><textarea id="crText" class="input" rows="2" maxlength="4000" placeholder="{{crew.tell_ph}}"></textarea><button type="submit" class="btn" id="crSend">{{main.send}}</button><button type="button" class="btn vc-btn" id="crVoice" hidden></button></div>
+            <div class="cr-box">
+              <textarea
+                id="crText"
+                class="input"
+                rows="2"
+                maxlength="4000"
+                placeholder="{{crew.tell_ph}}"
+              ></textarea
+              ><button type="submit" class="btn" id="crSend"
+                >{{main.send}}</button
+              ><button
+                type="button"
+                class="btn vc-btn"
+                id="crVoice"
+                hidden
+              ></button
+            ></div>
           </form>
           <div id="crNow"></div>
           <div id="crMore"></div>
@@ -70,55 +194,196 @@
       </div>
       <form id="crForm" class="cr-form" hidden aria-labelledby="crFormH">
         <h2 id="crFormH">{{crew.ask_title}}</h2>
-        <div class="cr-q"><label for="crGoal">{{crew.goal}}</label><textarea id="crGoal" class="input" rows="4" maxlength="8000" placeholder="{{crew.goal_ph}}"></textarea></div>
-        <div class="cr-q"><label for="crContext">{{crew.context}}</label><textarea id="crContext" class="input" rows="3" maxlength="8000" placeholder="{{crew.context_ph}}"></textarea></div>
-        <fieldset class="cr-q"><legend>{{crew.who}}</legend>
+        <div class="cr-q"
+          ><label for="crGoal">{{crew.goal}}</label
+          ><textarea
+            id="crGoal"
+            class="input"
+            rows="4"
+            maxlength="8000"
+            placeholder="{{crew.goal_ph}}"
+          ></textarea>
+        </div>
+        <div class="cr-q"
+          ><label for="crContext">{{crew.context}}</label
+          ><textarea
+            id="crContext"
+            class="input"
+            rows="3"
+            maxlength="8000"
+            placeholder="{{crew.context_ph}}"
+          ></textarea>
+        </div>
+        <fieldset class="cr-q"
+          ><legend>{{crew.who}}</legend>
           <div class="cr-checks">
-            <label><input type="checkbox" id="crPm"><span><b>{{crew.pm}}</b> <small>{{crew.pm_help}}</small></span></label>
-            <label><input type="checkbox" id="crEm"><span><b>{{crew.em}}</b> <small>{{crew.em_help}}</small></span></label>
-            <label><input type="checkbox" id="crQa"><span><b>{{crew.qa}}</b> <small>{{crew.qa_help}}</small></span></label>
-            <label class="cr-devs"><input type="number" class="input num" id="crDevs" min="1" max="4"><span><b>{{crew.devs}}</b> <small>{{crew.devs_help}}</small></span></label>
+            <label
+              ><input type="checkbox" id="crPm" /><span
+                ><b>{{crew.pm}}</b> <small>{{crew.pm_help}}</small></span
+              ></label
+            >
+            <label
+              ><input type="checkbox" id="crEm" /><span
+                ><b>{{crew.em}}</b> <small>{{crew.em_help}}</small></span
+              ></label
+            >
+            <label
+              ><input type="checkbox" id="crQa" /><span
+                ><b>{{crew.qa}}</b> <small>{{crew.qa_help}}</small></span
+              ></label
+            >
+            <label class="cr-devs"
+              ><input
+                type="number"
+                class="input num"
+                id="crDevs"
+                min="1"
+                max="4"
+              /><span
+                ><b>{{crew.devs}}</b> <small>{{crew.devs_help}}</small></span
+              ></label
+            >
           </div>
         </fieldset>
-        <fieldset class="cr-q"><legend>{{crew.until}}</legend>
+        <fieldset class="cr-q"
+          ><legend>{{crew.until}}</legend>
           <div class="cr-checks">
-            <label><input type="radio" name="crUntil" value="goal"><span>{{crew.until_goal}}</span></label>
-            <label><input type="radio" name="crUntil" value="sprints"><span>{{crew.until_sprints}} <input type="number" class="input num" id="crSprints" min="1" max="20" aria-label="{{crew.until_sprints_n}}"></span></label>
-            <label><input type="radio" name="crUntil" value="nonstop"><span>{{crew.until_nonstop}}</span></label>
+            <label
+              ><input type="radio" name="crUntil" value="goal" /><span
+                >{{crew.until_goal}}</span
+              ></label
+            >
+            <label
+              ><input type="radio" name="crUntil" value="sprints" /><span
+                >{{crew.until_sprints}}
+                <input
+                  type="number"
+                  class="input num"
+                  id="crSprints"
+                  min="1"
+                  max="20"
+                  aria-label="{{crew.until_sprints_n}}" /></span
+            ></label>
+            <label
+              ><input type="radio" name="crUntil" value="nonstop" /><span
+                >{{crew.until_nonstop}}</span
+              ></label
+            >
           </div>
         </fieldset>
-        <fieldset class="cr-q"><legend>{{crew.alone}}</legend>
+        <fieldset class="cr-q"
+          ><legend>{{crew.alone}}</legend>
           <div class="cr-checks">
-            <label><input type="checkbox" id="crMerge"><span><b>{{crew.merge}}</b> <small>{{crew.merge_help}}</small></span></label>
-            <label><input type="checkbox" id="crDeploy"><span><b>{{crew.deploy}}</b> <small>{{crew.deploy_help}}</small></span></label>
+            <label
+              ><input type="checkbox" id="crMerge" /><span
+                ><b>{{crew.merge}}</b> <small>{{crew.merge_help}}</small></span
+              ></label
+            >
+            <label
+              ><input type="checkbox" id="crDeploy" /><span
+                ><b>{{crew.deploy}}</b>
+                <small>{{crew.deploy_help}}</small></span
+              ></label
+            >
           </div>
-          <div id="crHowBox"><label for="crHow">{{crew.deploy_how}}</label><textarea id="crHow" class="input" rows="2" maxlength="2000" placeholder="{{crew.deploy_how_ph}}"></textarea></div>
+          <div id="crHowBox"
+            ><label for="crHow">{{crew.deploy_how}}</label
+            ><textarea
+              id="crHow"
+              class="input"
+              rows="2"
+              maxlength="2000"
+              placeholder="{{crew.deploy_how_ph}}"
+            ></textarea>
+          </div>
         </fieldset>
-        <fieldset class="cr-q"><legend>{{crew.tools}}</legend>
+        <fieldset class="cr-q"
+          ><legend>{{crew.tools}}</legend>
           <div class="cr-checks">
-            <label><input type="checkbox" id="crJira"><span><b>Jira</b> <small id="crJiraHelp"></small></span></label>
-            <label><input type="checkbox" id="crDocs"><span><b>Confluence</b> <small id="crDocsHelp"></small></span></label>
+            <label
+              ><input type="checkbox" id="crJira" /><span
+                ><b>Jira</b> <small id="crJiraHelp"></small></span
+            ></label>
+            <label
+              ><input type="checkbox" id="crDocs" /><span
+                ><b>Confluence</b> <small id="crDocsHelp"></small></span
+            ></label>
           </div>
-          <div id="crSpaceBox" hidden><label for="crSpace">{{crew.space}}</label><select id="crSpace" class="input"></select></div>
+          <div id="crSpaceBox" hidden
+            ><label for="crSpace">{{crew.space}}</label
+            ><select id="crSpace" class="input"></select
+          ></div>
         </fieldset>
-        <fieldset class="cr-q"><legend>{{crew.limits}}</legend>
+        <fieldset class="cr-q"
+          ><legend>{{crew.limits}}</legend>
           <div class="cr-nums">
-            <label>{{crew.five_max}} <span><input type="number" class="input num" id="crFive" min="10" max="95"> %</span></label>
-            <label>{{crew.week_max}} <span><input type="number" class="input num" id="crWeek" min="10" max="95"> %</span></label>
+            <label
+              >{{crew.five_max}}
+              <span
+                ><input
+                  type="number"
+                  class="input num"
+                  id="crFive"
+                  min="10"
+                  max="100"
+                />
+                %</span
+              ></label
+            >
+            <label
+              >{{crew.week_max}}
+              <span
+                ><input
+                  type="number"
+                  class="input num"
+                  id="crWeek"
+                  min="10"
+                  max="100"
+                />
+                %</span
+              ></label
+            >
           </div>
           <p class="muted">{{crew.limits_help}}</p>
         </fieldset>
-        <div class="cr-acts"><button type="submit" class="btn primary" id="crSave"></button><button type="button" class="btn" id="crCancel">{{common.cancel}}</button></div>
+        <div class="cr-acts"
+          ><button type="submit" class="btn primary" id="crSave"></button
+          ><button type="button" class="btn" id="crCancel"
+            >{{common.cancel}}</button
+          ></div
+        >
       </form>
     </section>
-    <section id="cmGithub" role="tabpanel" aria-labelledby="cmTab-github" class="cm-github">
+    <section
+      id="cmGithub"
+      role="tabpanel"
+      aria-labelledby="cmTab-github"
+      class="cm-github"
+    >
       <div id="cmGhFor"></div>
       <div id="ghPane">
-        <div id="ghRepos" class="ghrepos" role="group" aria-label="{{common.workspace_repo}}" hidden></div>
+        <div
+          id="ghRepos"
+          class="ghrepos"
+          role="group"
+          aria-label="{{common.workspace_repo}}"
+          hidden
+        ></div>
         <div id="ghBody"></div>
       </div>
     </section>
-    <section id="cmTodo" role="tabpanel" aria-labelledby="cmTab-mio" class="cm-all"></section>
-    <section id="cmNormas" role="tabpanel" aria-labelledby="cmTab-normas" class="cm-norms"><div id="cmNormasFor"></div><div id="cmNormasBox"></div></section>
+    <section
+      id="cmTodo"
+      role="tabpanel"
+      aria-labelledby="cmTab-mio"
+      class="cm-all"
+    ></section>
+    <section
+      id="cmNormas"
+      role="tabpanel"
+      aria-labelledby="cmTab-normas"
+      class="cm-norms"
+      ><div id="cmNormasFor"></div><div id="cmNormasBox"></div
+    ></section>
   </div>
 </main>
