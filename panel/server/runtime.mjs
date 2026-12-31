@@ -119,6 +119,13 @@ export function letGo(chat) {
   const rt = runtime.get(chat.id);
   if (rt && !retire(chat)) rt.letGo = true;
 }
+// The same for one that was just stopped, whatever it had running in the background (a test suite, a server): if it doesn't
+// settle by itself, its Claude is closed, and all of that ends with it.
+export async function cutOff(chat, ms = 3000) {
+  letGo(chat);
+  const rt = runtime.get(chat.id);
+  for (const end = Date.now() + ms; rt && runtime.get(chat.id) === rt && chat.status !== "idle"; await new Promise((r) => setTimeout(r, 50))) if (Date.now() > end) return void rt.q.close();
+}
 
 // The folder of its project or repo, not of its own copy.
 const folderOf = (chat) => { try { const { proj, target } = projectTarget(chat.project, chat.repo); return (target || proj).path; } catch { return ""; } };

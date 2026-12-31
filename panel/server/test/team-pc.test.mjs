@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 
-const { endLeftovers, limitTeams, mcpToSkip, pc, shareOf, spawnTeamClaude, sweepTeamTmp, teamTmp, tmpOf, wrapFor } = await import("../team-pc.mjs");
+const { endLeftovers, limitTeams, longCpus, mcpToSkip, pc, shareOf, spawnTeamClaude, sweepTeamTmp, teamTmp, tmpOf, wrapFor } = await import("../team-pc.mjs");
 const { crewSweep, crewView, plan } = await import("../crew.mjs");
 const { chats, runtime } = await import("../chats.mjs");
 const { refreshProjects } = await import("../projects.mjs");
@@ -25,6 +25,26 @@ test("what they run goes inside the ceiling the computer has, and as it is witho
   assert.equal(cmd, "systemd-run");
   assert.ok(args.includes("--slice=claudeteams.slice") && args.includes("--unit=u1"));
   assert.deepEqual(args.slice(args.indexOf("--") + 1), ["taskset", "-c", "0-3", "claude", "a b; c"]);
+});
+
+test("a whole test suite leaves half of the cores to the others, and its load doesn't keep them waiting", () => {
+  assert.deepEqual([12, 5, 1].map(longCpus), [6, 2, 1]);
+  const os = process.getBuiltinModule("node:os"), { loadavg, freemem } = os;
+  try {
+    os.loadavg = () => [1e6, 0, 0]; os.freemem = () => os.totalmem();
+    assert.deepEqual([pc.tight(), pc.tight(true)], [true, false]);
+    os.freemem = () => 0;
+    if (process.platform === "linux") assert.equal(pc.tight(true), true, "without memory nobody starts");
+  } finally { Object.assign(os, { loadavg, freemem }); }
+});
+
+test("one that is stopped and doesn't settle is closed, with what it left running", async () => {
+  const { createChat } = await import("../new-chat.mjs"), { cutOff } = await import("../runtime.mjs"), { stopTask } = await import("../stop-task.mjs"), { send } = await import("../messages.mjs");
+  const chat = createChat({ name: "web", path: repo("web2") }, "T", "auto", { crew: { role: "dev", kind: "dev", alone: false, base: "main" } });
+  send(chat, "stuck"); await until(() => chat.log.some((e) => e.t === "claude"));
+  await stopTask(chat); assert.equal(chat.status, "working");
+  await cutOff(chat, 200);
+  await until(() => !runtime.has(chat.id)); assert.equal(chat.status, "idle");
 });
 
 test("without limits (as here) nothing is asked of the system, and a command runs the same", async () => {
