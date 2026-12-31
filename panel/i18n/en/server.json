@@ -725,6 +725,7 @@
     "doc_needs": "Needs a person",
     "doc_none": "Nothing finished in this run.",
     "doc_pm": "Product",
-    "unchecked": "{p}: “{t}” has no QA and no checks to verify it. Merge it yourself if you are happy with it."
+    "unchecked": "{p}: “{t}” has no QA and no checks to verify it. Merge it yourself if you are happy with it.",
+    "kind_web": "Do in Chrome what you were asked for"
   }
 }

@@ -6,6 +6,7 @@
 // A story goes backlog → todo (in the sprint) → dev → checks (its PR's CI) → qa → merge → done; or blocked, or dropped.
 // With `fast`, testing holds nobody: a story goes checks → merge → done, and what is in is tested meanwhile, by QA (`untested`)
 // and with the project's whole test suite (`due`, server/crew-suite.mjs). What fails comes back as a new story (`bug`).
+import { CHROME_LEVELS, chromeOf, toTry } from "./crew-chrome.mjs";
 import { JIRA_ISSUE_RE } from "./jira.mjs";
 import { checkSummary } from "./server/gh.mjs";
 import { clip, short } from "./server/util.mjs";
@@ -13,8 +14,8 @@ import { clip, short } from "./server/util.mjs";
 export const MAX_TRIES = 4, MAX_FAILS = 3, MAX_SPRINT = 8, LOW_BACKLOG = 4;
 const HOUR = 3_600_000, WEEK = 7 * 24 * HOUR;
 const MAX_STORIES = 400, MAX_NEW = 20, MAX_DIARY = 200;
-export const DEFAULTS = { merge: true, deploy: false, fast: true, tests: "", devs: 2, weekMax: 80, fiveMax: 80, until: "goal", sprintsMax: 1, team: { pm: true, em: true, qa: true }, jira: true, docs: true, space: "" };
-const ROLE_OF = { define: "pm", next: "pm", plan: "em", release: "em", dev: "dev", fix: "dev", qa: "qa", test: "qa" };
+export const DEFAULTS = { merge: true, deploy: false, fast: true, chrome: "off", tests: "", devs: 2, weekMax: 80, fiveMax: 80, until: "goal", sprintsMax: 1, team: { pm: true, em: true, qa: true }, jira: true, docs: true, space: "" };
+const ROLE_OF = { define: "pm", next: "pm", plan: "em", release: "em", dev: "dev", fix: "dev", qa: "qa", test: "qa", web: "em" };
 // Who does it: without product the EM takes its part, and without an EM the developers.
 export const roleOf = (c, kind) => { let r = ROLE_OF[kind]; if (r === "pm" && !c.team.pm) r = "em"; if (r === "em" && !c.team.em) r = "dev"; return r; };
 const ACTIVE = new Set(["dev", "checks", "qa", "merge"]);
@@ -31,6 +32,7 @@ export function settingsOf(body, was = DEFAULTS) {
     merge: typeof body.merge === "boolean" ? body.merge : was.merge, deploy: typeof body.deploy === "boolean" ? body.deploy : was.deploy,
     // A team from before this goes on as it was until the person says otherwise.
     fast: typeof body.fast === "boolean" ? body.fast : !!was.fast, tests: typeof body.tests === "string" ? clip(body.tests, 1000) : was.tests || "",
+    chrome: CHROME_LEVELS.includes(body.chrome) ? body.chrome : chromeOf(was),
     devs: num(body.devs, 1, 4, was.devs), weekMax: num(body.weekMax, 10, 100, was.weekMax), fiveMax: num(body.fiveMax, 10, 100, was.fiveMax),
   };
 }
@@ -99,13 +101,15 @@ export function next(c) {
   if (c.notes.length && !has("next", "define")) out.push({ kind: "next" });
   // One at a time, with all that has come in meanwhile: what goes together is tested together.
   if (c.fast && c.team.qa && untested(c).length && !has("test")) out.push({ kind: "test" });
-  const sprint = sprintOf(c);
+  // What it asks the person for, first in their Chrome if they let it. It takes no developer's place.
+  if (toTry(c).length && !has("web")) out.push({ kind: "web" });
+  const asking = has("web") || out.some((x) => x.kind === "web"), sprint = sprintOf(c);
   if (!sprint) {
     if (out.some((x) => x.kind === "next") || has("next", "plan")) return out;
     const ready = backlog(c);
     if (c.team.pm && !c.looked && ready.length < LOW_BACKLOG) return [...out, { kind: "next" }];
     // Without an EM nobody plans: the next few, in product's order.
-    if (!ready.length) return allTested(c) ? [...out, { empty: true }] : out;
+    if (!ready.length) return allTested(c) && !asking ? [...out, { empty: true }] : out;
     return [...out, c.team.em ? { kind: "plan" } : { take: ready.slice(0, 4).map((s) => s.id) }];
   }
   const mine = inSprint(c, sprint), busy = new Set(c.jobs.map((j) => j.story).filter(Boolean));
@@ -122,7 +126,7 @@ export function next(c) {
   if (!ready.length && !active) {
     const merged = mine.some((s) => s.state === "done"), last = c.until === "sprints" && c.sprints.filter((s) => s.run === runOf(c)?.n && s.ended).length + 1 >= c.sprintsMax;
     // Nothing reaches production, nor is a run over, with something still to be tested.
-    if ((c.deploy || last) && !allTested(c)) return out;
+    if (((c.deploy || last) && !allTested(c)) || (last && asking)) return out;
     if (c.deploy && merged && !sprint.release && suiteOk(c)) { if (!has("release")) out.push({ kind: "release" }); }
     else out.push({ end: true });
   }
@@ -245,6 +249,7 @@ export function apply(c, job, r, { repos, pr, now }) {
     sprintOf(c).release = { ok: r.ok, url: /^https?:\/\/[^\s"'<>]+$/.test(r.url || "") ? short(r.url, 300) : "", summary: clip(r.summary, 1000), t: now };
     if (!r.ok) { addStories(c, r.fixes, { repos, top: true }); c.looked = false; }
   }
+  if (job.kind === "web") return webDone(c, job, r, now);
   for (const d of (Array.isArray(r.decisions) ? r.decisions : []).slice(0, 5)) {
     const what = clip(d?.what, 400), why = clip(d?.why, 600);
     if (what && !c.decisions.some((x) => x.what === what)) c.decisions.push({ t: now, run: runOf(c)?.n, role, story: s?.id || "", what, why });
@@ -253,15 +258,28 @@ export function apply(c, job, r, { repos, pr, now }) {
   say(c, role, r.say || r.summary, now);
   return { needs: addNeeds(c, r.needs, s?.state === "blocked" ? s.id : "") };
 }
+// What was tried in the person's Chrome: what is done is news for product; the rest waits for them, with why.
+function webDone(c, job, r, now) {
+  const said = new Map((Array.isArray(r.results) ? r.results : []).filter((x) => typeof x?.ok === "boolean").map((x) => [x.need, x])), left = [];
+  if (job.needs.some((id) => !said.has(id))) throw new Error("no verdict");
+  for (const n of c.needs.filter((x) => job.needs.includes(x.id))) {
+    const x = said.get(n.id), text = clip(x.said, 600);
+    if (!x.ok) { Object.assign(n, { tried: true, why: text }); left.push(n.text); continue; }
+    c.needs = c.needs.filter((o) => o !== n);
+    c.notes.push({ text: clip(`${n.text}\n→ ${text}`, 1200), t: now, by: "team" });
+    say(c, roleOf(c, "web"), text || n.text, now);
+  }
+  return { needs: left };
+}
 export const runOf = (c) => c.runs.at(-1) || null;
 // The little the start page shows of each project's team: how it is, how far its open sprint is (as crProgress counts it, in
 // web/js/crew-board.js) and how many things wait for the person. It goes with every change, so no more than that.
 export function brief(c) {
-  const sprint = sprintOf(c), mine = inSprint(c, sprint).filter((s) => s.state !== "dropped"), asked = new Set(c.needs.map((n) => n.story).filter(Boolean));
+  const sprint = sprintOf(c), trying = c.on ? toTry(c).length : 0, mine = inSprint(c, sprint).filter((s) => s.state !== "dropped"), asked = new Set(c.needs.map((n) => n.story).filter(Boolean));
   return {
     state: !c.on ? (runOf(c)?.ended ? "ended" : "off") : c.wait ? (c.wait.why === "pc" ? "queued" : "waiting") : c.jobs.length ? "working" : "starting",
     sprint: sprint && { done: mine.filter((s) => s.state === "done").length, total: mine.length },
-    pending: c.needs.length + c.stories.filter((s) => (s.state === "blocked" && !asked.has(s.id)) || (s.state === "merge" && s.hold)).length,
+    pending: c.needs.length - trying + c.stories.filter((s) => (s.state === "blocked" && !asked.has(s.id)) || (s.state === "merge" && s.hold)).length,
   };
 }
 // The sprints this run was asked for are done.

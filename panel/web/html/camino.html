@@ -299,6 +299,36 @@
             ></textarea>
           </div>
         </fieldset>
+        <fieldset class="cr-q cr-chrome"
+          ><legend>{{crew.chrome}}</legend>
+          <div class="cr-checks">
+            <label
+              ><input type="radio" name="crChrome" value="off" /><span
+                ><b>{{crew.chrome_off}}</b>
+                <small>{{crew.chrome_off_help}}</small></span
+              ></label
+            >
+            <label
+              ><input type="radio" name="crChrome" value="look" /><span
+                ><b>{{crew.chrome_look}}</b>
+                <small>{{crew.chrome_look_help}}</small></span
+              ></label
+            >
+            <label
+              ><input type="radio" name="crChrome" value="create" /><span
+                ><b>{{crew.chrome_create}}</b>
+                <small>{{crew.chrome_create_help}}</small></span
+              ></label
+            >
+            <label
+              ><input type="radio" name="crChrome" value="all" /><span
+                ><b>{{crew.chrome_all}}</b>
+                <small>{{crew.chrome_all_help}}</small></span
+              ></label
+            >
+          </div>
+          <p class="muted">{{crew.chrome_never}}</p>
+        </fieldset>
         <fieldset class="cr-q"
           ><legend>{{crew.testing}}</legend>
           <div class="cr-checks">

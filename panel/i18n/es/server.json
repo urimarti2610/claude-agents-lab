@@ -725,6 +725,7 @@
     "doc_needs": "Necesita de una persona",
     "doc_none": "Nada terminado en esta tanda.",
     "doc_pm": "Producto",
-    "unchecked": "{p}: «{t}» no tiene QA ni checks que la comprueben. Fusiónala tú si te parece bien."
+    "unchecked": "{p}: «{t}» no tiene QA ni checks que la comprueben. Fusiónala tú si te parece bien.",
+    "kind_web": "Hacer en Chrome lo que se te pedía"
   }
 }

@@ -128,6 +128,24 @@ merge and deploy to production, what they manage (Jira, Confluence) and how much
 - Deploying, and the end of a run, do wait: nothing untested, or with the suite failing, is deployed. **If merging already
   publishes to production, turn it off**: what is in has not been tested yet.
 
+**In your Chrome.** What the team needs from you is often on a website: a setting, a check, a form. *Cambiar ajustes → ¿Qué puede
+hacer en tu Chrome?* lets it try first, with [Claude in Chrome](https://code.claude.com/docs/en/chrome) and the sessions you have open.
+Only what it can't do reaches you, with what it saw and what is left. Off unless you choose a level:
+
+| Level | What it may do | What keeps it there |
+| --- | --- | --- |
+| Solo comprobar | Open pages, read them, take screenshots | The panel refuses clicks, typing and scripts |
+| Crear y cambiar | Forms, new things, settings that can be undone | The panel refuses scripts and network traffic; not publishing, deleting or touching production is an instruction, plus Claude Code's auto mode |
+| Casi todo | Publishing and production settings too; deploying only if you allowed it | Instructions and auto mode |
+
+At no level is it to pay, type passwords, create accounts or keys, accept contracts, write to people or delete data (also instructions).
+It can't open the panel's own page. One job at a time per team; the other tasks of the team never get Chrome. Lowering the level counts at once, and changing it
+makes the team try again what it couldn't do. The extension's own permissions per site still apply. `panel/crew-chrome.mjs`.
+
+<img src="screenshots/crew-chrome-levels.png" alt="The team's settings: what it may do in your Chrome" width="600">
+
+<img src="screenshots/crew-chrome-needs.png" alt="What the team needs from you: one it couldn't do in Chrome, with why, and one it will try" width="700">
+
 <img src="screenshots/crew-fast-board.png" alt="The sprint of a team that goes fast: the suite's last result, a bug and a story not tested yet" width="700">
 
 <img src="screenshots/crew-fast-settings.png" alt="The team's settings: going fast and the whole test suite" width="600">

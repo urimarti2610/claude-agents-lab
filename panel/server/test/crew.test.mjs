@@ -160,3 +160,29 @@ test("a permission nobody can give is refused at once, not left waiting", async 
   assert.match(chat.log.filter((e) => e.t === "claude").at(-1).text, /"deny"/);
   assert.equal(chat.pending, null);
 });
+
+test("with Chrome allowed, what it asks for is tried there first, by a task that has it, and only the rest is the person's", async () => {
+  await post("/api/crew/pause", { project: "web" });
+  const sent = [], page = { write: (x) => sent.push(x) };
+  acts({ "Repasa el backlog*": answer({ stories: [], needs: ["Mira la consola", "Paga el dominio"], say: "Falta esto" }) });
+  await post("/api/crew/note", { project: "web", text: "sigue" });
+  // Its answer names the needs, whose ids aren't known until product has asked.
+  clients.add(page);
+  try {
+    await post("/api/crew/play", { ...GOAL, chrome: "look" });
+    await run(() => crew().needs.some((n) => n.text === "Mira la consola"));
+    const id = (t) => crew().needs.find((n) => n.text === t).id;
+    acts({ "Haz en el Chrome*": answer({ results: crew().needs.map((n) => ({ need: n.id, ok: n.id === id("Mira la consola"), said: "visto" })) }), "Repasa el backlog*": answer({ stories: [], say: "ya" }) });
+    await run(() => !crew().needs.some((n) => n.text === "Mira la consola"));
+  } finally { clients.delete(page); }
+  const web = [...chats.values()].filter((c) => c.crew?.kind === "web");
+  assert.equal(web.length, 1); assert.equal(web[0].chrome, true);
+  assert.ok([...chats.values()].filter((c) => c.crew && c.crew.kind !== "web").every((c) => c.chrome !== true));
+  const paid = crew().needs.find((n) => n.text === "Paga el dominio");
+  assert.deepEqual([paid.tried, paid.why], [true, "visto"]);
+  const alerts = sent.map((x) => JSON.parse(x.slice(5))).filter((m) => m.type === "crew" && /necesita algo/.test(m.alert || "")).map((m) => m.alert);
+  assert.equal(alerts.length, 1); assert.doesNotMatch(alerts[0], /consola/);
+  await post("/api/crew/pause", { project: "web" });
+  await post("/api/crew/need", { project: "web", id: paid.id, again: true });
+  assert.equal(crew().needs.find((n) => n.id === paid.id).tried, undefined);
+});
