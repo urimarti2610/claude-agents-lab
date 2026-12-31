@@ -29,6 +29,6 @@ function crDiary(c) {
     }
     box.append(el("h4", null, crDayName(day)), ul);
   }
-  if (!open && c.diary.length > CR_DIARY_NEW) box.append(pjButton("d:more", "btn sm", [L("crew.diary_more")], () => { crOpen.add("diary"); crPaint(); $("#crMore [data-k='d:rest']").focus({ preventScroll: true }); }));
+  if (!open && c.diary.length > CR_DIARY_NEW) box.append(pjButton("d:more", "btn sm", [L("crew.diary_more")], () => { crOpen.add("diary"); crPaint(); $("#crDiary [data-k='d:rest']").focus({ preventScroll: true }); }));
   return box;
 }

@@ -1,29 +1,19 @@
   /* Equipo: the team that works by itself. Classes start with .cr- */
   .cr-page { padding: 24px var(--cm-x) 80px; display: grid; gap: 24px; max-width: 1040px; }
-  .cr-page:has(> .cr-split:not([hidden])) { max-width: none; }
-  .cr-page div:is(#crTop, #crWait, #crNow, #crMore, #crRep):empty { display: none; } .cr-page h2, .cr-page h3, .cr-page p, .cr-page ul { margin: 0; } .cr-page ul { padding: 0; list-style: none; }
+  .cr-page:has(> .cr-team:not([hidden])) { max-width: none; }
+  .cr-page div:is(#crTop, #crWait, #crNow, #crDiary, #crFold, #crMain, #crRep):empty { display: none; } .cr-page h2, .cr-page h3, .cr-page p, .cr-page ul { margin: 0; } .cr-page ul { padding: 0; list-style: none; }
   .cr-page h3 { font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px; } .cr-page h3 .muted, .cr-page h4 .muted { font-weight: 400; margin-left: 8px; }
   .cr-page > * { min-width: 0; }
-  /* The page in two halves: what you look at, which stays in sight, and the blocks you read. One column when there is no width.
-     The room is never taller than what is seen of the page: --cr-see is that height, and --of-max the width that goes with it. */
-  .cr-split { --cr-see: calc(100cqh - var(--cm-stick, 0px) - 32px); --of-max: min(836px, max(280px, (var(--cr-see) - 2px) * 800 / 560)); display: grid; gap: 24px; }
-  .cr-split > *, .cr-split-side > *, .cr-split-side > div > * { min-width: 0; }
-  .cr-split-side, .cr-split-side > div { display: grid; gap: var(--cr-gap, 24px); align-content: start; } .cr-split-side { container: cr-side / inline-size; }
-  /* a room too small for its tags needs its box to be as small, so they change to the list (crew-office.css); a bigger one is centred */
-  .cr-split .of-office { max-width: max(var(--of-max), (var(--of-max) - 562px) * 9999); margin-inline: auto; }
-  .cr-split.rep .cr-tell { display: none; }
-  @media (min-width: 1101px) { #pageCamino:has(#crTeam:not([hidden])) { scrollbar-gutter: stable; } } /* a short half and a long one: the room is the same size with both */
-  @container cm (max-width: 1100px) { .cr-split.rep { reading-flow: grid-order; } .cr-split.rep > .cr-split-side { order: -1; } } /* the summary is what you came to read; Tab goes the same way */
-  @container cm (min-width: 1101px) {
-    .cr-split { --of-max: max(280px, (var(--cr-see) - 2px) * 800 / 560); grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
-    .cr-split-main { position: sticky; top: calc(var(--cm-stick, 0px) + 16px); max-height: var(--cr-see); overflow-y: auto; }
-    .cr-split-main > .cr-roles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  }
+  /* Who does what in a strip and, under it, two columns that scroll with the page: what there is to read, and what you say and are told.
+     With less width, one. crPlace (crew.js) puts each block in its column, so the order of the keyboard is the one you see. */
+  .cr-team, .cr-col, .cr-col > div:not(#crWho), .cr-rep { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--cr-gap, 24px); align-content: start; min-width: 0; }
+  .cr-col { container: cr-col / inline-size; }
+  .cr-team.two { grid-template-columns: minmax(0, 1fr) clamp(340px, 34%, 480px); align-items: start; } .cr-team.two > #crWho { grid-column: 1 / -1; }
   @container cm (min-width: 761px) {
-    .cr-split-side { --cr-gap: 16px; } .cr-split-side :is(.cr-needs, .cr-tell, .cr-board, .cr-sprint, .cr-diary, .cr-part) { padding: 16px; border: 1px solid var(--border); border-radius: 8px; }
-    .cr-split-side .cr-needs { border-color: color-mix(in srgb, var(--attention) 40%, var(--border)); } .cr-split-side .cr-lane { border-color: transparent; }
-    .cr-split-side .pvbox { border-radius: 8px; } .cr-split-side .pvbox > summary { padding: 12px 16px; background: none; font-size: 16px; } .cr-split-side .pvbody { padding: 16px; }
-    .cr-split-side :is(h3, .cr-tell > label) { font-size: 16px; line-height: 1.5; } .cr-split-side .cr-prog { max-width: none; }
+    .cr-team, .cr-rep { --cr-gap: 16px; } :is(.cr-team, .cr-rep) :is(.cr-needs, .cr-tell, .cr-board, .cr-sprint, .cr-diary, .cr-part) { padding: 16px; border: 1px solid var(--border); border-radius: 8px; }
+    .cr-team .cr-needs { border-color: color-mix(in srgb, var(--attention) 40%, var(--border)); } .cr-team .cr-lane { border-color: transparent; }
+    .cr-team .pvbox { border-radius: 8px; } .cr-team .pvbox > summary { padding: 12px 16px; background: none; font-size: 16px; } .cr-team .pvbody { padding: 16px; }
+    .cr-col :is(h3, .cr-tell > label), .cr-rep h3 { font-size: 16px; line-height: 1.5; } .cr-team .cr-prog { max-width: none; }
   }
   .cr-head { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 12px; align-items: center; }
   .cr-head h2 { font-size: 18px; font-weight: 600; line-height: 1.3; } .cr-head p { color: var(--fg-muted); text-wrap: pretty; }
@@ -31,10 +21,14 @@
   .cr-play { min-height: 36px; padding-inline: 16px; }
   .cr-needs { padding: 12px 16px; border-radius: 8px; background: var(--attention-subtle); } .cr-needs h3 > .oct { color: var(--attention); }
   .cr-needs li { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding-top: 10px; } .cr-needs li > span { min-width: 0; overflow-wrap: anywhere; } .cr-needs .btn { flex: none; }
-  .cr-spot { scroll-margin: 16px; } .cr-spot:focus { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; } .cr-card.cr-spot:focus { border-radius: var(--radius); }
-  .cr-roles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--border-muted); gap: 1px; }
-  .cr-roles li { padding: 12px 14px; display: grid; gap: 6px; align-content: start; justify-items: start; min-width: 0; background: var(--canvas); font-size: 13px; }
-  .cr-roles .linkbtn, .cr-story .linkbtn { text-align: left; white-space: normal; overflow-wrap: anywhere; }
+  /* the strip: a place per role, wider for the developers, who may have several jobs */
+  .cr-roles { display: flex; border: 1px solid var(--border); border-radius: 8px; }
+  .cr-roles > li { flex: 1 1 0; min-width: 0; display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 0 14px; align-items: start; padding: 10px 16px; font-size: 13px; line-height: 20px; }
+  .cr-roles > .r-dev { flex-grow: 2; } .cr-roles > li + li { border-left: 1px solid var(--border-muted); } .cr-roles .cr-face { margin-top: 6px; }
+  .cr-page .cr-roles h3 { font-size: 13px; line-height: 20px; } .cr-roles p { color: var(--fg-muted); }
+  .cr-roles .linkbtn { display: block; max-width: 100%; margin: 0; padding: 2px 0; font-size: 13px; text-align: left; }
+  .cr-roles .linkbtn > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; } /* whole in its title and on the board */
+  .cr-story .linkbtn { text-align: left; white-space: normal; overflow-wrap: anywhere; }
   .cr-sprint > p { color: var(--fg-muted); margin-top: 4px; max-width: 75ch; }
   .cr-list { margin-top: 10px; } .pvbody > .cr-list { margin-top: 0; }
   .cr-story { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 4px 10px; align-items: start; padding: 10px 0; border-top: 1px solid var(--border-muted); }
@@ -80,11 +74,14 @@
   .cr-facts { display: flex; flex-wrap: wrap; gap: 12px 36px; margin: 0 0 12px; } .cr-facts dt { font-size: 13px; color: var(--fg-muted); } .cr-facts dd { margin: 0; font-weight: 600; }
   .cr-past { padding: 8px 0; } .cr-page .cr-past h4 { margin: 0; font-size: 13px; color: var(--fg); }
   .cr-release { display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: 13px; overflow-wrap: anywhere; } .cr-release > span { flex: 1 1 60%; min-width: 0; } .cr-release > .oct { margin-top: 2px; color: var(--success); } .cr-release.bad > .oct { color: var(--danger); } .cr-release a { color: var(--accent); }
-  @container cr-side (max-width: 1100px) { .cr-lanes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @container cr-col (max-width: 819px) { .cr-lanes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   @container cm (max-width: 760px) {
     .cr-lanes { grid-template-columns: minmax(0, 1fr); } .cr-lane.empty { display: none; } .cr-stuck li { grid-template-columns: minmax(0, 1fr); } .cr-stuck .btn { justify-self: start; min-height: 44px; padding-inline: 16px; }
     .cr-meta > a { padding-block: 6px; }
     .cr-page .input { font-size: 16px; }
+    .cr-roles { display: block; } .cr-roles > li { gap: 0 12px; padding: 4px 12px; } .cr-roles > li + li { border-left: 0; border-top: 1px solid var(--border-muted); } .cr-roles .cr-face { margin-top: 7px; }
+    .cr-roles > li > div { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 0 8px; } .cr-page .cr-roles h3 { grid-row: 1 / span 5; align-self: start; line-height: 44px; }
+    .cr-roles :is(p, .linkbtn) { grid-column: 2; } .cr-roles p { line-height: 44px; } .cr-roles .linkbtn { min-height: 44px; }
     .cr-head { grid-template-columns: 20px minmax(0, 1fr); } .cr-headacts { grid-column: 1 / -1; justify-content: flex-start; }
     .cr-ticket > summary { padding-left: 26px; position: relative; } .cr-ticket > summary > .oct { position: absolute; left: 0; top: 12px; }
   }

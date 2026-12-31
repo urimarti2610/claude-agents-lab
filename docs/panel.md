@@ -40,21 +40,13 @@ panel/start.sh   # installs deps if missing, starts the server if not running, o
 
   ![Notifications](screenshots/notifications.png)
 - Updates itself: when the page opens, if this folder is on `main`, with no local changes or commits, and `origin/main` has something new, it pulls it (fast-forward only), reinstalls dependencies if the lockfile changed and restarts the server, showing "Actualizando Claude Panel…" meanwhile. Also restarts when the folder moved without it (a pull by hand), and restarts a server too old to update itself. It also updates as soon as the server starts (at login). If tasks are working it downloads the new version anyway and restarts by itself when the last one finishes; a bar says so, with a "Reiniciar ahora" button. On another branch it only says why it did not update. Turn it off with `CLAUDE_PANEL_NO_UPDATE=1`.
-- The start page (the logo) begins with *Te espera*, the same in Proyectos and in Oficinas: one box with everything that waits for you in any project, one row per thing, and each row opens where it is solved. In this order: the tasks that ask you something or need a permission (newest first), the teams with something for you (what they ask for, blocked stories and PRs that are yours to merge), the PRs ready to merge of projects without a team, and security, always last, with its actions and each repo folded in it ([GitHub → Every project at once](github.md#every-project-at-once)). With more than 6 rows it shows 5 and *Ver N más*. When nothing waits it is one line, with security's actions folded. Tickets stay in their project. Product sees neither PRs nor security. It asks the server for nothing new. `panel/web/js/landing-wait.js`.
+- The start page (the logo) begins with *Te espera*: one box with everything that waits for you in any project, one row per thing, and each row opens where it is solved. In this order: the tasks that ask you something or need a permission (newest first), the teams with something for you (what they ask for, blocked stories and PRs that are yours to merge), the PRs ready to merge of projects without a team, and security, always last, with its actions and each repo folded in it ([GitHub → Every project at once](github.md#every-project-at-once)). With more than 6 rows it shows 5 and *Ver N más*. When nothing waits it is one line, with security's actions folded. Tickets stay in their project. Product sees neither PRs nor security. It asks the server for nothing new. `panel/web/js/landing-wait.js`.
 
   <img src="screenshots/start-wait-desktop.png" alt="The start page: what waits for you in one box, above the projects" width="700">
 
-- Below, a card per project with something going on (a task, a ticket that needs you, or its team at work or waiting for you) and the rest in a list. If the project has a team, the card ends with its row: how it is, how far its sprint is and how many things wait for you; it opens the Team tab. What GitHub says is wrong is one icon with a number: point at it to read it. The branch and the last commit show when you point at a project. The archived tasks and *Importar sesión* are in its `···`.
+- Below, a card per project with something going on (a task, a ticket that needs you, or its team at work or waiting for you) and the rest in a list. If the project has a team, the card ends with its row: how it is, how far its sprint is and how many things wait for you; it opens the Team tab, where you can tell it something, pause it or resume it. Without any team the page doesn't mention them. What GitHub says is wrong is one icon with a number: point at it to read it. The branch and the last commit show when you point at a project. The archived tasks and *Importar sesión* are in its `···`.
 
   <img src="screenshots/start-teams-desktop.png" alt="The start page, with each team's row at the end of its card" width="700">
-
-- *Proyectos / Oficinas* on the start page (only while a project in the list has a team, also paused or ended; the choice stays in this browser). Without any team the page doesn't mention them and shows the projects, even if Oficinas was the last choice, which counts again with the first team; the switch then appears without reloading. Oficinas shows a small room per project with a team, with its state, its sprint and what waits for you. First the ones that need you, then the ones at work, then the ones that stopped. The name opens its Team tab and a desk with work its conversation; the projects without a team are below, each with the way to create it. It asks the server for nothing: it is drawn from the teams' summary in `/api/state` and its live changes, each room on its own. `panel/web/js/landing-offices.js`.
-
-  <img src="screenshots/start-offices-desktop.png" alt="The start page as offices: a room per project with a team" width="700">
-
-- *Dile algo al equipo*, in each room of Oficinas: a box for that project's team, to write or, where the browser has speech recognition, to talk (hold the microphone, let go to send, slide left to cancel). One box open at a time; the draft stays with its project and is the same as in its Team tab. Once sent, the room says it arrived and when it will be read (paused or ended: with Play), and later the last line product wrote in its diary, which may be about something else. It is a message: it can't merge, deploy or change limits. Next to it, *Pausar* or *Reanudar*; a team that ended has *Nueva tanda*, which goes to its questions. `panel/web/js/crew-orders.js`.
-
-  <img src="screenshots/start-orders-desktop.png" alt="An order sent from a team's room, with what product wrote later" width="700">
 
 - Quick messages (the box on the start page, made for the phone): say what you want without choosing a project, several in a row. If the message names the project ("en Playus…") and it has no open tasks, it goes there with no model asked; otherwise one short call to Claude Code's quickest model, with the names of the projects and the open tasks, says where it goes: a new task or one already open that it follows. In doubt it starts nothing and shows the likely projects to pick one. Each new task works in its own copy, says first what it understood, asks if it isn't clear, and goes as far as the PR: merging is yours. In a workspace, a message that names no repo works from its root, and Claude is told to make a copy of each repo it changes. *Deshacer* stops and archives the new task (or takes the message back if Claude hasn't read it) and lets you pick another project. What wasn't sent for lack of connection stays in the browser and goes when it is back, never twice. With a single project there is no start page, so no box. `POST /api/quick` in `panel/server/quick.mjs`.
 
@@ -125,29 +117,36 @@ merge and deploy to production, what they manage (Jira, Confluence) and how much
 **Plan limits.** Nothing new starts at your maximum for the 5 hours or the week; well past it, what is running is cut and
 goes on after the reset. The weekly maximum is spread over the days. If the limits can't be read (an API key), nothing starts.
 
-**Before the first Play.** A project without a team shows the same room with its four roles standing and no desks
-(`web/js/crew-intro.js`), what each one does, and three things to know: it works with PRs, it keeps to your limits and you can
-pause it. Play opens the questions; nothing starts until you send them.
+**The computer.** All the teams together use only a part of it: Preferences → Tareas → *Parte del PC para los equipos*, *Normal*
+(half) unless you change it. It says how many Claudes work at once, counting every team: about one per 2 cores and 3.5 GB of
+that part (4 with 16 cores and 30 GB). The other jobs wait for a place ("Esperando sitio en el PC"), and none starts while the computer is short of memory
+or overloaded. On Linux, each Claude of a team and all it runs (tests, browsers, servers) see only those cores (`taskset`) and
+share a ceiling of memory (the systemd slice `claudeteams.slice`), behind your own programs; on a Mac they only get less
+priority. `CLAUDE_PANEL_NO_LIMITS=1` turns the ceiling off. A team's Claude closes, with what it left running, as soon as its
+job ends or is paused, and opens again where it was. It doesn't open the MCP servers of your account that are programs (each
+Claude opens its own copy); the project's `.mcp.json` and the remote ones stay. Its temporary files go to
+`~/.cache/claude-panel/tmp`, on disk, and are deleted with the task. `panel/server/team-pc.mjs`.
 
-**Office or List.** The Team tab shows the team as a room (`web/js/crew-office.js`), with a desk per role and per developer: who
-works, who has nothing to do, a dark room when it is paused and a mug while it waits for credits. Click a desk with work to
-open its conversation. The whiteboard has the open sprint's numbers and takes you to its board; the tray at the door has what
-waits for you, as many things as the start page says, and takes you to the first one. The characters move with what they do
-(type, blink, a mug with steam, a "z"), and celebrate each story that is done; only in the rooms on screen, and not with
-reduced motion. List says the same as text. The choice stays in this browser.
+<img src="screenshots/teams-pc.png" alt="Preferences: the part of the computer for the teams" width="600">
 
-With width for it, the page is in two halves: the room (or the list) on the left, always in sight, and on the right what waits
-for you, the box to tell the team something, the open sprint, the blocked stories of other sprints, the diary (the 8 newest
-lines; *Ver más* brings the rest, up to 60) and, folded, the backlog, the past sprints and the product. With 1100px or less it
-is one column, in that order.
+**Before the first Play.** A project without a team shows its four roles and what each one does (`web/js/crew-intro.js`),
+and three things to know: it works with PRs, it keeps to your limits and you can pause it. Play opens the questions; nothing starts until you send them.
 
-<img src="screenshots/crew-office-desktop.png" alt="The Team tab: the office on the left and the team's blocks on the right" width="700">
+**Who does what.** Under the state, the Team tab has a low strip with a place per role: what it is doing, or that it has nothing
+to do now. The developers have a line per job. Click a line to open its conversation; what was left half done says so.
 
-When a run ends, the tab opens on its summary: the five parts take the right half and the room, or the list, stays on the left.
-*Ver el equipo* and *Ver el resumen* only change that half. The whiteboard and the tray take you back to the team, to their
-block. With 1100px or less the summary comes first and the room below.
+Under it, with 1101px or more, the page has two columns. On the left, what waits for you, the open sprint, the blocked stories
+of other sprints and, folded, the backlog, the past sprints and the product. On the right, the box to tell the team something
+and the diary (the 8 newest lines; *Ver más* brings the rest, up to 60). With less width it is one column: what waits for you,
+who does what, the box, the sprint, the blocked stories, the diary and the folded blocks. Tab goes in the same order, and
+what you are writing stays there whatever changes around it.
 
-<img src="screenshots/team-report.png" alt="The summary of a run on the right, beside the team's office" width="700">
+<img src="screenshots/crew-team-desktop.png" alt="The Team tab: who does what in a strip, the sprint on the left, and the order box and the diary on the right" width="700">
+
+When a run ends, the tab opens on its summary, with its five parts one under the other. *Ver el equipo* and *Ver el resumen* go
+from one to the other.
+
+<img src="screenshots/team-report.png" alt="The summary of a run" width="700">
 
 **From the project's other chats.** Say "how is the team going?" or "tell the team to leave payments for later" in any other
 task of the project: Claude sees its state (`status`, never asks) and can `tell` it something, `pause` it, retry a blocked

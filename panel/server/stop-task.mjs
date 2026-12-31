@@ -3,7 +3,7 @@ import { agentEnd, settleChat } from "./agents.mjs";
 import { runtime, touch } from "./chats.mjs";
 import { L } from "./i18n.mjs";
 import { held, unsent } from "./messages.mjs";
-import { armIdle } from "./runtime.mjs";
+import { armIdle, stopRetired } from "./runtime.mjs";
 
 // How many queued messages went with it.
 export async function stopTask(chat) {
@@ -12,7 +12,7 @@ export async function stopTask(chat) {
   if (rt) rt.cutting = false;
   const gone = new Set(rt?.input.dropAll());
   for (const [u, id] of held) if (id === chat.id) { held.delete(u); gone.add(u); }
-  if (rt) {
+  if (rt && !stopRetired(chat)) {
     const turnOver = chat.awaitingAgents;
     const r = await rt.q.interrupt({ cancelQueued: true }).catch(() => null);
     for (const u of r?.cancelled || []) gone.add(u);

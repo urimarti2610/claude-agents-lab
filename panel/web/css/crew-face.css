@@ -2,29 +2,5 @@
      The colour paints only the character, and is the same in light and dark. */
   .cr-face { display: block; flex: none; width: 26px; height: 26px; overflow: visible; }
   .cr-face.r-pm { --mc: #D9609B; } .cr-face.r-em { --mc: #8E6BD8; } .cr-face.r-dev { --mc: #4C7BD9; } .cr-face.r-qa { --mc: #2A9D8F; }
-  .cr-roles h3:has(> .cr-face) { gap: 13px; } /* room for the mug */
   .cr-face .bodyc { fill: var(--mc); } .cr-face .eyes { fill: #1f2328; }
   .cr-face .legs path { stroke: var(--mc); stroke-width: 2.2; stroke-linecap: round; fill: none; }
-  .cr-face :is(.bob, .eyes, .bodyc, .steam, .flip) { transform-box: fill-box; transform-origin: 50% 0; } .cr-face .flip { transform-origin: 50% 50%; }
-  .cr-face.p-work .bodyc:nth-of-type(2) { transform: translateY(-1.6px); } /* one arm up: it types */
-  .cr-face.p-sleep .legs { opacity: 0; } .cr-face.p-sleep .bob { transform: translateY(4px); } .cr-face.p-sleep .eyes { transform: translateY(2px) scaleY(.3); }
-  .cr-face .zz text { font: 700 10px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; text-anchor: middle; fill: var(--fg-muted); }
-  /* a story is done: arms up and a tick, whatever it was doing (asleep, it goes on sleeping) */
-  .cr-face .tick { display: none; fill: none; stroke: var(--success); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; } .party .cr-face:not(.p-sleep) .tick { display: inline; }
-  .party .cr-face:not(.p-sleep) .bodyc:nth-of-type(n + 2) { transform: translateY(-4px); }
-  /* Only in a room that is on screen (.moving, crew-office.js). --at: where each one starts, so they don't move all at once. */
-  @media (prefers-reduced-motion: no-preference) {
-    .moving .cr-face.p-work .bodyc:nth-of-type(2) { animation: crTap .28s ease-in-out var(--at, 0s) infinite alternate-reverse; }
-    .moving .cr-face.p-work .bodyc:nth-of-type(3) { animation: crTap .28s ease-in-out var(--at, 0s) infinite alternate; }
-    .moving .cr-face.p-work .bob { animation: crBob .56s ease-in-out var(--at, 0s) infinite alternate; }
-    .moving .cr-face.p-wait .eyes { animation: crBlink 4.8s linear var(--at, 0s) infinite; }
-    .moving .cr-face.p-rest .steam { animation: crSteam 2.4s ease-out var(--at, 0s) infinite; }
-    .moving .cr-face.p-sleep .zz { animation: crZz 2.4s ease-in-out var(--at, 0s) infinite; }
-    .moving.party .cr-face:not(.p-sleep) .bodyc { animation: none; } .moving.party .cr-face:not(.p-sleep) .flip { animation: crFlip .9s cubic-bezier(.3, 0, .3, 1) 2; }
-  }
-  @keyframes crTap { from { transform: none; } to { transform: translateY(-1.6px); } }
-  @keyframes crBob { to { transform: translateY(-.8px); } }
-  @keyframes crBlink { 0%, 95%, 100% { transform: none; } 97.5% { transform: translateY(1.4px) scaleY(.15); } }
-  @keyframes crSteam { 0% { transform: translateY(2px); opacity: 0; } 30% { opacity: 1; } 100% { transform: translateY(-3px); opacity: 0; } }
-  @keyframes crZz { 0% { transform: translate(0, 4px); opacity: 0; } 30% { opacity: 1; } 100% { transform: translate(4px, -4px); opacity: 0; } }
-  @keyframes crFlip { 0% { transform: none; } 45% { transform: translateY(-8px) rotate(180deg); } 90%, 100% { transform: rotate(360deg); } }

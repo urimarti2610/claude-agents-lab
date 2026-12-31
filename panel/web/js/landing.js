@@ -1,6 +1,7 @@
 // ---------- no project open: the page to choose one ----------
 // A card per project with something going on: its tasks, its sprint and tickets, and GitHub's notices; the rest, in a list. One click opens its page (camino.js) on its first tab. Classes start with .ln-
 let lnQ = "";
+localStorage.removeItem("panelLandingView"); // the view it no longer has
 const LN_FIND = 8; // from this many projects on, a box to find one
 
 // The tickets of a project that are yours to look at, as "Mi tramo" counts them: managers, what is stuck.
@@ -20,14 +21,14 @@ function lnAlerts(name) {
 const lnWhere = (p) => [state.role !== "pm" && (p.workspace ? L(p.repos.length === 1 ? "todos.one_repo" : "todos.n_repos", { n: p.repos.length }) : p.branch),
   p.lastCommit ? L("todos.last_commit_t", { t: ago(p.lastCommit * 1000) }) : L("todos.no_commits")].filter(Boolean).join(" · ");
 // Its team (Equipo), in one row: how it is, how far its sprint is and what waits for you. A button of its own, beside the card's.
-const LN_TEAM = { off: ["pause", "crew.st_off"], waiting: ["hourglass", "crew.st_waiting"], working: ["sync", "crew.st_working"], starting: ["sync", "crew.st_starting"], ended: ["check-circle-fill", "landing.team_ended"] };
+const LN_TEAM = { off: ["pause", "crew.st_off"], waiting: ["hourglass", "crew.st_waiting"], queued: ["hourglass", "crew.st_queued"], working: ["sync", "crew.st_working"], starting: ["sync", "crew.st_starting"], ended: ["check-circle-fill", "landing.team_ended"] };
 function lnTeam(name, t) {
   const [icon, label] = LN_TEAM[t.state], text = el("span", "ln-team-txt"), more = el("small"), said = [L(label)];
   const part = (x, cls) => { if (more.firstChild) more.append(" · "); more.append(el("span", cls, x)); said.push(x); };
   if (t.sprint) part(L("crew.done_so_far", { d: t.sprint.done, t: t.sprint.total }));
   if (t.pending) part(cmCount("landing.one_pending", "landing.n_pending", t.pending), "ln-pend");
   text.append(el("b", null, `${L("crew.tab")} · ${L(label)}`)); if (more.firstChild) text.append(more);
-  const b = pjButton("lt:" + name, "ln-team", [oct(icon, `cr-st ${t.state === "ended" ? "working" : t.state}`), text, oct("chevron-right")], () => { goCamino({ project: name, tab: "equipo" }); $("#pageCamino").scrollTop = 0; });
+  const b = pjButton("lt:" + name, "ln-team", [oct(icon, `cr-st ${{ ended: "working", queued: "waiting" }[t.state] || t.state}`), text, oct("chevron-right")], () => { goCamino({ project: name, tab: "equipo" }); $("#pageCamino").scrollTop = 0; });
   b.setAttribute("aria-label", [L("landing.team_of", { p: name }), ...said].join(". ")); return b;
 }
 // Something going on: a task, a ticket that needs you, or its team at work or waiting for you.
@@ -72,20 +73,17 @@ function lnDraw() {
   const box = $("#cmLanding"), all = state.projects.toSorted((a, b) => byName(a.name, b.name)), q = ghFold(lnQ.trim());
   const list = all.filter((p) => !q || ghFold(p.name).includes(q));
   const sub = all.length ? L("landing.n_projects", { n: all.length }) : "";
-  // Offices: the rooms draw themselves, each on its own (landing-offices.js); here, only that they are there and who has none.
-  const teams = all.some((p) => state.crews?.[p.name]), offices = teams && loView === "offices", rooms = offices ? loDraw(list) : null;
-  const cards = offices ? [] : list.filter(lnActive).map(lnCard), minis = offices ? list.filter((p) => !state.crews[p.name]).map(loNone) : list.filter((p) => !lnActive(p)).map(lnMini), wait = lnWaiting(), sig = JSON.stringify([[...cards.flatMap((c) => [c, ...c.children]), ...minis].map((c) => [c.dataset.k, c.className, c.title, c.getAttribute("aria-label")]), wait?.dataset.sig, sub, lnQ, all.length > LN_FIND, state.archivedCount, LANG, teams, offices, !!rooms?.firstChild]);
+  const cards = list.filter(lnActive).map(lnCard), minis = list.filter((p) => !lnActive(p)).map(lnMini), wait = lnWaiting(), sig = JSON.stringify([[...cards.flatMap((c) => [c, ...c.children]), ...minis].map((c) => [c.dataset.k, c.className, c.title, c.getAttribute("aria-label")]), wait?.dataset.sig, sub, lnQ, all.length > LN_FIND, state.archivedCount, LANG]);
   if (box.dataset.sig === sig) return;
   box.dataset.sig = sig;
   const typing = document.activeElement?.id === "lnQ", on = box.contains(document.activeElement) && document.activeElement, focus = on && on.dataset.k, waits = on && !!on.closest(".ln-wait");
-  const top = el("div", "ln-top"), say = el("div"), h = el("h1", null, L(offices ? "landing.offices" : "landing.title")); h.id = "lnTitle";
+  const top = el("div", "ln-top"), say = el("div"), h = el("h1", null, L("landing.title")); h.id = "lnTitle";
   say.append(h, el("p", null, sub || L("landing.empty_sub")));
   const acts = el("div", "ln-acts");
-  if (teams) acts.append(loSwitch());
   if (all.length > LN_FIND) {
     const find = el("input", "input"); find.type = "search"; find.id = "lnQ"; find.value = lnQ; find.placeholder = L("landing.find"); find.setAttribute("aria-label", L("landing.find"));
     find.oninput = () => { lnQ = find.value; lnDraw(); };
-    find.onkeydown = (e) => { if (e.key === "Enter") box.querySelector(".ln-open, .lo-name, .ln-mini")?.click(); };
+    find.onkeydown = (e) => { if (e.key === "Enter") box.querySelector(".ln-open, .ln-mini")?.click(); };
     acts.append(find);
   }
   const add = tdButton("btn", L("landing.add")); add.prepend(oct("plus")); add.dataset.k = "add"; add.onclick = () => openSetup();
@@ -97,15 +95,15 @@ function lnDraw() {
   more.append(sum, pop); more.open = !!box.querySelector(".ln-acts .menu")?.open; autoMenu(more);
   acts.append(add, more);
   top.append(say, acts);
-  const grid = rooms?.firstChild ? rooms : el("div", "ln-grid");
+  const grid = el("div", "ln-grid");
   if (!all.length) {
     const e = el("div", "td-empty"), go = tdButton("btn primary", L("todos.choose_folder")); go.onclick = () => openSetup();
     e.append(el("h2", null, L("todos.empty")), el("p", null, L("todos.empty_help")), go); grid.append(e);
   } else if (!list.length) grid.append(el("p", "cm-none", L("landing.none_found", { q: lnQ })));
-  else if (grid !== rooms) grid.append(...cards);
+  else grid.append(...cards);
   let rest = null;
-  if (minis.length) { rest = el("section", "ln-more"); const l = el("div", "ln-list"); l.append(...minis); if (cards.length || offices) rest.append(el("h2", null, L(offices ? "landing.no_team" : "landing.others"))); rest.append(l); }
-  loPut(box, [top, wait, grid.childNodes.length && grid, rest].filter(Boolean));
+  if (minis.length) { rest = el("section", "ln-more"); const l = el("div", "ln-list"); l.append(...minis); if (cards.length) rest.append(el("h2", null, L("landing.others"))); rest.append(l); }
+  box.replaceChildren(...[top, wait, grid.childNodes.length && grid, rest].filter(Boolean));
   if (typing) { const f = $("#lnQ"); f.focus(); f.setSelectionRange(f.value.length, f.value.length); }
   else if (on) {
     // What had it may be gone (answered, fixed): then the block's title, not the top of the page.

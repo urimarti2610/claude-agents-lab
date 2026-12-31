@@ -19,7 +19,9 @@ import { createChat } from "./new-chat.mjs";
 import { newTask } from "./new-task.mjs";
 import { modelOf } from "./options.mjs";
 import { projectTarget, projectsNow } from "./projects.mjs";
+import { letGo } from "./runtime.mjs";
 import { stopTask } from "./stop-task.mjs";
+import { pc } from "./team-pc.mjs";
 import { planUsage } from "./usage-plan.mjs";
 import { update } from "./update.mjs";
 import { clip, readJSON, short, writeJSON } from "./util.mjs";
@@ -39,7 +41,7 @@ export function crewView(project) {
   const c = crews[project];
   if (!c) return null;
   const { jobs, notes, looked, n, dry, fails, decisions, pages, model, ...rest } = c;
-  return { ...rest, pending: brief(c).pending, decided: decisions.slice(-5).map(({ role, what, why }) => ({ role, what, why })), notes: notes.length, jobs: jobs.map((j) => ({ kind: j.kind, role: roleOf(c, j.kind), story: j.story || "", chat: j.chat, at: j.at, halted: !!j.halted })), stories: c.stories.map(({ fix, how, qaSha, sha, brought, since, summary, tested, known: k, mergeFails, looked: l, ...s }) => s) };
+  return { ...rest, decided: decisions.slice(-5).map(({ role, what, why }) => ({ role, what, why })), notes: notes.length, jobs: jobs.map((j) => ({ kind: j.kind, role: roleOf(c, j.kind), story: j.story || "", chat: j.chat, at: j.at, halted: !!j.halted })), stories: c.stories.map(({ fix, how, qaSha, sha, brought, since, summary, tested, known: k, mergeFails, looked: l, ...s }) => s) };
 }
 // Every team in short, for the start page.
 export const crewBriefs = () => Object.fromEntries(Object.values(crews).map((c) => [c.project, brief(c)]));
@@ -118,6 +120,8 @@ export function retry(project, id) {
 }
 
 // ---- its tasks ----
+// Its part is done or cut: nobody asks it anything now, so its Claude closes too.
+const free = (chat) => { alone(chat, false); if (chat) letGo(chat); };
 const alone = (chat, on) => { if (chat?.crew && chat.crew.alone !== on) { chat.crew.alone = on; save(chat); } };
 // Cuts what is running. `stay`: it goes on by itself once there is room in the plan again.
 async function halt(c, stay) {
@@ -126,10 +130,10 @@ async function halt(c, stay) {
     const chat = chats.get(j.chat);
     if (!chat) continue;
     // What already ended is read as always, not cut.
-    if (chat.status === "idle") { if (!stay) alone(chat, false); continue; }
+    if (chat.status === "idle") { if (!stay) free(chat); continue; }
     j.halted = true;
     await stopTask(chat).catch(() => {});
-    if (!stay) alone(chat, false);
+    if (stay) letGo(chat); else free(chat);
   }
 }
 function tell(j, chat, text) {
@@ -203,8 +207,7 @@ function failed(c, j, why) {
   if (s) block(c, s, why, now);
   if (j.kind === "release" && sprintOf(c)) sprintOf(c).release = { ok: false, url: "", summary: clip(why, 600), t: now };
   say(c, roleOf(c, j.kind), L("crew.job_failed", { k: L(KIND[j.kind]), x: short(why, 300) }), now);
-  const chat = chats.get(j.chat);
-  alone(chat, false);
+  free(chats.get(j.chat));
 }
 async function pullOf(c, j, reply) {
   const s = c.stories.find((x) => x.id === j.story), r = await projectRepo(c.project, s.repo);
@@ -241,7 +244,7 @@ async function review(c) {
       c.jobs = c.jobs.filter((x) => x !== j);
       pay(c, j);
       c.fails = 0;
-      alone(chat, false);
+      free(chat);
       changed(c, needs.length ? L("crew.needs_you", { p: c.project, x: needs.join(" · ") }) : "");
       if (["define", "next", "release"].includes(j.kind)) await makeTickets(c, keep);
       if (j.kind === "plan") await openSprint(c, sprintOf(c), inSprint(c, sprintOf(c)).map((s) => s.jira).filter(Boolean));
@@ -300,11 +303,30 @@ async function lookAtPrs(c) {
   }
 }
 
+// ---- room in the computer ----
+// Every team shares the same few places (team-pc.mjs). While another one waits for a place, none takes more than its part.
+const waiting = new Set(), lastStart = new Map();
+const atWork = (c) => (c.on ? c.jobs.filter((j) => !j.halted).length : 0);
+function place(c) {
+  const on = Object.values(crews).filter((x) => x.on), all = on.reduce((n, x) => n + atWork(x), 0), { claudes } = pc.share();
+  const others = on.some((x) => x !== c && waiting.has(x.project));
+  if (all >= claudes || (others && atWork(c) >= Math.ceil(claudes / on.length)) || (all && pc.tight())) { waiting.add(c.project); return false; }
+  lastStart.set(c.project, Date.now());
+  return true;
+}
+// Said only when none of its jobs is going: with one at work, the team is working.
+function sayPlace(c) {
+  const why = c.on && waiting.has(c.project) && !atWork(c);
+  if (why === (c.wait?.why === "pc")) return;
+  c.wait = why ? { why: "pc", until: 0 } : null;
+  changed(c);
+}
+
 // ---- one look ----
 let used = { t: 0, data: null };
 async function room(c, busy) {
   // Asking opens a Claude process when no task has one: often while working, seldom while waiting.
-  if (Date.now() - used.t > (busy || c.wait?.until <= Date.now() ? 55_000 : 5 * 60_000)) used = { t: Date.now(), data: await plan.usage().catch(() => null) };
+  if (Date.now() - used.t > (busy || (c.wait?.until && c.wait.until <= Date.now()) ? 55_000 : 5 * 60_000)) used = { t: Date.now(), data: await plan.usage().catch(() => null) };
   return budget(used.data, c, Date.now());
 }
 async function step(c) {
@@ -317,13 +339,14 @@ async function step(c) {
     delete s.chat; delete s.qaChat;
   }
   const b = await room(c, c.jobs.some((j) => !j.halted));
-  const wait = b.go ? null : { why: b.why, until: b.until };
+  const wait = !b.go ? { why: b.why, until: b.until } : c.wait?.why === "pc" ? c.wait : null;
   if (JSON.stringify(wait) !== JSON.stringify(c.wait || null)) { c.wait = wait; changed(c); }
   if (b.stop) return halt(c, true);
   // A new version of the panel waits for the tasks to end: nothing new until it has restarted.
   if (!b.go || update.pending || update.restarting) return;
   if (c.fails >= MAX_FAILS) return pause(c.project, "fails");
-  for (const [j, chat] of wake) if (c.on) { const again = j.again; j.again = false; tell(j, chat, again ? AGAIN : RESUME); }
+  waiting.delete(c.project);
+  for (const [j, chat] of wake) if (c.on && (j.again || place(c))) { const again = j.again; j.again = false; tell(j, chat, again ? AGAIN : RESUME); }
   for (const what of next(c)) {
     if (!c.on) return;
     if (what.take) { // nobody plans: the next stories, as they come
@@ -340,6 +363,7 @@ async function step(c) {
       await writeDocs(c);
       changed(c);
     } else if (what.empty) return pause(c.project, c.stories.some((s) => s.state === "blocked") ? "blocked" : "finished");
+    else if (!place(c)) break;
     else try { await start(c, what); } catch (e) {
       const s = c.stories.find((x) => x.id === what.story);
       c.fails++;
@@ -349,11 +373,13 @@ async function step(c) {
       break;
     }
   }
+  sayPlace(c);
 }
 let looking = null;
 export function crewSweep() {
   return (looking ||= (async () => {
-    for (const c of Object.values(crews)) if (c.on) try { await step(c); } catch (e) { console.error("Equipo:", c.project, short(e.message, 300)); }
+    // First the one with fewer at work, and then the one that has waited longer.
+    for (const c of Object.values(crews).sort((a, b) => atWork(a) - atWork(b) || (lastStart.get(a.project) || 0) - (lastStart.get(b.project) || 0))) if (c.on) try { await step(c); } catch (e) { console.error("Equipo:", c.project, short(e.message, 300)); }
   })().finally(() => (looking = null)));
 }
 let soon;

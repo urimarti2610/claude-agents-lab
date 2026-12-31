@@ -6,28 +6,28 @@ import { Node } from "../testing/nodes.mjs";
 
 const web = (f) => fs.readFileSync(new URL("../../web/js/" + f, import.meta.url), "utf8");
 const chat = (id, project, over = {}) => ({ id, project, title: "Task " + id, status: "waiting", updated: 1, ...over });
-const team = (state, pending = 0) => ({ state, pending, team: {}, devs: 1, jobs: [], sprint: { done: 1, total: 3 } });
+const team = (state, pending = 0) => ({ state, pending, sprint: { done: 1, total: 3 } });
 const group = (id, severity = "high") => ({ severity, alerts: [{ severity, source: "gh:" + id }] });
 const repo = (project, groups = [], over = {}) => ({ project, repo: "acme/" + project, repoName: "", groups, off: [], unread: false, defaultBranch: "main", ...over });
 
 // The start page with this state. ready: project -> its PRs ready to merge; security: what /api/security says (undefined: still being read).
-function page({ chats = [], crews = {}, ready = {}, security, role = "solo", projects = ["web", "docs", "api", "blog"], offices = false } = {}) {
-  const box = new Node("div"), el = (tag, cls, text) => new Node(tag, cls, text), document = { activeElement: null, createTextNode: String }, went = [], calls = [], store = new Map(offices ? [["panelLandingView", "offices"]] : []); box.id = "cmLanding";
+function page({ chats = [], crews = {}, ready = {}, security, role = "solo", projects = ["web", "docs", "api", "blog"] } = {}) {
+  const box = new Node("div"), el = (tag, cls, text) => new Node(tag, cls, text), document = { activeElement: null, createTextNode: String }, went = [], calls = [], store = new Map(); box.id = "cmLanding";
   Node.prototype.focus = function () { document.activeElement = this; };
   const button = (k, cls, label, fn) => { const b = el("button", cls); b.dataset.k = k; b.append(...label); b.onclick = fn; return b; }, fill = (k, v) => (v ? `${k}${JSON.stringify(v)}` : k);
   const state = { projects: projects.map((name) => ({ name })), chats, crews, jiraLinks: {}, archivedCount: 0, role };
   const env = {
-    localStorage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) }, document, $: (s) => (s.includes(" ") ? box.querySelector(s) : box), LANG: "en", CSS: { escape: String }, state, el, L: fill, ghSub: "", setTimeout: () => 0, clearTimeout() {},
+    localStorage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k) }, document, $: (s) => (s.includes(" ") ? box.querySelector(s) : box), LANG: "en", CSS: { escape: String }, state, el, L: fill, ghSub: "", setTimeout: () => 0, clearTimeout() {},
     oct: (n, cls = "") => el("svg", `${n} ${cls}`), pjButton: button, tdButton: (cls, text) => button("", cls, text ? [text] : []), pjIcon: () => el("i"), statusIcon: () => el("svg"), autoMenu() {}, gst: () => el("span"), toast() {},
     pjDraw: (b, sig, make) => b.replaceChildren(...make()), byName: (a, b) => a.localeCompare(b), ghFold: (s) => s.toLowerCase(), projectHue: () => 1, ago: () => "", noEmoji: String, statusText: (c) => c.status, jiraKeyOf: () => null, JIRA_IN_TITLE: /x^/,
-    cmLinked: () => [], cm: { data: new Map(), errors: new Map() }, cmCount: (one, many, n) => fill(n === 1 ? one : many, { n }), coDraw: () => [], ofWatch() {}, coTalking: () => false, tdTasks: (p) => state.chats.filter((c) => c.project === p),
+    cmLinked: () => [], cm: { data: new Map(), errors: new Map() }, cmCount: (one, many, n) => fill(n === 1 ? one : many, { n }), tdTasks: (p) => state.chats.filter((c) => c.project === p),
     signalItems: (p) => (role !== "pm" && ready[p] ? [{ kind: "ok", icon: "pr", text: "READY", n: ready[p], repo: "" }] : []), GH_SEV: { low: ["", ""] }, secFixCount: String, secFixTask: (p, g) => state.chats.find((c) => c.sources?.includes(g.alerts[0].source)) || null,
     linkedTask: () => null, ownerButton: () => el("button", "owner"), secFixAll: (r, left) => ({ title: "", text: "", sources: left.flatMap((g) => g.alerts.map((a) => a.source)) }), secFixNewTask: async (p, r, title, text, sources) => { calls.push(["task", p, sources]); return { id: "new" }; },
     api: async (url, body) => { calls.push([url, body]); return page.security; }, refreshState: async () => {}, openChat() {}, openLinked() {}, openSetup() {}, location: {},
     goPage: (p, x) => went.push(["task", x.chat]), goCamino: (x) => went.push([x.tab, x.project]), goProject: (p) => went.push([store.get("panelGhSub"), p]), pjRemember: (p, x) => went.push([x.tab, p]),
   };
   page.security = security;
-  const { draw, lnSec } = new Function(...Object.keys(env), `${web("landing-offices.js")}\n${web("landing.js")}\n${web("landing-wait.js")}\n${web("landing-security.js")}\nloRoom = (name) => [el("b", "room", name)];\nreturn { draw: lnDraw, lnSec };`)(...Object.values(env));
+  const { draw, lnSec } = new Function(...Object.keys(env), `${web("landing.js")}\n${web("landing-wait.js")}\n${web("landing-security.js")}\nreturn { draw: lnDraw, lnSec };`)(...Object.values(env));
   Object.assign(lnSec, security === undefined ? { busy: true } : { data: security, at: Date.now() });
   draw();
   const wait = () => box.querySelector(".ln-wait"), has = (cls) => box.all().filter((n) => n.classList.contains(cls)), key = (k) => box.querySelector(`[data-k="${k}"]`);
@@ -41,7 +41,6 @@ test("tasks (newest first), teams and PRs by name, and security always last, in 
   assert.deepEqual(p.rows(), ["w:new", "w:old", "wt:api", "wt:docs", "wp:blog", "sec:list"]); // web has a team: its PR isn't here
   assert.equal(p.has("ln-wait").length, 1); assert.ok(at.indexOf("ln-wait") < at.indexOf("ln-grid"));
   assert.equal(p.has("counter")[0].textContent, "6");
-  assert.deepEqual(page({ ...FULL, offices: true }).rows(), p.rows());
 });
 test("each row says its project and what it waits for, and goes where it is solved", () => {
   const p = page({ ...FULL, chats: [chat("q", "web", { pending: { title: "x", questions: [{ question: "Red or blue?" }] } }), chat("p", "web", { pending: { title: "git push" } })] });

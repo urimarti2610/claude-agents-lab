@@ -2,27 +2,23 @@
 let crNow = { project: "", crew: null, read: false, error: "", where: {}, view: "", report: null }; // view: "" (the team), "ask" (the questions) or "report"
 const crOpen = new Set(); // the folded parts you opened
 const CR_WHY = { you_stopped: "crew.r_you_stopped", fails: "crew.r_fails", dry: "crew.r_dry", blocked: "crew.r_blocked", finished: "crew.r_finished", sprints: "crew.r_sprints" };
-const CR_WAIT = { five: "crew.wait_five", week: "crew.wait_week", pace: "crew.wait_pace", unknown: "crew.wait_unknown" };
+const CR_WAIT = { five: "crew.wait_five", week: "crew.wait_week", pace: "crew.wait_pace", unknown: "crew.wait_unknown", pc: "crew.wait_pc" };
 const CR_KIND = { define: "crew.k_define", next: "crew.k_next", plan: "crew.k_plan", release: "crew.k_release", dev: "crew.k_dev", fix: "crew.k_fix", qa: "crew.k_qa" };
 const CR_ROLE = { pm: "crew.pm", em: "crew.em", dev: "crew.dev", qa: "crew.qa", you: "crew.you" };
 const CR_ROLE_ICON = { pm: "light-bulb", em: "project", dev: "code", qa: "checklist", you: "person" };
 const CR_STATE = { todo: ["crew.s_todo", "circle"], dev: ["crew.s_dev", "sync"], checks: ["crew.s_checks", "clock"], qa: ["crew.s_qa", "checklist"], merge: ["crew.s_merge", "git-merge"], done: ["crew.s_done", "check-circle-fill"], blocked: ["crew.s_blocked", "alert"], backlog: ["crew.s_backlog", "circle"] };
 
 const crRun = (c) => c?.runs.at(-1);
-let crAsking = ""; // the team whose questions come first when its tab opens (crAskIn)
 async function crRead(project) {
   crDraft(project);
   crNow = { project, crew: null, read: false, error: "", where: {}, view: "", report: null };
   try {
     const r = await api("/api/crew?project=" + encodeURIComponent(project)); if (crNow.project !== project) return;
     crNow.where = r.where || {}; if (!crNow.read) crNow.crew = r.crew;
-    if (crAsking === project) { crAsking = ""; crView("ask"); }
-    else if (!crNow.view && !crNow.crew?.on && crRun(crNow.crew)?.ended) { crEnded.set(project, crRun(crNow.crew).n); crView("report"); } // it ended: what it did comes first
-  } catch (e) { if (crNow.project !== project) return; crAsking = ""; crNow.error = e.message; }
+    if (!crNow.view && !crNow.crew?.on && crRun(crNow.crew)?.ended) { crEnded.set(project, crRun(crNow.crew).n); crView("report"); } // it ended: what it did comes first
+  } catch (e) { if (crNow.project !== project) return; crNow.error = e.message; }
   crNow.read = true; crPaint();
 }
-// Straight to its questions, from another page: read again, so they are filled with what the team has now.
-function crAskIn(project) { crAsking = project; crNow.project = ""; loTeam(project); }
 function crDraw() { if (crNow.project !== cm.project) void crRead(cm.project); crPaint(); }
 function crChanged({ project, crew, brief, alert }) {
   crewAt.set(project, performance.now()); state.crews = { ...state.crews, [project]: brief }; if (!$("#cmLanding").hidden) lnDraw();
@@ -68,37 +64,48 @@ const crForm = () => ({ goal: $("#crGoal").value.trim(), context: $("#crContext"
   until: $('#crForm [name="crUntil"]:checked').value, sprintsMax: $("#crSprints").value, merge: $("#crMerge").checked, deploy: $("#crDeploy").checked,
   ...(!$("#crJira").disabled && { jira: $("#crJira").checked }), ...(!$("#crDocs").disabled && { docs: $("#crDocs").checked, space: $("#crSpace").value || "" }), weekMax: $("#crWeek").value, fiveMax: $("#crFive").value });
 const crAct = (what, body) => crActIn(crNow.project, what, body);
-// The same for a team that may not be the one in the tab. `failed`: the text that says it, with the project's name.
-async function crActIn(project, what, body = {}, failed = "") {
+// The same for a team that may no longer be the one in the tab.
+async function crActIn(project, what, body = {}) {
   try { const r = await api("/api/crew/" + what, { project, ...body }); if (crNow.project === project) { crNow.crew = r.crew; crPaint(); } return r.crew; }
-  catch (e) { toast(failed ? L(failed, { p: project, e: e.message }) : e.message, 6000, "error"); return null; }
+  catch (e) { toast(e.message, 6000, "error"); return null; }
 }
 const crModel = () => { const { model, effort } = newModel(); return { ...(model && { model }), ...(effort && { effort }) }; };
 
 // ---- drawing it ----
 function crPaint() {
-  const { crew: c, read, error, view, report } = crNow, split = !!c && view !== "ask", team = split && !view, rep = split && !team;
-  // The room stays on the left in both views; its other half has the blocks of each day or the summary.
-  $("#crTeam").hidden = !split; $("#crTeam").classList.toggle("rep", rep); $("#crForm").hidden = view !== "ask";
+  const { crew: c, read, error, view, report } = crNow, team = !!c && !view, rep = !!c && view === "report";
+  $("#crTeam").hidden = !team; $("#crForm").hidden = view !== "ask";
   $("#crSave").textContent = L(c?.on ? "crew.save" : "crew.start");
   pjDraw($("#crTop"), JSON.stringify([read, error, view, c && [c.on, c.reason, c.wait, c.jobs.length, crRun(c)], LANG]), () => (error ? [el("p", "cm-note bad", error)] : !read ? [el("p", "cm-none", L("common.loading"))] : view === "ask" ? [] : c ? [crHead(c, view)] : [crIntro()]));
   // Each block is drawn on its own, around the order box (#crTell), which is never drawn again: it would lose what you write.
   const part = (id, data, make, on = team) => pjDraw($(id), JSON.stringify([on && data, LANG]), () => (on ? make().filter(Boolean) : []));
-  part("#crRoom", c && [c.project, c.needs, c.pending, c.jobs, c.stories, c.sprints, c.on, !!c.wait, c.team, c.devs, ofView], () => [crWho(c)], split);
+  part("#crWho", c && [c.jobs, c.stories, c.on, c.team], () => [crWho(c)]);
   part("#crWait", c && c.needs, () => [crNeeds(c)]);
   part("#crNow", c && [c.stories, c.sprints, c.jobs], () => [crSprint(c), crBlocked(c)]);
-  part("#crMore", c && [c.stories, c.sprints, c.product, c.diary, [...crOpen], new Date().toDateString()], () => [crDiary(c), crBacklog(c), crPast(c), crProduct(c)]);
+  part("#crDiary", c && [c.diary, crOpen.has("diary"), new Date().toDateString()], () => [crDiary(c)]);
+  part("#crFold", c && [c.stories, c.sprints, c.product, [...crOpen]], () => [crBacklog(c), crPast(c), crProduct(c)]);
   part("#crRep", [report, [...crOpen]], () => (report ? crReport(report) : [el("p", "cm-none", L("common.loading"))]), rep);
 }
+// Two columns with width for them, or one. The blocks are put in the order they are read, so Tab goes the same way, and it is they
+// that move around the order box: taken out of the page, even for a moment, it would lose the focus or what is being recorded.
+const CR_TWO = 1101;
+function crPlace(two) {
+  const box = $("#crTeam"), on = document.activeElement;
+  if (box.classList.contains("two") === two) return;
+  const [who, wait, now, diary, fold] = ["#crWho", "#crWait", "#crNow", "#crDiary", "#crFold"].map((id) => $(id)), tell = $("#crTell");
+  box.classList.toggle("two", two);
+  if (two) { box.prepend(who); $("#crMain").append(wait, now, fold); } else { tell.before(wait, who); tell.after(now, diary, fold); }
+  if (on !== document.activeElement && box.contains(on)) on.focus({ preventScroll: true });
+}
+new ResizeObserver(([{ contentRect: { width } }]) => { if (width) crPlace(width >= CR_TWO); }).observe($("#pageCamino"));
 const crButton = (k, icon, text, fn, cls = "") => pjButton(k, "btn " + cls, icon ? [oct(icon), text] : [text], fn);
 function crHead(c, view) {
   const box = el("div", "cr-head"), text = el("div"), acts = el("div", "cr-headacts"), run = crRun(c), ended = !c.on && run?.ended, waiting = c.on && c.wait, st = !c.on ? "off" : waiting ? "waiting" : c.jobs.length ? "working" : "starting";
-  const name = view === "report" ? L(ended ? "crew.rep_title" : "crew.rep_so_far") : { off: L("crew.st_off"), waiting: L("crew.st_waiting"), working: L("crew.st_working"), starting: L("crew.st_starting") }[st];
+  const name = view === "report" ? L(ended ? "crew.rep_title" : "crew.rep_so_far") : { off: L("crew.st_off"), waiting: L(c.wait?.why === "pc" ? "crew.st_queued" : "crew.st_waiting"), working: L("crew.st_working"), starting: L("crew.st_starting") }[st];
   text.append(el("h2", null, name));
   const day = (t) => new Intl.DateTimeFormat(LANG, { weekday: "long", hour: "2-digit", minute: "2-digit" }).format(t);
   const why = waiting ? L(CR_WAIT[c.wait.why], { t: c.wait.why === "five" ? hhmm(c.wait.until) : day(c.wait.until) }) : !c.on && c.reason ? L(CR_WHY[c.reason]) : "";
   if (why) text.append(el("p", null, why));
-  acts.append(ofSwitch());
   // The same key both ways, so the focus stays on it.
   acts.append(view === "report" ? crButton("cr-view", "", L("crew.see_team"), () => crView("")) : crButton("cr-edit", "", L("crew.edit"), () => crView("ask")));
   if (view !== "report" && run) acts.append(crButton("cr-view", "", L("crew.see_report"), () => crView("report")));
@@ -111,20 +118,31 @@ function crHead(c, view) {
 }
 function crNeeds(c) {
   if (!c.needs.length) return null;
-  const box = el("section", "cr-needs"), ul = el("ul"), h = el("h3"); h.append(oct("alert-fill"), document.createTextNode(L("crew.needs"))); box.id = "crNeeds"; crSpot(box, "needs", L("crew.needs"), true);
+  const box = el("section", "cr-needs"), ul = el("ul"), h = el("h3"); h.append(oct("alert-fill"), document.createTextNode(L("crew.needs"))); box.setAttribute("aria-label", L("crew.needs"));
   for (const n of c.needs) { const li = el("li"), b = pjButton("n:" + n.id, "btn sm", [L("crew.need_done")], async () => { b.disabled = true; if (!(await crAct("need", { id: n.id }))) b.disabled = false; }); li.append(el("span", null, n.text), b); ul.append(li); }
   box.append(h, ul); return box;
 }
-// What each one is doing, as you chose to see it.
-const crWho = (c) => (ofView === "list" ? crRoles(c) : crOffice(c, { hue: projectHue(c.project), open: (chat) => goPage("proyecto", { chat }), go: crGo }));
 const crJob = (c, j) => L(CR_KIND[j.kind], { t: c.stories.find((s) => s.id === j.story)?.title || "" });
+// Who does what: [{ role, jobs, more }], with the roles of the team, and one that was turned off while it still has a job. The jobs
+// that run go first, then the ones left half done (`halted`, also all of them in a pause); `more` are the ones that don't fit.
+const CR_JOBS = 4;
 function crRoles(c) {
-  const box = el("ul", "cr-roles");
-  for (const role of ["pm", "em", "dev", "qa"]) {
-    const li = el("li"), jobs = c.jobs.filter((j) => j.role === role), h = el("h3"); h.append(crFace(role, crPose(c, role)), document.createTextNode(L(CR_ROLE[role]))); li.append(h);
-    if (!jobs.length) li.append(el("p", "muted", L("crew.idle")));
-    for (const j of jobs) { const b = pjButton("j:" + j.chat, "linkbtn", [crJob(c, j)], () => goPage("proyecto", { chat: j.chat })); b.title = L("crew.open_task"); li.append(b); }
-    box.append(li);
+  const runs = (j) => c.on && !j.halted;
+  return ["pm", "em", "dev", "qa"].map((role) => [role, c.jobs.filter((j) => j.role === role).sort((a, b) => runs(b) - runs(a))])
+    .filter(([role, all]) => role === "dev" || c.team[role] || all.length)
+    .map(([role, all]) => ({ role, jobs: all.slice(0, CR_JOBS).map((j) => ({ ...j, halted: !runs(j) })), more: Math.max(0, all.length - CR_JOBS) }));
+}
+function crWho(c) {
+  const box = el("ul", "cr-roles"); box.setAttribute("aria-label", L("crew.who_does"));
+  for (const { role, jobs, more } of crRoles(c)) {
+    const li = el("li", "r-" + role), does = el("div"); does.append(el("h3", null, L(CR_ROLE[role])));
+    if (!jobs.length) does.append(el("p", null, L("crew.idle")));
+    for (const j of jobs) {
+      const text = j.halted ? L("crew.half_done", { t: crJob(c, j) }) : crJob(c, j), b = pjButton("j:" + j.chat, "linkbtn", [el("span", null, text)], () => goPage("proyecto", { chat: j.chat }));
+      b.title = `${text}\n${L("crew.open_task")}`; does.append(b);
+    }
+    if (more) does.append(el("p", null, L("crew.more_jobs", { n: more })));
+    li.append(crFace(role), does); box.append(li);
   }
   return box;
 }
@@ -149,7 +167,7 @@ function crRelease(r) { const p = el("p", "cr-release" + (r.ok ? "" : " bad")); 
 function crBlocked(c) {
   const now = c.sprints.findLast((x) => !x.ended)?.n, list = c.stories.filter((s) => s.state === "blocked" && s.sprint !== now);
   if (!list.length) return null;
-  const box = el("section", "cr-sprint"); crSpot(box, "blocked", L("crew.blocked"), true); box.append(el("h3", null, L("crew.blocked")), crList(list)); return box;
+  const box = el("section", "cr-sprint"); box.setAttribute("aria-label", L("crew.blocked")); box.append(el("h3", null, L("crew.blocked")), crList(list)); return box;
 }
 function crFold(id, title, n, make) {
   const d = el("details", "pvbox"), sum = el("summary"), body = el("div", "pvbody"); sum.dataset.k = "f:" + id; d.open = crOpen.has(id);

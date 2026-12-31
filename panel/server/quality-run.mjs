@@ -14,6 +14,7 @@ import { autoQualityToPr } from "./quality-pr.mjs";
 import { approvedSince, commandLanes, qualityName, qualityRuns, qualityScopes, qualityState } from "./quality-state.mjs";
 import { addSpend } from "./spend.mjs";
 import { CLAUDE } from "./system.mjs";
+import { teamTmp, teamWrap } from "./team-pc.mjs";
 import { short } from "./util.mjs";
 
 // Checks the standards that apply to what the task changed. Manual ones go back to "to confirm" when there are new changes.
@@ -63,6 +64,7 @@ export async function runQuality(chat, { force = false, signal } = {}) {
   ac.signal.addEventListener("abort", () => stop.abort());
   let firstFail = null;
   const running = new Set();
+  const how = chat.crew ? { wrap: teamWrap, env: { TMPDIR: teamTmp(chat) } } : {}; // within the teams' part of the computer
   const showActivity = () => {
     if (!running.size) return;
     chat.activity = L("quality.checking_quality_x", { x: [...running].join(", ") }); chat.activityIcon = "checklist";
@@ -75,13 +77,13 @@ export async function runQuality(chat, { force = false, signal } = {}) {
     try {
       if (std.kind === "screens" || std.kind === "design") {
         const dir = `${Date.now().toString(36)}-${std.id}`, out = path.join(EVIDENCE, chat.id, dir);
-        res = std.kind === "screens" ? await quality.runScreens(std, std.cwd, out, stop.signal, L)
-          : await quality.runDesign(std, std.cwd, out, stop.signal, { figmaToken: figmaConfig()?.token, review: designReview, L });
+        res = std.kind === "screens" ? await quality.runScreens(std, std.cwd, out, stop.signal, L, how)
+          : await quality.runDesign(std, std.cwd, out, stop.signal, { figmaToken: figmaConfig()?.token, review: designReview, L, ...how });
         res.dir = out;
         Object.assign(it, { dir, shots: res.shots.map(({ page, vp, scheme, file, ref, diff, pct, size, review, source, status, errors, overflow, failed }) =>
           std.kind === "screens" ? { page, vp, scheme, file: failed ? null : file, status, errors: errors.slice(0, 5), overflow, failed }
             : { page, vp, scheme, file, ref, diff, pct, size, review, source, status, errors: errors.slice(0, 5), failed }) });
-      } else res = await quality.runCommand(std, std.cwd, stop.signal, L);
+      } else res = await quality.runCommand(std, std.cwd, stop.signal, L, how);
     } catch (e) { res = { ok: false, code: null, out: short(String(e?.message || e), 2000), ms: 0 }; }
     finally { running.delete(name); showActivity(); }
     // Cut short: by the person (it stays to check) or by another standard's blocking failure.

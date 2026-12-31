@@ -5,7 +5,7 @@ import test from "node:test";
 
 const web = (f) => fs.readFileSync(new URL("../../web/" + f, import.meta.url), "utf8");
 const face = web("js/crew-face.js"), diary = web("js/crew-diary.js"), css = web("css/crew-face.css"), tpl = web("html/topbar.html").match(/<template id="mascotTpl">.*?<\/template>/s)[0];
-const { CR_ACC, CR_MUG, crPose } = new Function(face + "return { CR_ACC, CR_MUG, crPose };")();
+const CR_ACC = new Function(face + "return CR_ACC;")();
 const crDays = new Function(diary + "return crDays;")();
 const at = (day, h) => new Date(2026, 11, day, h).getTime();
 
@@ -16,16 +16,9 @@ test("each role has its own accessory and its own colour", () => {
   assert.equal(new Set(roles.map((r) => css.match(new RegExp(`\\.r-${r} \\{ --mc: (#\\w+)`))[1])).size, 4);
 });
 test("the drawing has no ids, so it can be many times on the page, and the template keeps the parts it uses", () => {
-  for (const markup of [tpl.replace('id="mascotTpl"', ""), CR_MUG, ...Object.values(CR_ACC)]) assert.doesNotMatch(markup, /\sid=|url\(#|href=/);
-  for (const part of ["life", "bob", "eyes", "legs"]) assert.match(tpl, new RegExp(`class="${part}"`));
+  for (const markup of [tpl.replace('id="mascotTpl"', ""), ...Object.values(CR_ACC)]) assert.doesNotMatch(markup, /\sid=|url\(#|href=/);
+  for (const part of ["bob", "eyes", "legs"]) assert.match(tpl, new RegExp(`class="${part}"`));
   assert.equal(tpl.match(/class="bodyc"/g).length, 3); // the body and its two arms, by their order
-});
-test("a role works, waits or rests", () => {
-  const jobs = [{ role: "dev" }, { role: "qa", halted: true }];
-  assert.equal(crPose({ on: true, jobs }, "dev"), "work");
-  assert.equal(crPose({ on: true, jobs }, "qa"), "wait");
-  assert.equal(crPose({ on: true, wait: { why: "five" }, jobs }, "qa"), "rest");
-  assert.equal(crPose({ on: false, jobs }, "dev"), "rest");
 });
 test("the diary goes by day, newest first, and says who goes on talking", () => {
   const days = crDays([{ t: at(1, 9), role: "pm" }, { t: at(1, 10), role: "dev" }, { t: at(2, 8), role: "dev" }, { t: at(2, 9), role: "dev" }, { t: at(2, 10), role: "you" }]);

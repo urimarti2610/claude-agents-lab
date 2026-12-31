@@ -42,6 +42,19 @@ async function saveDeptReview() {
   try { await api("/api/dept-review", { mode }); state.deptReview = mode; if (current) renderDelivery(); renderPages(); }
   catch (e) { toast(e.message, 6000, "error"); }
 }
+// Each choice says what it is on this computer.
+const TEAMS_PC = { low: "preferences.teams_pc_low", normal: "preferences.teams_pc_normal", high: "preferences.teams_pc_high" };
+function fillTeamsPc() {
+  const sel = $("#pTeamsPc");
+  for (const o of sel.options) { const s = state.teamsPcAt[o.value]; o.textContent = L(TEAMS_PC[o.value], { n: s.claudes, c: s.cpus, g: Math.round(s.memory / 2 ** 30) }); }
+  sel.value = state.teamsPc;
+}
+async function saveTeamsPc() {
+  const level = $("#pTeamsPc").value;
+  if (level === state.teamsPc) return;
+  try { await api("/api/teams-pc", { level }); state.teamsPc = level; }
+  catch (e) { toast(e.message, 6000, "error"); }
+}
 // Empty: back to whatever the team's document says.
 async function saveRole(role) {
   const sel = $("#roleSel"); sel.disabled = true;
