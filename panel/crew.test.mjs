@@ -3,7 +3,7 @@ import "./server/testing/home.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 
-const { apply, backlog, budget, endSprint, forbidden, newCrew, next, prStep, readReply, roleOf, runDone, settingsOf, sprintOf } = await import("./crew.mjs");
+const { addBugs, allTested, apply, backlog, budget, endSprint, forbidden, newCrew, next, prStep, readReply, roleOf, runDone, settingsOf, sprintOf, suiteOf, suiteSaid, untested } = await import("./crew.mjs");
 const { markdownPage, report } = await import("./crew-report.mjs");
 const NOW = Date.parse("2026-12-29T12:00:00Z"), H = 3_600_000, DAY = 24 * H;
 const usage = (five, week, { fiveIn = 2 * H, weekIn = DAY } = {}) => ({ available: true, fiveHour: { pct: five, resetsAt: new Date(NOW + fiveIn).toISOString() }, sevenDay: { pct: week, resetsAt: new Date(NOW + weekIn).toISOString() } });
@@ -11,7 +11,7 @@ const MAX = { weekMax: 80, fiveMax: 80 };
 const kinds = (c) => next(c).map((x) => (x.story ? `${x.kind}:${x.story}` : x.kind || Object.keys(x)[0]));
 const ctx = { repos: [], now: NOW };
 function crew(more) {
-  const c = newCrew("web", { goal: "g", deploy: true, ...more }); c.runs.push({ n: 1, started: NOW, cost: 0 });
+  const c = newCrew("web", { goal: "g", deploy: true, fast: false, ...more }); c.runs.push({ n: 1, started: NOW, cost: 0 });
   apply(c, { kind: "define" }, { product: "P", stories: [{ ref: "a", title: "A" }, { ref: "b", title: "B", after: ["a"] }, { title: "C" }, { title: "D" }] }, ctx);
   return c;
 }
@@ -173,4 +173,85 @@ test("settings stay within what they can be", () => {
   assert.deepEqual([s.devs, s.weekMax, s.fiveMax, s.merge, s.goal], [4, 100, 80, true, ""]);
   // Both limits go up to 100 % of the plan, and no further.
   for (const k of ["weekMax", "fiveMax"]) assert.deepEqual([99, 100, 101, 140].map((v) => settingsOf({ [k]: v })[k]), [99, 100, 100, 100], k);
+});
+
+// ---- the team that goes fast ----
+const quick = (ids, more) => planned(ids, { fast: true, deploy: false, devs: 3, ...more });
+const comesIn = (c, id) => Object.assign(c.stories.find((s) => s.id === id), { state: "done", untested: true, mergedAt: NOW });
+
+test("fast: a PR goes in without waiting for QA, still with its checks green and no conflicts", () => {
+  const go = (s, v) => prStep(s, pr(v), { merge: true, base: "main", now: NOW, qa: false, fast: true });
+  assert.deepEqual(go(at("checks")), { to: "merge" });
+  assert.deepEqual(go(at("merge", { qaSha: "" }), { statusCheckRollup: [] }), { merge: true });
+  assert.deepEqual(go(at("qa", { qaSha: "" })), { merge: true }, "one that was waiting for QA when it was switched on");
+  assert.ok(go(at("merge"), { mergeable: "CONFLICTING" }).fix);
+  assert.ok(go(at("merge"), { statusCheckRollup: [{ conclusion: "FAILURE", name: "t" }] }).fix);
+});
+
+test("fast: testing takes no developer's place, goes all together, and one at a time", () => {
+  const c = quick(["H1", "H3", "H4"]);
+  assert.deepEqual(kinds(c), ["dev:H1", "dev:H3", "dev:H4"]);
+  comesIn(c, "H1"); comesIn(c, "H3");
+  assert.deepEqual(kinds(c), ["test", "dev:H4", "pull"].slice(0, 2));
+  c.jobs.push({ kind: "test", story: "", tests: ["H1", "H3"] });
+  assert.deepEqual(kinds(c), ["dev:H4"]);
+});
+
+test("fast: a free developer takes the next story that can start, within a limit", () => {
+  const c = quick(["H1"]);
+  c.stories[0].state = "dev"; c.jobs.push({ kind: "dev", story: "H1" });
+  assert.deepEqual(next(c), [{ pull: "H3" }, { pull: "H4" }], "H2 waits for H1");
+  for (let i = 0; i < 9; i++) c.stories.push({ id: "X" + i, state: "done", sprint: 1, after: [] });
+  assert.deepEqual(next(c), [], "the sprint has an end");
+  assert.deepEqual(next({ ...quick(["H1"]), fast: false, stories: c.stories, jobs: c.jobs }), []);
+});
+
+test("fast: what fails is a new story of the open sprint, first of all, and what waited for it has a verdict", () => {
+  const c = quick(["H1", "H3"]), job = { kind: "test", story: "", tests: ["H1", "H3"] };
+  comesIn(c, "H1"); comesIn(c, "H3");
+  assert.throws(() => apply(c, job, { results: [{ story: "H1", ok: true }] }, ctx), /no verdict/, "one is missing");
+  assert.throws(() => apply(c, job, { results: [{ story: "H1", ok: true }, { story: "H3", ok: false }] }, ctx), /no verdict/, "it fails, and doesn't say what");
+  apply(c, job, { results: [{ story: "H1", ok: true, summary: "played" }, { story: "H3", ok: false }], bugs: [{ title: "It crashes", after: ["H4"] }] }, ctx);
+  const bug = c.stories[0];
+  assert.deepEqual([bug.title, bug.state, bug.sprint, bug.bug, bug.after], ["It crashes", "todo", 1, true, []]);
+  assert.deepEqual([untested(c).length, c.stories.find((s) => s.id === "H1").tested], [0, "played"]);
+  assert.equal(kinds(c)[0], "dev:" + bug.id);
+  endSprint(c, NOW);
+  assert.equal(addBugs(c, [{ title: "Later" }], ctx)[0].state, "backlog", "no sprint open: the next one takes it");
+});
+
+test("fast: the next sprint doesn't wait for the tests; production and the end of the run do", () => {
+  const done = (more) => { const c = quick(["H1"], more); for (const s of c.stories) s.state = "done"; c.looked = true; c.due = { "": ["H1"] }; return c; };
+  assert.deepEqual(kinds(done()), ["end"]);
+  assert.deepEqual(kinds(done({ deploy: true })), []);
+  assert.deepEqual(kinds(done({ until: "sprints", sprintsMax: 1 })), []);
+  const c = done({ deploy: true }); c.due = { "": [] };
+  assert.equal(allTested(c), true); assert.deepEqual(kinds(c), ["release"]);
+  c.suite = { "": { ok: false } }; assert.deepEqual(kinds(c), ["end"], "nothing broken is deployed");
+  const over = done(); endSprint(over, NOW); over.looked = true;
+  assert.deepEqual(kinds(over), [], "nothing left to do, but something still to test");
+  over.due = {}; assert.deepEqual(kinds(over), ["empty"]);
+});
+
+test("the whole suite: the person's word, or a script or a usual runner that the EM says", () => {
+  assert.equal(suiteOf({ tests: " tests/all.sh \n" }), "tests/all.sh");
+  assert.equal(suiteOf({ tests: "api: pnpm test\nweb: make test" }, "web"), "make test"); assert.equal(suiteOf({ tests: "api: pnpm test" }, "web"), ""); assert.equal(suiteOf({}), "");
+  for (const yes of ["tests/all.sh", "./run.sh", "pnpm test", "make test"]) assert.equal(suiteSaid(yes), yes);
+  for (const no of ["rm -rf x", "../x.sh", "a/../../x.sh", "/bin/x.sh", "curl x", "pnpm test; rm x", "bash -c x", "", null, 3]) assert.equal(suiteSaid(no), "", String(no));
+  assert.equal(suiteSaid("api: pnpm test\nweb: rm x\nother", ["api", "web"]), "api: pnpm test");
+  const c = crew({ fast: true }); apply(c, { kind: "plan" }, { stories: ["H1"], tests: "tests/all.sh" }, ctx); assert.equal(c.tests, "tests/all.sh");
+  const mine = crew({ fast: true, tests: "make t" }); apply(mine, { kind: "plan" }, { stories: ["H1"], tests: "tests/all.sh" }, ctx); assert.equal(mine.tests, "make t");
+});
+
+test("the team doesn't launch the whole suite; a part of it, or looking at it, yes", () => {
+  const no = (x, suite = "tests/all.sh") => forbidden(x, "main", suite);
+  for (const x of ["tests/all.sh", "./tests/all.sh > log 2>&1 &", "cd a && JOBS=2 bash tests/all.sh", "(nohup timeout 900 tests/all.sh &>log) &", "tests/all.sh 2>&1 | tail -5", "if ! tests/all.sh; then echo x; fi"]) assert.ok(no(x), x);
+  for (const x of ["cat tests/all.sh", "git diff tests/all.sh", "godot -s tests/bag.gd", "bash -n tests/all.sh", "echo tests/all.sh"]) assert.equal(no(x), "", x);
+  assert.ok(no("pnpm test", "pnpm test")); assert.equal(no("pnpm test a.test.mjs", "pnpm test"), "");
+  assert.equal(forbidden("tests/all.sh"), "", "with nobody else to run it, it may");
+});
+
+test("a team from before goes on as it was; a new one goes fast", () => {
+  assert.equal(newCrew("x", {}).fast, true);
+  assert.equal(settingsOf({}, { ...newCrew("x", {}), fast: undefined }).fast, false);
 });

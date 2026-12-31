@@ -55,12 +55,14 @@ export function wrapFor(have, cpus, cmd, args, unit = "") {
   if (have?.scope) [cmd, args] = ["systemd-run", [...scope(unit), cmd, ...args]];
   return [cmd, args];
 }
-export const teamWrap = (cmd, args) => wrapFor(can, shareOf(pcLevel()).cpus, cmd, args);
+// `name`: for something long, so that a panel that starts again can end it (endLeftovers).
+export const teamWrap = (cmd, args, name = "") => wrapFor(can, shareOf(pcLevel()).cpus, cmd, args, name && can?.scope ? unitName(name) : "");
 
 let n = 0;
+const unitName = (name = "") => `claudeteam-${process.pid}-${name && name + "-"}${Date.now().toString(36)}-${++n}`;
 /** Opens a team's Claude (the SDK's spawnClaudeCodeProcess). What it leaves running ends with it. */
 export function spawnTeamClaude({ command, args, cwd, env, signal }) {
-  const unit = can?.scope ? `claudeteam-${process.pid}-${Date.now().toString(36)}-${++n}` : "";
+  const unit = can?.scope ? unitName() : "";
   const [cmd, all] = wrapFor(can, shareOf(pcLevel()).cpus, command, args, unit);
   const child = spawn(cmd, all, { cwd, env, signal, stdio: ["pipe", "pipe", "ignore"], windowsHide: true });
   try { os.setPriority(child.pid, 10); } catch {} // it may have ended already

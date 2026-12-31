@@ -37,7 +37,7 @@
   .cr-story > p { grid-column: 2; font-size: 13px; color: var(--fg-muted); white-space: pre-line; overflow-wrap: anywhere; } .cr-story > .btn { grid-column: 3; } .cr-story > .cr-tag { text-align: right; }
   .cr-story.s-done > .oct { color: var(--done); } .cr-story.s-blocked > .oct { color: var(--danger); } .cr-story:is(.s-dev, .s-qa) > .oct { color: var(--success); }
   /* the open sprint as a board */
-  .cr-page .cr-board > h3 { font-size: 16px; } .cr-board h4 { margin: 0; font-weight: 600; display: flex; align-items: center; } .cr-goal { color: var(--fg-muted); margin-top: 4px; max-width: 75ch; overflow-wrap: anywhere; }
+  .cr-page .cr-board > h3 { font-size: 16px; } .cr-board h4 { margin: 0; font-weight: 600; display: flex; align-items: center; } .cr-suite { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin: 8px 0 12px; font-size: 13px; color: var(--fg-muted); } .cr-suite.bad { color: var(--danger); } .cr-goal { color: var(--fg-muted); margin-top: 4px; max-width: 75ch; overflow-wrap: anywhere; }
   .cr-prog { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; margin: 12px 0 16px; max-width: 560px; } .cr-prog .bar > i { background: var(--done); }
   .cr-stuck { border: 1px solid color-mix(in srgb, var(--danger) 40%, var(--border)); border-radius: 8px; background: var(--danger-subtle); padding: 12px 16px; margin-bottom: 16px; }
   .cr-stuck h4 { font-size: 14px; gap: 8px; } .cr-stuck h4 > .oct { color: var(--danger); } .cr-stuck li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; align-items: center; padding-top: 10px; } .cr-stuck li > div { display: grid; gap: 4px; justify-items: start; min-width: 0; }
@@ -57,7 +57,7 @@
   /* the questions before it starts */
   .cr-form { display: grid; gap: 28px; max-width: 720px; } .cr-form h2 { font-size: 18px; font-weight: 600; } .cr-form fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
   .cr-q { display: grid; gap: 8px; } .cr-q > label, .cr-q > legend { font-size: 15px; font-weight: 600; padding: 0; } .cr-q > legend { margin-bottom: 10px; } .cr-q > p { font-size: 13px; margin-top: 8px; }
-  .cr-q > div > label { font-weight: 500; } #crHowBox, #crSpaceBox { display: grid; gap: 6px; justify-items: start; margin: 12px 0 0 24px; }
+  .cr-q > div > label { font-weight: 500; } #crHowBox, #crTestsBox, #crSpaceBox { display: grid; gap: 6px; justify-items: start; margin: 12px 0 0 24px; }
   .cr-checks { display: grid; gap: 12px; } .cr-checks > label { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 8px; align-items: start; } .cr-checks input:is([type="checkbox"], [type="radio"]) { margin: 3px 0 0; }
   .cr-checks b { font-weight: 600; } .cr-checks small { display: block; font-size: 13px; color: var(--fg-muted); } .cr-checks .input { width: 64px; padding-block: 2px; } .cr-checks > .cr-devs { grid-template-columns: 64px minmax(0, 1fr); align-items: start; }
   .cr-nums { display: flex; flex-wrap: wrap; gap: 12px 28px; } .cr-nums label { display: grid; gap: 4px; font-weight: 500; } .cr-nums .input { width: 76px; }

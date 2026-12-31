@@ -2,17 +2,19 @@
 // when the plan's limits say so. What to do is decided in ../crew.mjs; this only does it. One look every few seconds.
 import path from "node:path";
 import { AGAIN, RESUME, promptFor } from "../crew-prompts.mjs";
-import { MAX_FAILS, apply, block, brief, budget, endSprint, inSprint, newCrew, next, prStep, readReply, roleOf, runDone, runOf, say, sendBack, settingsOf, sprintOf } from "../crew.mjs";
+import { MAX_FAILS, apply, block, brief, budget, endSprint, inSprint, newCrew, next, prStep, readReply, roleOf, runDone, runOf, say, sendBack, settingsOf, sprintOf, suiteOf, untested } from "../crew.mjs";
 import { report } from "../crew-report.mjs";
 import { archiveTask } from "./archive-task.mjs";
 import { mergeOrQueue, watchAutoMerge } from "./auto-merge.mjs";
 import { chats, save } from "./chats.mjs";
 import { DATA } from "./config.mjs";
 import { closeSprint, links, makeTickets, merged, openSprint, openTickets, started, ticketStates, writeDocs } from "./crew-atlassian.mjs";
+import { stopSuite, suiteDue, suiteLook } from "./crew-suite.mjs";
 import { broadcast } from "./events.mjs";
 import { gh, ghCache, ghJSON } from "./gh.mjs";
 import { git, gitRun } from "./git.mjs";
 import { projectRepo } from "./github.mjs";
+import { hooks } from "./hooks.mjs";
 import { L, langName, uiLang } from "./i18n.mjs";
 import { send } from "./messages.mjs";
 import { createChat } from "./new-chat.mjs";
@@ -28,9 +30,10 @@ import { clip, readJSON, short, writeJSON } from "./util.mjs";
 
 const FILE = path.join(DATA, "crews.json");
 const crews = readJSON(FILE, {}); // project -> crew
+const TOGETHER = 8; // stories QA tests in one go
 const LOOK_PR = 45_000, LONG = 3 * 3_600_000, MAX_ERRORS = 4;
 const REASON = { you_stopped: "crew.reason_you_stopped", fails: "crew.reason_fails", dry: "crew.reason_dry", blocked: "crew.reason_blocked", finished: "crew.reason_finished", sprints: "crew.reason_sprints" };
-const KIND = { define: "crew.kind_define", next: "crew.kind_next", plan: "crew.kind_plan", release: "crew.kind_release", dev: "crew.kind_dev", fix: "crew.kind_fix", qa: "crew.kind_qa" };
+const KIND = { define: "crew.kind_define", next: "crew.kind_next", plan: "crew.kind_plan", release: "crew.kind_release", dev: "crew.kind_dev", fix: "crew.kind_fix", qa: "crew.kind_qa", test: "crew.kind_test" };
 const END = new Set(["fails", "dry", "blocked", "finished", "sprints"]);
 const PR_WHY = { closed: "crew.pr_closed", base: "crew.pr_base", checks: "crew.pr_checks", review: "crew.pr_review", policy: "crew.pr_policy" };
 // Apart, so a test can say what the plan has left.
@@ -81,6 +84,7 @@ export async function pause(project, reason = "") {
   if (!c) throw new Error(L("common.unknown_project"));
   const by = !reason;
   Object.assign(c, { on: false, reason, wait: null });
+  stopSuite(project);
   await halt(c, false);
   // Ended, not only paused: its summary is made, here and in Confluence.
   if (END.has(reason) && !runOf(c).ended) { Object.assign(runOf(c), { ended: Date.now(), reason }); keep(); await writeDocs(c, { end: true }); }
@@ -151,12 +155,13 @@ async function branchFor(dir, s) {
   }
 }
 async function start(c, { kind, story: id }) {
-  const s = id && c.stories.find((x) => x.id === id), role = roleOf(c, kind), names = await reposOf(c.project), repo = s?.repo || "";
+  const s = id && c.stories.find((x) => x.id === id), role = roleOf(c, kind), names = await reposOf(c.project), waits = kind === "test" ? untested(c) : [], repo = (s || waits[0])?.repo || "";
   const { target } = projectTarget(c.project, repo), root = !target; // a workspace seen whole: product and planning
   const r = root ? null : await projectRepo(c.project, repo), base = r?.defaultBranch || "main";
-  const text = promptFor(kind, { c, s, base, repos: names, jira: ["define", "next"].includes(kind) ? await openTickets(c) : null, lang: langName(uiLang) });
+  const list = waits.filter((x) => x.repo === repo).slice(0, TOGETHER); // of one repo: its copy is of that one
+  const text = promptFor(kind, { c, s, list, base, repos: names, jira: ["define", "next"].includes(kind) ? await openTickets(c) : null, lang: langName(uiLang) });
   const cost0 = (chat) => { job.cost0 = chat?.costUsd || 0; };
-  const job = { kind, story: id || "", errors: 0, ...(["define", "next"].includes(kind) && { notes: c.notes.length }), ...(kind === "qa" && { sha: s.sha }) };
+  const job = { kind, story: id || "", errors: 0, ...(["define", "next"].includes(kind) && { notes: c.notes.length }), ...(kind === "qa" && { sha: s.sha }), ...(kind === "test" && { tests: list.map((x) => x.id) }) };
   const crew = { role, kind, story: id || "", alone: true, base };
   let chat = kind === "fix" ? chats.get(s.chat) : kind === "qa" ? chats.get(s.qaChat) : null;
   if (chat?.archived) chat = null;
@@ -246,7 +251,7 @@ async function review(c) {
       c.fails = 0;
       free(chat);
       changed(c, needs.length ? L("crew.needs_you", { p: c.project, x: needs.join(" · ") }) : "");
-      if (["define", "next", "release"].includes(j.kind)) await makeTickets(c, keep);
+      if (["define", "next", "release", "test"].includes(j.kind)) await makeTickets(c, keep);
       if (j.kind === "plan") await openSprint(c, sprintOf(c), inSprint(c, sprintOf(c)).map((s) => s.jira).filter(Boolean));
       if (j.kind === "define") await writeDocs(c);
       if (!j.story) await archiveTask(chat); // product and planning leave no conversation behind; a story's stay until it is in
@@ -260,7 +265,8 @@ async function review(c) {
 
 // ---- its PRs ----
 async function finish(c, s) {
-  Object.assign(s, { state: "done", note: "", hold: "", mergedAt: Date.now() });
+  Object.assign(s, { state: "done", note: "", hold: "", mergedAt: Date.now(), ...(c.fast && c.team.qa && !s.qaSha && { untested: true }) });
+  suiteDue(c, s);
   keep();
   await merged(c, s);
   say(c, c.team.em ? "em" : "dev", L("crew.merged", { t: s.title, n: s.pr.number }), Date.now());
@@ -269,7 +275,7 @@ async function finish(c, s) {
 }
 async function lookAtPrs(c) {
   for (const s of c.stories) {
-    if (!s.pr || !["checks", "merge", "blocked"].includes(s.state) || Date.now() - (s.looked || 0) < LOOK_PR || c.jobs.some((j) => j.story === s.id)) continue;
+    if (!s.pr || !["checks", "merge", "blocked", ...(c.fast ? ["qa"] : [])].includes(s.state) || Date.now() - (s.looked || 0) < LOOK_PR || c.jobs.some((j) => j.story === s.id)) continue;
     s.looked = Date.now();
     let r, v;
     try {
@@ -277,10 +283,10 @@ async function lookAtPrs(c) {
       v = await ghJSON(["pr", "view", String(s.pr.number), "-R", s.pr.repo, "--json", "state,isDraft,headRefOid,baseRefName,isCrossRepository,mergeable,reviewDecision,statusCheckRollup"]);
     } catch (e) { console.log("Equipo:", c.project, short(e.message, 200)); continue; } // no network: the next look
     s.sha = v.headRefOid;
-    const step = prStep(s, v, { merge: c.merge, base: r.defaultBranch, now: Date.now(), qa: c.team.qa });
+    const step = prStep(s, v, { merge: c.merge, base: r.defaultBranch, now: Date.now(), qa: c.team.qa && !c.fast, fast: c.fast });
     if (!step) continue;
     if (step.to === "done") { await finish(c, s); continue; }
-    if (step.to) Object.assign(s, { state: step.to, since: Date.now() });
+    if (step.to) Object.assign(s, { state: step.to, since: Date.now(), ...(step.to === "merge" && { looked: 0 }) });
     else if (step.fix) sendBack(c, s, step.fix, Date.now());
     else if (step.block) block(c, s, L(PR_WHY[step.block]), Date.now());
     else if (step.hold) { if (s.hold === step.hold) continue; s.hold = step.hold; changed(c, L(step.hold === "unchecked" ? "crew.unchecked" : "crew.ready_to_merge", { p: c.project, t: s.title })); continue; }
@@ -346,6 +352,8 @@ async function step(c) {
   if (!b.go || update.pending || update.restarting) return;
   if (c.fails >= MAX_FAILS) return pause(c.project, "fails");
   waiting.delete(c.project);
+  // Apart from everything: nobody waits for it.
+  void suiteLook(c, async (bugs) => { if (bugs === null) say(c, "qa", L("crew.suite_cant"), Date.now()); else if (bugs.length) { say(c, "qa", L("crew.suite_failed"), Date.now()); await makeTickets(c, keep); } changed(c); crewSoon(); });
   for (const [j, chat] of wake) if (c.on && (j.again || place(c))) { const again = j.again; j.again = false; tell(j, chat, again ? AGAIN : RESUME); }
   for (const what of next(c)) {
     if (!c.on) return;
@@ -353,6 +361,9 @@ async function step(c) {
       apply(c, { kind: "plan" }, { goal: "", stories: what.take }, { repos: [], now: Date.now() });
       await openSprint(c, sprintOf(c), inSprint(c, sprintOf(c)).map((s) => s.jira).filter(Boolean));
       changed(c);
+    } else if (what.pull) {
+      Object.assign(c.stories.find((x) => x.id === what.pull), { state: "todo", sprint: sprintOf(c).n, note: "" });
+      changed(c); crewSoon();
     } else if (what.end) {
       const s = endSprint(c, Date.now());
       say(c, "em", L("crew.sprint_over", { n: s.n, d: s.done, t: s.total }), Date.now());
@@ -375,6 +386,7 @@ async function step(c) {
   }
   sayPlace(c);
 }
+hooks.crewSuite = (chat) => { const c = chat.crew && crews[chat.project]; return c?.fast ? suiteOf(c, c.stories.find((s) => s.id === chat.crew.story)?.repo || "") : ""; };
 let looking = null;
 export function crewSweep() {
   return (looking ||= (async () => {

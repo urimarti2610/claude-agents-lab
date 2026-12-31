@@ -4,5 +4,6 @@ export const hooks = {
   retireStale: () => false, // runtime.mjs: close a session that started with another account or other skills
   refreshProjectTeam: () => {}, // teams.mjs: a project's linked document changed
   flowOfKey: () => null, // teams.mjs: the Jira workflow of a Jira project
+  crewSuite: () => "", // crew.mjs: the whole test suite of a team's task, when it is the panel that runs it
   crewTools: () => null, // crew-tools.mjs: { server, started }, the project's team for a chat that isn't part of it
 };

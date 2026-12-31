@@ -43,7 +43,7 @@ async function run(check) {
     await crewSweep(); await new Promise((r) => setTimeout(r, 30));
   }
 }
-const GOAL = { project: "web", goal: "Una web", devs: 1, deploy: true };
+const GOAL = { project: "web", goal: "Una web", devs: 1, deploy: true, fast: false };
 
 test("it needs a goal and a repo on GitHub", async () => {
   assert.equal((await post("/api/crew/play", { project: "local", goal: "x" })).status, 400);

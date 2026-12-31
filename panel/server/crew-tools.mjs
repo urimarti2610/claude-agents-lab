@@ -3,7 +3,7 @@
 // Starting it, and what it may do (merge, deploy, spend), stay with the person: there is no tool for that.
 import { createSdkMcpServer, tool } from "@anthropic-ai/claude-agent-sdk";
 import { z } from "zod";
-import { CREW_SERVER } from "../crew-prompts.mjs";
+import { CREW_SERVER, board } from "../crew-prompts.mjs";
 import { crewView, needDone, note, pause, retry } from "./crew.mjs";
 import { hooks } from "./hooks.mjs";
 import { L } from "./i18n.mjs";
@@ -25,6 +25,7 @@ export function crewStatus(c) {
     `It may merge: ${c.merge ? "yes" : "no"} · deploy: ${c.deploy ? "yes" : "no"} · ${c.devs} developers at once`,
     sprint ? `Sprint ${sprint.n}: ${sprint.goal}` : `No sprint open (${c.sprints.length} done)`,
     list("Stories of the sprint", mine.map(story)),
+    board({ suite: {}, due: {}, ...c }),
     list("Other work now", c.jobs.filter((j) => !j.story).map((j) => `${j.role.toUpperCase()}: ${j.kind}`)),
     list("Blocked, out of the sprint", c.stories.filter((s) => s.state === "blocked" && !mine.includes(s)).slice(0, 15).map(story)),
     list(`Backlog (${backlog.length})`, backlog.slice(0, 15).map((s) => `${s.id} · ${s.title}`)),

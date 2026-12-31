@@ -106,13 +106,31 @@ merge and deploy to production, what they manage (Jira, Confluence) and how much
 
 1. Product defines the product and the backlog; the EM plans a sprint; each developer works on a story in its own copy
    and opens its PR; QA tests it. Each is a normal task you can open and write to.
-2. The panel, not Claude, merges: only with GitHub's checks green, no conflicts, and QA's yes on that very commit. It never
-   goes past the repo's rules. A story rejected more than four times is blocked and the rest goes on.
+2. The panel, not Claude, merges: only with GitHub's checks green, no conflicts, and QA's yes on that very commit (unless
+   the team goes fast, below). It never goes past the repo's rules. A story rejected more than four times is blocked and the rest goes on.
 3. At the end of a sprint the EM deploys (if you allowed it) and checks that it works.
 4. In Jira the panel creates a ticket per story, moves it as the team's workflow says and, if none is running on the
    board, opens and closes the sprint. In Confluence it keeps a page with the product, the sprints and the decisions, and adds
    one per run. A page someone has edited is left alone. Both over REST, with the account in Preferences.
 5. When it ends, a summary: tickets, Confluence pages, PRs, overall state, and each critical decision with who made it and why.
+
+**Going fast.** On for a new team; a team from before turns it on in *Cambiar ajustes → Pruebas*. Testing holds nobody:
+
+- A story goes in as soon as its PR has no conflicts and GitHub's checks, if there are any, are green. The developer only runs the tests
+  of what it touched.
+- QA tests what is already in, all that has come in at once, and groups what goes together. It takes no developer's place.
+- The panel runs the project's whole test suite on a copy of the main branch (`~/.cache/claude-panel/suite`), one at a time in the
+  computer. If it fails twice on the same code it is a bug; if the second time it passes, it is noted as unstable. The command is the
+  one in the settings or, if empty, the one the EM finds. The team's own tasks can't launch it.
+- What fails is a new story, a bug, first in the open sprint. A free developer takes the next story of the backlog (up to 8 per
+  sprint), and the next sprint doesn't wait for the tests.
+- Every task gets the same short list of what is tested, what isn't and what is running, written by the panel.
+- Deploying, and the end of a run, do wait: nothing untested, or with the suite failing, is deployed. **If merging already
+  publishes to production, turn it off**: what is in has not been tested yet.
+
+<img src="screenshots/crew-fast-board.png" alt="The sprint of a team that goes fast: the suite's last result, a bug and a story not tested yet" width="700">
+
+<img src="screenshots/crew-fast-settings.png" alt="The team's settings: going fast and the whole test suite" width="600">
 
 **Plan limits.** Nothing new starts at your maximum for the 5 hours or the week; well past it, what is running is cut and
 goes on after the reset. The weekly maximum is spread over the days. If the limits can't be read (an API key), nothing starts.
@@ -162,7 +180,7 @@ account) is listed under "Necesita de ti". `gh pr merge`, forced pushes and push
 is a safety belt over their commands, not a sandbox. It works while the panel is running and the computer is awake.
 
 State is in `~/.local/share/claude-panel/crews.json`. Code: `crew.mjs` (what to do next), `crew-prompts.mjs`,
-`crew-report.mjs`, `server/crew.mjs`, `server/crew-tools.mjs` and `server/crew-atlassian.mjs`.
+`crew-report.mjs`, `server/crew.mjs`, `server/crew-suite.mjs`, `server/crew-tools.mjs` and `server/crew-atlassian.mjs`.
 
 ## From your phone
 
