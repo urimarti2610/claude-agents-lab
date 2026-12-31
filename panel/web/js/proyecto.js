@@ -30,28 +30,11 @@ function pjDraw(box, sig, make) {
   box.dataset.sig = sig;
   const row = box.querySelector(".pj-scroll"), left = row?.scrollLeft || 0, was = row?.querySelector("[aria-current]")?.dataset.k;
   const focus = box.contains(document.activeElement) ? document.activeElement.dataset.k : null;
-  pjPut(box, make());
+  box.replaceChildren(...make());
   const now = box.querySelector(".pj-scroll"), on = now?.querySelector("[aria-current]");
   if (now) now.scrollLeft = left;
   if (on && on.dataset.k !== was) { const at = on.closest(".pj-tabwrap") || on; now.scrollLeft = at.offsetLeft - now.offsetLeft - (now.clientWidth - at.offsetWidth) / 2; }
   if (focus) box.querySelector(`[data-k="${CSS.escape(focus)}"]`)?.focus({ preventScroll: true });
-}
-// Something that must never leave the page, not even to be put back (what moves in it would start again, and it would lose the
-// focus), brought up to date by its own code: what make() has to return for it is this. pjPut leaves it where it was.
-function pjStay(node) { if (!node.isConnected) return node; const s = el("i"); s.dataset.stay = ""; s.stays = node; return s; }
-function pjPut(box, made) {
-  const mark = made.map((n) => (n.dataset?.stay === "" ? n : n.querySelector?.("[data-stay]"))).find(Boolean), kept = mark?.stays;
-  if (!mark) return box.replaceChildren(...made);
-  const root = el("div"), way = (n, top) => { const up = []; for (; n && n !== top; n = n.parentNode) up.unshift(n); return up; }; root.append(...made);
-  const was = way(kept, box), now = way(mark, root);
-  if (!box.contains(kept) || was.length !== now.length) { mark.replaceWith(kept); return box.replaceChildren(...root.childNodes); }
-  // Down to it, each box around it stays too, with what the new one has beside.
-  was.forEach((old, i) => {
-    const all = [...now[i].parentNode.childNodes], at = all.indexOf(now[i]);
-    for (const x of [...old.parentNode.childNodes]) if (x !== old) x.remove();
-    old.before(...all.slice(0, at)); old.after(...all.slice(at + 1));
-    if (old !== kept) for (const { name, value } of now[i].attributes) old.setAttribute(name, value);
-  });
 }
 function pjButton(k, cls, label, fn, on) {
   const b = el("button", cls); b.type = "button"; b.dataset.k = k;

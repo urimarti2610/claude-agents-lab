@@ -19,9 +19,8 @@ test("the order box is out of everything that is drawn again: what you write sta
   for (const id of ["crWho", "crWait", "crNow", "crDiary", "crFold"]) assert.ok(html.includes(`<div id="${id}"></div>`), id);
   assert.doesNotMatch(paint, /crTell"/);
 });
-test("there is no room in the tab, nor a switch for it", () => {
-  for (const f of ["js/crew.js", "js/crew-intro.js", "js/crew-board.js"]) assert.doesNotMatch(web(f).replace(/\/\/ .*$/gm, ""), /\bof[A-Z]\w*|\bOF_|crOffice/, f);
-  for (const f of ["js/crew.js", "js/crew-office.js"]) assert.doesNotMatch(web(f), /panelCrewView|ofView|ofSwitch/, f);
+test("there is no room in the tab nor on the start page", () => {
+  for (const f of ["js/crew.js", "js/crew-intro.js", "js/crew-board.js", "js/landing.js"]) assert.doesNotMatch(web(f).replace(/\/\/ .*$/gm, ""), /\bof[A-Z]\w*|\bOF_|crOffice/, f);
 });
 
 // The blocks in a small page, to put them in one column and in two.
@@ -59,9 +58,9 @@ test("changing the columns never takes the order box out of the page, and the fo
 // Who does what.
 const crew = (x) => ({ on: true, wait: null, devs: 2, team: { pm: true, em: true, qa: true }, jobs: [], stories: [{ id: "H1", title: "Pay" }], ...x });
 const job = (role, chat, x) => ({ role, kind: role === "qa" ? "qa" : "dev", story: "H1", chat, halted: false, ...x });
-const went = [], strip = new Function("L", "el", "CR_KIND", "CR_ROLE", "crFace", "crPose", "pjButton", "goPage", who + "return { crRoles, crWho };")(
+const went = [], strip = new Function("L", "el", "CR_KIND", "CR_ROLE", "crFace", "pjButton", "goPage", who + "return { crRoles, crWho };")(
   (k, v) => k.replace("crew.", "") + (v ? ":" + Object.values(v).join("/") : ""), (tag, cls, text) => new Node(tag, cls, text), { dev: "crew.k_dev", qa: "crew.k_qa" }, { pm: "crew.pm", em: "crew.em", dev: "crew.dev", qa: "crew.qa" },
-  (role) => new Node("svg", role), () => "work", (k, cls, label, fn) => { const b = new Node("button", cls); b.dataset.k = k; b.append(...label); b.onclick = fn; return b; }, (page, { chat }) => went.push([page, chat]));
+  (role) => new Node("svg", role), (k, cls, label, fn) => { const b = new Node("button", cls); b.dataset.k = k; b.append(...label); b.onclick = fn; return b; }, (page, { chat }) => went.push([page, chat]));
 const does = (c) => Object.fromEntries(strip.crRoles(c).map((r) => [r.role, [r.jobs.map((j) => j.chat + (j.halted ? " (half)" : "")), r.more]]));
 const said = (c) => strip.crWho(c).children.map((li) => li.children[1].children.map((x) => x.textContent));
 

@@ -39,7 +39,7 @@ export function crewView(project) {
   const c = crews[project];
   if (!c) return null;
   const { jobs, notes, looked, n, dry, fails, decisions, pages, model, ...rest } = c;
-  return { ...rest, pending: brief(c).pending, decided: decisions.slice(-5).map(({ role, what, why }) => ({ role, what, why })), notes: notes.length, jobs: jobs.map((j) => ({ kind: j.kind, role: roleOf(c, j.kind), story: j.story || "", chat: j.chat, at: j.at, halted: !!j.halted })), stories: c.stories.map(({ fix, how, qaSha, sha, brought, since, summary, tested, known: k, mergeFails, looked: l, ...s }) => s) };
+  return { ...rest, decided: decisions.slice(-5).map(({ role, what, why }) => ({ role, what, why })), notes: notes.length, jobs: jobs.map((j) => ({ kind: j.kind, role: roleOf(c, j.kind), story: j.story || "", chat: j.chat, at: j.at, halted: !!j.halted })), stories: c.stories.map(({ fix, how, qaSha, sha, brought, since, summary, tested, known: k, mergeFails, looked: l, ...s }) => s) };
 }
 // Every team in short, for the start page.
 export const crewBriefs = () => Object.fromEntries(Object.values(crews).map((c) => [c.project, brief(c)]));
