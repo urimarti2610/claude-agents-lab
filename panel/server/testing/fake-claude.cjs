@@ -2,6 +2,7 @@
 // A stand-in for Claude Code: speaks enough of its stream-json protocol for the SDK, and does what the message says.
 //   "permission": asks to run a command and reports the answer    "question": asks the person
 //   "slow": works until it is interrupted                          "crash": dies
+//   "stuck": works, and goes on after being interrupted
 // FAKE_CLAUDE_ACTS (the demo): a JSON file with what to do for other messages, { "<message>": { act, say, questions } }.
 // A key that ends in * is for every message that starts that way.
 // `claude update` (the panel runs it before opening Claude): nothing new.
@@ -29,6 +30,7 @@ async function turn() {
   if (text === "permission") { const r = await ask("Bash", { command: "rm -rf build" }); say(`answer: ${JSON.stringify(r)}`); end(); }
   else if (text === "question") { const r = await ask("AskUserQuestion", { questions: plan.questions || [{ question: "Which?", options: [] }] }); say(`answer: ${JSON.stringify(r.updatedInput.answers)}`); end(); }
   else if (text === "slow") { if (!plan.say) say("working"); await new Promise((r) => (interrupt = r)); end({ subtype: "error_during_execution", is_error: true }); }
+  else if (text === "stuck") { say("working"); await new Promise(() => {}); }
   else if (text === "said") end();
   else { say("echo: " + text); end(); }
   busy = false; interrupt = null;

@@ -120,7 +120,7 @@ merge and deploy to production, what they manage (Jira, Confluence) and how much
   of what it touched.
 - QA tests what is already in, all that has come in at once, and groups what goes together. It takes no developer's place.
 - The panel runs the project's whole test suite on a copy of the main branch (`~/.cache/claude-panel/suite`), one at a time in the
-  computer. If it fails twice on the same code it is a bug; if the second time it passes, it is noted as unstable. The command is the
+  computer and with half of the teams' cores, so the others go on. If it fails twice on the same code it is a bug; if the second time it passes, it is noted as unstable. The command is the
   one in the settings or, if empty, the one the EM finds. The team's own tasks can't launch it.
 - What fails is a new story, a bug, first in the open sprint. A free developer takes the next story of the backlog (up to 8 per
   sprint), and the next sprint doesn't wait for the tests.

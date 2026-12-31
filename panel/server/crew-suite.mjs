@@ -24,6 +24,7 @@ export function suiteDue(c, s) {
   const due = (c.due ||= {});
   due[s.repo] = [...new Set([...(due[s.repo] || []), s.id])];
 }
+export const suiteRuns = () => !!now;
 export function stopSuite(project) { if (now?.project === project) now.stop.abort(); }
 
 // A copy of its own, kept from one time to the next: what git ignores (dependencies, caches) is already there.

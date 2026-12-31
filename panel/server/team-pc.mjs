@@ -25,7 +25,8 @@ export function shareOf(level, cores = CORES, memory = os.totalmem()) {
 export const pc = {
   share: () => shareOf(pcLevel()),
   // Little left, whoever uses it: nothing new starts. On a Mac freemem() leaves out what can be freed, so it says nothing there.
-  tight: () => (LINUX && os.freemem() < os.totalmem() * 0.1) || os.loadavg()[0] > CORES * 2,
+  // `suite`: a whole test suite is running apart (crew-suite.mjs). The load is mostly its own, and nobody waits for it.
+  tight: (suite = false) => (LINUX && os.freemem() < os.totalmem() * 0.1) || (!suite && os.loadavg()[0] > CORES * 2),
 };
 
 // ---- the ceiling ----
@@ -56,7 +57,9 @@ export function wrapFor(have, cpus, cmd, args, unit = "") {
   return [cmd, args];
 }
 // `name`: for something long, so that a panel that starts again can end it (endLeftovers).
-export const teamWrap = (cmd, args, name = "") => wrapFor(can, shareOf(pcLevel()).cpus, cmd, args, name && can?.scope ? unitName(name) : "");
+// It gets half of the teams' cores: the other half is for those who are working meanwhile.
+export const longCpus = (cpus) => Math.max(1, Math.floor(cpus / 2));
+export const teamWrap = (cmd, args, name = "") => wrapFor(can, name ? longCpus(shareOf(pcLevel()).cpus) : shareOf(pcLevel()).cpus, cmd, args, name && can?.scope ? unitName(name) : "");
 
 let n = 0;
 const unitName = (name = "") => `claudeteam-${process.pid}-${name && name + "-"}${Date.now().toString(36)}-${++n}`;

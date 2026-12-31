@@ -9,7 +9,7 @@ import { mergeOrQueue, watchAutoMerge } from "./auto-merge.mjs";
 import { chats, save } from "./chats.mjs";
 import { DATA } from "./config.mjs";
 import { closeSprint, links, makeTickets, merged, openSprint, openTickets, started, ticketStates, writeDocs } from "./crew-atlassian.mjs";
-import { stopSuite, suiteDue, suiteLook } from "./crew-suite.mjs";
+import { stopSuite, suiteDue, suiteLook, suiteRuns } from "./crew-suite.mjs";
 import { broadcast } from "./events.mjs";
 import { gh, ghCache, ghJSON } from "./gh.mjs";
 import { git, gitRun } from "./git.mjs";
@@ -21,7 +21,7 @@ import { createChat } from "./new-chat.mjs";
 import { newTask } from "./new-task.mjs";
 import { modelOf } from "./options.mjs";
 import { projectTarget, projectsNow } from "./projects.mjs";
-import { letGo } from "./runtime.mjs";
+import { cutOff, letGo } from "./runtime.mjs";
 import { stopTask } from "./stop-task.mjs";
 import { pc } from "./team-pc.mjs";
 import { planUsage } from "./usage-plan.mjs";
@@ -137,7 +137,8 @@ async function halt(c, stay) {
     if (chat.status === "idle") { if (!stay) free(chat); continue; }
     j.halted = true;
     await stopTask(chat).catch(() => {});
-    if (stay) letGo(chat); else free(chat);
+    if (!stay) alone(chat, false);
+    await cutOff(chat);
   }
 }
 function tell(j, chat, text) {
@@ -316,7 +317,7 @@ const atWork = (c) => (c.on ? c.jobs.filter((j) => !j.halted).length : 0);
 function place(c) {
   const on = Object.values(crews).filter((x) => x.on), all = on.reduce((n, x) => n + atWork(x), 0), { claudes } = pc.share();
   const others = on.some((x) => x !== c && waiting.has(x.project));
-  if (all >= claudes || (others && atWork(c) >= Math.ceil(claudes / on.length)) || (all && pc.tight())) { waiting.add(c.project); return false; }
+  if (all >= claudes || (others && atWork(c) >= Math.ceil(claudes / on.length)) || (all && pc.tight(suiteRuns()))) { waiting.add(c.project); return false; }
   lastStart.set(c.project, Date.now());
   return true;
 }
