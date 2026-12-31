@@ -2868,6 +2868,22 @@
     "rep_who": "{q}, por {w}",
     "rep_decided": "Lo decidió {q}",
     "hours_min": "{h} h {m} min",
-    "only_min": "{m} min"
+    "only_min": "{m} min",
+    "k_web": "Hace en tu Chrome lo que te pedían",
+    "chrome": "¿Qué puede hacer en tu Chrome?",
+    "chrome_off": "Nada",
+    "chrome_off_help": "Lo que haya que mirar o hacer en una web te lo pide a ti.",
+    "chrome_look": "Solo comprobar",
+    "chrome_look_help": "Abre páginas, las lee y hace capturas. No puede hacer clic ni escribir.",
+    "chrome_create": "Crear y cambiar",
+    "chrome_create_help": "También rellena formularios, crea cosas y guarda ajustes. Tiene orden de no publicar, no borrar y no tocar producción.",
+    "chrome_all": "Casi todo",
+    "chrome_all_help": "También publica y cambia la configuración de producción: DNS, dominios, webhooks… Despliega solo si lo has marcado arriba.",
+    "chrome_never": "Usa las sesiones que tengas abiertas, con la extensión Claude in Chrome. En ningún nivel debe pagar, escribir contraseñas, crear cuentas o claves, aceptar contratos, escribir a personas ni borrar datos: eso te lo sigue pidiendo.",
+    "chrome_first": "El equipo lo intenta antes en tu Chrome.",
+    "chrome_on_play": "El equipo lo intentará en tu Chrome cuando le des a Play.",
+    "chrome_left": "No ha podido hacerlo en Chrome: {x}",
+    "chrome_again": "Que lo reintente",
+    "chrome_offer": "Dejar que el equipo lo haga en tu Chrome"
   }
 }

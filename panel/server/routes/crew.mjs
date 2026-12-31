@@ -1,7 +1,7 @@
 // The team that runs a project by itself: play, pause, tell it something.
 import "../crew-tools.mjs"; // the project's other chats get them through hooks.mjs
 import { spaces } from "../crew-atlassian.mjs";
-import { change, crewReport, crewRoom, crewView, needDone, note, pause, play, retry } from "../crew.mjs";
+import { change, crewReport, crewRoom, crewView, needAgain, needDone, note, pause, play, retry } from "../crew.mjs";
 import { sendJSON } from "../http.mjs";
 import { short } from "../util.mjs";
 
@@ -29,6 +29,6 @@ export const post = {
   "/api/crew/pause": act((p) => pause(p)),
   "/api/crew/save": act(change),
   "/api/crew/note": act((p, b) => note(p, String(b.text || ""))),
-  "/api/crew/need": act((p, b) => needDone(p, String(b.id || ""))),
+  "/api/crew/need": act((p, b) => (b.again === true ? needAgain : needDone)(p, String(b.id || ""))),
   "/api/crew/retry": act((p, b) => retry(p, String(b.story || ""))),
 };

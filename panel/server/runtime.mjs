@@ -6,6 +6,7 @@ import { isAgentEvent } from "../background.mjs";
 import { deliveryBriefing } from "../delivery.mjs";
 import { GUIDE_SKILL, guideBriefing } from "../guide.mjs";
 import { forbidden } from "../crew.mjs";
+import { chromeNo } from "../crew-chrome.mjs";
 import { CREW_LOOK, CREW_SERVER, crewBriefing, crewNote } from "../crew-prompts.mjs";
 import { cutTurn, readUuids } from "../queue.mjs";
 import { quickBriefing } from "../quick.mjs";
@@ -13,7 +14,7 @@ import { freshClaude } from "./claude-update.mjs";
 import { agentEnd, agentOf, agentStep, runningNow, settleChat } from "./agents.mjs";
 import { toolPrefs, usageCache } from "./caches.mjs";
 import { chats, chromeOn, runtime, save, setEntry, summary, touch } from "./chats.mjs";
-import { EVIDENCE, IDLE_CLOSE_MS, UPLOADS, panelConfig } from "./config.mjs";
+import { EVIDENCE, IDLE_CLOSE_MS, PORT, UPLOADS, panelConfig } from "./config.mjs";
 import { handOver, notePrCall, notePrResults, planQa } from "./delivery-flow.mjs";
 import { maybeReview } from "./dept-review.mjs";
 import { broadcast } from "./events.mjs";
@@ -176,7 +177,7 @@ export function startRuntime(chat) {
 
   const shared = sharedDoc(chat.project) ? projectContext.briefing(chat.project, briefSkip(chat.project)) : "";
   const team = chat.crew ? null : hooks.crewTools(chat);
-  const brief = [repoBriefing(chat), qualityBriefing(chat), langBriefing(chat), deliveryBriefing(chat.delivery), quickBriefing(chat), crewBriefing(chat, hooks.crewSuite(chat)), team?.started && crewNote(), guideOn(chat.project) && guideBriefing(), shared].filter(Boolean).join("\n\n");
+  const brief = [repoBriefing(chat), qualityBriefing(chat), langBriefing(chat), deliveryBriefing(chat.delivery), quickBriefing(chat), crewBriefing(chat, hooks.crewSuite(chat), hooks.crewChrome(chat)), team?.started && crewNote(), guideOn(chat.project) && guideBriefing(), shared].filter(Boolean).join("\n\n");
   // The team that works by itself keeps to its part of the computer (team-pc.mjs).
   const tmp = chat.crew && teamTmp(chat), skip = chat.crew ? mcpToSkip(chat.cwd, folderOf(chat)) : [];
   const env = { ...(panelConfig.suggestNearLimit === true && { CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION: "true" }), ...(tmp && { TMPDIR: tmp }) };
@@ -195,6 +196,10 @@ export function startRuntime(chat) {
       Stop: [{ timeout: 3600, hooks: [(input, _id, { signal }) => qualityStop(chat, input, signal)] }],
       ...(chat.crew && { PreToolUse: [{ matcher: "Bash", hooks: [async (input) => {
         const why = chat.crew.alone && forbidden(input?.tool_input?.command, chat.crew.base, hooks.crewSuite(chat));
+        return why ? { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: why } } : {};
+      }] }, { matcher: "mcp__claude-in-chrome__.*", hooks: [async (input) => {
+        // The level as it is now, so lowering it counts at once. What it allows still goes through the task's mode.
+        const why = chat.crew.alone && chromeNo(hooks.crewChrome(chat), input?.tool_name, input?.tool_input, PORT);
         return why ? { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: why } } : {};
       }] }] }),
     },

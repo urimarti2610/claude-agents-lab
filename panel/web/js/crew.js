@@ -3,7 +3,7 @@ let crNow = { project: "", crew: null, read: false, error: "", where: {}, view: 
 const crOpen = new Set(); // the folded parts you opened
 const CR_WHY = { you_stopped: "crew.r_you_stopped", fails: "crew.r_fails", dry: "crew.r_dry", blocked: "crew.r_blocked", finished: "crew.r_finished", sprints: "crew.r_sprints" };
 const CR_WAIT = { five: "crew.wait_five", week: "crew.wait_week", pace: "crew.wait_pace", unknown: "crew.wait_unknown", pc: "crew.wait_pc" };
-const CR_KIND = { define: "crew.k_define", next: "crew.k_next", plan: "crew.k_plan", release: "crew.k_release", dev: "crew.k_dev", fix: "crew.k_fix", qa: "crew.k_qa", test: "crew.k_test" };
+const CR_KIND = { define: "crew.k_define", next: "crew.k_next", plan: "crew.k_plan", release: "crew.k_release", dev: "crew.k_dev", fix: "crew.k_fix", qa: "crew.k_qa", test: "crew.k_test", web: "crew.k_web" };
 const CR_ROLE = { pm: "crew.pm", em: "crew.em", dev: "crew.dev", qa: "crew.qa", you: "crew.you" };
 const CR_ROLE_ICON = { pm: "light-bulb", em: "project", dev: "code", qa: "checklist", you: "person" };
 const CR_STATE = { todo: ["crew.s_todo", "circle"], dev: ["crew.s_dev", "sync"], checks: ["crew.s_checks", "clock"], qa: ["crew.s_qa", "checklist"], merge: ["crew.s_merge", "git-merge"], done: ["crew.s_done", "check-circle-fill"], blocked: ["crew.s_blocked", "alert"], backlog: ["crew.s_backlog", "circle"] };
@@ -48,7 +48,7 @@ function crFill(c) {
   $("#crGoal").value = c?.goal || ""; $("#crContext").value = c?.context || ""; $("#crHow").value = c?.deployHow || "";
   on("#crPm", c?.team.pm ?? true); on("#crEm", c?.team.em ?? true); on("#crQa", c?.team.qa ?? true);
   on("#crMerge", c?.merge ?? true); on("#crDeploy", c?.deploy ?? false); on("#crFast", c ? !!c.fast : true); $("#crTests").value = c?.tests || "";
-  $(`#crForm [name="crUntil"][value="${c?.until || "goal"}"]`).checked = true; $("#crSprints").value = c?.sprintsMax ?? 1;
+  $(`#crForm [name="crUntil"][value="${c?.until || "goal"}"]`).checked = true; $("#crSprints").value = c?.sprintsMax ?? 1; $(`#crForm [name="crChrome"][value="${c?.chrome || "off"}"]`).checked = true;
   $("#crDevs").value = c?.devs ?? 2; $("#crWeek").value = c?.weekMax ?? 80; $("#crFive").value = c?.fiveMax ?? 80;
   on("#crJira", !!jira && (c?.jira ?? true)); $("#crJira").disabled = !jira; $("#crJiraHelp").textContent = jira ? L("crew.jira_help", { k: jira }) : L("crew.jira_none");
   on("#crDocs", !!confluence && (c?.docs ?? true)); $("#crDocs").disabled = !confluence; $("#crDocsHelp").textContent = L(confluence ? "crew.docs_help" : "crew.docs_none");
@@ -61,7 +61,7 @@ async function crSpaces(now) {
   box.value = now;
 }
 const crForm = () => ({ goal: $("#crGoal").value.trim(), context: $("#crContext").value.trim(), deployHow: $("#crHow").value.trim(), team: { pm: $("#crPm").checked, em: $("#crEm").checked, qa: $("#crQa").checked }, devs: $("#crDevs").value,
-  until: $('#crForm [name="crUntil"]:checked').value, sprintsMax: $("#crSprints").value, merge: $("#crMerge").checked, deploy: $("#crDeploy").checked, fast: $("#crFast").checked, tests: $("#crTests").value.trim(),
+  until: $('#crForm [name="crUntil"]:checked').value, sprintsMax: $("#crSprints").value, merge: $("#crMerge").checked, deploy: $("#crDeploy").checked, fast: $("#crFast").checked, chrome: $('#crForm [name="crChrome"]:checked').value, tests: $("#crTests").value.trim(),
   ...(!$("#crJira").disabled && { jira: $("#crJira").checked }), ...(!$("#crDocs").disabled && { docs: $("#crDocs").checked, space: $("#crSpace").value || "" }), weekMax: $("#crWeek").value, fiveMax: $("#crFive").value });
 const crAct = (what, body) => crActIn(crNow.project, what, body);
 // The same for a team that may no longer be the one in the tab.
@@ -80,7 +80,7 @@ function crPaint() {
   // Each block is drawn on its own, around the order box (#crTell), which is never drawn again: it would lose what you write.
   const part = (id, data, make, on = team) => pjDraw($(id), JSON.stringify([on && data, LANG]), () => (on ? make().filter(Boolean) : []));
   part("#crWho", c && [c.jobs, c.stories, c.on, c.team], () => [crWho(c)]);
-  part("#crWait", c && c.needs, () => [crNeeds(c)]);
+  part("#crWait", c && [c.needs, c.chrome, c.on], () => [crNeeds(c)]);
   part("#crNow", c && [c.stories, c.sprints, c.jobs, c.fast, c.suite, c.testing, c.due], () => [crSprint(c), crBlocked(c)]);
   part("#crDiary", c && [c.diary, crOpen.has("diary"), new Date().toDateString()], () => [crDiary(c)]);
   part("#crFold", c && [c.stories, c.sprints, c.product, [...crOpen]], () => [crBacklog(c), crPast(c), crProduct(c)]);
@@ -118,9 +118,17 @@ function crHead(c, view) {
 }
 function crNeeds(c) {
   if (!c.needs.length) return null;
-  const box = el("section", "cr-needs"), ul = el("ul"), h = el("h3"); h.append(oct("alert-fill"), document.createTextNode(L("crew.needs"))); box.setAttribute("aria-label", L("crew.needs"));
-  for (const n of c.needs) { const li = el("li"), b = pjButton("n:" + n.id, "btn sm", [L("crew.need_done")], async () => { b.disabled = true; if (!(await crAct("need", { id: n.id }))) b.disabled = false; }); li.append(el("span", null, n.text), b); ul.append(li); }
-  box.append(h, ul); return box;
+  const chrome = c.chrome && c.chrome !== "off", box = el("section", "cr-needs"), ul = el("ul"), h = el("h3"); h.append(oct("alert-fill"), document.createTextNode(L("crew.needs"))); box.setAttribute("aria-label", L("crew.needs"));
+  for (const n of c.needs) {
+    const li = el("li"), b = pjButton("n:" + n.id, "btn sm", [L("crew.need_done")], async () => { b.disabled = true; if (!(await crAct("need", { id: n.id }))) b.disabled = false; }), text = el("span", null, n.text), acts = el("div");
+    if (chrome && !n.tried) text.append(el("small", null, L(c.on ? "crew.chrome_first" : "crew.chrome_on_play")));
+    else if (n.why) text.append(el("small", null, L("crew.chrome_left", { x: n.why })));
+    if (chrome && n.tried) { const again = pjButton("na:" + n.id, "btn sm", [L("crew.chrome_again")], async () => { again.disabled = true; if (!(await crAct("need", { id: n.id, again: true }))) again.disabled = false; }); acts.append(again); }
+    acts.append(b); li.append(text, acts); ul.append(li);
+  }
+  box.append(h, ul);
+  if (!chrome) box.append(pjButton("n-chrome", "linkbtn", [L("crew.chrome_offer")], () => { crView("ask"); const on = $('#crForm [name="crChrome"]:checked'); on.focus(); on.closest("fieldset").scrollIntoView({ block: "center" }); }));
+  return box;
 }
 const crJob = (c, j) => L(CR_KIND[j.kind], { t: c.stories.find((s) => s.id === j.story)?.title || "" });
 // Who does what: [{ role, jobs, more }], with the roles of the team, and one that was turned off while it still has a job. The jobs

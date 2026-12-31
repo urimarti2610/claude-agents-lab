@@ -2868,6 +2868,22 @@
     "rep_who": "{q}, for {w}",
     "rep_decided": "Decided by {q}",
     "hours_min": "{h} h {m} min",
-    "only_min": "{m} min"
+    "only_min": "{m} min",
+    "k_web": "Doing in your Chrome what you were asked for",
+    "chrome": "What may it do in your Chrome?",
+    "chrome_off": "Nothing",
+    "chrome_off_help": "Whatever has to be checked or done on a website, it asks you for.",
+    "chrome_look": "Only check",
+    "chrome_look_help": "It opens pages, reads them and takes screenshots. It can’t click or type.",
+    "chrome_create": "Create and change",
+    "chrome_create_help": "It also fills in forms, creates things and saves settings. It is told not to publish, delete or touch production.",
+    "chrome_all": "Almost everything",
+    "chrome_all_help": "It also publishes and changes production settings: DNS, domains, webhooks… It deploys only if you ticked it above.",
+    "chrome_never": "It uses the sessions you have open, with the Claude in Chrome extension. At no level should it pay, type passwords, create accounts or keys, accept contracts, write to people or delete data: it still asks you for that.",
+    "chrome_first": "The team tries it in your Chrome first.",
+    "chrome_on_play": "The team will try it in your Chrome when you press Play.",
+    "chrome_left": "It couldn’t do it in Chrome: {x}",
+    "chrome_again": "Try again",
+    "chrome_offer": "Let the team do it in your Chrome"
   }
 }

@@ -1,6 +1,7 @@
 // The team that runs a project by itself: starts each role's task, reads how it ended, looks at the PRs, merges and stops
 // when the plan's limits say so. What to do is decided in ../crew.mjs; this only does it. One look every few seconds.
 import path from "node:path";
+import { chromeOf, toTry } from "../crew-chrome.mjs";
 import { AGAIN, RESUME, promptFor } from "../crew-prompts.mjs";
 import { MAX_FAILS, apply, block, brief, budget, endSprint, inSprint, newCrew, next, prStep, readReply, roleOf, runDone, runOf, say, sendBack, settingsOf, sprintOf, suiteOf, untested } from "../crew.mjs";
 import { report } from "../crew-report.mjs";
@@ -33,7 +34,7 @@ const crews = readJSON(FILE, {}); // project -> crew
 const TOGETHER = 8; // stories QA tests in one go
 const LOOK_PR = 45_000, LONG = 3 * 3_600_000, MAX_ERRORS = 4;
 const REASON = { you_stopped: "crew.reason_you_stopped", fails: "crew.reason_fails", dry: "crew.reason_dry", blocked: "crew.reason_blocked", finished: "crew.reason_finished", sprints: "crew.reason_sprints" };
-const KIND = { define: "crew.kind_define", next: "crew.kind_next", plan: "crew.kind_plan", release: "crew.kind_release", dev: "crew.kind_dev", fix: "crew.kind_fix", qa: "crew.kind_qa", test: "crew.kind_test" };
+const KIND = { define: "crew.kind_define", next: "crew.kind_next", plan: "crew.kind_plan", release: "crew.kind_release", dev: "crew.kind_dev", fix: "crew.kind_fix", qa: "crew.kind_qa", test: "crew.kind_test", web: "crew.kind_web" };
 const END = new Set(["fails", "dry", "blocked", "finished", "sprints"]);
 const PR_WHY = { closed: "crew.pr_closed", base: "crew.pr_base", checks: "crew.pr_checks", review: "crew.pr_review", policy: "crew.pr_policy" };
 // Apart, so a test can say what the plan has left.
@@ -65,7 +66,7 @@ export async function play(project, body) {
   const c = crews[project] || newCrew(project, body), now = Date.now();
   if (!settingsOf(body, c).goal) throw new Error(L("crew.needs_goal"));
   const more = c.product && typeof body.goal === "string" && body.goal.trim() && body.goal.trim() !== c.goal;
-  Object.assign(c, settingsOf(body, c));
+  set(c, body);
   // Asked for something else once the product is defined: product turns it into stories first.
   if (more) c.notes.push({ text: c.goal, t: now });
   // Going on after a pause is the same run; after its end, another.
@@ -97,7 +98,14 @@ export async function crewReport(project, n) {
   return { ...r, tickets: c.jira ? await ticketStates([...r.closed, ...r.blocked, ...r.pending].map((s) => s.jira)) : {}, where: links(project), docs: c.docs };
 }
 const known = (project) => { const c = crews[project]; if (!c) throw new Error(L("common.unknown_project")); return c; };
-export function change(project, body) { const c = known(project); Object.assign(c, settingsOf(body, c)); if (body.goal !== undefined && !c.goal) throw new Error(L("crew.needs_goal")); changed(c); }
+export function change(project, body) { const c = known(project); set(c, body); if (body.goal !== undefined && !c.goal) throw new Error(L("crew.needs_goal")); changed(c); }
+// With another level in Chrome, what couldn't be done there is worth another try.
+function set(c, body) { const was = chromeOf(c); Object.assign(c, settingsOf(body, c)); if (chromeOf(c) !== was) for (const n of c.needs) untry(n); }
+const untry = (n) => { delete n.tried; delete n.why; };
+export function needAgain(project, id) {
+  const c = known(project), n = c.needs.find((x) => x.id === id);
+  if (n) { untry(n); changed(c); crewSoon(); }
+}
 export function note(project, text) {
   const c = known(project);
   text = clip(text, 4000);
@@ -159,10 +167,11 @@ async function start(c, { kind, story: id }) {
   const s = id && c.stories.find((x) => x.id === id), role = roleOf(c, kind), names = await reposOf(c.project), waits = kind === "test" ? untested(c) : [], repo = (s || waits[0])?.repo || "";
   const { target } = projectTarget(c.project, repo), root = !target; // a workspace seen whole: product and planning
   const r = root ? null : await projectRepo(c.project, repo), base = r?.defaultBranch || "main";
-  const list = waits.filter((x) => x.repo === repo).slice(0, TOGETHER); // of one repo: its copy is of that one
+  const list = kind === "web" ? toTry(c) : waits.filter((x) => x.repo === repo).slice(0, TOGETHER); // of one repo: its copy is of that one
+  if (kind === "web" && !list.length) return; // done or turned off meanwhile
   const text = promptFor(kind, { c, s, list, base, repos: names, jira: ["define", "next"].includes(kind) ? await openTickets(c) : null, lang: langName(uiLang) });
   const cost0 = (chat) => { job.cost0 = chat?.costUsd || 0; };
-  const job = { kind, story: id || "", errors: 0, ...(["define", "next"].includes(kind) && { notes: c.notes.length }), ...(kind === "qa" && { sha: s.sha }), ...(kind === "test" && { tests: list.map((x) => x.id) }) };
+  const job = { kind, story: id || "", errors: 0, ...(["define", "next"].includes(kind) && { notes: c.notes.length }), ...(kind === "qa" && { sha: s.sha }), ...(kind === "test" && { tests: list.map((x) => x.id) }), ...(kind === "web" && { needs: list.map((x) => x.id) }) };
   const crew = { role, kind, story: id || "", alone: true, base };
   let chat = kind === "fix" ? chats.get(s.chat) : kind === "qa" ? chats.get(s.qaChat) : null;
   if (chat?.archived) chat = null;
@@ -181,7 +190,7 @@ async function start(c, { kind, story: id }) {
   if (chat) { cost0(chat); job.chat = chat.id; c.jobs.push(job); tell(job, chat, text); return changed(c); }
 
   const title = s ? `${s.jira ? s.jira + " · " : ""}${s.title}` : `${role.toUpperCase()} · ${L(KIND[kind])}`;
-  const body = { project: c.project, repo, title, text, mode: "auto", ...(c.model.modelPref && { model: c.model.modelPref }), ...(c.model.effort && { effort: c.model.effort }), ...(s?.jira && { jiraKey: s.jira }) };
+  const body = { project: c.project, repo, title, text, mode: "auto", chrome: kind === "web", ...(c.model.modelPref && { model: c.model.modelPref }), ...(c.model.effort && { effort: c.model.effort }), ...(s?.jira && { jiraKey: s.jira }) };
   let status, made, from = "";
   if (!root) {
     // From what is on GitHub now, not from how this computer's folder was left.
@@ -211,6 +220,7 @@ function failed(c, j, why) {
   pay(c, j);
   c.fails++;
   if (s) block(c, s, why, now);
+  for (const n of c.needs) if (j.needs?.includes(n.id)) Object.assign(n, { tried: true, why: clip(why, 600) });
   if (j.kind === "release" && sprintOf(c)) sprintOf(c).release = { ok: false, url: "", summary: clip(why, 600), t: now };
   say(c, roleOf(c, j.kind), L("crew.job_failed", { k: L(KIND[j.kind]), x: short(why, 300) }), now);
   free(chats.get(j.chat));
@@ -251,7 +261,8 @@ async function review(c) {
       pay(c, j);
       c.fails = 0;
       free(chat);
-      changed(c, needs.length ? L("crew.needs_you", { p: c.project, x: needs.join(" · ") }) : "");
+      // What it will try in Chrome first is not the person's yet.
+      changed(c, needs.length && (j.kind === "web" || !toTry(c).length) ? L("crew.needs_you", { p: c.project, x: needs.join(" · ") }) : "");
       if (["define", "next", "release", "test"].includes(j.kind)) await makeTickets(c, keep);
       if (j.kind === "plan") await openSprint(c, sprintOf(c), inSprint(c, sprintOf(c)).map((s) => s.jira).filter(Boolean));
       if (j.kind === "define") await writeDocs(c);
@@ -388,6 +399,7 @@ async function step(c) {
   sayPlace(c);
 }
 hooks.crewSuite = (chat) => { const c = chat.crew && crews[chat.project]; return c?.fast ? suiteOf(c, c.stories.find((s) => s.id === chat.crew.story)?.repo || "") : ""; };
+hooks.crewChrome = (chat) => chromeOf(chat.crew && crews[chat.project]);
 let looking = null;
 export function crewSweep() {
   return (looking ||= (async () => {

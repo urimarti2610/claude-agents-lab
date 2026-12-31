@@ -111,6 +111,7 @@ export function setEntry(chat, entry, fields) {
 // Claude in Chrome per task; a task that never chose follows Claude Code's own default (/chrome in the terminal).
 export function chromeOn(chat) {
   if (typeof chat.chrome === "boolean") return chat.chrome;
+  if (chat.crew) return false; // a team only has it for the job that needs it (crew-chrome.mjs)
   if (Date.now() - chromeDefault.t > 30_000) chromeDefault = { t: Date.now(), on: readJSON(path.join(os.homedir(), ".claude.json"), {}).claudeInChromeDefaultEnabled === true };
   return chromeDefault.on;
 }
