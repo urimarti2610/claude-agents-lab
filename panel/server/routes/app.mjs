@@ -6,6 +6,7 @@ import { chats, chromeOn, purgeOldArchived, runtime, summary } from "../chats.mj
 import { DEV, ROOT_FROM_ENV, panelConfig, saveConfig, tilde } from "../config.mjs";
 import { editorNow, programs, setEditor } from "../editors.mjs";
 import { crewBriefs } from "../crew.mjs";
+import { PC_LEVELS, limitTeams, pcLevel, shareOf } from "../team-pc.mjs";
 import { chatGit } from "../git-state.mjs";
 import { sendJSON } from "../http.mjs";
 import { L, LANGS } from "../i18n.mjs";
@@ -38,7 +39,7 @@ export const get = {
     // Archived tasks opened from the right panel, so its rows can still link to them.
     const archivedLinks = [...chats.values()].filter((c) => c.archived && (c.sources?.length || ticketOf(c)))
       .map((c) => ({ id: c.id, title: c.title, project: c.project, repo: c.repo || "", updated: c.updated, archived: true, sources: c.sources || [], jiraKey: ticketOf(c), qa: c.qa || "", qaKind: c.qaKind || "", delivery: c.delivery }));
-    return sendJSON(res, 200, { chats: list, projects: projs, spendToday: spend[today()] || 0, spendTotal: total, chromeDefault: chromeOn({}), archivedCount, archivedLinks, jiraSite: jiraConfig()?.site || "", jiraLinks, root: tilde(DEV), rootLocked: ROOT_FROM_ENV, onboarded: !!panelConfig.onboarded, publishLang: panelConfig.publishLang || {}, qualityAutoPr: panelConfig.qualityAutoPr || {}, role: myRole(), roleSet: ROLES.has(panelConfig.role), docRole: docRole(), projectTeams: projectTeamsInfo(), suggestNearLimit: panelConfig.suggestNearLimit === true, deptReview: reviewMode(panelConfig.deptReview), deptReviews: deptReviews(projs.map((p) => p.name)), archiveDays: panelConfig.archiveDays ?? 30, codeEditor: editorNow(), team: teamStatus(), teamBoard: teamBoard(), sharedDocs: sharedDocs(), crews: crewBriefs(), started: BOOT, version, updatePending: update.pending ? { commits: update.pending.commits } : null });
+    return sendJSON(res, 200, { chats: list, projects: projs, spendToday: spend[today()] || 0, spendTotal: total, chromeDefault: chromeOn({}), archivedCount, archivedLinks, jiraSite: jiraConfig()?.site || "", jiraLinks, root: tilde(DEV), rootLocked: ROOT_FROM_ENV, onboarded: !!panelConfig.onboarded, publishLang: panelConfig.publishLang || {}, qualityAutoPr: panelConfig.qualityAutoPr || {}, role: myRole(), roleSet: ROLES.has(panelConfig.role), docRole: docRole(), projectTeams: projectTeamsInfo(), suggestNearLimit: panelConfig.suggestNearLimit === true, deptReview: reviewMode(panelConfig.deptReview), teamsPc: pcLevel(), teamsPcAt: Object.fromEntries(PC_LEVELS.map((l) => [l, shareOf(l)])), deptReviews: deptReviews(projs.map((p) => p.name)), archiveDays: panelConfig.archiveDays ?? 30, codeEditor: editorNow(), team: teamStatus(), teamBoard: teamBoard(), sharedDocs: sharedDocs(), crews: crewBriefs(), started: BOOT, version, updatePending: update.pending ? { commits: update.pending.commits } : null });
   },
   async "/api/usage"({ res }) {
     try {
@@ -166,6 +167,13 @@ export const post = {
     if (!REVIEW_MODES.includes(body.mode)) return sendJSON(res, 400, { error: L("panel.invalid_value") });
     saveConfig({ deptReview: body.mode });
     return sendJSON(res, 200, { ok: true, mode: body.mode });
+  },
+  // How much of the computer the teams may use, all together (Preferences → Tareas). What is open keeps its cores until it closes.
+  async "/api/teams-pc"({ res, body }) {
+    if (!PC_LEVELS.includes(body.level)) return sendJSON(res, 400, { error: L("panel.invalid_value") });
+    saveConfig({ teamsPc: body.level });
+    await limitTeams();
+    return sendJSON(res, 200, { ok: true, level: body.level });
   },
   // Who uses this panel (the select in the top bar's ⋯ menu): dev, qa, em or pm. It changes what the page puts first.
   async "/api/role"({ res, body }) {

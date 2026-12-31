@@ -214,7 +214,7 @@ export const runOf = (c) => c.runs.at(-1) || null;
 export function brief(c) {
   const sprint = sprintOf(c), mine = inSprint(c, sprint).filter((s) => s.state !== "dropped"), asked = new Set(c.needs.map((n) => n.story).filter(Boolean));
   return {
-    state: !c.on ? (runOf(c)?.ended ? "ended" : "off") : c.wait ? "waiting" : c.jobs.length ? "working" : "starting",
+    state: !c.on ? (runOf(c)?.ended ? "ended" : "off") : c.wait ? (c.wait.why === "pc" ? "queued" : "waiting") : c.jobs.length ? "working" : "starting",
     sprint: sprint && { done: mine.filter((s) => s.state === "done").length, total: mine.length },
     pending: c.needs.length + c.stories.filter((s) => (s.state === "blocked" && !asked.has(s.id)) || (s.state === "merge" && s.hold)).length,
   };

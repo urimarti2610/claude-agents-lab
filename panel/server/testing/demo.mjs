@@ -23,7 +23,7 @@ process.on("exit", () => fs.rmSync(HOME, { recursive: true, force: true, maxRetr
 for (const k of Object.keys(process.env)) if (/^(CLAUDE|ANTHROPIC|GH_|GITHUB_|GIT_|INVOCATION_ID)/.test(k)) delete process.env[k];
 const bin = path.join(HOME, "bin");
 Object.assign(process.env, {
-  HOME, PATH: bin + path.delimiter + process.env.PATH, CLAUDE_PANEL_DEV: DEV, CLAUDE_PANEL_PORT: String(PORT), CLAUDE_PANEL_NO_UPDATE: "1",
+  HOME, PATH: bin + path.delimiter + process.env.PATH, CLAUDE_PANEL_DEV: DEV, CLAUDE_PANEL_PORT: String(PORT), CLAUDE_PANEL_NO_UPDATE: "1", CLAUDE_PANEL_NO_LIMITS: "1",
   DEMO_GH: path.join(HOME, "gh.json"), FAKE_TAILSCALE: path.join(HOME, "tailscale.json"), FAKE_CLAUDE_ACTS: path.join(HOME, "acts.json"),
   GIT_CONFIG_GLOBAL: "/dev/null", GIT_AUTHOR_NAME: "demo", GIT_AUTHOR_EMAIL: "demo@example.com", GIT_COMMITTER_NAME: "demo", GIT_COMMITTER_EMAIL: "demo@example.com",
 });

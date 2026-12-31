@@ -27,10 +27,12 @@ import { noteTouched, qualityBriefing, repoBriefing } from "./quality-state.mjs"
 import { qualityStop } from "./quality-stop.mjs";
 import { addSpend } from "./spend.mjs";
 import { CLAUDE } from "./system.mjs";
+import { mcpToSkip, spawnTeamClaude, teamTmp } from "./team-pc.mjs";
 import { briefSkip, guideOn, sessionPlugins, teamSkillNames, teamSkillsSig } from "./teams.mjs";
 import { retitle } from "./titles.mjs";
 import { describeTool, noteExt, permissionDetail, resultText, toolDetail } from "./tool-text.mjs";
 import { account } from "./usage-plan.mjs";
+import { projectTarget } from "./projects.mjs";
 import { clip, short } from "./util.mjs";
 
 // The last background task is done: Claude usually picks up its result in a new turn (which ends with its own
@@ -80,7 +82,7 @@ export function armIdle(chat) {
   const rt = runtime.get(chat.id);
   if (!rt) return;
   clearTimeout(rt.idleTimer);
-  if (retireStale(chat)) return;
+  if (retireStale(chat) || (rt.letGo && retire(chat))) return;
   rt.idleTimer = setTimeout(() => {
     if (chat.status === "idle") rt.input.close();
   }, IDLE_CLOSE_MS);
@@ -94,11 +96,32 @@ function retireStale(chat) {
   const rt = runtime.get(chat.id);
   if (!rt || rt.retired || chat.status !== "idle" || chat.log.some((e) => e.queued)) return false;
   if (rt.account === account.key() && (rt.skills === teamSkillsSig(chat.project) || runningNow(chat).procs)) return false;
+  return retire(chat);
+}
+function retire(chat) {
+  const rt = runtime.get(chat.id);
+  if (!rt || rt.retired || chat.status !== "idle" || chat.log.some((e) => e.queued)) return false;
   rt.retired = [];
   rt.input.close();
   return true;
 }
+// Stopped while its session closes: what waited for the next one doesn't start it. Claude reads it with the next message.
+const unread = new Map(); // chat id -> [[content, uuid]]
+export function stopRetired(chat) {
+  const rt = runtime.get(chat.id);
+  if (!rt?.retired?.length) return false;
+  unread.set(chat.id, [...(unread.get(chat.id) || []), ...rt.retired.splice(0)]);
+  return true;
+}
+// A team's task that has nothing to do now: its Claude, and what it left running, closes when its turn ends instead of
+// staying open half an hour. Its next message opens it again where it was.
+export function letGo(chat) {
+  const rt = runtime.get(chat.id);
+  if (rt && !retire(chat)) rt.letGo = true;
+}
 
+// The folder of its project or repo, not of its own copy.
+const folderOf = (chat) => { try { const { proj, target } = projectTarget(chat.project, chat.repo); return (target || proj).path; } catch { return ""; } };
 // A session's controls (interrupt, setModel…) before its Claude Code exists: each call waits for it.
 const later = (ready) => new Proxy({}, { get: (_, k) => (...a) => ready.then((q) => q[k](...a)) });
 
@@ -147,8 +170,13 @@ export function startRuntime(chat) {
   const shared = sharedDoc(chat.project) ? projectContext.briefing(chat.project, briefSkip(chat.project)) : "";
   const team = chat.crew ? null : hooks.crewTools(chat);
   const brief = [repoBriefing(chat), qualityBriefing(chat), langBriefing(chat), deliveryBriefing(chat.delivery), quickBriefing(chat), crewBriefing(chat), team?.started && crewNote(), guideOn(chat.project) && guideBriefing(), shared].filter(Boolean).join("\n\n");
+  // The team that works by itself keeps to its part of the computer (team-pc.mjs).
+  const tmp = chat.crew && teamTmp(chat), skip = chat.crew ? mcpToSkip(chat.cwd, folderOf(chat)) : [];
+  const env = { ...(panelConfig.suggestNearLimit === true && { CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION: "true" }), ...(tmp && { TMPDIR: tmp }) };
+  const settings = { ...(typeof chat.fast === "boolean" && { fastMode: chat.fast }), ...(chat.outputStyle && { outputStyle: chat.outputStyle }), ...(skip.length && { deniedMcpServers: skip }) };
   const options = {
     cwd: chat.cwd,
+    ...(chat.crew && { spawnClaudeCodeProcess: spawnTeamClaude }),
     resume: chat.sdkSessionId || undefined,
     canUseTool,
     // The project's own team, for the chats that are not part of it.
@@ -172,17 +200,18 @@ export function startRuntime(chat) {
     // Pasted files live in the panel's own folder: Claude may read them without asking.
     // The project's shared context too: Claude reads those files instead of asking Confluence or Jira.
     // A QA task's material (issue, comments, PRs), where Claude also leaves its evidence.
-    additionalDirectories: [UPLOADS, EVIDENCE, ...(shared ? [projectContext.folder(chat.project)] : []), ...(chat.qaDir && fs.existsSync(chat.qaDir) ? [chat.qaDir] : []), ...(chat.estadoDir && fs.existsSync(chat.estadoDir) ? [chat.estadoDir] : [])],
+    additionalDirectories: [UPLOADS, EVIDENCE, ...(tmp ? [tmp] : []), ...(shared ? [projectContext.folder(chat.project)] : []), ...(chat.qaDir && fs.existsSync(chat.qaDir) ? [chat.qaDir] : []), ...(chat.estadoDir && fs.existsSync(chat.estadoDir) ? [chat.estadoDir] : [])],
     // After each turn, a guess of what you'll ask next (rides on the prompt cache, so nearly free).
     promptSuggestions: true,
     // Claude Code stops them near the plan's limit (from 75 % of the week) unless this is set (Preferences → Modelo).
-    ...(panelConfig.suggestNearLimit === true && { env: { ...process.env, CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION: "true" } }),
+    ...(Object.keys(env).length && { env: { ...process.env, ...env } }),
     agentProgressSummaries: true,
     model: chat.modelPref || undefined,
     // Task settings (… → Ajustes de la tarea): spend cap and backup model only take effect when a session starts.
     fallbackModel: chat.fallbackModel || undefined,
     maxBudgetUsd: chat.budgetUsd > 0 ? chat.budgetUsd : undefined,
-    settings: typeof chat.fast === "boolean" || chat.outputStyle ? { ...(typeof chat.fast === "boolean" && { fastMode: chat.fast }), ...(chat.outputStyle && { outputStyle: chat.outputStyle }) } : undefined,
+    settings: Object.keys(settings).length ? settings : undefined,
+    settingsDelivery: "argv", // no secrets in them, and any version of Claude Code reads them
     effort: EFFORTS.has(chat.effort) ? chat.effort : undefined,
     // --replay-user-messages: Claude Code says when it reads each message, also halfway through a turn (see queue.mjs).
     // Claude in Chrome: SDK sessions only get it with the CLI's --chrome flag.
@@ -399,6 +428,8 @@ export function deliverNow(chat, content, uuid) {
   const rt = runtime.get(chat.id) || startRuntime(chat);
   if (rt.retired) { rt.retired.push([content, uuid]); return; }
   clearTimeout(rt.idleTimer);
+  for (const m of unread.get(chat.id) || []) rt.input.push(...m);
+  unread.delete(chat.id);
   rt.input.push(content, uuid);
 }
 function pickedUp(chat, uuid) {

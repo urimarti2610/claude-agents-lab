@@ -10,7 +10,7 @@ import { L } from "./i18n.mjs";
 import { clip, short } from "./util.mjs";
 
 const NONE = "This project has no team yet. The person starts it: Tablero → Equipo → Play.";
-const WAIT = { five: "the plan's 5-hour limit", week: "the plan's weekly limit", pace: "this week's share of the plan", unknown: "the plan's limits can't be read" };
+const WAIT = { five: "the plan's 5-hour limit", week: "the plan's weekly limit", pace: "this week's share of the plan", unknown: "the plan's limits can't be read", pc: "the teams already use all their part of the computer; it goes on when another job ends" };
 const at = (t) => (t ? new Date(t).toLocaleString("sv-SE").slice(0, 16) : "");
 const list = (title, items) => (items.length ? `\n${title}:\n${items.map((x) => "- " + x).join("\n")}` : "");
 

@@ -13,6 +13,7 @@ import { purgeWorktrees } from "./copies.mjs";
 import { crewSweep } from "./crew.mjs";
 import { mergedCopiesSweep } from "./project-delete.mjs";
 import { purgeUploads } from "./files.mjs";
+import { endLeftovers, limitTeams, sweepTeamTmp } from "./team-pc.mjs";
 
 // Before the server listens.
 export function startJobs() {
@@ -50,7 +51,10 @@ export function startJobs() {
   setTimeout(() => signalsSweep().catch(() => {}), 20_000);
   setInterval(() => signalsSweep().catch(() => {}), 5 * 60_000);
 
-  setInterval(() => crewSweep(), 10_000).unref();
+  // No team starts before its ceiling is there.
+  limitTeams().then(endLeftovers).catch((e) => console.error("Límites de los equipos:", short(e.message, 200))).finally(() => setInterval(() => crewSweep(), 10_000).unref());
+  setTimeout(sweepTeamTmp, 60_000).unref();
+  setInterval(sweepTeamTmp, 30 * 60_000).unref();
 
   const copies = () => mergedCopiesSweep().then((r) => { if (r.length) console.log("Copias fusionadas borradas:", r.join(", ")); }).catch(() => {});
   setTimeout(copies, 90_000).unref();

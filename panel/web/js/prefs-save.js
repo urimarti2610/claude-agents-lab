@@ -20,6 +20,7 @@ $("#pSetup").onclick = () => { $("#prefsDlg").close(); openSetup(); };
 $("#pSave").onclick = async () => {
   await saveSuggest();
   await saveDeptReview();
+  await saveTeamsPc();
   await saveArchiveDays();
   await saveEditor();
   await saveProjLang();

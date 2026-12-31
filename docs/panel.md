@@ -117,6 +117,18 @@ merge and deploy to production, what they manage (Jira, Confluence) and how much
 **Plan limits.** Nothing new starts at your maximum for the 5 hours or the week; well past it, what is running is cut and
 goes on after the reset. The weekly maximum is spread over the days. If the limits can't be read (an API key), nothing starts.
 
+**The computer.** All the teams together use only a part of it: Preferences → Tareas → *Parte del PC para los equipos*, *Normal*
+(half) unless you change it. It says how many Claudes work at once, counting every team: about one per 2 cores and 3.5 GB of
+that part (4 with 16 cores and 30 GB). The other jobs wait for a place ("Esperando sitio en el PC"), and none starts while the computer is short of memory
+or overloaded. On Linux, each Claude of a team and all it runs (tests, browsers, servers) see only those cores (`taskset`) and
+share a ceiling of memory (the systemd slice `claudeteams.slice`), behind your own programs; on a Mac they only get less
+priority. `CLAUDE_PANEL_NO_LIMITS=1` turns the ceiling off. A team's Claude closes, with what it left running, as soon as its
+job ends or is paused, and opens again where it was. It doesn't open the MCP servers of your account that are programs (each
+Claude opens its own copy); the project's `.mcp.json` and the remote ones stay. Its temporary files go to
+`~/.cache/claude-panel/tmp`, on disk, and are deleted with the task. `panel/server/team-pc.mjs`.
+
+<img src="screenshots/teams-pc.png" alt="Preferences: the part of the computer for the teams" width="600">
+
 **Before the first Play.** A project without a team shows its four roles and what each one does (`web/js/crew-intro.js`),
 and three things to know: it works with PRs, it keeps to your limits and you can pause it. Play opens the questions; nothing starts until you send them.
 
