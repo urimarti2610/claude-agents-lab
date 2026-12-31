@@ -20,14 +20,14 @@ function lnAlerts(name) {
 const lnWhere = (p) => [state.role !== "pm" && (p.workspace ? L(p.repos.length === 1 ? "todos.one_repo" : "todos.n_repos", { n: p.repos.length }) : p.branch),
   p.lastCommit ? L("todos.last_commit_t", { t: ago(p.lastCommit * 1000) }) : L("todos.no_commits")].filter(Boolean).join(" · ");
 // Its team (Equipo), in one row: how it is, how far its sprint is and what waits for you. A button of its own, beside the card's.
-const LN_TEAM = { off: ["pause", "crew.st_off"], waiting: ["hourglass", "crew.st_waiting"], working: ["sync", "crew.st_working"], starting: ["sync", "crew.st_starting"], ended: ["check-circle-fill", "landing.team_ended"] };
+const LN_TEAM = { off: ["pause", "crew.st_off"], waiting: ["hourglass", "crew.st_waiting"], queued: ["hourglass", "crew.st_queued"], working: ["sync", "crew.st_working"], starting: ["sync", "crew.st_starting"], ended: ["check-circle-fill", "landing.team_ended"] };
 function lnTeam(name, t) {
   const [icon, label] = LN_TEAM[t.state], text = el("span", "ln-team-txt"), more = el("small"), said = [L(label)];
   const part = (x, cls) => { if (more.firstChild) more.append(" · "); more.append(el("span", cls, x)); said.push(x); };
   if (t.sprint) part(L("crew.done_so_far", { d: t.sprint.done, t: t.sprint.total }));
   if (t.pending) part(cmCount("landing.one_pending", "landing.n_pending", t.pending), "ln-pend");
   text.append(el("b", null, `${L("crew.tab")} · ${L(label)}`)); if (more.firstChild) text.append(more);
-  const b = pjButton("lt:" + name, "ln-team", [oct(icon, `cr-st ${t.state === "ended" ? "working" : t.state}`), text, oct("chevron-right")], () => { goCamino({ project: name, tab: "equipo" }); $("#pageCamino").scrollTop = 0; });
+  const b = pjButton("lt:" + name, "ln-team", [oct(icon, `cr-st ${{ ended: "working", queued: "waiting" }[t.state] || t.state}`), text, oct("chevron-right")], () => { goCamino({ project: name, tab: "equipo" }); $("#pageCamino").scrollTop = 0; });
   b.setAttribute("aria-label", [L("landing.team_of", { p: name }), ...said].join(". ")); return b;
 }
 // Something going on: a task, a ticket that needs you, or its team at work or waiting for you.

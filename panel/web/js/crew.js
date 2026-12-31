@@ -2,7 +2,7 @@
 let crNow = { project: "", crew: null, read: false, error: "", where: {}, view: "", report: null }; // view: "" (the team), "ask" (the questions) or "report"
 const crOpen = new Set(); // the folded parts you opened
 const CR_WHY = { you_stopped: "crew.r_you_stopped", fails: "crew.r_fails", dry: "crew.r_dry", blocked: "crew.r_blocked", finished: "crew.r_finished", sprints: "crew.r_sprints" };
-const CR_WAIT = { five: "crew.wait_five", week: "crew.wait_week", pace: "crew.wait_pace", unknown: "crew.wait_unknown" };
+const CR_WAIT = { five: "crew.wait_five", week: "crew.wait_week", pace: "crew.wait_pace", unknown: "crew.wait_unknown", pc: "crew.wait_pc" };
 const CR_KIND = { define: "crew.k_define", next: "crew.k_next", plan: "crew.k_plan", release: "crew.k_release", dev: "crew.k_dev", fix: "crew.k_fix", qa: "crew.k_qa" };
 const CR_ROLE = { pm: "crew.pm", em: "crew.em", dev: "crew.dev", qa: "crew.qa", you: "crew.you" };
 const CR_ROLE_ICON = { pm: "light-bulb", em: "project", dev: "code", qa: "checklist", you: "person" };
@@ -93,7 +93,7 @@ function crPaint() {
 const crButton = (k, icon, text, fn, cls = "") => pjButton(k, "btn " + cls, icon ? [oct(icon), text] : [text], fn);
 function crHead(c, view) {
   const box = el("div", "cr-head"), text = el("div"), acts = el("div", "cr-headacts"), run = crRun(c), ended = !c.on && run?.ended, waiting = c.on && c.wait, st = !c.on ? "off" : waiting ? "waiting" : c.jobs.length ? "working" : "starting";
-  const name = view === "report" ? L(ended ? "crew.rep_title" : "crew.rep_so_far") : { off: L("crew.st_off"), waiting: L("crew.st_waiting"), working: L("crew.st_working"), starting: L("crew.st_starting") }[st];
+  const name = view === "report" ? L(ended ? "crew.rep_title" : "crew.rep_so_far") : { off: L("crew.st_off"), waiting: L(c.wait?.why === "pc" ? "crew.st_queued" : "crew.st_waiting"), working: L("crew.st_working"), starting: L("crew.st_starting") }[st];
   text.append(el("h2", null, name));
   const day = (t) => new Intl.DateTimeFormat(LANG, { weekday: "long", hour: "2-digit", minute: "2-digit" }).format(t);
   const why = waiting ? L(CR_WAIT[c.wait.why], { t: c.wait.why === "five" ? hhmm(c.wait.until) : day(c.wait.until) }) : !c.on && c.reason ? L(CR_WHY[c.reason]) : "";

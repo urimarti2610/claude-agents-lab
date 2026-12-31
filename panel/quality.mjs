@@ -202,7 +202,8 @@ export function standardsFor(cwd, mine) {
 
 // Run one command standard. Resolves { ok, code, out, ms }; never rejects.
 // It runs in its own process group so a stop (or the timeout) also ends what it started (npm → vitest, make → …).
-export function runCommand(std, cwd, signal, L) {
+// opts, here and in the screenshots: how to start it, for the teams (server/team-pc.mjs): wrap(cmd, args) → [cmd, args], and more env.
+export function runCommand(std, cwd, signal, L, { wrap, env } = {}) {
   let cmd, args;
   try { [cmd, ...args] = splitCommand(std.run); } catch { return Promise.resolve({ ok: false, code: null, out: L("quality_report.invalid_command"), ms: 0 }); }
   const t0 = Date.now(), secs = std.timeout || TIMEOUT_DEFAULT;
@@ -210,7 +211,7 @@ export function runCommand(std, cwd, signal, L) {
   return new Promise((resolve) => {
     let why = "", out = "", done = false;
     const keep = (d) => { out += d; if (out.length > 4 << 20) out = out.slice(-(2 << 20)); };
-    const child = spawn(cmd, args, { cwd, detached: true, stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, CI: "1", FORCE_COLOR: "0", NO_COLOR: "1" } });
+    const child = spawn(...(wrap ? wrap(cmd, args) : [cmd, args]), { cwd, detached: true, stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, ...env, CI: "1", FORCE_COLOR: "0", NO_COLOR: "1" } });
     child.stdout.setEncoding("utf8").on("data", keep);
     child.stderr.setEncoding("utf8").on("data", keep);
     const finish = (ok, code) => {
@@ -265,10 +266,10 @@ async function answers(url, ms = 2500) {
 }
 
 // Start the app with `start` and wait until the url answers. Returns a stop function, or throws with its output.
-async function startApp(std, cwd, signal, L) {
+async function startApp(std, cwd, signal, L, { wrap, env } = {}) {
   const [cmd, ...args] = splitCommand(std.start);
   let log = "", exited = null;
-  const child = spawn(cmd, args, { cwd, detached: true, stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, BROWSER: "none", CI: "1", FORCE_COLOR: "0" } });
+  const child = spawn(...(wrap ? wrap(cmd, args) : [cmd, args]), { cwd, detached: true, stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, ...env, BROWSER: "none", CI: "1", FORCE_COLOR: "0" } });
   const keep = (b) => { log = (log + b).slice(-OUT_MAX); };
   child.stdout.on("data", keep); child.stderr.on("data", keep);
   child.on("error", (e) => { exited = e.code === "ENOENT" ? L("quality_report.not_found_c", { c: cmd }) : e.message; });
@@ -293,7 +294,7 @@ const START_WAIT = 90;
 const shotName = (page, vp, scheme) => `${(page.replace(/^\/+|\/+$/g, "").replace(/[^a-zA-Z0-9]+/g, "-") || "home").slice(0, 60)}-${vp}-${scheme}.png`;
 
 // Take the screenshots of one standard into outDir. Resolves { ok, code, out, ms, shots }; never rejects.
-export async function runScreens(std, cwd, outDir, signal, L) {
+export async function runScreens(std, cwd, outDir, signal, L, opts) {
   const t0 = Date.now();
   const res = (ok, out, shots = []) => ({ ok, code: ok ? 0 : null, out: tail(out), ms: Date.now() - t0, shots });
   const chrome = await findChrome();
@@ -302,7 +303,7 @@ export async function runScreens(std, cwd, outDir, signal, L) {
   try {
     if (!(await answers(std.url))) {
       if (!std.start) return res(false, L("quality_report.u_isnt_answering_start_app", { u: std.url }));
-      stopApp = await startApp(std, cwd, signal, L);
+      stopApp = await startApp(std, cwd, signal, L, opts);
     }
     browser = await openChrome(chrome);
     signal?.addEventListener("abort", () => browser?.close().catch(() => {}));
@@ -417,7 +418,7 @@ export async function runDesign(std, cwd, outDir, signal, opts = {}) {
   try {
     if (!(await answers(std.url))) {
       if (!std.start) return res(false, L("quality_report.u_isnt_answering_start_app", { u: std.url }));
-      stopApp = await startApp(std, cwd, signal, L);
+      stopApp = await startApp(std, cwd, signal, L, opts);
     }
     browser = await openChrome(chrome);
     signal?.addEventListener("abort", () => browser?.close().catch(() => {}));

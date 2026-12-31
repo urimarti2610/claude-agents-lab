@@ -20,7 +20,7 @@ function loOrder(names, crews, was = []) {
   return [...was.filter((n) => names.includes(n)), ...sorted.filter((n) => !was.includes(n))];
 }
 // The summary as the team the room is drawn from (crOffice, ofSeats, crJob, and crProgress for its whiteboard: its open sprint, as number 1).
-const loCrew = (project, t) => ({ project, on: !["off", "ended"].includes(t.state), wait: t.state === "waiting", team: t.team, devs: t.devs, jobs: t.jobs, pending: t.pending, done: t.done,
+const loCrew = (project, t) => ({ project, on: !["off", "ended"].includes(t.state), wait: ["waiting", "queued"].includes(t.state), team: t.team, devs: t.devs, jobs: t.jobs, pending: t.pending, done: t.done,
   sprints: t.sprint ? [{ n: 1 }] : [], stories: [...t.jobs.map((j) => ({ id: j.story, title: j.title })), ...(t.sprint?.states || []).map((state) => ({ state, sprint: 1 }))] });
 const loTeam = (project) => { goCamino({ project, tab: "equipo" }); $("#pageCamino").scrollTop = 0; };
 
