@@ -300,6 +300,26 @@
           </div>
         </fieldset>
         <fieldset class="cr-q"
+          ><legend>{{crew.testing}}</legend>
+          <div class="cr-checks">
+            <label
+              ><input type="checkbox" id="crFast" /><span
+                ><b>{{crew.fast}}</b> <small>{{crew.fast_help}}</small></span
+              ></label
+            >
+          </div>
+          <div id="crTestsBox"
+            ><label for="crTests">{{crew.tests}}</label
+            ><textarea
+              id="crTests"
+              class="input"
+              rows="2"
+              maxlength="1000"
+              placeholder="{{crew.tests_ph}}"
+            ></textarea>
+          </div>
+        </fieldset>
+        <fieldset class="cr-q"
           ><legend>{{crew.tools}}</legend>
           <div class="cr-checks">
             <label

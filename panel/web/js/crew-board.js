@@ -16,9 +16,19 @@ function crSprint(c) {
   if (!p) { box.append(el("h3", null, L("crew.no_sprint"))); return box; }
   box.append(el("h3", null, L("crew.sprint_n", { n: p.sprint.n })));
   if (p.sprint.goal) box.append(el("p", "cr-goal", p.sprint.goal));
-  box.append(crBar(p)); if (p.blocked.length) box.append(crStuck(p.blocked));
+  box.append(crBar(p), ...crSuite(c)); if (p.blocked.length) box.append(crStuck(p.blocked));
   const lanes = el("div", "cr-lanes"); lanes.append(...CR_COLS.map((k) => crLane(k, p.cols[k.id], c.jobs))); box.append(lanes);
   return box;
+}
+// How the whole test suite is, a line per repo: the panel runs it on what is already in, and nobody waits for it.
+function crSuite(c) {
+  if (!c.fast) return [];
+  return [...new Set([c.testing?.repo, ...Object.keys(c.suite || {}), ...Object.keys(c.due || {})])].filter((r) => r != null).map((r) => {
+    const last = c.suite?.[r], runs = c.testing?.repo === r, wait = !runs && c.due?.[r]?.length, bad = !runs && !wait && last && !last.ok;
+    if (!runs && !wait && !last) return null;
+    const p = el("p", "cr-suite" + (bad ? " bad" : "")), text = L(runs ? "crew.suite_runs" : wait ? "crew.suite_waits" : bad ? "crew.suite_bad" : "crew.suite_ok", { t: hhmm(runs ? c.testing.at : last?.at) });
+    p.append(oct(runs ? "sync" : wait ? "clock" : bad ? "alert" : "check-circle-fill"), el("span", null, r ? `${r}: ${text}` : text)); return p;
+  }).filter(Boolean);
 }
 function crBar({ done, total }) {
   const row = el("div", "cr-prog"), bar = el("div", "bar"), fill = el("i"); fill.style.width = (total ? (done / total) * 100 : 0) + "%";
@@ -43,5 +53,7 @@ function crCard(s, jobs) {
   const li = el("li", "cr-card"), meta = crMeta(s), yours = s.state === "merge" && s.hold, role = jobs.find((j) => j.story === s.id)?.role;
   if (CR_COLS[2].states.includes(s.state)) { const [label, icon] = CR_STATE[s.state], tag = el("span", "cr-step" + (yours ? " yours" : "")); tag.append(oct(icon), document.createTextNode(L(yours ? "crew.s_yours" : label))); meta.append(tag); }
   if (role && !(role === "qa" && s.state === "qa")) { const who = el("span", "cr-who"); who.title = L(CR_ROLE[role]); who.append(oct(CR_ROLE_ICON[role]), el("span", "cm-sr", L(CR_ROLE[role]))); meta.append(who); } // that step already says QA
+  if (s.state === "done" && s.untested) { const tag = el("span", "cr-step"); tag.append(oct("checklist"), document.createTextNode(L("crew.s_untested"))); meta.append(tag); }
+  if (s.bug) { const tag = el("span", "cr-step"); tag.append(oct("issue-opened"), document.createTextNode(L("crew.bug"))); meta.prepend(tag); }
   li.append(crName(s)); if (meta.firstChild) li.append(meta); return li;
 }

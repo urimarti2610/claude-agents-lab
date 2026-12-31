@@ -169,7 +169,7 @@ export function startRuntime(chat) {
 
   const shared = sharedDoc(chat.project) ? projectContext.briefing(chat.project, briefSkip(chat.project)) : "";
   const team = chat.crew ? null : hooks.crewTools(chat);
-  const brief = [repoBriefing(chat), qualityBriefing(chat), langBriefing(chat), deliveryBriefing(chat.delivery), quickBriefing(chat), crewBriefing(chat), team?.started && crewNote(), guideOn(chat.project) && guideBriefing(), shared].filter(Boolean).join("\n\n");
+  const brief = [repoBriefing(chat), qualityBriefing(chat), langBriefing(chat), deliveryBriefing(chat.delivery), quickBriefing(chat), crewBriefing(chat, hooks.crewSuite(chat)), team?.started && crewNote(), guideOn(chat.project) && guideBriefing(), shared].filter(Boolean).join("\n\n");
   // The team that works by itself keeps to its part of the computer (team-pc.mjs).
   const tmp = chat.crew && teamTmp(chat), skip = chat.crew ? mcpToSkip(chat.cwd, folderOf(chat)) : [];
   const env = { ...(panelConfig.suggestNearLimit === true && { CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION: "true" }), ...(tmp && { TMPDIR: tmp }) };
@@ -187,7 +187,7 @@ export function startRuntime(chat) {
     hooks: {
       Stop: [{ timeout: 3600, hooks: [(input, _id, { signal }) => qualityStop(chat, input, signal)] }],
       ...(chat.crew && { PreToolUse: [{ matcher: "Bash", hooks: [async (input) => {
-        const why = chat.crew.alone && forbidden(input?.tool_input?.command, chat.crew.base);
+        const why = chat.crew.alone && forbidden(input?.tool_input?.command, chat.crew.base, hooks.crewSuite(chat));
         return why ? { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: why } } : {};
       }] }] }),
     },

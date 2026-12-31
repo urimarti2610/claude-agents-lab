@@ -4,6 +4,8 @@
 // crew = { project, on, reason, ...what the person answered (settingsOf), product, stories, sprints, runs, jobs, notes, needs, decisions, diary }
 // A run goes from a Play to its end; pausing it and going on is the same run. Its report is made from here (crew-report.mjs).
 // A story goes backlog → todo (in the sprint) → dev → checks (its PR's CI) → qa → merge → done; or blocked, or dropped.
+// With `fast`, testing holds nobody: a story goes checks → merge → done, and what is in is tested meanwhile, by QA (`untested`)
+// and with the project's whole test suite (`due`, server/crew-suite.mjs). What fails comes back as a new story (`bug`).
 import { JIRA_ISSUE_RE } from "./jira.mjs";
 import { checkSummary } from "./server/gh.mjs";
 import { clip, short } from "./server/util.mjs";
@@ -11,8 +13,8 @@ import { clip, short } from "./server/util.mjs";
 export const MAX_TRIES = 4, MAX_FAILS = 3, MAX_SPRINT = 8, LOW_BACKLOG = 4;
 const HOUR = 3_600_000, WEEK = 7 * 24 * HOUR;
 const MAX_STORIES = 400, MAX_NEW = 20, MAX_DIARY = 200;
-export const DEFAULTS = { merge: true, deploy: false, devs: 2, weekMax: 80, fiveMax: 80, until: "goal", sprintsMax: 1, team: { pm: true, em: true, qa: true }, jira: true, docs: true, space: "" };
-const ROLE_OF = { define: "pm", next: "pm", plan: "em", release: "em", dev: "dev", fix: "dev", qa: "qa" };
+export const DEFAULTS = { merge: true, deploy: false, fast: true, tests: "", devs: 2, weekMax: 80, fiveMax: 80, until: "goal", sprintsMax: 1, team: { pm: true, em: true, qa: true }, jira: true, docs: true, space: "" };
+const ROLE_OF = { define: "pm", next: "pm", plan: "em", release: "em", dev: "dev", fix: "dev", qa: "qa", test: "qa" };
 // Who does it: without product the EM takes its part, and without an EM the developers.
 export const roleOf = (c, kind) => { let r = ROLE_OF[kind]; if (r === "pm" && !c.team.pm) r = "em"; if (r === "em" && !c.team.em) r = "dev"; return r; };
 const ACTIVE = new Set(["dev", "checks", "qa", "merge"]);
@@ -27,6 +29,8 @@ export function settingsOf(body, was = DEFAULTS) {
     jira: yes("jira"), docs: yes("docs"), space: /^\d{1,20}$/.test(body.space || "") ? body.space : body.space === "" ? "" : was.space,
     goal: typeof body.goal === "string" ? clip(body.goal, 8000) : was.goal || "", deployHow: typeof body.deployHow === "string" ? clip(body.deployHow, 2000) : was.deployHow || "",
     merge: typeof body.merge === "boolean" ? body.merge : was.merge, deploy: typeof body.deploy === "boolean" ? body.deploy : was.deploy,
+    // A team from before this goes on as it was until the person says otherwise.
+    fast: typeof body.fast === "boolean" ? body.fast : !!was.fast, tests: typeof body.tests === "string" ? clip(body.tests, 1000) : was.tests || "",
     devs: num(body.devs, 1, 4, was.devs), weekMax: num(body.weekMax, 10, 100, was.weekMax), fiveMax: num(body.fiveMax, 10, 100, was.fiveMax),
   };
 }
@@ -61,30 +65,65 @@ export function backlog(c) {
   return c.stories.filter((s) => s.state === "backlog" && !no.has(s.id));
 }
 
+// ---- testing what is already in ----
+// The project's whole test suite: one command, or in a workspace a line per repo ("api: pnpm test").
+export function suiteOf(c, repo = "") {
+  const lines = String(c.tests || "").split("\n").map((l) => l.trim()).filter(Boolean);
+  if (!repo) return lines[0] || "";
+  return lines.find((l) => l.startsWith(repo + ":"))?.slice(repo.length + 1).trim() || "";
+}
+// The EM may say which one it is when the person hasn't. The panel runs it, so only a script of the repo or a usual runner.
+const RUNNER = /^(npm|pnpm|yarn|bun|make|just|cargo|go|pytest|tox|mvn|gradle|\.\/gradlew|\.\/mvnw|dotnet|flutter|composer|rake|mix)$/, SCRIPT = /^(\.\/)?(?!\.\.?\/)[\w.-]+(\/(?!\.\.?\/)[\w.-]+)*\.(sh|py|mjs|cjs|js|ts|rb)$/;
+export function suiteSaid(text, repos = []) {
+  return texts(String(text || "").split("\n"), 20, 300).filter((l) => {
+    const name = repos.find((r) => l.startsWith(r + ":")), [cmd = ""] = (name ? l.slice(name.length + 1) : l).trim().split(/\s+/);
+    return (!repos.length || name) && !/[|&;<>`$(){}\\]/.test(l) && (RUNNER.test(cmd) || SCRIPT.test(cmd));
+  }).join("\n");
+}
+export const untested = (c) => c.stories.filter((s) => s.untested && s.state === "done");
+// Everything that is in has been looked at. Whether it was right is another matter: that is a bug, one more story.
+export const allTested = (c) => !c.fast || (!untested(c).length && !c.jobs.some((j) => j.kind === "test") && !Object.values(c.due || {}).some((ids) => ids.length));
+const suiteOk = (c) => !c.fast || Object.values(c.suite || {}).every((r) => r.ok);
+// What failed once merged goes before anything new, in the sprint that is open.
+export function addBugs(c, list, { repos }) {
+  const sprint = sprintOf(c), added = addStories(c, list, { repos, top: true });
+  for (const s of added) Object.assign(s, { bug: true, after: [], ...(sprint && { state: "todo", sprint: sprint.n }) });
+  return added;
+}
+
 // The jobs to start now: [{ kind, story }], or { end: true } (the sprint is over) or { empty: true } (nothing left to do).
+// { pull }: a story of the backlog that comes into the open sprint, because there is a developer free.
 export function next(c) {
   const has = (...kinds) => c.jobs.some((j) => kinds.includes(j.kind)), out = [];
   if (!c.product) return has("define") ? [] : [{ kind: "define" }];
   if (c.notes.length && !has("next", "define")) out.push({ kind: "next" });
+  // One at a time, with all that has come in meanwhile: what goes together is tested together.
+  if (c.fast && c.team.qa && untested(c).length && !has("test")) out.push({ kind: "test" });
   const sprint = sprintOf(c);
   if (!sprint) {
-    if (out.length || has("next", "plan")) return out;
+    if (out.some((x) => x.kind === "next") || has("next", "plan")) return out;
     const ready = backlog(c);
-    if (c.team.pm && !c.looked && ready.length < LOW_BACKLOG) return [{ kind: "next" }];
+    if (c.team.pm && !c.looked && ready.length < LOW_BACKLOG) return [...out, { kind: "next" }];
     // Without an EM nobody plans: the next few, in product's order.
-    return !ready.length ? [{ empty: true }] : c.team.em ? [{ kind: "plan" }] : [{ take: ready.slice(0, 4).map((s) => s.id) }];
+    if (!ready.length) return allTested(c) ? [...out, { empty: true }] : out;
+    return [...out, c.team.em ? { kind: "plan" } : { take: ready.slice(0, 4).map((s) => s.id) }];
   }
   const mine = inSprint(c, sprint), busy = new Set(c.jobs.map((j) => j.story).filter(Boolean));
   let room = c.devs - busy.size;
   const start = (kind, s) => { if (room > 0) { out.push({ kind, story: s.id }); room--; } };
   // What is nearly done goes first: it frees what waits for it.
-  for (const s of mine) if (s.state === "qa" && !busy.has(s.id)) start("qa", s);
+  for (const s of mine) if (s.state === "qa" && !c.fast && !busy.has(s.id)) start("qa", s);
   for (const s of mine) if (s.state === "dev" && !busy.has(s.id)) start(s.chat && s.fix ? "fix" : "dev", s);
   const ready = mine.filter((s) => s.state === "todo" && !busy.has(s.id) && depsDone(c, s));
   for (const s of ready) start("dev", s);
-  if (!ready.length && !busy.size && !mine.some((s) => ACTIVE.has(s.state))) {
-    const merged = mine.some((s) => s.state === "done");
-    if (c.deploy && merged && !sprint.release) { if (!has("release")) out.push({ kind: "release" }); }
+  const active = busy.size || mine.some((s) => ACTIVE.has(s.state));
+  // The last stories of a sprint don't leave the other developers waiting.
+  if (c.fast && active && room > 0) for (const s of backlog(c).filter((x) => depsDone(c, x)).slice(0, Math.max(0, Math.min(room, MAX_SPRINT - mine.length)))) out.push({ pull: s.id });
+  if (!ready.length && !active) {
+    const merged = mine.some((s) => s.state === "done"), last = c.until === "sprints" && c.sprints.filter((s) => s.run === runOf(c)?.n && s.ended).length + 1 >= c.sprintsMax;
+    // Nothing reaches production, nor is a run over, with something still to be tested.
+    if ((c.deploy || last) && !allTested(c)) return out;
+    if (c.deploy && merged && !sprint.release && suiteOk(c)) { if (!has("release")) out.push({ kind: "release" }); }
     else out.push({ end: true });
   }
   return out;
@@ -92,7 +131,7 @@ export function next(c) {
 
 // ---- a story's PR ----
 // What its state on GitHub asks for: { to } (another state), { fix } (back to the developer), { merge }, { hold } (the person's turn) or null (wait).
-export function prStep(s, v, { merge, base, now, qa = true }) {
+export function prStep(s, v, { merge, base, now, qa = true, fast = false }) {
   if (v.state === "MERGED") return { to: "done" };
   if (s.state === "blocked") return null;
   if (v.state === "CLOSED") return { block: "closed" };
@@ -108,7 +147,7 @@ export function prStep(s, v, { merge, base, now, qa = true }) {
   if (qa && v.headRefOid !== s.qaSha && !s.brought) return { to: "qa" };
   if (v.reviewDecision === "CHANGES_REQUESTED") return { block: "review" };
   if (s.brought && now - (s.since || 0) > 3 * HOUR) return { block: "policy" }; // left to GitHub, and it doesn't merge it
-  if (merge && !qa && !ci.total) return { hold: "unchecked" }; // no QA and no checks: nobody has looked at it
+  if (merge && !qa && !fast && !ci.total) return { hold: "unchecked" }; // no QA and no checks: nobody has looked at it
   return merge ? { merge: true } : { hold: "yours" };
 }
 
@@ -183,6 +222,12 @@ export function apply(c, job, r, { repos, pr, now }) {
     // One that waits for something left out of the sprint would never start: that comes in too.
     for (let i = 0; i < ids.length; i++) for (const d of story(c, ids[i]).after) if (story(c, d)?.state === "backlog") { Object.assign(story(c, d), { state: "todo", sprint: n }); ids.push(d); }
     c.looked = false;
+    if (c.fast && !c.tests) c.tests = suiteSaid(r.tests, repos);
+  } else if (job.kind === "test") {
+    const said = new Map((Array.isArray(r.results) ? r.results : []).filter((x) => typeof x?.ok === "boolean").map((x) => [x.story, x])), bugs = Array.isArray(r.bugs) ? r.bugs : [];
+    if (job.tests.some((id) => !said.has(id)) || ([...said.values()].some((x) => !x.ok) && !bugs.length)) throw new Error("no verdict");
+    for (const id of job.tests) { const x = story(c, id); if (x) { x.untested = false; x.tested = clip(said.get(id).summary, 1500); x.passed = said.get(id).ok; } }
+    addBugs(c, bugs, { repos });
   } else if (role === "dev") {
     if (pr) { if (s.pr?.url !== pr.url) pr.opened = now; s.pr = { ...s.pr, ...pr }; s.run = runOf(c)?.n; }
     if (r.summary) s.summary = clip(r.summary, 1500);
@@ -238,9 +283,17 @@ const NO = [
   [/\bgit\b[^|;&]*\bpush\b[^|;&]*(\s--force(?!-with-lease)\b|\s-[a-zA-Z]*f\b|\s--mirror\b|\s--delete\b)/, "Nada de push forzado ni de borrar ramas remotas: corrige con un commit nuevo."],
   [/\bgh\s+repo\s+(delete|archive|edit|rename)\b/, "Los ajustes del repo son de la persona. Si hace falta, dilo en «needs»."],
 ];
-export function forbidden(command, base = "main") {
+// `suite`: the project's whole test suite, when it is the panel that runs it.
+export function forbidden(command, base = "main", suite = "") {
   const text = String(command || ""), hit = NO.find(([re]) => re.test(text));
   if (hit) return hit[1];
+  if (suite && runs(text, suite)) return "La batería entera la pasa el panel, de una en una y sobre lo que ya ha entrado: no la lances ni la esperes. Pasa solo los tests de lo que has tocado.";
   for (const [, args] of text.matchAll(/\bgit\b[^|;&\n]*?\bpush\b([^|;&\n]*)/g)) if (args.trim().split(/\s+/).some((a) => a.replace(/^\+/, "").split(":").at(-1).replace(/^refs\/heads\//, "") === base)) return `Nadie sube directamente a ${base}: todo va por PR.`;
   return "";
+}
+// Is `suite` one of the commands in this line, as it is? With something more (a file, a filter) it is only a part of it.
+function runs(text, suite) {
+  const plain = (s) => s.replace(/\d?>>?\s*(&\d|\S+)/g, " ").replace(/["'(){}]/g, " ").trim().split(/\s+/).map((w) => w.replace(/^\.\//, "")).join(" ");
+  const bare = (s) => { for (let was; was !== s;) { was = s; s = s.replace(/^(\w+=\S*|env|time|nohup|setsid|exec|command|do|then|if|while|until|!|(ba|z)?sh|nice( -n ?-?\d+| -\d+)?|timeout( -\S+)* \S+)\s+/, ""); } return s; };
+  return text.split(/[;|&\n]+(?!\d)/).some((s) => bare(plain(s)) === bare(plain(suite)));
 }

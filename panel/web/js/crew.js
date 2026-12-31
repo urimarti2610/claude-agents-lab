@@ -3,7 +3,7 @@ let crNow = { project: "", crew: null, read: false, error: "", where: {}, view: 
 const crOpen = new Set(); // the folded parts you opened
 const CR_WHY = { you_stopped: "crew.r_you_stopped", fails: "crew.r_fails", dry: "crew.r_dry", blocked: "crew.r_blocked", finished: "crew.r_finished", sprints: "crew.r_sprints" };
 const CR_WAIT = { five: "crew.wait_five", week: "crew.wait_week", pace: "crew.wait_pace", unknown: "crew.wait_unknown", pc: "crew.wait_pc" };
-const CR_KIND = { define: "crew.k_define", next: "crew.k_next", plan: "crew.k_plan", release: "crew.k_release", dev: "crew.k_dev", fix: "crew.k_fix", qa: "crew.k_qa" };
+const CR_KIND = { define: "crew.k_define", next: "crew.k_next", plan: "crew.k_plan", release: "crew.k_release", dev: "crew.k_dev", fix: "crew.k_fix", qa: "crew.k_qa", test: "crew.k_test" };
 const CR_ROLE = { pm: "crew.pm", em: "crew.em", dev: "crew.dev", qa: "crew.qa", you: "crew.you" };
 const CR_ROLE_ICON = { pm: "light-bulb", em: "project", dev: "code", qa: "checklist", you: "person" };
 const CR_STATE = { todo: ["crew.s_todo", "circle"], dev: ["crew.s_dev", "sync"], checks: ["crew.s_checks", "clock"], qa: ["crew.s_qa", "checklist"], merge: ["crew.s_merge", "git-merge"], done: ["crew.s_done", "check-circle-fill"], blocked: ["crew.s_blocked", "alert"], backlog: ["crew.s_backlog", "circle"] };
@@ -47,21 +47,21 @@ function crFill(c) {
   const { jira, confluence, beside } = crNow.where, on = (id, v) => { $(id).checked = v; };
   $("#crGoal").value = c?.goal || ""; $("#crContext").value = c?.context || ""; $("#crHow").value = c?.deployHow || "";
   on("#crPm", c?.team.pm ?? true); on("#crEm", c?.team.em ?? true); on("#crQa", c?.team.qa ?? true);
-  on("#crMerge", c?.merge ?? true); on("#crDeploy", c?.deploy ?? false);
+  on("#crMerge", c?.merge ?? true); on("#crDeploy", c?.deploy ?? false); on("#crFast", c ? !!c.fast : true); $("#crTests").value = c?.tests || "";
   $(`#crForm [name="crUntil"][value="${c?.until || "goal"}"]`).checked = true; $("#crSprints").value = c?.sprintsMax ?? 1;
   $("#crDevs").value = c?.devs ?? 2; $("#crWeek").value = c?.weekMax ?? 80; $("#crFive").value = c?.fiveMax ?? 80;
   on("#crJira", !!jira && (c?.jira ?? true)); $("#crJira").disabled = !jira; $("#crJiraHelp").textContent = jira ? L("crew.jira_help", { k: jira }) : L("crew.jira_none");
   on("#crDocs", !!confluence && (c?.docs ?? true)); $("#crDocs").disabled = !confluence; $("#crDocsHelp").textContent = L(confluence ? "crew.docs_help" : "crew.docs_none");
   crFit(); if (confluence && !beside) void crSpaces(c?.space || "");
 }
-function crFit() { $("#crHowBox").hidden = !$("#crDeploy").checked; $("#crSpaceBox").hidden = !$("#crDocs").checked || crNow.where.beside; $("#crSprints").disabled = !$('#crForm [value="sprints"]').checked; }
+function crFit() { $("#crHowBox").hidden = !$("#crDeploy").checked; $("#crTestsBox").hidden = !$("#crFast").checked; $("#crSpaceBox").hidden = !$("#crDocs").checked || crNow.where.beside; $("#crSprints").disabled = !$('#crForm [value="sprints"]').checked; }
 async function crSpaces(now) {
   const box = $("#crSpace");
   if (!box.options.length) try { const { spaces } = await api("/api/crew/spaces"); box.replaceChildren(new Option(L("crew.space_pick"), ""), ...spaces.map((s) => new Option(s.name, s.id))); } catch (e) { $("#crDocsHelp").textContent = e.message; }
   box.value = now;
 }
 const crForm = () => ({ goal: $("#crGoal").value.trim(), context: $("#crContext").value.trim(), deployHow: $("#crHow").value.trim(), team: { pm: $("#crPm").checked, em: $("#crEm").checked, qa: $("#crQa").checked }, devs: $("#crDevs").value,
-  until: $('#crForm [name="crUntil"]:checked').value, sprintsMax: $("#crSprints").value, merge: $("#crMerge").checked, deploy: $("#crDeploy").checked,
+  until: $('#crForm [name="crUntil"]:checked').value, sprintsMax: $("#crSprints").value, merge: $("#crMerge").checked, deploy: $("#crDeploy").checked, fast: $("#crFast").checked, tests: $("#crTests").value.trim(),
   ...(!$("#crJira").disabled && { jira: $("#crJira").checked }), ...(!$("#crDocs").disabled && { docs: $("#crDocs").checked, space: $("#crSpace").value || "" }), weekMax: $("#crWeek").value, fiveMax: $("#crFive").value });
 const crAct = (what, body) => crActIn(crNow.project, what, body);
 // The same for a team that may no longer be the one in the tab.
@@ -81,7 +81,7 @@ function crPaint() {
   const part = (id, data, make, on = team) => pjDraw($(id), JSON.stringify([on && data, LANG]), () => (on ? make().filter(Boolean) : []));
   part("#crWho", c && [c.jobs, c.stories, c.on, c.team], () => [crWho(c)]);
   part("#crWait", c && c.needs, () => [crNeeds(c)]);
-  part("#crNow", c && [c.stories, c.sprints, c.jobs], () => [crSprint(c), crBlocked(c)]);
+  part("#crNow", c && [c.stories, c.sprints, c.jobs, c.fast, c.suite, c.testing, c.due], () => [crSprint(c), crBlocked(c)]);
   part("#crDiary", c && [c.diary, crOpen.has("diary"), new Date().toDateString()], () => [crDiary(c)]);
   part("#crFold", c && [c.stories, c.sprints, c.product, [...crOpen]], () => [crBacklog(c), crPast(c), crProduct(c)]);
   part("#crRep", [report, [...crOpen]], () => (report ? crReport(report) : [el("p", "cm-none", L("common.loading"))]), rep);
