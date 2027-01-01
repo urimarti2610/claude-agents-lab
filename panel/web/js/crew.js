@@ -49,7 +49,7 @@ function crFill(c) {
   on("#crPm", c?.team.pm ?? true); on("#crEm", c?.team.em ?? true); on("#crQa", c?.team.qa ?? true);
   on("#crMerge", c?.merge ?? true); on("#crDeploy", c?.deploy ?? false); on("#crFast", c ? !!c.fast : true); $("#crTests").value = c?.tests || "";
   $(`#crForm [name="crUntil"][value="${c?.until || "goal"}"]`).checked = true; $("#crSprints").value = c?.sprintsMax ?? 1; $(`#crForm [name="crChrome"][value="${c?.chrome || "off"}"]`).checked = true;
-  $("#crDevs").value = c?.devs ?? 2; $("#crWeek").value = c?.weekMax ?? 80; $("#crFive").value = c?.fiveMax ?? 80;
+  $("#crDevs").value = c?.devs ?? 2; $("#crWeek").value = c?.weekMax ?? 80; $("#crFive").value = c?.fiveMax ?? 80; on("#crSpread", c?.spread ?? true);
   on("#crJira", !!jira && (c?.jira ?? true)); $("#crJira").disabled = !jira; $("#crJiraHelp").textContent = jira ? L("crew.jira_help", { k: jira }) : L("crew.jira_none");
   on("#crDocs", !!confluence && (c?.docs ?? true)); $("#crDocs").disabled = !confluence; $("#crDocsHelp").textContent = L(confluence ? "crew.docs_help" : "crew.docs_none");
   crFit(); if (confluence && !beside) void crSpaces(c?.space || "");
@@ -62,7 +62,7 @@ async function crSpaces(now) {
 }
 const crForm = () => ({ goal: $("#crGoal").value.trim(), context: $("#crContext").value.trim(), deployHow: $("#crHow").value.trim(), team: { pm: $("#crPm").checked, em: $("#crEm").checked, qa: $("#crQa").checked }, devs: $("#crDevs").value,
   until: $('#crForm [name="crUntil"]:checked').value, sprintsMax: $("#crSprints").value, merge: $("#crMerge").checked, deploy: $("#crDeploy").checked, fast: $("#crFast").checked, chrome: $('#crForm [name="crChrome"]:checked').value, tests: $("#crTests").value.trim(),
-  ...(!$("#crJira").disabled && { jira: $("#crJira").checked }), ...(!$("#crDocs").disabled && { docs: $("#crDocs").checked, space: $("#crSpace").value || "" }), weekMax: $("#crWeek").value, fiveMax: $("#crFive").value });
+  ...(!$("#crJira").disabled && { jira: $("#crJira").checked }), ...(!$("#crDocs").disabled && { docs: $("#crDocs").checked, space: $("#crSpace").value || "" }), weekMax: $("#crWeek").value, fiveMax: $("#crFive").value, spread: $("#crSpread").checked });
 const crAct = (what, body) => crActIn(crNow.project, what, body);
 // The same for a team that may no longer be the one in the tab.
 async function crActIn(project, what, body = {}) {

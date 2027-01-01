@@ -34,6 +34,17 @@ test("the week is spread out: ahead of the pace it waits, and until exactly when
   assert.equal(budget(usage(5, 5, { weekIn: 7 * DAY }), MAX, NOW).go, true, "the first day it can start");
 });
 
+test("without spreading the week, only the maximums stop it", () => {
+  const free = { ...MAX, spread: false };
+  assert.equal(budget(usage(5, 40, { weekIn: 6 * DAY }), free, NOW).go, true);
+  assert.equal(budget(usage(5, 80, { weekIn: 6 * DAY }), free, NOW).why, "week");
+  assert.equal(budget(usage(80, 40, { weekIn: 6 * DAY }), free, NOW).why, "five");
+  const { spread, ...before } = settingsOf({});
+  assert.deepEqual([spread, settingsOf({}, before).spread], [true, true], "also for a team from before this");
+  const off = settingsOf({ spread: false });
+  assert.deepEqual([off.spread, settingsOf({}, off).spread, settingsOf({ spread: true }, off).spread], [false, false, true]);
+});
+
 test("limits that can't be read: nothing starts", () => {
   for (const u of [null, { available: false }]) assert.deepEqual([budget(u, MAX, NOW).go, budget(u, MAX, NOW).why], [false, "unknown"]);
 });

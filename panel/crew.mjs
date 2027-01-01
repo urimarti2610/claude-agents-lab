@@ -14,7 +14,7 @@ import { clip, short } from "./server/util.mjs";
 export const MAX_TRIES = 4, MAX_FAILS = 3, MAX_SPRINT = 8, LOW_BACKLOG = 4;
 const HOUR = 3_600_000, WEEK = 7 * 24 * HOUR;
 const MAX_STORIES = 400, MAX_NEW = 20, MAX_DIARY = 200;
-export const DEFAULTS = { merge: true, deploy: false, fast: true, chrome: "off", tests: "", devs: 2, weekMax: 80, fiveMax: 80, until: "goal", sprintsMax: 1, team: { pm: true, em: true, qa: true }, jira: true, docs: true, space: "" };
+export const DEFAULTS = { merge: true, deploy: false, fast: true, chrome: "off", tests: "", devs: 2, weekMax: 80, fiveMax: 80, spread: true, until: "goal", sprintsMax: 1, team: { pm: true, em: true, qa: true }, jira: true, docs: true, space: "" };
 const ROLE_OF = { define: "pm", next: "pm", plan: "em", release: "em", dev: "dev", fix: "dev", qa: "qa", test: "qa", web: "em" };
 // Who does it: without product the EM takes its part, and without an EM the developers.
 export const roleOf = (c, kind) => { let r = ROLE_OF[kind]; if (r === "pm" && !c.team.pm) r = "em"; if (r === "em" && !c.team.em) r = "dev"; return r; };
@@ -34,21 +34,22 @@ export function settingsOf(body, was = DEFAULTS) {
     fast: typeof body.fast === "boolean" ? body.fast : !!was.fast, tests: typeof body.tests === "string" ? clip(body.tests, 1000) : was.tests || "",
     chrome: CHROME_LEVELS.includes(body.chrome) ? body.chrome : chromeOf(was),
     devs: num(body.devs, 1, 4, was.devs), weekMax: num(body.weekMax, 10, 100, was.weekMax), fiveMax: num(body.fiveMax, 10, 100, was.fiveMax),
+    spread: typeof body.spread === "boolean" ? body.spread : was.spread !== false, // a team from before this spreads it
   };
 }
 export const newCrew = (project, body) => ({ project, on: false, reason: "", ...settingsOf(body), product: "", stories: [], sprints: [], runs: [], decisions: [], pages: [], jobs: [], notes: [], needs: [], diary: [], n: 0, fails: 0, dry: 0 });
 
 // ---- the plan's limits ----
 // go: new work may start. stop: what is running has to be cut now. until: when there will be room again.
-// The week is spread out: what may be used grows with it, with a sixth of it in hand, so Monday doesn't eat Friday's.
-export function budget(u, { weekMax, fiveMax }, now) {
+// The week is spread out: what may be used grows with it, with a sixth of it in hand, so Monday doesn't eat Friday's. Without `spread`, only the two maximums count.
+export function budget(u, { weekMax, fiveMax, spread = true }, now) {
   if (!u?.available) return { go: false, stop: false, why: "unknown", until: 0 };
   const at = (w) => (w?.resetsAt ? new Date(w.resetsAt).getTime() || 0 : 0);
   const pct = (w) => (at(w) && at(w) <= now ? 0 : Number(w?.pct) || 0); // already reset: a new window starts from nothing
   const five = pct(u.fiveHour), week = pct(u.sevenDay), end = at(u.sevenDay);
   if (week >= weekMax) return { go: false, stop: week >= Math.min(98, weekMax + 3), why: "week", until: end };
   if (five >= fiveMax) return { go: false, stop: five >= Math.min(97, fiveMax + 8), why: "five", until: at(u.fiveHour) };
-  if (end > now) {
+  if (spread && end > now) {
     const share = (t) => weekMax * Math.min(1, 1 - (end - t) / WEEK + 1 / 6);
     if (week >= share(now)) return { go: false, stop: false, why: "pace", until: Math.min(end, Math.ceil(end - (1 + 1 / 6 - (week + 1) / weekMax) * WEEK)) };
   }
